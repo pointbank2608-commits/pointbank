@@ -49,6 +49,10 @@ export async function createAudioFixture(db, origin) {
   const createClient=(_url,_key,options)=>({
     async rpc(name,args){
       try {
+        if(name==='hw_student_recording_path') {
+          const result=await db.query('select hw_student_recording_path($1,$2) as data',[args.p_token,args.p_item]);
+          return {data:result.rows[0].data,error:null};
+        }
         if(name==='hw_recording_target_v2') {
           const result=await db.query('select hw_recording_target_v2($1,$2,$3) as data',[args.p_token,args.p_item,args.p_digest]);
           return {data:result.rows[0].data,error:null};

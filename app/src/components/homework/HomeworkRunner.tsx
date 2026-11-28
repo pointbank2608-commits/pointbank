@@ -1,3 +1,4 @@
+import BrandLogo from '../BrandLogo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playSfx } from '../../lib/gameSfx';
@@ -10,7 +11,7 @@ import { reviewGameKey } from '../../lib/homework/materialReviewGames';
 import QuestionCard, { isStudioQuestion } from './QuestionCard';
 import { StudioCard, StudioShell, StudioTopBar } from '../studio/StudioKit';
 import { GUIDED_FINAL } from '../../lib/homework/guided';
-import { activityCardCount, activityCountLabel, activityGroups, nextActivityCard } from '../../lib/homework/activityGroups';
+import { activityCardCount, activityCountLabel, activityGroups, studentMaterialLabels, nextActivityCard } from '../../lib/homework/activityGroups';
 import { answerKey, type AnswerResult, type RunnerApi, type SaveState } from './runnerTypes';
 import ShadowingActivity from './ShadowingActivity';
 import BlockActivity from './BlockActivity';
@@ -197,10 +198,10 @@ export default function HomeworkRunner({
   }, [feedback]);
 
   const header = (
-    <div className="sticky top-0 z-10 bg-[#f8f1e3]/95 px-4 pb-2 pt-3 backdrop-blur">
+    <div className="sticky top-0 z-10 bg-white/95 px-4 pb-2 pt-3 backdrop-blur">
       <div className="flex items-center gap-3">
-        <div className="h-3 flex-1 overflow-hidden rounded-full bg-[#efe8d4]" role="progressbar" aria-valuenow={displayCount} aria-valuemin={0} aria-valuemax={displayTotal}>
-          <div className="h-full rounded-full bg-warm-yellow transition-all" style={{ width: `${displayTotal ? (displayCount / displayTotal) * 100 : 0}%` }} />
+        <div className="h-3 flex-1 overflow-hidden rounded-full bg-sky-100" role="progressbar" aria-valuenow={displayCount} aria-valuemin={0} aria-valuemax={displayTotal}>
+          <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${displayTotal ? (displayCount / displayTotal) * 100 : 0}%` }} />
         </div>
         <span className="text-base font-bold tabular-nums">
           {displayCount} / {displayTotal}
@@ -233,23 +234,24 @@ export default function HomeworkRunner({
     );
   }
   if (phase.k === 'intro') {
+    const materials = studentMaterialLabels(groups,en);
     const started = answeredCount > 0 || doneItems.size > 0;
     return (
-      <div className="flex flex-1 flex-col gap-4 p-5">
-        <div className="text-center">
-          {studentName && <div className="text-lg text-[#5b6580]">{t('studentHw.hello', { name: studentName })}</div>}
-          <div className="mt-1 text-2xl font-bold">{title || t('studentHw.defaultTitle')}</div>
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 bg-white pb-5 text-deep-navy">
+        <div className="bg-[#E8F3FF] px-4 py-4 text-center">
+          <BrandLogo className="mx-auto h-7 w-auto" />
+          <h1 className="mt-2 break-words text-xl font-bold">{materials.singleName || title || t('studentHw.defaultTitle')}</h1>
           {started && <div className="mt-2 rounded-full bg-emerald-600/80 px-4 py-1.5 text-base">{t('studentHw.resumeNote')}</div>}
         </div>
-        <ol className="flex flex-col gap-2">
+        <ol className="flex flex-col gap-2 px-3">
           {groups.map((group, index) => {
             const next = group.indices.find(i => !doneItems.has(items[i].id));
             return <li key={group.key}>
               <button type="button" disabled={next === undefined} onClick={() => next !== undefined && openItem(next)}
-                className="flex min-h-16 w-full items-center gap-3 rounded-2xl bg-white px-4 py-2 text-left shadow-sm ring-1 ring-[#eadfc5] disabled:opacity-65">
-                <span className="shrink-0 rounded-full bg-[#efe8d4] px-3 py-1 font-bold">{next === undefined ? '✓' : index + 1}</span>
+                className="grid min-h-16 w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-sky-200 bg-white px-3 py-2 text-left disabled:opacity-65">
+                <span className="grid size-8 place-items-center rounded-full bg-sky-100 font-bold">{next === undefined ? '✓' : index + 1}</span>
                 <span className="min-w-0 flex-1 break-words text-lg font-bold">{group.title || itemLabel(items[group.indices[0]])}
-                  {group.materialName && <small className="block font-normal text-[#5b6580]">{group.materialName}</small>}
+                  {!materials.singleName && group.materialName && <small className="block font-normal text-[#5b6580]">{materials.labelFor(group)}</small>}
                 </span>
                 <span className="shrink-0 text-sm text-[#5b6580]">{activityCountLabel(items[group.indices[0]], group.count, en)}</span>
               </button>
@@ -350,10 +352,10 @@ export default function HomeworkRunner({
           </div>
         )}
         {wrongKeys.length > 0 && (
-          <div className="w-full max-w-md space-y-2 rounded-2xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-4 text-left">
+          <div className="w-full max-w-md space-y-2 rounded-2xl bg-white shadow-sm ring-1 ring-sky-200 p-4 text-left">
             <div className="flex items-center justify-between gap-2">
               <div className="text-lg font-bold">{t('studentHw.wrongCount', { count: wrongKeys.length })}</div>
-              <button type="button" onClick={() => setShowWrong((v) => !v)} aria-expanded={showWrong} className="min-h-10 rounded-full bg-[#efe8d4] px-4 text-sm font-bold">
+              <button type="button" onClick={() => setShowWrong((v) => !v)} aria-expanded={showWrong} className="min-h-10 rounded-full bg-sky-50 px-4 text-sm font-bold">
                 {showWrong ? t('studentHw.hideDetails') : t('studentHw.showDetails')}
               </button>
             </div>
@@ -366,7 +368,7 @@ export default function HomeworkRunner({
                   // 정답이 낱말 그대로면(듣기·철자·글자 순서) 뜻을 대신 보여 준다
                   const right = ans.trim().toLowerCase() === left.trim().toLowerCase() ? (q?.card?.meaning ?? '') : ans;
                   return (
-                    <div key={k} className="flex items-center justify-between gap-2 border-t border-[#d9d3c3] pt-2 text-base">
+                    <div key={k} className="flex items-center justify-between gap-2 border-t border-sky-200 pt-2 text-base">
                       <span className="truncate">{left}</span>
                       <span className="min-w-0 truncate text-right font-bold text-[#3b5bdb]">{right}</span>
                     </div>
@@ -381,7 +383,7 @@ export default function HomeworkRunner({
           </div>
         )}
         {onHome && (
-          <button type="button" onClick={onHome} className="min-h-12 w-full max-w-md rounded-full border border-[#d9d3c3] text-lg font-bold text-[#1c2742] hover:bg-[#efe8d4]">
+          <button type="button" onClick={onHome} className="min-h-12 w-full max-w-md rounded-full border border-[#d9d3c3] text-lg font-bold text-[#1c2742] hover:bg-sky-50">
             {t('studentHw.goHome')}
           </button>
         )}
@@ -466,7 +468,7 @@ export default function HomeworkRunner({
           studioActive=false;
           content=<ReviewWordTargets key={cq.id} question={cq} disabled={busy || !!feedback} onAnswer={r=>void answer(it.id,showQi,r)}/>;
         } else {
-          content = <QuestionCard key={`${it.id}-${showQi}`} q={cq} spellingHint={cq.guidedSpelling&&api.spellingHint?(level)=>api.spellingHint!(it.id,showQi,level):undefined} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, showQi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} onNext={afterFeedback} nextBusy={busy} />;
+          content = <QuestionCard key={`${it.id}-${showQi}`} q={cq} guideText={it.config.block?.method === 'material:write' ? (en ? 'Write in English.' : '영어로 써 보세요.') : undefined} spellingHint={cq.guidedSpelling&&api.spellingHint?(level)=>api.spellingHint!(it.id,showQi,level):undefined} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, showQi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} onNext={afterFeedback} nextBusy={busy} />;
         }
       }
     }
@@ -476,7 +478,7 @@ export default function HomeworkRunner({
   if (studioActive) {
     const rp = phase.k === 'retry' ? phase : null;
     return (
-      <StudioShell className={finalCheck && !preview ? 'border-x-4 border-[#0e1530] sm:border-x-0' : ''}>
+      <StudioShell className="bg-white! [&_[data-studio-top-bar]]:bg-sky-50! [&_[role=progressbar]]:bg-sky-100 [&_main>section]:border-sky-200">
         <StudioTopBar
           title={rp ? t('studentHw.retryWrong') : phase.k === 'item' ? itemLabel(items[phase.i]) : title}
           progressText={rp ? `${rp.pos + 1} / ${rp.keys.length}` : `${displayCount} / ${displayTotal}`}
@@ -498,7 +500,7 @@ export default function HomeworkRunner({
 
 function SaveBadge({ state, preview, light = false }: { state: SaveState; preview: boolean; light?: boolean }) {
   const { t } = useTranslation();
-  if (preview) return <span className={`rounded-full px-2 py-0.5 ${light ? 'bg-[#e6dcc4]' : 'bg-[#efe8d4]'}`}>{t('studentHw.previewBadge')}</span>;
+  if (preview) return <span className={`rounded-full px-2 py-0.5 ${light ? 'bg-sky-100' : 'bg-sky-50'}`}>{t('studentHw.previewBadge')}</span>;
   const map: Record<SaveState, { icon: string; cls: string }> = light ? {
     saved: { icon: 'cloud_done', cls: 'text-emerald-700' },
     saving: { icon: 'cloud_sync', cls: 'text-[#5b6580]' },

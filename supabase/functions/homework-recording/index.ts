@@ -91,18 +91,26 @@ Deno.serve(async (req) => {
       { auth: { persistSession: false } },
     );
     if (req.headers.get("content-type")?.includes("application/json")) {
-      const { path } = await req.json();
-      if (typeof path !== "string" || path.length > 150)
-        return respond(400, { error: "path" });
-      const staff = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
-        global: {
-          headers: { Authorization: req.headers.get("Authorization") || "" },
-        },
-        auth: { persistSession: false },
-      });
-      const access = await staff.rpc("hw_recording_access", { p_path: path });
-      if (access.error || access.data !== true)
-        return respond(403, { error: "not_found" });
+      const request = await req.json();
+      let path = request.path;
+      if (request.token !== undefined || request.item !== undefined) {
+        if (!uuid.test(request.token) || !uuid.test(request.item)) return respond(400, { error: "bad_request" });
+        const access = await service.rpc("hw_student_recording_path", { p_token: request.token, p_item: request.item });
+        if (access.error || typeof access.data !== "string") return respond(403, { error: "not_found" });
+        path = access.data;
+      } else {
+        if (typeof path !== "string" || path.length > 150)
+          return respond(400, { error: "path" });
+        const staff = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+          global: {
+            headers: { Authorization: req.headers.get("Authorization") || "" },
+          },
+          auth: { persistSession: false },
+        });
+        const access = await staff.rpc("hw_recording_access", { p_path: path });
+        if (access.error || access.data !== true)
+          return respond(403, { error: "not_found" });
+      }
       const { data, error } = await service.storage
         .from("homework-recordings")
         .createSignedUrl(path, 120);

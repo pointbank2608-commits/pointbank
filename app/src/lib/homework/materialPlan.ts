@@ -168,7 +168,7 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
         const item=make(activity==='listen'?'study':'speak');
         const words=card.word.trim().split(/\s+/);
         const n=settings.mask==='all'?words.length:Math.min(words.length,settings.mask??1);
-        Object.assign(item.config.block!,{text:card.word,translation:card.meaning,materialEntryId:card.id,stages:activity==='hide'?['model','hidden']:['model'],
+        Object.assign(item.config.block!,{text:card.word,translation:card.meaning,imageUrl:card.imageUrl || '',materialEntryId:card.id,stages:activity==='hide'?['model','hidden']:['model'],
           hiddenWords:activity==='hide'?Array.from({length:n},(_,i)=>words.length-n+i):[]});
         items.push(item);
       }

@@ -219,7 +219,7 @@ try {
     assert.deepEqual(await reserve(), {path,stored:true,limit:120});
     await pupil();
     await assert.rejects(progress(peer,item.id,{recording:path,duration:2}), /incomplete/);
-    const meta = {recording:path,duration:2,recordingCheck:i%2?'matched':'unrecognized',hints:1};
+    const meta = {recording:path,duration:2,recordingCheck:i===0?'different':i%2?'matched':'unrecognized',hints:1};
     const req = id();
     await progress(token,item.id,meta,req);
     await progress(token,item.id,meta,req);
@@ -229,6 +229,16 @@ try {
   assert.equal(complete.score,9);
   assert.equal(complete.total,10);
   assert.deepEqual(await val('hw_finish($1)',[token]),complete);
+  const completionDate = (await state()).finished_at;
+  assert.ok(Date.parse(completionDate));
+  assert.equal((await home(sessions[0])).homework.find(h => h.done).activity_count, activityGroups((await state()).items).length);
+  await assert.rejects(val('hw_student_recording_path($1,$2)',[token,speaking[0].id]),/permission denied/);
+  await db.exec('reset role; set role service_role');
+  assert.equal(await val('hw_student_recording_path($1,$2)',[token,speaking[0].id]),paths[0]);
+  assert.equal(await val('hw_student_recording_path($1,$2)',[peer,speaking[0].id]),null);
+  assert.equal(await val('hw_student_recording_path($1,$2)',[token,choice.id]),null);
+  await pupil();
+  assert.equal((await state()).finished_at,completionDate);
   const finished = await state();
   assert.equal(finished.finished,true);
   assert.deepEqual(finished.item_attempts.filter(row=>row.meta.recording).map(row=>row.meta.recording).sort(), [...paths].sort());
@@ -245,7 +255,7 @@ try {
   assert.equal(await val('hw_recording_access($1)',[supersededPath]),false);
   for (const [i,path] of paths.entries()) {
     assert.equal(results.find(row=>row.item_id===speaking[i].id).meta.recording,path);
-    assert.equal(results.find(row=>row.item_id===speaking[i].id).meta.recordingCheck,i%2?'matched':'unrecognized');
+    assert.equal(results.find(row=>row.item_id===speaking[i].id).meta.recordingCheck,i===0?'different':i%2?'matched':'unrecognized');
     assert.equal(await val('hw_recording_access($1)',[path]),true);
   }
   await db.exec(`reset role; set test.academy='${fixtureIds.otherA}'; set role authenticated`);

@@ -42,6 +42,10 @@ try {
   const found=await scalar('select hw_block_results($1)',[issued.id]);assert.equal(found[0].meta.recording,path);
   const sign=async authorization=>send('/audio/edge','POST',JSON.stringify({path}),{'content-type':'application/json',authorization});
   assert.equal((await sign('Bearer student-fixture')).status,403);
+  const own=await send('/audio/edge','POST',JSON.stringify({token:attempt.token,item}),{'content-type':'application/json'});
+  assert.equal(own.status,200);
+  const ownFile=new URL(JSON.parse(own.data).url).pathname.slice('/test-rpc'.length);
+  assert.deepEqual((await send(ownFile,'GET')).data,file);
   const teacher=await sign('Bearer fixture-staff');assert.equal(teacher.status,200);
   const pathToFile=new URL(JSON.parse(teacher.data).url).pathname.slice('/test-rpc'.length);
   const played=await send(pathToFile,'GET',undefined);assert.equal(played.status,200);assert.deepEqual(played.data,file);

@@ -27,7 +27,7 @@ import {
   type PortalHome,
 } from '../lib/studentPortal';
 
-const shell = 'flex min-h-[100dvh] flex-col bg-[#f8f1e3] text-[#1c2742]';
+const shell = 'flex min-h-[100dvh] flex-col bg-white text-[#1c2742]';
 const field =
   'min-h-12 w-full rounded-xl border border-[#d9d3c3] bg-white px-4 text-xl font-bold text-deep-navy outline-none focus:ring-4 focus:ring-[#3b5bdb]/30';
 
@@ -206,11 +206,11 @@ function HomeView({
   const assignments = hwClosed ? [] : home.homework.filter(h => h.done === history);
   const transferRows = transfer.filter(row => row.done === history);
   return (
-    <div className={`${shell} gap-5 p-5`}>
+    <div className={`${shell} gap-4 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))]`}>
       <header className="mx-auto flex w-full max-w-xl items-center gap-3">
-        <BrandMark className="h-9 w-9" />
+        <Brand />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-2xl font-bold">{t('studentPortal.hello', { name: home.name })}</div>
+          <div className="truncate text-base font-bold">{t('studentPortal.hello', { name: home.name })}</div>
           <div className="truncate text-sm text-[#5b6580]">{[home.academy, home.class_name].filter(Boolean).join(' · ')}</div>
         </div>
         <button type="button" onClick={onLogout} className="rounded-full border border-[#d9d3c3] px-4 py-2 text-sm font-bold text-[#5b6580] hover:bg-[#efe8d4]">
@@ -218,14 +218,6 @@ function HomeView({
         </button>
       </header>
 
-      <nav aria-label={en ? 'Student menu' : '학생 메뉴'} className="mx-auto grid w-full max-w-xl grid-cols-2 gap-2 sm:grid-cols-4">
-        {([['homework', en ? 'Homework' : '숙제'], ['history', en ? 'Completed homework' : '완료한 숙제'],
-          ['study', en ? 'Lessons & review' : '학습·복습'], ['calendar', en ? 'Stamp calendar' : '도장 달력']] as const).map(([key, label]) =>
-          <button type="button" key={key} aria-pressed={section === key} onClick={() => setSection(key)}
-            className={`min-h-12 rounded-2xl px-3 font-bold ${section === key ? 'bg-[#3b5bdb] text-white' : 'bg-white ring-1 ring-[#eadfc5]'}`}>{label}</button>)}
-      </nav>
-
-      {savedToken() && <ClassNoticeBanner load={() => studentNotice(savedToken() as string)} />}
       {grammar.error && <div role="status" className="mx-auto w-full max-w-xl">
         문법 목록을 불러오지 못했어요. <button type="button" onClick={grammar.retry} className="underline">다시 시도</button>
       </div>}
@@ -265,15 +257,20 @@ function HomeView({
 
       {section === 'study' && savedToken() && <ReviewSection token={savedToken() as string} />}
 
+      {section === 'calendar' && home.points && <section className="mx-auto w-full max-w-xl rounded-2xl bg-sky-50 p-5">
+        <h2 className="text-lg font-bold">{en ? 'My points' : '내 포인트'}</h2>
+        <p className="mt-1 text-2xl font-bold">{home.points.balance.toLocaleString()} {home.points.unit}</p>
+      </section>}
       {section === 'calendar' && savedToken() && <StudentStampCalendar token={savedToken() as string} />}
 
       {(section === 'homework' || history) && <section className="mx-auto w-full max-w-xl rounded-3xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-5">
         <h2 className="mb-3 flex items-center gap-2 text-xl font-bold">
           <span className="material-symbols-outlined text-[24px] text-[#3b5bdb]">edit_note</span>
-          {history ? (en ? 'Completed homework' : '완료한 숙제') : (en ? 'Assigned homework' : '배정된 숙제')}
+          {history ? (en ? 'Completed homework' : '완료한 숙제') : (en ? 'Today’s homework' : '오늘 할 숙제')}
         </h2>
+        {!history && <p className="mb-3 text-sm text-slate-600">{new Date().toLocaleDateString(en ? 'en-US' : 'ko-KR', {month:'long',day:'numeric',weekday:'long'})}</p>}
         {hwClosed && <p className="text-base text-[#5b6580]">{t('studentPortal.featureClosed')}</p>}
-        {!hwClosed && (history || hasWordProject === false) && assignments.length === 0 && adaptive.length === 0 && !grammarHomework.length && !(transferToken && (transferRows.length || transferError)) && <p className="text-base text-[#5b6580]">{history ? (en ? 'No completed homework yet.' : '아직 완료한 숙제가 없어요.') : t('studentPortal.homeworkEmpty')}</p>}
+        {!hwClosed && (history || hasWordProject === false) && assignments.length === 0 && adaptive.length === 0 && !grammarHomework.length && !(transferToken && (transferRows.length || transferError)) && <p className="text-base text-[#5b6580]">{history ? (en ? 'No completed homework yet.' : '아직 완료한 숙제가 없어요.') : (en ? 'No homework today.' : '오늘 할 숙제가 없어요.')}</p>}
         {transferToken && transferError && <p role="status" className="mb-2 text-sm">
           카이유 숙제를 불러오지 못했어요. <button className="underline" type="button" onClick={() => { setTransferError(false); setTransferRefresh(value => value + 1); }}>다시 시도</button>
         </p>}
@@ -297,23 +294,38 @@ function HomeView({
             <li key={h.access}>
               <a
                 href={`/hw/p/${h.access}`}
-                className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 py-3 ${h.done ? 'bg-white shadow-sm ring-1 ring-[#eadfc5] text-[#5b6580]' : 'bg-white text-deep-navy'}`}
+                className={`flex min-h-14 items-center gap-3 rounded-2xl px-4 py-3 ${h.done ? 'bg-white shadow-sm ring-1 ring-[#eadfc5] text-[#5b6580]' : 'border border-sky-200 bg-sky-50 text-deep-navy'}`}
               >
                 <span className="material-symbols-outlined text-[26px]">{h.done ? 'task_alt' : 'play_circle'}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-lg font-bold">{h.title || t('studentHw.defaultTitle')}</span>
+                  {h.activity_count != null && <span className="block text-sm">{en ? `${h.activity_count} activities` : `활동 ${h.activity_count}개`}</span>}
                   {h.due_at && (
                     <span className="block text-sm opacity-70">
                       {t('studentHw.dueAt', { date: formatHomeworkDeadline(h.due_at) })}
                     </span>
                   )}
                 </span>
-                <span className="text-base font-bold">{h.done ? t('studentPortal.done') : t('studentPortal.start')}</span>
+                <span className="text-base font-bold">{h.done ? (en ? 'Results' : '결과 보기') : h.started ? t('studentPortal.continue') : (en ? 'Start homework' : '숙제 시작하기')}</span>
               </a>
             </li>
           ))}
         </ul>
       </section>}
+      {savedToken() && <ClassNoticeBanner load={() => studentNotice(savedToken() as string)} />}
+      {(section === 'homework' || history) && <button type="button" onClick={() => setSection(history ? 'homework' : 'history')} className="mx-auto min-h-12 w-full max-w-xl rounded-2xl border border-sky-200 bg-white font-bold text-blue-800">
+        {history ? (en ? 'Today’s homework' : '오늘 할 숙제') : (en ? 'Completed homework' : '완료한 숙제')}
+      </button>}
+      <nav aria-label={en ? 'Student menu' : '학생 메뉴'} className="fixed inset-x-0 bottom-0 z-20 border-t border-sky-100 bg-white pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto grid max-w-xl grid-cols-3">
+          {([['homework', 'assignment', en ? 'Homework' : '숙제'], ['study', 'menu_book', en ? 'Study' : '학습'], ['calendar', 'bar_chart', en ? 'My record' : '내 기록']] as const).map(([key, icon, label]) => {
+            const active = section === key || (history && key === 'homework');
+            return <button key={key} type="button" aria-pressed={active} onClick={() => setSection(key)} className={`flex min-h-14 flex-col items-center justify-center font-bold ${active ? 'bg-sky-50 text-blue-700' : 'text-slate-600'}`}>
+              <span aria-hidden className="material-symbols-outlined">{icon}</span>{label}
+            </button>;
+          })}
+        </div>
+      </nav>
       {section === 'homework' && savedToken() && !hwClosed && <WordMemoryPortalLinks token={savedToken() as string} onAvailability={setHasWordProject} />}
     </div>
   );

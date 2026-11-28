@@ -115,10 +115,12 @@ export async function uploadRecording(
   if (error || !data?.path) throw error || new Error("upload_failed");
   return data.path;
 }
-export async function recordingUrl(path: string): Promise<string> {
+export const recordingUrl = (path: string) => signedRecording({ path });
+export const studentRecordingUrl = (token: string, item: string) => signedRecording({ token, item });
+async function signedRecording(body: {path: string} | {token: string; item: string}): Promise<string> {
   const { data, error } = await supabase.functions.invoke(
     "homework-recording",
-    { body: { path } },
+    { body },
   );
   if (error || !data?.url) throw error || new Error("recording_unavailable");
   return data.url;

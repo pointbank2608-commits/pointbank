@@ -34,7 +34,7 @@ type Screen =
   | { k: 'play'; token: string; state: HwStudentState }
   | { k: 'error'; kind: HwErrorKind; retry?: () => void };
 
-const shell = 'flex min-h-[100dvh] flex-col bg-[#f8f1e3] text-[#1c2742]';
+const shell = 'flex min-h-[100dvh] flex-col bg-white text-[#1c2742]';
 
 const newId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -131,7 +131,7 @@ export default function HomeworkStudentPage() {
 
   if (screen.k === 'loading') return <div className={`${shell} items-center justify-center text-lg text-[#5b6580]`}>{t('studentHw.loading')}</div>;
   if (screen.k === 'error') return <ErrorScreen kind={screen.kind} onRetry={screen.retry} onHome={() => navigate('/hw')} />;
-  if (screen.state.finished) return <div className={shell}><CompletedHomework state={screen.state} onHome={() => navigate('/s')} /></div>;
+  if (screen.state.finished) return <div className={shell}><CompletedHomework token={screen.token} state={screen.state} onHome={() => navigate('/s')} /></div>;
   return (
     <PlayScreen
       key={screen.token}

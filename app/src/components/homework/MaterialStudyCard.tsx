@@ -196,18 +196,19 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
       </div>}
     </div>}
     {flip && <>
-      <button type="button" aria-label={back ? '영어 단어 보기' : '한글 뜻 보기'} aria-pressed={back} className="flex min-h-44 items-center justify-center rounded-3xl bg-white p-5 text-center text-4xl font-bold shadow-sm ring-1 ring-outline-variant sm:min-h-56" onClick={() => {
+      <button type="button" aria-label={back ? '영어 단어 보기' : '한글 뜻 보기'} aria-pressed={back} className="flex min-h-44 flex-col gap-3 items-center justify-center rounded-3xl bg-white p-5 text-center text-4xl font-bold shadow-sm ring-1 ring-outline-variant sm:min-h-56" onClick={() => {
         if (!back) { sensor.current?.('revealed'); setProgress(p => ({ ...p, meaningSeen: true })); }
         setBack(!back);
-      }}>{back ? block.translation : block.text}</button>
+      }}>{!back && block.imageUrl && <img src={block.imageUrl} alt="" className="max-h-40 max-w-full object-contain" />}{back ? block.translation : block.text}</button>
       <p className="text-center text-base">카드를 눌러 {back ? '영어 단어를' : '한글 뜻을'} 보세요.</p>
     </>}
     {!video && !flip && <section className="grid min-h-36 place-content-center gap-3 rounded-3xl bg-white p-5 text-center ring-1 ring-outline-variant">
+      {method === 'listen' && block.imageUrl && <img src={block.imageUrl} alt="" className="mx-auto max-h-40 max-w-full object-contain" />}
       {method !== 'say' && <p className="break-words text-3xl font-bold">{visibleEnglish}</p>}
       <p className={method === 'say' ? 'text-3xl font-bold' : 'text-xl'}>{block.translation}</p>
     </section>}
     {(flip || method === 'listen' || method === 'repeat') && <button type="button" disabled={recordingBusy || submitting} className={button} onClick={() => void listen()}>
-      <span aria-hidden>🔊 </span>{playing ? '재생 중' : '다시 듣기'}</button>}
+      <span aria-hidden>🔊 </span>{playing ? '재생 중' : flip ? '발음 듣기' : '문장 다시 듣기'}</button>}
     {method === 'hide' && <button className={button} disabled={recordingBusy || submitting}
       onClick={() => progress.hidden ? changeHint() : setProgress(p => ({ ...p, hidden: true }))}>
       {!progress.hidden ? '가리기' : hint ? '힌트 가리기' : '힌트 보기'}</button>}
@@ -223,7 +224,7 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
             rec.stop();
           } else beginRecording();
         }}>{rec.phase === 'permission' ? '마이크 연결 중…' : rec.phase === 'stopping' ? '녹음 확인 중…' : rec.phase === 'recording' ? '녹음 끝내기' : rec.take ? '다시 녹음' : '녹음하기'}</button>
-      {rec.take && !recordingBusy && <><strong className={'ml-3 ' + (rec.take.check === 'matched' ? 'text-emerald-700' : 'text-red-700')} role="status">{rec.take.check === 'matched' ? 'Correct' : 'Incorrect'}</strong>
+      {rec.take && !recordingBusy && <><strong className={'ml-3 ' + (rec.take.check === 'matched' ? 'text-emerald-700' : rec.take.check === 'different' ? 'text-red-700' : 'text-slate-600')} role="status">{rec.take.check === 'matched' ? 'Correct' : rec.take.check === 'different' ? 'Incorrect' : '자동 인식 결과 없음'}</strong>
         {rec.url && <audio ref={recordedAudio} className="w-full" controls src={rec.url} aria-label="내 녹음 듣기" onPlay={() => {
           stopAudio();
           setPlaying(false);

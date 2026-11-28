@@ -107,5 +107,26 @@ const server=await createGuidedServer(port,{
     }catch(error){console.error(error.message);res.end(JSON.stringify({data:null,error:{message:error.message}}));}
   },
 });
+if (process.env.HOMEWORK_STUDENT_QA === '1') {
+  const { buildMaterialPlan } = await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
+  const word = { id:'trip-words', kind:'word', name:'길과 버스', cards:wordCards.slice(0,4).map((c,i) => i ? c : {...c,imageUrl:'/word-bank-images/road.webp'}) };
+  const sentence = { id:'trip-sentences', kind:'sentence', name:'여행 문장', cards:sentenceCards.slice(0,2) };
+  async function assign(title, plans) {
+    const issues=plans.flatMap(plan=>plan.issues);
+    if (issues.length) throw Error(issues.join(' / '));
+    const draft={title,id:crypto.randomUUID(),revision:0,template:false,items:plans.flatMap(plan=>plan.items)};
+    await db.query('select hw_assign_draft($1,$2,$3,null,$4)',[c,JSON.stringify(draft),[students[0].id],crypto.randomUUID()]);
+  }
+  await db.query('insert into transactions(student_id,delta) values ($1,7)',[students[0].id]);
+  const sameName={...sentence,name:word.name};
+  await assign('자료 구분 연습',[
+    buildMaterialPlan(word,{activities:['choice'],quantities:{choice:1}},word.cards),
+    buildMaterialPlan(sameName,{activities:['order'],quantities:{order:1}},word.cards)
+  ]);
+  const quiz=buildMaterialPlan(word,{activities:['choice'],quantities:{choice:2}},word.cards).items[0];
+  await assign('이전 마무리 테스트',[{issues:[],items:[{...quiz,title:'마무리 테스트',kind:'quiz',config:{}}]}]);
+  await assign('길과 버스 · 녹음 연습',[buildMaterialPlan(word,{activities:['learn','say'],quantities:{learn:2,say:1}},word.cards)]);
+  await assign('여행 표현 · 문장 연습',[buildMaterialPlan(sentence,{activities:['listen','repeat','hide','order','write'],quantities:{listen:1,repeat:1,hide:1,order:1,write:1},mask:1,writing:'full'},word.cards)]);
+}
 await server.listen();
 console.log('Local homework QA at '+origin+'/homework'+(handleAudio?' (synthetic microphone)':''));

@@ -17,6 +17,8 @@ export class PortalError extends Error {
 }
 
 export interface PortalHomework {
+  activity_count?: number;
+  started?: boolean;
   title: string;
   due_at: string | null;
   access: string;
@@ -41,6 +43,7 @@ export interface PortalLesson {
 }
 
 export interface PortalHome {
+  points?: {balance: number; unit: string} | null;
   /** 선생님이 닫은 기능이면 false(074 이후 서버가 준다) */
   features?: { solo?: boolean; homework?: boolean };
   name: string;
