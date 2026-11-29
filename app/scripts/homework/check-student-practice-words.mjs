@@ -8,10 +8,12 @@ const {db, students} = await materialDatabase();
 try {
   const bank = await curriculumFixture(db);
   await db.exec(readFileSync(new URL('../../../supabase/162_student_practice_words.sql',import.meta.url),'utf8'));
-  await db.query("update academies set features = features || '{\"solo\":true}'::jsonb where id=$1",[fixtureIds.a]);
+  await db.query("update academies set features = features || '{\"solo\":false}'::jsonb where id=$1",[fixtureIds.a]);
   const login = async (i) => (await db.query("select student_login_by_phone($1,$2,'qa')->>'token' token",[students[i].name,'0100000000'+i])).rows[0].token;
   const first = await login(0), second = await login(1);
   const read = async token => (await db.query('select student_practice_words($1) value',[token])).rows[0].value;
+  await assert.rejects(read(first), /feature_closed/);
+  await db.exec(readFileSync(new URL('../../../supabase/163_independent_practice_words.sql',import.meta.url),'utf8'));
   const homework = async () => (await db.query('select student_home($1) value',[first])).rows[0].value.homework;
   const before = await homework();
   const words = bank.slice(0,2).map(w=>w.id).reverse();

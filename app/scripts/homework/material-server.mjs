@@ -13,6 +13,7 @@ await installMaterialProjects(db);
 const bank=await curriculumFixture(db);
 if (process.env.HOMEWORK_STUDENT_QA === '1') {
   await db.exec(readFileSync(new URL('../../../supabase/162_student_practice_words.sql',import.meta.url),'utf8'));
+  await db.exec(readFileSync(new URL('../../../supabase/163_independent_practice_words.sql',import.meta.url),'utf8'));
   if (process.env.STUDENT_PRACTICE_QA === '1') {
     await db.exec("insert into student_practice_word_stages values ('검수 단계',1),('준비 단계',2)");
     for (const [level, title, entries, published] of [
@@ -129,7 +130,7 @@ if (process.env.HOMEWORK_STUDENT_QA === '1') {
     await db.query('select hw_assign_draft($1,$2,$3,$4,$5)',[c,JSON.stringify(draft),[students[0].id],due,crypto.randomUUID()]);
   }
   await db.query('insert into transactions(student_id,delta) values ($1,7)',[students[0].id]);
-  await db.query("update academies set features=features || '{\"solo\":true}'::jsonb where id=$1",[a]);
+  await db.query("update academies set features=features || jsonb_build_object('solo',$2::boolean) where id=$1",[a,process.env.STUDENT_SOLO_CLOSED_QA !== '1']);
   const {buildReviewGames}=await server.ssrLoadModule('/src/lib/homework/materialReviewGames.ts');
   const {chapterTeaching}=await server.ssrLoadModule('/src/data/animationChapterTeaching.ts');
   const line=chapterTeaching[caillou.youtubeId+':episode:0'].lines[3];

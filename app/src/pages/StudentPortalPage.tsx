@@ -238,14 +238,13 @@ function HomeView({
         문법 목록을 불러오지 못했어요. <button type="button" onClick={grammar.retry} className="underline">다시 시도</button>
       </div>}
 
-      {section === 'study' && !soloClosed && savedToken() && <StudentStudyCards en={en} token={savedToken()!} />}
-      {section === 'study' && (soloClosed || !isStudyDetail(params.get('practice'))) && <section className="mx-auto w-full max-w-xl rounded-3xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-5">
+      {section === 'study' && savedToken() && <StudentStudyCards en={en} token={savedToken()!} />}
+      {section === 'study' && !soloClosed && !isStudyDetail(params.get('practice')) && <section className="mx-auto w-full max-w-xl rounded-3xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-5">
         <h2 className="mb-1 flex items-center gap-2 text-xl font-bold">
           <span className="material-symbols-outlined text-[24px] text-[#3b5bdb]">school</span>
           {t('studentPortal.todayLesson')}
         </h2>
-        {soloClosed && <p className="text-base text-[#5b6580]">{t('studentPortal.featureClosed')}</p>}
-        {!soloClosed && lessons.length === 0 && !grammarSolo.length && <p className="text-base text-[#5b6580]">{t('studentPortal.todayLessonEmpty')}</p>}
+        {lessons.length === 0 && !grammarSolo.length && <p className="text-base text-[#5b6580]">{t('studentPortal.todayLessonEmpty')}</p>}
         <ul className="mt-3 flex flex-col gap-3">
           <GrammarPortalLinks rows={grammarSolo} />
           {lessons.map((l) => (
@@ -270,8 +269,8 @@ function HomeView({
             </li>
           ))}
         </ul>
-        {!soloClosed && savedToken() && <ReviewSection token={savedToken()!} />}
-        {!soloClosed && !hwClosed && savedToken() && <WordMemoryPortalLinks token={savedToken()!} />}
+        {savedToken() && <ReviewSection token={savedToken()!} />}
+        {!hwClosed && savedToken() && <WordMemoryPortalLinks token={savedToken()!} />}
       </section>}
 
       {section === 'calendar' && home.points && <section className="mx-auto w-full max-w-xl rounded-2xl bg-sky-50 p-5">
