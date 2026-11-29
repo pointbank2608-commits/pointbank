@@ -34,7 +34,7 @@ export default function HomeworkDeadlinePicker({ value, onChange, en }: { value:
       </button>
       {value && <button type="button" onClick={()=>onChange('')}>{en?'Clear':'지우기'}</button>}
     </div>
-    <span className="hw-muted">{en?'New dates close at the end of that day in Korea.':'새로 고른 날짜는 한국 시간 기준 그날 끝까지 제출할 수 있어요.'}</span>
+    <span className="hw-muted">{en?'New dates close at the end of that day in Korea.':'선택한 마감일 밤 12시까지 제출할 수 있어요. (한국 시간 기준)'}</span>
     {draft !== null && <AccessibleDialog label={label} onClose={()=>setDraft(null)} className="hw-deadline-dialog">
       <div className="hw-composer !p-4">
         <div className="mb-3 flex items-center justify-between gap-2">

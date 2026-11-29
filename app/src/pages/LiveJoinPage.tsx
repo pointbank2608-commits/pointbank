@@ -444,6 +444,7 @@ export function TextAnswer({
   onSubmit,
   light = false,
   sentence = false,
+  skyKeyboard = false,
 }: {
   text: string;
   setText: (v: string | ((prev: string) => string)) => void;
@@ -451,12 +452,23 @@ export function TextAnswer({
   onSubmit: () => void;
   light?: boolean;
   sentence?: boolean;
+  skyKeyboard?: boolean;
 }) {
   const { t } = useTranslation();
   const maxLength = sentence ? 300 : 60;
   const [mode, setMode] = useState(() => readKbdPref(sentence ? 'device' : 'screen'));
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
-  const type = useCallback((ch: string) => setText((prev) => (prev + ch).slice(0, maxLength)), [setText, maxLength]);
+  const [pressed, setPressed] = useState('');
+  const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(release.current), []);
+  const type = useCallback((ch:string) => {
+    setText(prev => (prev + ch).slice(0,maxLength));
+    if (skyKeyboard) {
+      clearTimeout(release.current);
+      setPressed(ch);
+      release.current = setTimeout(() => setPressed(''),300);
+    }
+  },[setText,maxLength,skyKeyboard]);
   const back = useCallback(() => setText((prev) => prev.slice(0, -1)), [setText]);
 
   // 실물 키보드(블루투스 키보드·노트북)
@@ -499,7 +511,7 @@ export function TextAnswer({
     };
     return (
       <form
-        className="flex flex-1 flex-col gap-3 p-4"
+        data-spelling-keyboard={skyKeyboard || undefined} className="flex flex-1 flex-col gap-3 p-4"
         onSubmit={(e) => {
           e.preventDefault();
           onSubmit();
@@ -526,7 +538,7 @@ export function TextAnswer({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 p-3">
+    <div data-spelling-keyboard={skyKeyboard || undefined} className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 p-3">
       <div
         className={`flex min-h-[64px] items-center justify-center break-all rounded-2xl border-2 bg-white px-4 py-3 text-center text-3xl font-bold text-deep-navy ${text ? 'border-warm-yellow' : light ? 'border-[#d9d3c3]' : 'border-white/30'}`}
         aria-live="polite"
@@ -549,7 +561,7 @@ export function TextAnswer({
               </button>
             )}
             {[...row].map((ch) => (
-              <button key={ch} type="button" disabled={disabled} onClick={() => type(ch)} className={key}>
+              <button key={ch} type="button" disabled={disabled} onClick={() => type(ch)} data-letter={ch} data-pressed={skyKeyboard && pressed === ch || undefined} className={key}>
                 {ch}
               </button>
             ))}
@@ -570,6 +582,7 @@ export function TextAnswer({
           <button
             type="button"
             disabled={disabled || !text.trim()}
+            data-key-submit
             onClick={onSubmit}
             className="flex h-14 min-w-0 flex-[3] items-center justify-center rounded-xl bg-warm-yellow text-xl font-bold text-deep-navy shadow-lg active:translate-y-0.5 disabled:opacity-50 [touch-action:manipulation]"
           >

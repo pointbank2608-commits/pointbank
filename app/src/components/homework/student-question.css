@@ -123,3 +123,15 @@
   margin-inline: auto;
   height: calc(var(--mole-size) * .29);
 }
+
+[data-spelling-keyboard] { min-width:0; background:white; padding:clamp(4px,1.5vw,12px); }
+[data-spelling-keyboard] [aria-live], [data-spelling-keyboard] input { border-color:#abdafe; color:#183351; }
+[data-spelling-keyboard] button.rounded-xl { background:white; border:1px solid #b5ddf7; box-shadow:0 2px 0 #c4deed; color:#193451; }
+[data-spelling-keyboard] button[data-letter] { background:#ebf7ff; }
+[data-spelling-keyboard] button[data-pressed] { background:#9bd7ff; }
+[data-spelling-keyboard] button[data-key-submit], [data-spelling-keyboard] button[type=submit] { background:#185be4; color:white; }
+[data-spelling-keyboard] button[data-key-submit]:disabled, [data-spelling-keyboard] button[type=submit]:disabled { background:#e0eaf2; color:#56697c; opacity:1; }
+@media(max-width:480px) {
+  [data-spelling-keyboard] .select-none > div { gap:3px; }
+  [data-spelling-keyboard] button[data-letter] { font-size:clamp(16px,5vw,22px); }
+}

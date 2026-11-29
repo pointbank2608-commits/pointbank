@@ -36,6 +36,6 @@ export async function materialDatabase() {
   return {db,students};
 }
 
-export const wordCards=['road|길','bus|버스','map|지도','tie|넥타이','boat|배','bag|가방','lake|호수','house|집','dog|개','cat|고양이'].map((s,i)=>card(s,'w'+i));
+export const wordCards=['road|길','bus|버스','map|지도','tie|넥타이','boat|배','bag|가방','lake|호수','house|집','dog|개','cat|고양이'].map((s,i)=>({...card(s,'w'+i),level:1}));
 export const sentenceCards=['We need a map.|우리는 지도가 필요해요.','Dad wears a tie.|아빠는 넥타이를 매요.','This is our bus.|이것은 우리 버스예요.','I see a boat.|나는 배를 봐요.','Take your bag.|가방을 가져가세요.','We like the lake.|우리는 호수를 좋아해요.','I see my dog.|나는 내 개를 봐요.','The cat sleeps.|고양이는 자요.'].map((s,i)=>card(s,'s'+i));
 function card(s,id){const [word,meaning]=s.split('|');return {id,word,meaning,imageUrl:null};}

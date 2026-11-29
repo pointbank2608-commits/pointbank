@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fetchAllWordLists, fetchStudentsOfClass, fetchWordBank, fetchWordLists } from '../../../lib/api';
-import type { ClassRow, FullCardItem, Student, WordBankEntry } from '../../../lib/types';
+import { fetchStudentsOfClass, fetchWordBank, fetchWordLists } from '../../../lib/api';
+import type { ClassRow, Student, WordBankEntry } from '../../../lib/types';
 import { fetchVideoClips } from '../../../lib/videoClips';
 import { activitiesByKind, activityCapacity, activityQuantity, buildMaterialPlan, type Activity, type Material, type Settings } from '../../../lib/homework/materialPlan';
 import { bankCard, frequentMaterials, savedMaterials, homeworkEpisodes, type CatalogueMaterial, type HomeworkEpisode } from '../../../lib/homework/materialSources';
@@ -70,7 +70,6 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const [episodes,setEpisodes] = useState<HomeworkEpisode[]>([]);
   const [episodeView,setEpisodeView] = useState({id:'',series:'',query:''});
   const [bank, setBank] = useState<WordBankEntry[]>([]);
-  const [choiceWords, setChoiceWords] = useState<FullCardItem[] | null>(null);
   const [failed, setFailed] = useState<Kind[]>([]);
   const [revision, setRevision] = useState(0);
   const [roster, setRoster] = useState<{classId:string;students:Student[];error?:boolean}|null>(null);
@@ -122,17 +121,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const selected = useMemo(() => materials.filter(m => form.categories.includes(m.kind) && form.selected[keyOf(m)]).map(m => selectHomeworkMaterial(m, form.selected[keyOf(m)])), [materials, form.categories, form.selected]);
   const selectedKeys = Object.keys(form.selected);
   const missing = selectedKeys.filter(key => !selected.some(m => keyOf(m) === key));
-  // Multiple-choice distractors use the original academy pool, independently of the selectable lists.
-  const needsChoiceWords = selected.some(m => activitiesByKind[m.kind].includes('choice'));
-  useEffect(() => {
-    if (!needsChoiceWords || choiceWords !== null) return;
-    let active = true;
-    fetchAllWordLists(academyId).then(rows => {
-      if (active) setChoiceWords(savedMaterials(rows).flatMap(m => m.cards));
-    }).catch(() => { /* The class words and word bank are still available. */ });
-    return () => { active = false; };
-  }, [academyId, needsChoiceWords, choiceWords, revision]);
-  const pool = useMemo(() => [...(choiceWords ?? materials.filter(m => m.kind === 'word').flatMap(m => m.cards)), ...bank.map(bankCard)], [bank, materials, choiceWords]);
+  const pool = useMemo(() => bank.map(bankCard), [bank]);
   const plans = useMemo(() => selected.map(material => {
     const settings = form.selected[keyOf(material)];
     const capacities = Object.fromEntries(activitiesByKind[material.kind].map(activity =>
@@ -154,11 +143,12 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     for (let i = 0; i < items.length; i += 60) issues.push(...validateItems(items.slice(i, i + 60)));
   }
   const invalidDue = items.length > 0 && !!form.due && !(Date.parse(form.due) > Date.now());
-  const names = [...new Set(selected.map(m => m.name))];
-  const typeNames = kinds.filter(k => selected.some(m => m.kind === k)).map(k => t(categoryLabels[k]));
-  const typeTitle = !en && typeNames.length===2 && typeNames[0]===t('categoryWord') && typeNames[1]===t('categorySentence') ? '단어와 문장' : typeNames.join(en ? ' and ' : ' · ');
-  const generatedTitle = [names.join(' · '), typeTitle].filter(Boolean).join(' · ').slice(0,120);
-  const title = form.titleEdited || form.title ? form.title : generatedTitle;
+  const sources = new Map<string,string>();
+  for (const m of selected) sources.set(m.episode ? 'episode/' + m.episode.id : keyOf(m), m.episode?.name ?? m.name);
+  const [creationDate] = useState(() => new Date());
+  const date = creationDate.toLocaleDateString(en ? 'en-US' : 'ko-KR', { timeZone:'Asia/Seoul', month:'long', day:'numeric' });
+  const generatedTitle = sources.size === 1 ? [...sources.values()][0] : date + (en ? ' English homework' : ' 영어 숙제');
+  const title = pending?.draft?.title ?? (form.titleEdited || form.title ? form.title : generatedTitle);
   const assignmentTitle = title.trim();
   const configValid = !missing.length && !issues.length && plans.every(plan=>!plan.issues.length) && configured && items.length > 0;
   const ready = configValid && !!assignmentTitle && !invalidDue && targets.length > 0;
@@ -247,8 +237,21 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     }
   }
   const sendItems = (pending?.draft?.items ?? items).map((item, index) => ({ ...item, id: String(index) }));
-  const summaries = activityGroups(sendItems).map(group =>
-    [group.materialName, group.title, activityCountLabel(sendItems[group.indices[0]], group.count, en)].filter(Boolean).join(' · '));
+  const summaryTypes = new Set<string>();
+  const summarySources = new Map<string, {name:string; rows:{name:string; count:string}[]}>();
+  for (const group of activityGroups(sendItems)) {
+    const item = sendItems[group.indices[0]];
+    const game = item.kind === 'game';
+    // Material plans encode [kind, source ID, activity, options] in the published group key.
+    const [kind,id] = game || !group.key.startsWith('[') ? [] : JSON.parse(group.key);
+    const typeName = game ? (en ? 'Review games' : '복습 게임') : kinds.includes(kind) ? t(categoryLabels[kind as Kind]) : '';
+
+    if (typeName) summaryTypes.add(typeName);
+    const key = game ? 'game' : id ? JSON.stringify([kind,id]) : group.materialName ?? group.key;
+    const section = summarySources.get(key) ?? {name:group.materialName || typeName, rows:[]};
+    section.rows.push({name:group.title, count:activityCountLabel(item,group.count,en)});
+    summarySources.set(key,section);
+  }
   const nextInEpisode = step===0 && form.categories.includes('scene') && !!catalogue.scene && !failed.includes('scene');
   const nextButton = <button type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
     onClick={()=>{setNotice('');edit({step:step+1});}}>{t(step===0 ? 'toConfigure' : 'toStudents')} <span aria-hidden>→</span></button>;
@@ -296,7 +299,11 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
             {t(targets.length && targets.length===classStudents.length ? 'clearAll' : 'selectAll')}</button> · {t('selectedCount',{total:classStudents.length,n:targets.length})}</div>
         </div></div>
         {!!items.length && <div className="hw-date-row"><HomeworkDeadlinePicker value={form.due} onChange={due=>edit({due})} en={en}/></div>}
-        <div className="hw-send-summary"><b>{t('summary')}</b><span>{summaries.join(' · ')}</span></div>
+        <details className="hw-dispatch-summary">
+          <summary><b>{t('summary')}</b><span>{[...summaryTypes].join(' · ')}</span><span className="hw-summary-toggle">{en ? 'Details' : '상세 보기'}</span></summary>
+          {[...summarySources].map(([key,source]) => <section key={key}><strong>{source.name}</strong>
+            <ul>{source.rows.map(row => <li key={row.name}>{row.name} · {row.count}</li>)}</ul></section>)}
+        </details>
         {(!assignmentTitle || invalidDue || !configValid) && <p role="alert">{!assignmentTitle ? t('emptyTitle') : invalidDue ? t('deadlineError') : t('reviewConfig')}</p>}
       </>}
     </fieldset>

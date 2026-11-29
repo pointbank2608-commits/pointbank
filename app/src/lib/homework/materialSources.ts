@@ -46,8 +46,8 @@ export function sceneMaterials(clips: VideoClip[]): CatalogueMaterial[] {
   return homeworkEpisodes(clips).flatMap(episode=>episode.materials);
 }
 
-export function bankCard(entry: WordBankEntry): FullCardItem {
-  return { id: entry.id, word: entry.word, meaning: entry.meaning, imageUrl: entry.image_url,
+export function bankCard(entry: WordBankEntry): FullCardItem & {level?:number | null} {
+  return { id: entry.id, level:entry.level, word: entry.word, meaning: entry.meaning, imageUrl: entry.image_url,
     partOfSpeech: entry.part_of_speech, category: entry.category, example: entry.example_sentence };
 }
 

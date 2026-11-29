@@ -79,7 +79,8 @@ export default function QuestionCard({ q, onAnswer, disabled, eliminated, onSens
     {result && <StudioFeedback correct={result.correct} title={result.correct === null ? t('studentHw.savedForLater') : result.correct ? t('studentHw.correct') : t('studentHw.wrong')}
       answerLine={result.correct === false && result.answer ? <>{t('studentHw.answerIs')} <b>{result.answer}</b></> : undefined} onNext={() => onNext?.()} nextLabel={t('studentHw.next')} busy={nextBusy} />}
   </StudioCard> : body;
-  if(q.guidedSpelling||q.missingLetter){
+  const materialSpelling = q.gen === 'homework-material-v1' && q.skill === 'vocab.spelling';
+  if(q.guidedSpelling||q.missingLetter||materialSpelling){
     return wrapFinal(<SpellingCard q={q} disabled={disabled} onAnswer={onAnswer} requestHint={spellingHint} onSensor={onSensor} finalCheck={finalCheck}/>);
   }
   if ((studio && isStudioQuestion(q)) || (finalCheck && q.qtype === 'choice')) {
@@ -382,7 +383,7 @@ function SpellingCard({q,disabled,onAnswer,requestHint,onSensor,finalCheck}:{
       {q.missingLetter&&q.sub&&<p>{q.sub}</p>}
       <p>{q.missingLetter?(en?'Type the missing letter.':'빠진 글자 하나를 입력하세요.'):(en?'Type the English word.':'영어 단어를 입력하세요.')}</p>
       {hint?.mask&&<p className="text-xl font-bold tracking-widest" aria-live="polite">{hint.mask}</p>}
-      <div className="rounded-2xl border border-[#eadfc5] bg-white p-2 text-[#1c2742]"><TextInput onAnswer={onAnswer} disabled={disabled||loading} light/></div>
+      <div className={q.gen === 'homework-material-v1' ? "min-w-0 rounded-2xl border border-sky-200 bg-white" : "rounded-2xl border border-[#eadfc5] bg-white p-2 text-[#1c2742]"}><TextInput skyKeyboard={q.gen === 'homework-material-v1'} onAnswer={onAnswer} disabled={disabled||loading} light/></div>
     </section>
     {hint&&hint.allowed>=next&&hint.used<next&&<button type="button" disabled={disabled||loading} onClick={()=>void reveal(next)} className="min-h-12 rounded-xl bg-(--hw-soft) px-4 font-bold">
       {next===1?(en?'Show first letter':'첫 글자 보기'):(en?'Show more letters':'글자 더 보기')}
@@ -391,9 +392,9 @@ function SpellingCard({q,disabled,onAnswer,requestHint,onSensor,finalCheck}:{
   </div>;
 }
 
-function TextInput({ onAnswer, disabled, light = false, sentence = false }: { onAnswer: (r: string) => void; disabled: boolean; light?: boolean; sentence?: boolean }) {
+function TextInput({ onAnswer, disabled, light = false, sentence = false, skyKeyboard = false }: { skyKeyboard?:boolean; onAnswer: (r: string) => void; disabled: boolean; light?: boolean; sentence?: boolean }) {
   const [text, setText] = useState('');
-  return <TextAnswer light={light||undefined} text={text} setText={setText} disabled={disabled} sentence={sentence} onSubmit={() => text.trim() && !disabled && onAnswer(text.trim())} />;
+  return <TextAnswer skyKeyboard={skyKeyboard} light={light||undefined} text={text} setText={setText} disabled={disabled} sentence={sentence} onSubmit={() => text.trim() && !disabled && onAnswer(text.trim())} />;
 }
 
 /** 조각을 눌러 차례로 놓고, 놓은 조각을 누르면 되돌린다(끌기 없이도 풀 수 있게) */

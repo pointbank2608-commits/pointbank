@@ -69,6 +69,28 @@ try {
   const oneChoice = only(vocabulary,{activities:['choice']}).content.questions[0];
   assert.equal(new Set(oneChoice.choices).size,4);
   assert.equal(oneChoice.choices[oneChoice.correct],wordCards[0].meaning);
+  const quizBank = ['apple|사과','bear|곰','cat|고양이','alligator|악어','balloon|풍선','bat|박쥐','apology|사과 (행동)','apple|능금','pippin|능금','apprentice|견습생'].map((entry,i) => {
+    const [word,meaning] = entry.split('|');
+    return {id:String(i), word, meaning, level:i === 9 ? 5 : 1, imageUrl:null};
+  });
+  function appleQuiz(cards,quantity,bank) {
+    return buildMaterialPlan({...vocabulary,cards},{activities:['choice'],quantities:{choice:quantity}},bank);
+  }
+  const meanings = quizBank.slice(0,5).map(c=>c.meaning);
+  for (const [cards,n] of [[quizBank.slice(0,5),5],[quizBank.slice(0,5),3],[[...quizBank.slice(0,3),{...quizBank[1],id:'duplicate',meaning:' 곰 '}],4]]) {
+    const planned = appleQuiz(cards,n,quizBank);
+    assert.deepEqual(planned.issues,[]);
+    const question = planned.items[0].content.questions[0];
+    assert.equal(question.choices[question.correct],'사과');
+    assert.equal(new Set(question.choices).size,4);
+    if (n === 5) assert.ok(question.choices.every(choice=>meanings.includes(choice)));
+    else {
+      assert.ok(meanings.slice(0,3).every(choice=>question.choices.includes(choice)));
+      assert.ok(question.choices.every(choice=>[...meanings,'박쥐'].includes(choice)));
+    }
+  }
+  assert.ok(appleQuiz(quizBank.slice(0,3).map(c=>({...c,level:null})),3,[]).issues.length);
+  console.log('PASS assigned quiz words first; only verified level fills shortages; alternate senses, duplicate meanings and unknown levels');
   const clip = {id:'caillou',youtube_id:'DhKIqYVB_Ws',title:'Caillou',start_sec:0,end_sec:336,pack:{},script:'',tags:[]};
   const chapters = sceneMaterials([clip]).filter(source=>source.episode.name==='아빠와 함께 출근해요');
   assert.deepEqual(chapters.map(source=>source.chapter.title), ['아빠와 함께 출근하기','복사기 사용법 배우기','회의 참석하기']);

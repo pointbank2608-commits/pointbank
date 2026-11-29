@@ -32,14 +32,77 @@ export function spellingExercise(word: string, mode: Settings['spelling'] = 'fir
   return { prompt: letters.map((c,i) => hidden.has(i) ? '□' : c).join(''), answer: indices.length ? (mode === 'all' ? word : letters[index]) : '' };
 }
 
+type LevelCard = FullCardItem & {level?:number | null};
+const headword = (word:string) => word.normalize('NFKC').trim().toLowerCase();
+function senses(meaning:string) {
+  return meaning.normalize('NFKC').toLowerCase().split(/[,，;/·、]|또는/).flatMap(part => {
+    const full = part.replace(/[\s\p{P}~～]/gu,'');
+    const basic = part.replace(/\([^)]*\)/g,'').replace(/[\s\p{P}~～]/gu,'');
+    return [full,basic].filter(Boolean);
+  });
+}
+
+function quizChoices(quiz:FullCardItem[], bank:LevelCard[], source:FullCardItem[]) {
+  const byWord = new Map<string,LevelCard[]>();
+  const byLevel = new Map<number,LevelCard[]>();
+  for (const entry of [...bank,...source]) {
+    const word = headword(entry.word);
+    const entries = byWord.get(word);
+    if (entries) entries.push(entry); else byWord.set(word,[entry]);
+  }
+  for (const entry of bank) if (entry.level != null && isMeaning(entry.meaning)) {
+    const entries = byLevel.get(entry.level);
+    if (entries) entries.push(entry); else byLevel.set(entry.level,[entry]);
+  }
+  return (card:FullCardItem) => {
+    const word = headword(card.word);
+    const entries = byWord.get(word) ?? [];
+    const excluded = new Set(entries.flatMap(entry=>senses(entry.meaning)));
+    function eligible(candidates:FullCardItem[]) {
+      const seen = new Set<string>();
+      return shuffleWith(candidates,Math.random).flatMap(candidate => {
+        if (headword(candidate.word) === word || !isMeaning(candidate.meaning)) return [];
+        const keys = [...new Set(senses(candidate.meaning))].sort();
+        const id = JSON.stringify(keys);
+        if (!keys.length || keys.some(key=>excluded.has(key)) || seen.has(id)) return [];
+        seen.add(id);
+        return [{card:candidate,keys}];
+      });
+    }
+    // A broad gloss can overlap two narrower ones. Try another combination before leaving the quiz.
+    const local = eligible(quiz);
+    type Candidate = (typeof local)[number];
+    function choose(candidates:Candidate[], count:number, used:Set<string>, start=0,
+      finish:(used:Set<string>)=>Candidate[] | null = () => []):Candidate[] | null {
+      if (!count) return finish(used);
+      for (let i=start;i<=candidates.length-count;i++) {
+        const option = candidates[i];
+        if (option.keys.some(key=>used.has(key))) continue;
+        const rest = choose(candidates,count-1,new Set([...used,...option.keys]),i+1,finish);
+        if (rest) return [option,...rest];
+      }
+      return null;
+    }
+    const localOnly = choose(local,3,excluded);
+    if (localOnly) return localOnly.map(option=>option.card);
+    const own = senses(card.meaning);
+    const levels = new Set(entries.filter(entry=>entry.level != null && senses(entry.meaning).some(key=>own.includes(key))).map(entry=>entry.level!));
+    if (levels.size !== 1) return [];
+    const supplemental = eligible(byLevel.get([...levels][0]) ?? []);
+    for (let localCount=Math.min(local.length,2); localCount>=0; localCount--) {
+      const options = choose(local,localCount,excluded,0, used => choose(supplemental,3-localCount,used));
+      if (options) return options.map(option=>option.card);
+    }
+    return [];
+  };
+}
+
 function gradedQuestion(card: FullCardItem, activity: Activity, settings: Settings, pool: FullCardItem[]): HwQuestion | null {
   const {word,meaning} = card;
   const needsMeaning = activity !== 'write' || settings.writing === 'full';
   if (!word.trim() || (needsMeaning && !meaning.trim()) || word.includes('/')) return null;
   if (activity === 'choice') {
-    // Exclude alternative senses of the same headword from the distractors.
-    const other = pool.filter(c => c.word.trim().toLowerCase() !== word.trim().toLowerCase());
-    const q = meaningQ(card, other, Math.random);
+    const q = meaningQ(card, pool, Math.random);
     return q?.choices?.length === 4 ? {...q, contentId:card.id, gen:materialVersion} : null;
   }
   const base = {id:crypto.randomUUID(), word, card:{word,meaning}, contentId:card.id, gen:materialVersion};
@@ -66,19 +129,11 @@ function timedLines(scene: NonNullable<Material['scene']>) {
   return scene.lines.filter(line => line.en.trim() && line.s >= scene.start && line.e <= scene.end && line.e > line.s);
 }
 
-function usableCard(card: FullCardItem, activity: Activity, settings: Settings, pool: FullCardItem[], kind: Material['kind']) {
+function usableCard(card: FullCardItem, activity: Activity, settings: Settings, kind: Material['kind']) {
   const word = card.word.trim();
   if (!word || (!card.meaning.trim() && (kind !== 'sentence' || activity === 'order' || (activity === 'write' && settings.writing === 'full')))) return false;
   if (['choice','order','spell','write'].includes(activity) && word.includes('/')) return false;
-  if (activity === 'choice') {
-    if (!isMeaning(card.meaning)) return false;
-    const meanings = new Set([card.meaning.trim().toLowerCase()]);
-    for (const other of pool) {
-      if (other.word.trim().toLowerCase() !== word.toLowerCase() && isMeaning(other.meaning)) meanings.add(other.meaning.trim().toLowerCase());
-      if (meanings.size >= 4) return true;
-    }
-    return false;
-  }
+  if (activity === 'choice') return isMeaning(card.meaning);
   if (activity === 'order') {
     const tokens = word.split(/\s+/);
     return new Set(tokens).size >= 2 && JSON.stringify(tokens).length <= 300;
@@ -89,7 +144,7 @@ function usableCard(card: FullCardItem, activity: Activity, settings: Settings, 
   return true;
 }
 
-export function activityCapacity(material: Material, activity: Activity, settings: Settings, pool: FullCardItem[]) {
+export function activityCapacity(material: Material, activity: Activity, settings: Settings, _pool?: FullCardItem[]) {
   if (material.scene && ['watch','echo','shadow','dub'].includes(activity)) {
     if (!material.scene.videoUrl || material.scene.end <= material.scene.start) return 0;
     const lines = timedLines(material.scene);
@@ -97,7 +152,7 @@ export function activityCapacity(material: Material, activity: Activity, setting
     if (activity === 'dub') return Number(lines.some(line => line.speaker && (!settings.role || line.speaker === settings.role)));
     return Number(activity === 'watch' || lines.length > 0);
   }
-  return material.cards.filter(card => usableCard(card,activity,settings,pool,material.kind)).length;
+  return material.cards.filter(card => usableCard(card,activity,settings,material.kind)).length;
 }
 
 export function activityQuantity(settings: Settings, activity: Activity, maximum: number) {
@@ -106,7 +161,7 @@ export function activityQuantity(settings: Settings, activity: Activity, maximum
   return Number.isSafeInteger(requested) ? Math.min(maximum, Math.max(1, requested!)) : maximum;
 }
 
-export function buildMaterialPlan(material: Material, settings: Settings, pool: FullCardItem[]) {
+export function buildMaterialPlan(material: Material, settings: Settings, pool: LevelCard[]) {
   const items: HwItemDraft[] = [], issues: string[] = [];
   const scene = material.scene;
   if (material.kind === 'scene' && (!scene || !scene.videoUrl || scene.end <= scene.start)) {
@@ -114,7 +169,7 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
   }
   for (const activity of activitiesByKind[material.kind].filter(a => settings.activities.includes(a))) {
     // New assignments use the same source order as the original portion selector.
-    const candidates = settings.quantities ? material.cards.filter(card => usableCard(card,activity,settings,pool,material.kind)) : material.cards;
+    const candidates = settings.quantities ? material.cards.filter(card => usableCard(card,activity,settings,material.kind)) : material.cards;
     const cards = settings.quantities ? candidates.slice(0,activityQuantity(settings, activity, candidates.length)) : candidates;
     const startCount = items.length;
     const issueCount = issues.length;
@@ -126,7 +181,8 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
       return item;
     };
     if (['choice','spell','order','write'].includes(activity)) {
-      const questions = cards.map(c=>gradedQuestion(c,activity,settings,pool));
+      const choicesFor = activity === 'choice' ? quizChoices(cards,pool,material.cards) : undefined;
+      const questions = cards.map(c=>gradedQuestion(c,activity,settings,choicesFor?.(c) ?? []));
       const invalid = cards.filter((_,index)=>!questions[index]);
       if (invalid.length && material.kind==='sentence') {
         const needsMeaning = activity==='order' || settings.writing==='full';
@@ -134,6 +190,8 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
         if (untranslated.length) issues.push('한글 뜻 입력이 필요한 문장 · '+untranslated.map(c=>c.word).join(' / '));
         const unusable = invalid.filter(c=>!untranslated.includes(c));
         if (unusable.length) issues.push(labels[activity]+'에 쓸 영어 문장을 확인해 주세요 · '+unusable.map(c=>c.word).join(' / '));
+      } else if (invalid.length && activity === 'choice') {
+        issues.push('뜻 고르기 · ' + invalid.map(c=>c.word).join(', ') + '의 오답 보기 3개를 만들 수 없어요. 같은 레벨의 보기가 부족하거나 레벨이 확인되지 않았어요. 이번 활동의 서로 다른 단어 수를 늘려 주세요. / Not enough distinct meanings in the quiz or its verified level.');
       } else if (invalid.length) issues.push(material.name+' · '+labels[activity]+'에 필요한 뜻, 보기 또는 영어 문장을 확인해 주세요.');
       const valid = questions.filter((q):q is HwQuestion=>!!q);
       for (let p=0;p<valid.length;p+=100) {

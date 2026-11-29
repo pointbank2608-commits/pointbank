@@ -305,6 +305,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
           </aside>}
         </div>
         <HomeworkRunner
+          startImmediately
           title={state.title}
           studentName={state.name}
           items={state.items}

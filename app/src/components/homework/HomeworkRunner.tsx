@@ -72,7 +72,7 @@ export default function HomeworkRunner({
   const positionKey = !preview && api.cacheScope ? 'classbank.hw.position.' + api.cacheScope : '';
   const [phase, setPhase] = useState<Phase>(() => {
     if (alreadyFinished) return { k: 'done', score: [...initialAnswers.values()].filter(a => a.correct).length, total: initialAnswers.size };
-    let index = startImmediately ? first : -1;
+    let index = startImmediately && !preview ? items.findIndex(item => !finishedItems.has(item.id)) : startImmediately ? first : -1;
     if (positionKey) {
       let lastId: string | null = null;
       try { lastId = localStorage.getItem(positionKey); } catch { /* Server progress remains available. */ }
