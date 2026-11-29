@@ -157,7 +157,7 @@ function StudioChoice({ q, guide, listenOnly, disabled, eliminated = [], result,
   const imageUrl = listenOnly ? null : pictureGivesAnswer ? wordFeedbackPicture(q, result) : q.imageUrl;
   const image = imageUrl ? <img src={imageUrl} alt="" className="mx-auto h-28 w-28 rounded-2xl bg-[#f8f1e3] object-contain p-2 sm:h-36 sm:w-36" /> : null;
   return (
-    <StudioCard label={guide} barSpace={answered} className={homeworkMeaning ? 'hw-meaning-card' : undefined}>
+    <StudioCard label={guide} barSpace={answered} className={homeworkMeaning ? (result?.correct === true ? 'hw-meaning-card hw-meaning-correct' : 'hw-meaning-card') : undefined}>
       {!pictureGivesAnswer && image && <div className="mb-3">{image}</div>}
       <StudioPrompt guide={guide} text={listenOnly ? '' : q.prompt} sub={!listenOnly && hint ? `(${hint})` : undefined} lang={q.style === 'reverse' ? undefined : 'en'}
         extra={q.speak ? <div className="flex justify-center pt-1">{speakBtn}</div> : undefined} />

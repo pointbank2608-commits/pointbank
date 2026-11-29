@@ -11,6 +11,16 @@ const origin='http://127.0.0.1:'+port;
 const {db,students}=await materialDatabase();
 await installMaterialProjects(db);
 const bank=await curriculumFixture(db);
+if (process.env.HOMEWORK_STUDENT_QA === '1') {
+  await db.exec(readFileSync(new URL('../../../supabase/162_student_practice_words.sql',import.meta.url),'utf8'));
+  if (process.env.STUDENT_PRACTICE_QA === '1') {
+    await db.exec("insert into student_practice_word_stages values ('검수 단계',1),('준비 단계',2)");
+    for (const [level, title, entries, published] of [
+      ['A','여행 연습',bank.slice(0,3),true], ['B','다음 연습',bank.slice(3,6),true], ['B','작성 중',bank.slice(6,7),false],
+    ]) await db.query('insert into student_practice_word_sets(stage,level,title,word_ids,published) values ($1,$2,$3,$4,$5)',
+      ['검수 단계',level,title,entries.map(word=>word.id),published]);
+  }
+}
 const audioModule=process.env.HOMEWORK_AUDIO_QA==='1' ? await import('./material-audio-fixture.mjs') : null;
 const handleAudio=audioModule && await audioModule.createAudioFixture(db,origin);
 // Other application modules construct a client during import. Keep their base URL local too.
@@ -52,6 +62,7 @@ const caillou=catalogue.find(source=>source.youtubeId==='DhKIqYVB_Ws');
 const videoClips=[{id:crypto.randomUUID(),youtube_id:caillou.youtubeId,title:caillou.title,series:'Caillou',
   start_sec:caillou.episodes[0].start,end_sec:caillou.episodes[0].end,hidden:false,tags:[],words:[],pack:{},script:''}];
 const signatures={
+  student_practice_words:['p_token'],
   hw_class_overview:['p_class_id'],hw_assignment_summary:['p_assignment_id'],hw_block_results:['p_assignment'],
   hw_publication:['p_assignment'],hw_edit_activities:['p_assignment','p_version','p_title','p_due','p_items','p_item_ids'],
   hw_reissue_publication:['p_source','p_draft','p_students','p_due','p_request'],

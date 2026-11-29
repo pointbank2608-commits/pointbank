@@ -2,18 +2,29 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { speakSequence } from '../../lib/speech';
 
-export default function FlipDeck({ text, busy, onDone, onListen }: { text:string; busy:boolean; onDone:()=>void; onListen?:()=>void }) {
+type Position = { index: number; seen: number[] };
+
+export default function FlipDeck({ text = '', entries, initial, onProgress, busy, onDone, onListen }: {
+  text?: string; entries?: [string,string][]; initial?: Position; onProgress?: (position: Position) => void;
+  busy:boolean; onDone:()=>void; onListen?:()=>void;
+}) {
   const { t, i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
-  const cards = text.split('\n').map(line=>line.split('|').map(part=>part.trim())).filter(parts=>parts[0]);
-  const [index,setIndex] = useState(0);
+  const cards = entries ?? text.split('\n').map(line=>line.split('|').map(part=>part.trim())).filter(parts=>parts[0]);
+  const [index,setIndex] = useState(initial?.index ?? 0);
   const [flipped,setFlipped] = useState(false);
-  const [seen,setSeen] = useState<Set<number>>(new Set());
+  const [seen,setSeen] = useState<Set<number>>(() => new Set(initial?.seen));
   if (!cards.length) return null;
   const [word,meaning,example] = cards[index];
   const all = seen.size === cards.length;
   const button = 'flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl px-3 font-bold disabled:opacity-45';
-  function go(next:number) {setIndex(next);setFlipped(false);}
+  function go(next:number) {setIndex(next);setFlipped(false);onProgress?.({index:next, seen:[...seen]});}
+  function flip() {
+    setFlipped(v=>!v);
+    const visited = new Set(seen).add(index);
+    setSeen(visited);
+    onProgress?.({index, seen:[...visited]});
+  }
   function listen(count:number) {
     onListen?.();
     speakSequence(Array<string>(count).fill(flipped&&example?example:word));
@@ -24,7 +35,7 @@ export default function FlipDeck({ text, busy, onDone, onListen }: { text:string
       <progress value={index+1} max={cards.length} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full accent-blue-400" aria-label={en?'Card progress':'카드 진행률'}/>
       <span>{index+1} / {cards.length}</span>
     </div>
-    <button type="button" onClick={()=>{setFlipped(v=>!v);setSeen(old=>new Set(old).add(index));}} aria-label={flipped?t('studentHw.flipBack'):t('studentHw.flipFront')}
+    <button type="button" onClick={flip} aria-label={flipped?t('studentHw.flipBack'):t('studentHw.flipFront')}
       className="flex min-h-56 flex-1 flex-col items-center justify-center gap-4 rounded-3xl bg-white p-6 text-center text-deep-navy shadow-xl">
       <span lang="en" className="max-w-full break-words text-4xl font-extrabold">{word}</span>
       {flipped?<><span className="text-2xl font-bold">{meaning}</span>{example&&<span lang="en" className="border-t pt-3 text-lg">{example}</span>}</>:<span>{t('studentHw.flipTap')}</span>}

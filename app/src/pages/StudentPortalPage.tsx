@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import BrandMark from '../components/BrandMark';
 import WordMemoryPortalLinks from '../components/wordMemory/WordMemoryPortalLinks';
-import StudentStudyCards from '../components/solo/StudentStudyCards';
+import StudentStudyCards, { isStudyDetail } from '../components/solo/StudentStudyCards';
+import ReviewSection from '../components/solo/ReviewSection';
 import StudentStampCalendar from '../components/homework/StudentStampCalendar';
 import ClassNoticeBanner from '../components/solo/ClassNoticeBanner';
 import GrammarPortalLinks from '../components/grammar/GrammarPortalLinks';
@@ -80,7 +81,7 @@ export default function StudentPortalPage() {
 
 function Brand() {
   return (
-    <div className="flex items-center justify-center gap-2 text-base text-[#5b6580]">
+    <div className="flex shrink-0 items-center justify-center gap-2 whitespace-nowrap text-base text-[#5b6580]">
       <BrandMark className="h-7 w-7" />
       수업뚝딱
     </div>
@@ -171,10 +172,11 @@ function HomeView({
   const tab = params.get('tab');
   const section = tab === 'history' || tab === 'study' || tab === 'calendar' ? tab : 'homework';
   function setSection(tab: 'homework' | 'history' | 'study' | 'calendar') {
-    if (section === tab) return;
+    if (section === tab && !params.has('practice')) return;
     const isBack = tab === 'homework' && section === 'history' && location.state?.fromHomework;
     if (isBack) { navigate(-1); return; }
     const next = new URLSearchParams(params);
+    next.delete('practice');
     if (tab === 'homework') next.delete('tab'); else next.set('tab', tab);
     setParams(next, {state: {fromHomework: tab === 'history' && section === 'homework'}});
   }
@@ -219,14 +221,15 @@ function HomeView({
   if (history) assignments.sort((a, b) => (b.finished_at ? Date.parse(b.finished_at) : 0) - (a.finished_at ? Date.parse(a.finished_at) : 0));
   const transferRows = transfer.filter(row => row.done === history);
   return (
-    <div className={`${shell} gap-4 px-4 pt-4 pb-[calc(5rem+env(safe-area-inset-bottom))]`}>
+    <div className={`${shell} gap-4 pb-[calc(5rem+env(safe-area-inset-bottom))]`}
+      style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1rem)', paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))', paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))' }}>
       <header className="mx-auto flex w-full max-w-xl items-center gap-3">
         <Brand />
         <div className="min-w-0 flex-1">
           <div className="truncate text-base font-bold">{t('studentPortal.hello', { name: home.name })}</div>
           <div className="truncate text-sm text-[#5b6580]">{[home.academy, home.class_name].filter(Boolean).join(' · ')}</div>
         </div>
-        <button type="button" onClick={onLogout} className="rounded-full border border-[#d9d3c3] px-4 py-2 text-sm font-bold text-[#5b6580] hover:bg-[#efe8d4]">
+        <button type="button" onClick={onLogout} className="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-[#d9d3c3] px-4 py-2 text-sm font-bold text-[#5b6580] hover:bg-[#efe8d4]">
           {t('studentPortal.logout')}
         </button>
       </header>
@@ -235,8 +238,8 @@ function HomeView({
         문법 목록을 불러오지 못했어요. <button type="button" onClick={grammar.retry} className="underline">다시 시도</button>
       </div>}
 
-      {section === 'study' && !soloClosed && savedToken() && <StudentStudyCards en={en} token={savedToken()!} wordProjects={!hwClosed} />}
-      {section === 'study' && <section className="mx-auto w-full max-w-xl rounded-3xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-5">
+      {section === 'study' && !soloClosed && savedToken() && <StudentStudyCards en={en} token={savedToken()!} />}
+      {section === 'study' && (soloClosed || !isStudyDetail(params.get('practice'))) && <section className="mx-auto w-full max-w-xl rounded-3xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-5">
         <h2 className="mb-1 flex items-center gap-2 text-xl font-bold">
           <span className="material-symbols-outlined text-[24px] text-[#3b5bdb]">school</span>
           {t('studentPortal.todayLesson')}
@@ -267,6 +270,8 @@ function HomeView({
             </li>
           ))}
         </ul>
+        {!soloClosed && savedToken() && <ReviewSection token={savedToken()!} />}
+        {!soloClosed && !hwClosed && savedToken() && <WordMemoryPortalLinks token={savedToken()!} />}
       </section>}
 
       {section === 'calendar' && home.points && <section className="mx-auto w-full max-w-xl rounded-2xl bg-sky-50 p-5">

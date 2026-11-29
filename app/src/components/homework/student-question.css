@@ -25,6 +25,21 @@
   color: #172b4d;
 }
 
+.hw-meaning-correct [data-choice] {
+  background: white;
+  border-color: #bae6fd;
+  color: #172b4d;
+  overflow-wrap: anywhere;
+}
+.hw-meaning-correct [data-choice] > :first-child { background: #e0f2fe; color: #172b4d; }
+.hw-meaning-correct [data-choice][aria-pressed="true"] { background: #e0f2fe; border-color: #0866ff; }
+.hw-meaning-correct [aria-pressed="true"] > :first-child { background: #0866ff; color: white; }
+.hw-meaning-correct [aria-pressed="true"] > :last-child { color: #0866ff; }
+.hw-meaning-correct [role="status"] { background: #f0f9ff; border-color: #bae6fd; color: #172b4d; }
+.hw-meaning-correct [role="status"] img { background: transparent; }
+.hw-meaning-correct [data-studio-action-bar] { background: white; border-color: #e0f2fe; }
+.hw-meaning-correct [data-studio-action-bar] button { background: #2459da; color: white; }
+
 [data-homework-question="sentence"] :is([data-tile], [aria-live] button) {
   max-width: 100%;
   overflow-wrap: anywhere;
