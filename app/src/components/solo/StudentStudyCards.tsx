@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import Episodes from './StudentEpisodePractice';
 
-const Episodes = lazy(() => import('./StudentEpisodePractice'));
 const Words = lazy(() => import('./StudentVocabularyPractice'));
 const Books = lazy(() => import('./StudentBookshelf'));
 
