@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { speak } from '../../lib/speech';
 import GameFitText from '../GameFitText';
+import './student-question.css';
 import type { SensorAction } from '../../lib/learningSensors/core';
 import type { HwQuestion } from '../../lib/homework/types';
 import type { HintLevel, SpellingHint } from '../../lib/homework/spellingHints';
@@ -46,7 +47,7 @@ const norm = (s: string) => s.replace(/[()（）.,!?]/g, '').replace(/\s+/g, '')
 /** 서버가 알려 준 채점 결과(문항에 없는 해설은 만들지 않는다) */
 export interface StudioResult { correct: boolean | null; answer: string | null }
 
-export default function QuestionCard({ q, onAnswer, disabled, eliminated, onSensor, studio, finalCheck, result, onNext, nextBusy, spellingHint, guideText, compact }: { finalCheck?: boolean; spellingHint?: (level: HintLevel) => Promise<SpellingHint>; onSensor?: (action: SensorAction) => void; q: HwQuestion; onAnswer: (response: string) => void; disabled: boolean; /** 도움말로 지운 보기 번호(단어암기숙제) */ eliminated?: number[]; studio?: boolean; result?: StudioResult | null; onNext?: () => void; nextBusy?: boolean; guideText?: string; compact?: boolean }) {
+export default function QuestionCard({ q, onAnswer, disabled, eliminated, onSensor, studio, finalCheck, result, onNext, nextBusy, spellingHint, guideText, compact, homework = false }: { homework?: boolean; finalCheck?: boolean; spellingHint?: (level: HintLevel) => Promise<SpellingHint>; onSensor?: (action: SensorAction) => void; q: HwQuestion; onAnswer: (response: string) => void; disabled: boolean; /** 도움말로 지운 보기 번호(단어암기숙제) */ eliminated?: number[]; studio?: boolean; result?: StudioResult | null; onNext?: () => void; nextBusy?: boolean; guideText?: string; compact?: boolean }) {
   const { t } = useTranslation();
   const onSensorRef = useRef(onSensor);
   onSensorRef.current = onSensor;
@@ -82,11 +83,11 @@ export default function QuestionCard({ q, onAnswer, disabled, eliminated, onSens
     return wrapFinal(<SpellingCard q={q} disabled={disabled} onAnswer={onAnswer} requestHint={spellingHint} onSensor={onSensor} finalCheck={finalCheck}/>);
   }
   if ((studio && isStudioQuestion(q)) || (finalCheck && q.qtype === 'choice')) {
-    return <StudioChoice key={q.id} q={q} guide={guide} listenOnly={finalCheck && listen} disabled={disabled} eliminated={eliminated} result={result ?? null} onAnswer={onAnswer} onNext={onNext} nextBusy={nextBusy} speakBtn={speakBtn(finalCheck === true && listen)} />;
+    return <StudioChoice key={q.id} q={q} guide={guide} listenOnly={finalCheck && listen} disabled={disabled} homeworkMeaning={homework && q.style === 'meaning'} eliminated={eliminated} result={result ?? null} onAnswer={onAnswer} onNext={onNext} nextBusy={nextBusy} speakBtn={speakBtn(finalCheck === true && listen)} />;
   }
   const stage = !finalCheck && q.style ? STAGE[q.style] : undefined;
   return wrapFinal(
-    <div className="relative isolate flex flex-1 flex-col bg-cover bg-center text-(color:--hw-ink)" style={{ ...(stage ? { backgroundImage: `url(${stage.bg})` } : {}), ...(stage ? SCENE_INK : PAPER_INK) } as React.CSSProperties}>
+    <div data-homework-question={homework ? q.style : undefined} className="relative isolate flex flex-1 flex-col bg-cover bg-center text-(color:--hw-ink)" style={{ ...(stage ? { backgroundImage: `url(${stage.bg})` } : {}), ...(stage ? SCENE_INK : PAPER_INK) } as React.CSSProperties}>
       {stage && <div className={`pointer-events-none absolute inset-0 -z-10 ${stage.veil}`} aria-hidden="true" />}
       <div className="flex flex-col items-center gap-3 px-5 py-4 text-center">
         {q.style && !stage && SKIN_ICON[q.style] && <div className="text-4xl" aria-hidden="true">{SKIN_ICON[q.style]}</div>}
@@ -133,7 +134,7 @@ function wordFeedbackPicture(q: HwQuestion, result: StudioResult | null): string
   return matches.size === 1 ? [...matches][0] ?? null : null;
 }
 
-function StudioChoice({ q, guide, listenOnly, disabled, eliminated = [], result, onAnswer, onNext, nextBusy, speakBtn }: { q: HwQuestion; guide: string; listenOnly?: boolean; disabled: boolean; eliminated?: number[]; result: StudioResult | null; onAnswer: (r: string) => void; onNext?: () => void; nextBusy?: boolean; speakBtn: React.ReactNode }) {
+function StudioChoice({ q, guide, listenOnly, disabled, eliminated = [], result, onAnswer, onNext, nextBusy, speakBtn, homeworkMeaning }: { homeworkMeaning: boolean; q: HwQuestion; guide: string; listenOnly?: boolean; disabled: boolean; eliminated?: number[]; result: StudioResult | null; onAnswer: (r: string) => void; onNext?: () => void; nextBusy?: boolean; speakBtn: React.ReactNode }) {
   const { t } = useTranslation();
   const [picked, setPicked] = useState<number | null>(null);
   const choices = q.choices ?? [];
@@ -156,12 +157,13 @@ function StudioChoice({ q, guide, listenOnly, disabled, eliminated = [], result,
   const imageUrl = listenOnly ? null : pictureGivesAnswer ? wordFeedbackPicture(q, result) : q.imageUrl;
   const image = imageUrl ? <img src={imageUrl} alt="" className="mx-auto h-28 w-28 rounded-2xl bg-[#f8f1e3] object-contain p-2 sm:h-36 sm:w-36" /> : null;
   return (
-    <StudioCard label={guide} barSpace={answered}>
+    <StudioCard label={guide} barSpace={answered} className={homeworkMeaning ? 'hw-meaning-card' : undefined}>
       {!pictureGivesAnswer && image && <div className="mb-3">{image}</div>}
       <StudioPrompt guide={guide} text={listenOnly ? '' : q.prompt} sub={!listenOnly && hint ? `(${hint})` : undefined} lang={q.style === 'reverse' ? undefined : 'en'}
         extra={q.speak ? <div className="flex justify-center pt-1">{speakBtn}</div> : undefined} />
       <StudioOptions
-        fitWords
+        className={homeworkMeaning && !answered && picked === null ? 'mt-5 hw-meaning-options' : 'mt-5'}
+        fitWords={!homeworkMeaning}
         options={options}
         disabled={disabled || picked !== null}
         onPick={(id, i) => { setPicked(i); onAnswer(id); }}
@@ -316,14 +318,14 @@ function MoleBoard({ choices, onAnswer, disabled, eliminated = [], compact }: { 
   const n = Math.max(choices.length, 1);
   const period = 4.6;
   return (
-    <div className={`grid flex-1 grid-cols-2 content-end gap-x-4 gap-y-2 px-4 pb-6 ${compact ? 'pt-2 sm:grid-cols-3' : 'pt-[34vh]'}`}>
+    <div className={`hw-mole-board grid flex-1 grid-cols-2 content-end gap-x-4 gap-y-2 px-4 pb-6 ${compact ? 'pt-2 sm:grid-cols-3' : 'pt-[34vh]'}`}>
       <style>{MOLE_CSS}</style>
       {choices.map((c, i) => {
         const gone = eliminated.includes(i);
         const hit = picked === i;
         return (
-          <div key={i} className="relative h-48">
-            <div className="absolute inset-x-0 top-0 bottom-7 overflow-hidden">
+          <div key={i} className="hw-mole-hole relative h-48">
+            <div className="hw-mole-opening absolute inset-x-0 top-0 bottom-7 overflow-hidden">
               <button
                 type="button"
                 data-choice={i}
@@ -335,15 +337,14 @@ function MoleBoard({ choices, onAnswer, disabled, eliminated = [], compact }: { 
                 className="hwmole absolute inset-x-0 bottom-0 mx-auto flex w-32 flex-col items-center active:scale-95 disabled:cursor-default"
                 style={{
                   opacity: gone ? 0.25 : picked !== null && !hit ? 0.6 : 1,
-                  animation: hit ? 'hwmole-hit .7s ease-in forwards' : `hwmole-up ${period}s ease-in-out ${-(i * period) / n}s infinite`,
-                  animationPlayState: picked !== null && !hit ? 'paused' : 'running',
+                  animation: hit ? 'hwmole-hit .7s ease-in forwards' : `hwmole-up ${period}s ease-in-out ${-(i * period) / n}s infinite ${picked === null ? 'running' : 'paused'}`,
                 }}
               >
                 <span className="relative z-10 -mb-3 block max-w-full rounded-lg bg-[#f3d9a4] px-3 py-1 text-base font-bold text-[#4a2d12] shadow ring-2 ring-[#8b5a2b]">{c}</span>
                 <img src={hit ? '/skins/wm-mole-hurt.png' : '/skins/wm-mole.png'} alt="" draggable={false} className="h-24 w-24 object-contain drop-shadow-lg" />
               </button>
             </div>
-            <div className="pointer-events-none absolute inset-x-1 bottom-0 h-12 rounded-[50%] bg-[#6b4a2b] shadow-[inset_0_8px_0_#4a2f17]" aria-hidden="true" />
+            <div className="hw-mole-ground pointer-events-none absolute inset-x-1 bottom-0 h-12 rounded-[50%] bg-[#6b4a2b] shadow-[inset_0_8px_0_#4a2f17]" aria-hidden="true" />
           </div>
         );
       })}
@@ -429,7 +430,7 @@ function OrderBuilder({ q, onAnswer, disabled, finalCheck }: { q: HwQuestion; on
         )}
       </div>
       <div className="flex gap-3">
-        <button type="button" disabled={disabled || placed.length === 0} onClick={() => setPlaced([])} className="min-h-12 flex-1 rounded-full bg-(--hw-soft) text-base font-bold text-(color:--hw-ink) disabled:opacity-40">
+        <button type="button" data-order-reset disabled={disabled || placed.length === 0} onClick={() => setPlaced([])} className="min-h-12 flex-1 rounded-full bg-(--hw-soft) text-base font-bold text-(color:--hw-ink) disabled:opacity-40">
           {t('studentHw.clearOrder')}
         </button>
         <button

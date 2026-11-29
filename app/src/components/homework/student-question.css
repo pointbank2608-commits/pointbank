@@ -1,0 +1,110 @@
+.hw-meaning-card [data-studio-prompt] {
+  color: #172b4d;
+  overflow-wrap: anywhere;
+}
+
+.hw-meaning-card [data-studio-prompt] ~ div button {
+  background: #bae6fd;
+  color: #172b4d;
+}
+
+.hw-meaning-card .hw-meaning-options button {
+  background: #f6fbff;
+  border: 1px solid #7dd3fc;
+  color: #172b4d;
+  overflow-wrap: anywhere;
+}
+
+.hw-meaning-card .hw-meaning-options button:is(:hover, :focus-visible) {
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+
+.hw-meaning-options button > [aria-hidden] {
+  background: #e0f2fe;
+  color: #172b4d;
+}
+
+[data-homework-question="sentence"] :is([data-tile], [aria-live] button) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: #bae6fd;
+  color: #172b4d;
+}
+
+[data-homework-question="sentence"] [data-order-reset] {
+  background: #e0f2fe;
+  color: #172b4d;
+}
+
+[data-homework-question="sentence"] [data-order-submit] {
+  background: #7dd3fc;
+  color: #172b4d;
+}
+
+/* The preview is phone-width even on a wide monitor. Size the sprites from
+   their own stage and the visible viewport, leaving the plaques at reading size. */
+[data-homework-question="whack"] {
+  container-type: inline-size;
+  padding-bottom: max(.5rem, env(safe-area-inset-bottom));
+}
+
+[data-homework-question="whack"] > div:has(> button) {
+  gap: clamp(.25rem, 1dvh, .75rem);
+  padding-block: clamp(.375rem, 1.2dvh, 1rem);
+}
+
+[data-homework-question="whack"] > div > button {
+  width: clamp(2.75rem, 10dvh, 5.5rem);
+  height: clamp(2.75rem, 10dvh, 5.5rem);
+}
+
+[data-homework-question="whack"] > div > button > span {
+  font-size: clamp(1.75rem, 6dvh, 2.75rem) !important;
+}
+
+[data-homework-question="whack"] .hw-mole-board {
+  --mole-size: clamp(2.75rem, min(28cqw, 19dvh), 9rem);
+  width: min(100%, 36rem);
+  margin-inline: auto;
+  padding: clamp(.25rem, 1dvh, .75rem) .75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: clamp(.5rem, 2dvh, 1.5rem) clamp(.5rem, 3cqw, 2rem);
+}
+
+[data-homework-question="whack"] .hw-mole-hole {
+  height: auto;
+  align-self: end;
+  isolation: isolate;
+  padding-bottom: calc(var(--mole-size) * .12);
+}
+
+[data-homework-question="whack"] .hw-mole-opening {
+  position: relative;
+  inset: auto;
+  padding: .2rem .2rem 0;
+  z-index: 1;
+}
+
+[data-homework-question="whack"] .hwmole {
+  position: relative;
+  width: 100%;
+}
+
+[data-homework-question="whack"] .hwmole span {
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  margin-bottom: -.2rem;
+}
+
+[data-homework-question="whack"] .hwmole img {
+  width: var(--mole-size);
+  height: var(--mole-size);
+}
+
+[data-homework-question="whack"] .hw-mole-ground {
+  width: min(100%, calc(var(--mole-size) * 1.45));
+  margin-inline: auto;
+  height: calc(var(--mole-size) * .29);
+}

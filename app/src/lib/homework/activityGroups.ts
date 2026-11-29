@@ -88,7 +88,11 @@ export function nextActivityCard(items: HwItem[], groups: HomeworkActivityGroup[
   for (let offset = 0; offset < groups.length && position >= 0; offset++) {
     const group = groups[(position + offset) % groups.length];
     const index = group.indices.find(i => !completed.has(items[i].id));
-    if (index !== undefined) return { index, transition: offset > 0 };
+    if (index !== undefined) {
+      const method = items[current].config.block?.method;
+      const sameMaterialActivity = method?.startsWith('material:') && method === items[index].config.block?.method;
+      return { index, transition: offset > 0 && !sameMaterialActivity };
+    }
   }
   return null;
 }

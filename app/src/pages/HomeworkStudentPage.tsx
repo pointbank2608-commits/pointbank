@@ -1,7 +1,7 @@
 import { hwSpellingHint } from '../lib/homework/studentApi';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import HomeworkRunner from '../components/homework/HomeworkRunner';
 import CompletedHomework from '../components/homework/CompletedHomework';
 import ClassNoticeBanner from '../components/solo/ClassNoticeBanner';
@@ -52,6 +52,7 @@ const kindOf = (e: unknown): HwErrorKind => (e instanceof HwError ? e.kind : 'un
 export default function HomeworkStudentPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const fromCompleted = useLocation().state?.fromCompleted === true;
   const { code = '', access = '' } = useParams();
   const [screen, setScreen] = useState<Screen>({ k: 'loading' });
 
@@ -70,7 +71,7 @@ export default function HomeworkStudentPage() {
           navigate(`/s?hw=${encodeURIComponent(r.code)}`, { replace: true });
           return;
         }
-        navigate(`/hw/${r.code}`, { replace: true });
+        navigate(`/hw/${r.code}`, { replace: true, state: {fromCompleted} });
       } catch (e) {
         const k = kindOf(e);
         setScreen({ k: 'error', kind: k, retry: k === 'network' ? () => void start() : undefined });
@@ -123,7 +124,7 @@ export default function HomeworkStudentPage() {
       }
     }
     navigate(`/s?hw=${encodeURIComponent(code)}`, { replace: true });
-  }, [access, code, enter, navigate]);
+  }, [access, code, enter, fromCompleted, navigate]);
 
   useEffect(() => {
     void start();
@@ -131,7 +132,7 @@ export default function HomeworkStudentPage() {
 
   if (screen.k === 'loading') return <div className={`${shell} items-center justify-center text-lg text-[#5b6580]`}>{t('studentHw.loading')}</div>;
   if (screen.k === 'error') return <ErrorScreen kind={screen.kind} onRetry={screen.retry} onHome={() => navigate('/hw')} />;
-  if (screen.state.finished) return <div className={shell}><CompletedHomework token={screen.token} state={screen.state} onHome={() => navigate('/s')} /></div>;
+  if (screen.state.finished) return <div className={shell}><CompletedHomework token={screen.token} state={screen.state} onHome={() => fromCompleted ? navigate(-1) : navigate('/s?tab=history', {replace:true})} /></div>;
   return (
     <PlayScreen
       key={screen.token}

@@ -231,6 +231,7 @@ try {
   assert.deepEqual(await val('hw_finish($1)',[token]),complete);
   const completionDate = (await state()).finished_at;
   assert.ok(Date.parse(completionDate));
+  assert.equal((await home(sessions[0])).homework.find(h => h.done).finished_at, completionDate);
   assert.equal((await home(sessions[0])).homework.find(h => h.done).activity_count, activityGroups((await state()).items).length);
   await assert.rejects(val('hw_student_recording_path($1,$2)',[token,speaking[0].id]),/permission denied/);
   await db.exec('reset role; set role service_role');

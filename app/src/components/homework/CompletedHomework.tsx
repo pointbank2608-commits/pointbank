@@ -38,8 +38,8 @@ export default function CompletedHomework({ token, state, onHome }: { token: str
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
   const [wrongOnly, setWrongOnly] = useState(false);
-  const graded = state.answers;
-  const wrong = graded.filter(answer => !answer.correct);
+  const graded = state.answers.filter(answer => typeof answer.correct === 'boolean');
+  const wrong = graded.filter(answer => answer.correct === false);
   const groups = activityGroups(state.items);
   const materials = studentMaterialLabels(groups,en);
   const wrongItems = new Set(wrong.map(answer => answer.item_id));
@@ -59,9 +59,14 @@ export default function CompletedHomework({ token, state, onHome }: { token: str
         {only ? (en ? 'Incorrect' : '틀린 문제') : (en ? 'All' : '전체')} {only ? wrong.length : graded.length}
       </button>)}</div>
     </section>}
-    {shownGroups.map(group => <details key={group.key} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
+    {shownGroups.map(group => {
+      const itemIds = new Set(group.indices.map(index => state.items[index].id));
+      const results = graded.filter(answer => itemIds.has(answer.item_id));
+      const correct = results.filter(answer => answer.correct).length;
+      return <details key={group.key} className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-sky-100">
       <summary className="min-h-11 cursor-pointer content-center break-words font-bold">{group.title} · {activityCountLabel(state.items[group.indices[0]], group.count, en)}
         {group.materialName && <small className="ml-2 font-normal">{materials.labelFor(group)}</small>}
+        {results.length > 0 && <span className="mt-1 block text-sm text-blue-700">{en ? `${correct} of ${results.length} correct` : `${results.length}문제 중 ${correct}문제 정답`}</span>}
       </summary>
       <ul className="space-y-2">
         {group.indices.flatMap(index => {
@@ -70,10 +75,10 @@ export default function CompletedHomework({ token, state, onHome }: { token: str
           const block = item.config.block;
           if (item.content.questions.length) return item.content.questions.map((q, qi) => {
             const result = answers.get(item.id + ':' + qi);
-            if (wrongOnly && (!result || result.correct)) return null;
+            if (wrongOnly && result?.correct !== false) return null;
             return <li key={item.id + ':' + qi} className="border-t py-2">
               <strong>{q.prompt || q.speak || q.word || qi + 1}</strong>
-              {result && <p>{result.correct ? '✓ Correct' : 'Incorrect'} · {en ? 'My answer' : '내 답'} · {submittedText(q, result.response)}</p>}
+              {result && <p>{result.correct === true ? (en ? '✓ Correct' : '✓ 정답') : result.correct === false ? (en ? 'Incorrect' : '오답') : ''} · {en ? 'My answer' : '내 답'} · {submittedText(q, result.response)}</p>}
               {result && result.answer && <p>{en ? 'Answer' : '정답'} · {result.answer}</p>}
             </li>;
           });
@@ -88,7 +93,7 @@ export default function CompletedHomework({ token, state, onHome }: { token: str
           </li>];
         })}
       </ul>
-    </details>)}
-    <button type="button" onClick={onHome} className="min-h-12 rounded-full bg-[#3b5bdb] px-6 font-bold text-white">{en ? 'Student home' : '학생 홈'}</button>
+    </details>;})}
+    <button type="button" onClick={onHome} className="min-h-12 rounded-full bg-sky-100 px-6 font-bold text-deep-navy">{en ? 'Back to completed homework' : '← 완료한 숙제 목록'}</button>
   </main>;
 }

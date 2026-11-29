@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import HomeworkMicrophone from './HomeworkMicrophone';
+import { useHomeworkRecording } from './useHomeworkRecording';
 import { useTranslation } from 'react-i18next';
 import type { HwItem } from '../../lib/homework/types';
 import { speak } from '../../lib/speech';
@@ -31,21 +33,11 @@ export default function ShadowingActivity({
   const [showText, setShowText] = useState(false);
   const line = lines[idx];
 
-  // 녹음
-  const [micState, setMicState] = useState<'unknown' | 'asking' | 'ready' | 'denied' | 'unsupported'>(() =>
-    typeof window !== 'undefined' && 'MediaRecorder' in window && typeof navigator.mediaDevices?.getUserMedia === 'function' ? 'unknown' : 'unsupported',
-  );
-  const [recording, setRecording] = useState(false);
-  const [clipUrl, setClipUrl] = useState<string | null>(null);
-  const recRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  useEffect(() => () => {
-    streamRef.current?.getTracks().forEach((tr) => tr.stop());
-  }, []);
-  useEffect(() => () => {
-    if (clipUrl) URL.revokeObjectURL(clipUrl);
-  }, [clipUrl]);
+  const [micError, setMicError] = useState('');
+  const [skipMic, setSkipMic] = useState(false);
+  // Optional local rehearsal has no upload or persistent recording cache.
+  const rehearsal = useHomeworkRecording('', '', Math.max(4, (line?.e ?? 0) - (line?.s ?? 0) + 4),
+    setMicError, () => setRepeats(n => n + 1));
 
   async function play() {
     if (!line) return;
@@ -55,48 +47,14 @@ export default function ShadowingActivity({
     setShowText(true);
   }
 
-  async function enableMic() {
-    setMicState('asking');
-    try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setMicState('ready');
-    } catch {
-      setMicState('denied');
-    }
-  }
-
-  function toggleRecord() {
-    if (recording) {
-      recRef.current?.stop();
-      return;
-    }
-    if (!streamRef.current) return;
-    const chunks: Blob[] = [];
-    const rec = new MediaRecorder(streamRef.current);
-    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    rec.onstop = () => {
-      setRecording(false);
-      const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
-      setClipUrl((old) => {
-        if (old) URL.revokeObjectURL(old);
-        return URL.createObjectURL(blob);
-      });
-      setRepeats((n) => n + 1);
-    };
-    recRef.current = rec;
-    rec.start();
-    setRecording(true);
-    // 너무 길게 켜 두지 않게(문장 길이 + 4초)
-    window.setTimeout(() => rec.state === 'recording' && rec.stop(), Math.max(4000, ((line?.e ?? 0) - (line?.s ?? 0)) * 1000 + 4000));
-  }
-
   function practiced() {
     onLineDone(idx, listens, repeats);
     setListens(0);
     setRepeats(0);
     setShowText(false);
     setShowKo(false);
-    setClipUrl(null);
+    rehearsal.clear();
+    setMicError('');
     if (idx + 1 < lines.length) setIdx(idx + 1);
     else onLinesFinished();
   }
@@ -126,7 +84,7 @@ export default function ShadowingActivity({
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={() => void play()} disabled={yt.playing} className={`${big} col-span-2 bg-[#3b5bdb] text-white disabled:opacity-60`}>
+        <button type="button" onClick={() => void play()} disabled={yt.playing || rehearsal.phase !== 'idle'} className={`${big} col-span-2 bg-[#3b5bdb] text-white disabled:opacity-60`}>
           <span className="material-symbols-outlined">{listens ? 'replay' : 'play_arrow'}</span>
           {listens ? t('studentHw.listenAgainN', { n: listens }) : t('studentHw.listen')}
         </button>
@@ -136,36 +94,24 @@ export default function ShadowingActivity({
             {showKo ? t('studentHw.hideKorean') : t('studentHw.showKorean')}
           </button>
         )}
-        {showText && micState === 'ready' && (
-          <button type="button" onClick={toggleRecord} className={`${big} ${recording ? 'bg-rose-600' : 'bg-[#efe8d4]'} text-white`}>
-            <span className="material-symbols-outlined">{recording ? 'stop_circle' : 'mic'}</span>
-            {recording ? t('studentHw.stopRecording') : t('studentHw.recordMe')}
-          </button>
-        )}
       </div>
 
-      {showText && micState === 'unknown' && (
-        <div className="rounded-2xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-3 text-sm text-[#5b6580]">
+      {showText && !skipMic && (
+        <div className="space-y-2 rounded-2xl bg-white p-3 text-sm text-[#5b6580] shadow-sm ring-1 ring-sky-200">
           <p>{t('studentHw.micExplain')}</p>
-          <div className="mt-2 flex gap-2">
-            <button type="button" onClick={() => void enableMic()} className={`${big} flex-1 bg-white text-deep-navy`}>
-              {t('studentHw.micOn')}
-            </button>
-            <button type="button" onClick={() => setMicState('unsupported')} className={`${big} flex-1 bg-[#efe8d4] text-[#1c2742]`}>
-              {t('studentHw.micSkip')}
-            </button>
-          </div>
+          <HomeworkMicrophone recording={rehearsal} onStart={() => void rehearsal.start()} onStop={rehearsal.stop} />
+          {rehearsal.phase === 'idle' && !rehearsal.take && <button type="button" className={big} onClick={() => setSkipMic(true)}>{t('studentHw.micSkip')}</button>}
+          {micError && <p role="alert">{micError}</p>}
         </div>
       )}
-      {micState === 'denied' && <p className="text-center text-sm text-[#5b6580]">{t('studentHw.micDenied')}</p>}
-      {clipUrl && (
+      {rehearsal.url && rehearsal.phase === 'idle' && (
         <div className="flex flex-col items-center gap-1">
           <span className="text-sm text-[#5b6580]">{t('studentHw.myVoice')}</span>
-          <audio src={clipUrl} controls className="w-full max-w-sm" />
+          <audio src={rehearsal.url} controls className="w-full max-w-sm" />
         </div>
       )}
 
-      <button type="button" disabled={!showText} onClick={practiced} className={`${big} mt-auto min-h-14 bg-emerald-500 text-lg text-white disabled:opacity-40`}>
+      <button type="button" disabled={!showText || rehearsal.phase !== 'idle'} onClick={practiced} className={`${big} mt-auto min-h-14 bg-emerald-500 text-lg text-white disabled:opacity-40`}>
         <span className="material-symbols-outlined">check_circle</span>
         {t('studentHw.practiced')}
       </button>

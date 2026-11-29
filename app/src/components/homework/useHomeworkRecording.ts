@@ -3,10 +3,14 @@ import { recordingCache, type SavedRecording } from '../../lib/homework/recordin
 import { listenLocally, type UtteranceCheck } from '../../lib/homework/localUtterance';
 import type { RunnerApi } from './runnerTypes';
 
-export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void) {
+export type ActiveCapture = { stream: MediaStream; context: AudioContext | null; startedAt: number };
+
+export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void, onRecorded?: () => void) {
   const [take, setTake] = useState<SavedRecording>();
   const [url, setUrl] = useState('');
   const [phase, setPhase] = useState<'idle' | 'permission' | 'recording' | 'stopping'>('idle');
+  const [capture, setCapture] = useState<ActiveCapture | null>(null);
+  const meterContext = useRef<AudioContext | null>(null);
   const current = useRef<SavedRecording | undefined>(undefined);
   const recorder = useRef<MediaRecorder | null>(null);
   const media = useRef<MediaStream | null>(null);
@@ -17,13 +21,19 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
   const cacheQueue = useRef(Promise.resolve());
   const report = useRef(onError);
   report.current = onError;
+  const closeMeter = useCallback(() => {
+    const context = meterContext.current;
+    meterContext.current = null;
+    if (context && context.state !== 'closed') void context.close().catch(() => {});
+  }, []);
   const releaseDevices = useCallback(() => {
     generation.current++;
     window.clearTimeout(timer.current);
     recognition.current?.abort();
     if (recorder.current?.state === 'recording') recorder.current.stop();
     media.current?.getTracks().forEach(track => track.stop());
-  }, []);
+    closeMeter();
+  }, [closeMeter]);
 
   const persist = useCallback((value: SavedRecording | undefined) => {
     current.current = value;
@@ -67,6 +77,13 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     recognition.current?.abort();
     setPhase('permission');
     report.current('');
+    // Unlock the meter during the original tap. Its source will be the recorder's stream.
+    try {
+      const Context = window.AudioContext ?? (window as Window & {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+      if (!Context) throw new Error('Web Audio unavailable');
+      meterContext.current = new Context();
+      void meterContext.current.resume().catch(() => {});
+    } catch { /* Recording can still work on browsers without Web Audio. */ }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (generation.current !== attempt) {
@@ -79,7 +96,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       const instance = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });
       recorder.current = instance;
       const chunks: Blob[] = [];
-      const began = performance.now();
+      let began = 0;
       const submission = crypto.randomUUID();
       let check: UtteranceCheck = 'unavailable';
       let captureFailed = false;
@@ -96,6 +113,8 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
         if (recorder.current === instance) recorder.current = null;
         if (attempt !== generation.current) return;
         window.clearTimeout(timer.current);
+        closeMeter();
+        setCapture(null);
         recognition.current?.stop();
         busy.current = false;
         setPhase('idle');
@@ -107,8 +126,11 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
           return;
         }
         persist({ blob, duration, submission, check });
+        onRecorded?.();
       };
       instance.start();
+      began = performance.now();
+      setCapture({stream, context: meterContext.current, startedAt: began});
       // Once a new take actually starts, an empty/disconnected capture must not
       // leave the previous answer silently eligible for submission.
       if (current.current) persist(undefined);
@@ -121,8 +143,9 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       timer.current = window.setTimeout(stop, limit * 1000);
       onStarted?.();
     } catch (err) {
-      media.current?.getTracks().forEach(track => track.stop());
       if (attempt !== generation.current) return;
+      releaseDevices();
+      setCapture(null);
       busy.current = false;
       setPhase('idle');
       report.current((err as DOMException).name === 'NotAllowedError'
@@ -151,5 +174,5 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     recognition.current?.abort();
     persist(undefined);
   }
-  return { take, phase, url, start, stop, upload, clear };
+  return { take, phase, capture, url, start, stop, upload, clear };
 }

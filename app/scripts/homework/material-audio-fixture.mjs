@@ -8,13 +8,21 @@ import { app, sqlRoot } from './block-fixture.mjs';
 // Opt-in, localhost-only browser fixture. A Web Audio oscillator feeds Chromium's
 // real MediaRecorder. No physical microphone or device recognizer is opened.
 export const syntheticAudioSetup = `
+let fixtureMicRequests=0;
 Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {configurable:true, value:async()=>{
+  ${process.env.HOMEWORK_MIC_PERMISSION_QA === '1' ? `const request=++fixtureMicRequests;
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    if(request===1) throw new DOMException('Test permission denied','NotAllowedError');` : ''}
   const context = new AudioContext();
   await context.resume();
   const output = context.createMediaStreamDestination();
   const oscillator = context.createOscillator();
   oscillator.frequency.value = 330;
-  oscillator.connect(output);
+  // Alternate tone and silence so that a live input meter can be exercised locally.
+  const gain = context.createGain();
+  gain.gain.value=0.25;
+  oscillator.connect(gain).connect(output);
+  const alternate=setInterval(()=>{gain.gain.value=gain.gain.value ? 0 : 0.25;},1000);
   oscillator.start();
   let closed=false;
   for(const track of output.stream.getTracks()){
@@ -22,7 +30,7 @@ Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {configurable:true
     track.stop = ()=>{
       stop();
       if(closed)return;
-      closed=true;oscillator.stop();oscillator.disconnect();void context.close();
+      closed=true;clearInterval(alternate);oscillator.stop();oscillator.disconnect();gain.disconnect();void context.close();
     };
   }
   return output.stream;

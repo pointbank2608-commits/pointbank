@@ -19,6 +19,7 @@ export class PortalError extends Error {
 export interface PortalHomework {
   activity_count?: number;
   started?: boolean;
+  finished_at?: string | null;
   title: string;
   due_at: string | null;
   access: string;

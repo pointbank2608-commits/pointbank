@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HwItem } from "../../lib/homework/types";
 import { useHomeworkRecording } from "./useHomeworkRecording";
+import HomeworkMicrophone from "./HomeworkMicrophone";
 import MaterialStudyCard from "./MaterialStudyCard";
 import {
   extractYoutubeId,
@@ -65,6 +66,7 @@ function LegacyBlockActivity({
   const [watched, setWatched] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const recording = useHomeworkRecording(preview ? '' : cache, '', 120, setError);
   const blob = recording.take?.blob;
   const url = recording.url;
@@ -87,7 +89,8 @@ function LegacyBlockActivity({
     }
   }, [cache, preview, response, hints, listens, stage, repeated, l]);
   async function finish() {
-    if (busy) return;
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -116,6 +119,7 @@ function LegacyBlockActivity({
         ),
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -286,19 +290,7 @@ function LegacyBlockActivity({
               "Submit one recording · Up to 2 minutes / 8 MB. Your teacher reviews it.",
             )}
           </p>
-          <button
-            className={btn}
-            disabled={busy || recording.phase === "permission" || recording.phase === "stopping"}
-            onClick={() =>
-              recording.phase === "recording" ? recording.stop() : void recording.start()
-            }
-          >
-            {recording.phase === "recording"
-              ? l("녹음 끝내기", "Stop recording")
-              : blob
-                ? l("다시 녹음", "Record again")
-                : l("녹음 시작", "Start recording")}
-          </button>
+          <HomeworkMicrophone recording={recording} disabled={busy} onStart={() => void recording.start()} onStop={recording.stop} />
           {url && <audio className="w-full" src={url} controls />}
         </div>
       )}

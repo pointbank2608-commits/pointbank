@@ -5,6 +5,8 @@ import type { HwItem } from '../../lib/homework/types';
 import type { SensorAction } from '../../lib/learningSensors/core';
 import type { RunnerApi } from './runnerTypes';
 import { useHomeworkRecording } from './useHomeworkRecording';
+import HomeworkMicrophone from './HomeworkMicrophone';
+import EchoCaption from './EchoCaption';
 
 const button = 'min-h-12 rounded-2xl border border-outline-variant bg-white px-5 py-2 text-lg font-bold text-deep-navy disabled:opacity-40';
 const primary = 'min-h-12 rounded-2xl bg-primary px-6 py-2 text-lg font-bold text-white disabled:opacity-40';
@@ -28,6 +30,7 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
   });
   const [back, setBack] = useState(false);
   const [hint, setHint] = useState(false);
+  const [captionVisible, setCaptionVisible] = useState(true);
   const [error, setError] = useState('');
   const [time, setTime] = useState(block.start);
   const [ready, setReady] = useState(false);
@@ -189,10 +192,17 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
       {method === 'dub' && <div className="mt-3 space-y-2"><strong>내 역할 · {block.role}</strong>
         <div className="flex flex-wrap gap-2">{speakers.map(speaker => <span key={speaker} className={'rounded-lg border px-3 py-2 font-bold ' + (line?.speaker === speaker ? 'border-sky-500 bg-sky-200' : 'bg-white')}>
           {line?.speaker === speaker ? '✓ ' : ''}{speaker}</span>)}</div></div>}
-      {(continuous || (method === 'echo' && hint)) && <p className="mt-3 text-center text-2xl font-bold">{method === 'echo' ? block.text : line?.en}</p>}
+      {continuous && <p className="mt-3 text-center text-2xl font-bold">{line?.en}</p>}
+      {method === 'echo' && captionVisible && <EchoCaption text={block.text} videoUrl={block.videoUrl} start={block.start} time={time} />}
       {method === 'echo' && <div className="mt-3 flex flex-wrap gap-2">
         <button className={button} disabled={!ready || recordingBusy || submitting} onClick={() => { recordedAudio.current?.pause(); sensor.current?.('audio'); control.current?.playFrom(block.start); }}>다시 듣기</button>
-        <button className={button} aria-pressed={hint} onClick={changeHint}>{hint ? '대사 가리기' : '대사 보기'}</button>
+        <button className={button} aria-pressed={captionVisible} onClick={() => {
+          if (!captionVisible) {
+            sensor.current?.('hint');
+            setProgress(p => ({ ...p, hints: (p.hints ?? 0) + 1 }));
+          }
+          setCaptionVisible(!captionVisible);
+        }}>{captionVisible ? '대사 가리기' : '대사 보기'}</button>
       </div>}
     </div>}
     {flip && <>
@@ -213,17 +223,15 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
       onClick={() => progress.hidden ? changeHint() : setProgress(p => ({ ...p, hidden: true }))}>
       {!progress.hidden ? '가리기' : hint ? '힌트 가리기' : '힌트 보기'}</button>}
     {requiresRecording && <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-outline-variant">
-      <button className={button} disabled={submitting || rec.phase === 'permission' || rec.phase === 'stopping' || (!recordingBusy && !canRecord)}
-        onClick={() => {
-          if (rec.phase === 'recording') {
-            if (continuous) {
-              captureScene.current = false;
-              control.current?.pause();
-              setError('장면이 끝나기 전에 멈췄어요. 다시 녹음을 누르고 장면 끝까지 녹음해 주세요.');
-            }
-            rec.stop();
-          } else beginRecording();
-        }}>{rec.phase === 'permission' ? '마이크 연결 중…' : rec.phase === 'stopping' ? '녹음 확인 중…' : rec.phase === 'recording' ? '녹음 끝내기' : rec.take ? '다시 녹음' : '녹음하기'}</button>
+      <HomeworkMicrophone recording={rec} disabled={submitting || (!recordingBusy && !canRecord)}
+        onStart={beginRecording} onStop={() => {
+          if (continuous) {
+            captureScene.current = false;
+            control.current?.pause();
+            setError('장면이 끝나기 전에 멈췄어요. 다시 녹음을 누르고 장면 끝까지 녹음해 주세요.');
+          }
+          rec.stop();
+        }} />
       {rec.take && !recordingBusy && <><strong className={'ml-3 ' + (rec.take.check === 'matched' ? 'text-emerald-700' : rec.take.check === 'different' ? 'text-red-700' : 'text-slate-600')} role="status">{rec.take.check === 'matched' ? 'Correct' : rec.take.check === 'different' ? 'Incorrect' : '자동 인식 결과 없음'}</strong>
         {rec.url && <audio ref={recordedAudio} className="w-full" controls src={rec.url} aria-label="내 녹음 듣기" onPlay={() => {
           stopAudio();

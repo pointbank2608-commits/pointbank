@@ -69,9 +69,31 @@ export default function HomeworkRunner({
   const [answers, setAnswers] = useState(initialAnswers);
   const [doneItems, setDoneItems] = useState(finishedItems);
   const first = preview ? Math.max(0,Math.min(previewStart,items.length-1)) : 0;
-  const [phase, setPhase] = useState<Phase>(() => alreadyFinished
-    ? { k: 'done', score: [...initialAnswers.values()].filter(a => a.correct).length, total: initialAnswers.size }
-    : startImmediately && items.length ? { k: 'item', i: first, sub: items[first].kind === 'shadowing' && items[first].content.lines?.length ? 'lines' : 'questions' } : { k: 'intro' });
+  const positionKey = !preview && api.cacheScope ? 'classbank.hw.position.' + api.cacheScope : '';
+  const [phase, setPhase] = useState<Phase>(() => {
+    if (alreadyFinished) return { k: 'done', score: [...initialAnswers.values()].filter(a => a.correct).length, total: initialAnswers.size };
+    let index = startImmediately ? first : -1;
+    if (positionKey) {
+      let lastId: string | null = null;
+      try { lastId = localStorage.getItem(positionKey); } catch { /* Server progress remains available. */ }
+      const last = items.findIndex(item => item.id === lastId);
+      if (last >= 0 && !finishedItems.has(items[last].id)) index = last;
+      else if (last >= 0 && items.every(item => item.content?.questions)) {
+        const next = nextActivityCard(items, activityGroups(items), finishedItems, last);
+        if (next?.transition) return { k: 'between', previous: last, i: next.index };
+        if (next) index = next.index;
+      } else if (initialAnswers.size || finishedItems.size || [...shadowLinesDone.values()].some(count => count > 0)) {
+        index = items.findIndex(item => !finishedItems.has(item.id) && (
+          (shadowLinesDone.get(item.id) ?? 0) > 0 || item.content?.questions?.some((_, qi) => initialAnswers.has(answerKey(item.id, qi)))
+        ));
+        if (index < 0) index = items.findIndex(item => !finishedItems.has(item.id));
+      }
+    }
+    const item = items[index];
+    if (!item) return { k: 'intro' };
+    const linesLeft = item.kind === 'shadowing' && (shadowLinesDone.get(item.id) ?? 0) < (item.content?.lines?.length ?? 0);
+    return { k: 'item', i: index, sub: linesLeft ? 'lines' : 'questions' };
+  });
   const [feedback, setFeedback] = useState<(AnswerResult & { key: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const savingItem = useRef(false);
@@ -100,7 +122,9 @@ export default function HomeworkRunner({
   if (phase.k === 'item' && currentGroup && items[phase.i].config.block?.groupKey) {
     const earlier = currentGroup.indices.slice(0, currentGroup.indices.indexOf(phase.i));
     const offset = earlier.reduce((count, index) => count + activityCardCount(items[index]), 0);
-    const questionIndex = feedback ? Number(feedback.key.split(':')[1]) : sensorQuestion ?? 0;
+    const questions = items[phase.i].content.questions;
+    const nextQuestion = questions.findIndex((_, qi) => !answers.has(answerKey(items[phase.i].id, qi)));
+    const questionIndex = feedback ? Number(feedback.key.split(':')[1]) : nextQuestion >= 0 ? nextQuestion : Math.max(0, questions.length - 1);
     displayCount = Math.min(currentGroup.count, offset + questionIndex + 1);
     displayTotal = currentGroup.count;
   }
@@ -112,6 +136,7 @@ export default function HomeworkRunner({
       return;
     }
     const it = items[i];
+    if (positionKey) { try { localStorage.setItem(positionKey, it.id); } catch { /* Optional device bookmark. */ } }
     const linesLeft = it.kind === 'shadowing' && (shadowLinesDone.get(it.id) ?? 0) < (it.content.lines?.length ?? 0);
     setPhase({ k: 'item', i, sub: linesLeft ? 'lines' : 'questions' });
     shownAt.current = performance.now();
@@ -145,6 +170,7 @@ export default function HomeworkRunner({
     setPhase({ k: 'finishing' });
     try {
       const r = await api.finish();
+      if (positionKey) { try { localStorage.removeItem(positionKey); } catch { /* Server completion takes precedence. */ } }
       if ('nextRound' in r) return;
       if (r.answers) setAnswers(r.answers);
       playSfx(SFX_FINISH);
@@ -240,7 +266,7 @@ export default function HomeworkRunner({
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 bg-white pb-5 text-deep-navy">
         <div className="bg-[#E8F3FF] px-4 py-4 text-center">
           <BrandLogo className="mx-auto h-7 w-auto" />
-          <h1 className="mt-2 break-words text-xl font-bold">{materials.singleName || title || t('studentHw.defaultTitle')}</h1>
+          <h1 className="mt-2 break-words text-xl font-bold">{title || t('studentHw.defaultTitle')}</h1>
           {started && <div className="mt-2 rounded-full bg-emerald-600/80 px-4 py-1.5 text-base">{t('studentHw.resumeNote')}</div>}
         </div>
         <ol className="flex flex-col gap-2 px-3">
@@ -270,15 +296,16 @@ export default function HomeworkRunner({
       return group && activityCountLabel(items[index], group.count, en);
     };
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
-        <div className="break-words rounded-2xl bg-white px-5 py-3 text-lg">
-          <strong>{itemLabel(items[phase.previous])} {en ? 'complete!' : '완료!'}</strong>
-          <p>{countFor(phase.previous)}</p>
-        </div>
-        <p className="text-lg text-[#5b6580]">{en ? 'Next activity' : '다음 활동'}</p>
-        <h2 className="break-words text-3xl font-bold">{itemLabel(items[phase.i])}</h2>
-        <p>{countFor(phase.i)}</p>
-        <button type="button" className="min-h-14 rounded-full bg-[#3b5bdb] px-8 text-xl font-bold text-white" onClick={() => openItem(phase.i)}>{t('studentHw.start')}</button>
+      <div className="flex flex-1 items-center justify-center bg-white p-4 text-center text-deep-navy">
+        <section className="w-full max-w-md rounded-2xl border border-sky-300 p-5 [overflow-wrap:anywhere]">
+          <strong><span aria-hidden="true" className="mr-2 inline-grid size-6 place-items-center rounded-full bg-sky-200">✓</span>{itemLabel(items[phase.previous])} {en ? 'complete!' : '완료!'}</strong>
+          <p className="mt-1">{countFor(phase.previous)}</p>
+          <hr className="my-5 border-sky-200" />
+          <p className="text-sm font-bold">{en ? 'Next activity' : '다음 활동'}</p>
+          <h2 className="my-2 text-2xl font-bold sm:text-3xl">{itemLabel(items[phase.i])}</h2>
+          <p>{countFor(phase.i)}</p>
+          <button type="button" className="mt-5 min-h-12 w-full rounded-full bg-sky-200 px-4 text-xl font-bold active:bg-sky-300" onClick={() => openItem(phase.i)}>{en ? 'Start' : '시작하기'} →</button>
+        </section>
       </div>
     );
   }
@@ -402,7 +429,7 @@ export default function HomeworkRunner({
     const rq = it.content.questions[qi];
     finalCheck = !!it.config.block?.method?.startsWith(GUIDED_FINAL);
     studioActive = finalCheck || isStudioQuestion(rq);
-    content = <QuestionCard key={`r-${phase.pos}`} q={rq} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, qi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} onNext={afterFeedback} nextBusy={busy} />;
+    content = <QuestionCard homework key={`r-${phase.pos}`} q={rq} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, qi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} onNext={afterFeedback} nextBusy={busy} />;
   } else if (phase.k === 'item') {
     const it = items[phase.i];
     finalCheck = !!it.config.block?.method?.startsWith(GUIDED_FINAL);
@@ -468,7 +495,7 @@ export default function HomeworkRunner({
           studioActive=false;
           content=<ReviewWordTargets key={cq.id} question={cq} disabled={busy || !!feedback} onAnswer={r=>void answer(it.id,showQi,r)}/>;
         } else {
-          content = <QuestionCard key={`${it.id}-${showQi}`} q={cq} guideText={it.config.block?.method === 'material:write' ? (en ? 'Write in English.' : '영어로 써 보세요.') : undefined} spellingHint={cq.guidedSpelling&&api.spellingHint?(level)=>api.spellingHint!(it.id,showQi,level):undefined} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, showQi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} onNext={afterFeedback} nextBusy={busy} />;
+          content = <QuestionCard homework key={`${it.id}-${showQi}`} q={cq} guideText={it.config.block?.method === 'material:write' ? (en ? 'Write in English.' : '영어로 써 보세요.') : undefined} spellingHint={cq.guidedSpelling&&api.spellingHint?(level)=>api.spellingHint!(it.id,showQi,level):undefined} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, showQi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} onNext={afterFeedback} nextBusy={busy} />;
         }
       }
     }

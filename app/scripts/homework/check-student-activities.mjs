@@ -51,6 +51,9 @@ try {
   const other = { ...sentences[0], id: 'other-role', config: { block: { completion: 'recording', groupKey:'other-source-and-options' } } };
   assert.deepEqual(activityGroups([...sentences, other]).map(group => group.count), [8, 1]);
   assert.equal(activityGroups([{ ...empty, config:{ block:{ method:'flip', text:'bat | 박쥐\nship | 배' } } }])[0].count, 2);
+  const secondList = {...words, id:'more-words', config:{block:{...words.config.block, groupKey:'second-list-choice'}}};
+  const twoLists = [words, secondList];
+  assert.deepEqual(nextActivityCard(twoLists, activityGroups(twoLists), new Set([words.id]), 0), {index:1, transition:false});
   console.log('PASS grouped 10+8 cards, skipped empty row, out-of-order completion, one transition, legacy cards and distinct settings');
 
   const history = (await server.ssrLoadModule('/src/components/homework/CompletedHomework.tsx')).default;
@@ -67,9 +70,10 @@ try {
   const state = { title:'이전 배정', items:[first, sentences[0]], item_attempts:[{ item_id:sentences[0].id, finished:true, meta:{ recording:'private-path' } }],
     answers:[{ item_id:first.id, q_index:0, correct:false, response:'1', answer:'길' }] };
   const markup = renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(history, { state, onHome() {} })));
-  assert.ok(markup.includes('Incorrect · 배') && markup.includes('정답 · 길') && markup.includes('녹음 제출 완료'));
+  assert.ok(markup.includes('오답 · 내 답 · 배') && markup.includes('정답 · 길') && markup.includes('녹음 제출 완료'));
   assert.equal(markup.includes('private-path'), false);
-  assert.equal((markup.match(/<button/g) ?? []).length, 1); // Only the home button; this view receives no mutation API.
+  assert.ok(markup.includes('내 녹음 듣기') && markup.includes('← 완료한 숙제 목록'));
+  assert.equal((markup.match(/내 녹음 듣기/g) ?? []).length, 1); // Only the submitted recording is playable.
   globalThis.__deliveries = 0;
   const { hwState } = await server.ssrLoadModule('/src/lib/homework/studentApi.ts');
   globalThis.__history = true;

@@ -67,4 +67,31 @@ try{
   await render(targets,{question:target,disabled:false,onAnswer:r=>{answer=r;}});
   await click(host.querySelectorAll('button')[target.correct]);assert.ok(gradeLocal(target,answer));
   console.log('PASS actual game controls: face-down pairs and mismatch reset, 10 matches in 2 rounds, flip all 10, assemble letters, hit a word target');
+  const meaning={id:'meaning-test',qtype:'choice',style:'meaning',prompt:'cover',choices:['가리거나 덮어서 보이지 않게 하다','읽다','쓰다','접다'],correct:0};
+  const questionProps={homework:true,disabled:false,onAnswer:r=>{answer=r;}};
+  await render(question,{...questionProps,q:meaning,studio:true});
+  assert.equal(host.querySelectorAll('.hw-meaning-options [data-choice]').length,4);
+  await click(host.querySelector('[data-choice="0"]'));
+  assert.ok(gradeLocal(meaning,answer));
+  await render(question,{...questionProps,q:meaning,studio:true,result:{correct:true,answer:meaning.choices[0]}});
+  assert.ok(host.querySelector('[data-choice="0"][aria-pressed="true"]'));
+  assert.equal(host.querySelector('.hw-meaning-options'),null,'answered options retain feedback colors');
+
+  const order={id:'order-test',qtype:'order',style:'sentence',prompt:'어디에서 왔니?',tokens:['from?','are','Where','you'],correct:['Where','are','you','from?'],joiner:' '};
+  await render(question,{...questionProps,q:order});
+  await click(host.querySelector('[data-tile="0"]'));
+  await click(host.querySelector('[data-order-reset]'));
+  assert.equal(host.querySelectorAll('[data-tile]').length,4);
+  for(const word of order.correct)await click([...host.querySelectorAll('[data-tile]')].find(el=>el.textContent===word));
+  await click(host.querySelector('[data-order-submit]'));
+  assert.ok(gradeLocal(order,answer));
+
+  const whack={id:'whack-test',qtype:'choice',style:'whack',prompt:'',choices:['grow up','wake up','sit down','stand up'],correct:2};
+  await render(question,{...questionProps,q:whack});
+  assert.equal(host.querySelectorAll('[data-homework-question="whack"] .hw-mole-hole [data-choice]').length,4);
+  await click(host.querySelector('[data-choice="2"]'));
+  assert.ok(gradeLocal(whack,answer));
+  await render(question,{...questionProps,q:whack,homework:false});
+  assert.equal(host.querySelector('[data-homework-question]'),null);
+  console.log('PASS homework meaning selection/feedback, sentence reorder/reset/grade, four mole targets and independent non-homework rendering');
 }finally{await act(async()=>root.unmount());await server.close();await window.happyDOM.abort();}

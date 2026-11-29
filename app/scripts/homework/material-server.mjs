@@ -111,13 +111,27 @@ if (process.env.HOMEWORK_STUDENT_QA === '1') {
   const { buildMaterialPlan } = await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
   const word = { id:'trip-words', kind:'word', name:'길과 버스', cards:wordCards.slice(0,4).map((c,i) => i ? c : {...c,imageUrl:'/word-bank-images/road.webp'}) };
   const sentence = { id:'trip-sentences', kind:'sentence', name:'여행 문장', cards:sentenceCards.slice(0,2) };
-  async function assign(title, plans) {
+  async function assign(title, plans, due = null) {
     const issues=plans.flatMap(plan=>plan.issues);
     if (issues.length) throw Error(issues.join(' / '));
     const draft={title,id:crypto.randomUUID(),revision:0,template:false,items:plans.flatMap(plan=>plan.items)};
-    await db.query('select hw_assign_draft($1,$2,$3,null,$4)',[c,JSON.stringify(draft),[students[0].id],crypto.randomUUID()]);
+    await db.query('select hw_assign_draft($1,$2,$3,$4,$5)',[c,JSON.stringify(draft),[students[0].id],due,crypto.randomUUID()]);
   }
   await db.query('insert into transactions(student_id,delta) values ($1,7)',[students[0].id]);
+  await db.query("update academies set features=features || '{\"solo\":true}'::jsonb where id=$1",[a]);
+  const {buildReviewGames}=await server.ssrLoadModule('/src/lib/homework/materialReviewGames.ts');
+  const {chapterTeaching}=await server.ssrLoadModule('/src/data/animationChapterTeaching.ts');
+  const line=chapterTeaching[caillou.youtubeId+':episode:0'].lines[3];
+  const scene={id:'office',name:caillou.title,kind:'scene',cards:[],scene:{
+    videoUrl:'https://www.youtube.com/watch?v='+caillou.youtubeId,start:line.start,end:line.end,
+    lines:[{s:line.start,e:line.end,en:line.en,ko:line.ko,speaker:line.speaker}],
+  }};
+  await assign('여행 단어와 문장 · 카이유의 엘리베이터 대사를 듣고 두더지와 함께 복습해요',[
+    buildMaterialPlan(word,{activities:['choice'],quantities:{choice:2}},word.cards),
+    buildMaterialPlan(sentence,{activities:['order'],quantities:{order:1}},word.cards),
+    buildMaterialPlan(scene,{activities:['echo'],quantities:{echo:1}},word.cards),
+    buildReviewGames([word],['whack'],false),
+  ],new Date(Date.now()+7*86400000).toISOString());
   const sameName={...sentence,name:word.name};
   await assign('자료 구분 연습',[
     buildMaterialPlan(word,{activities:['choice'],quantities:{choice:1}},word.cards),
