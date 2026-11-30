@@ -37,7 +37,7 @@ try{
   assert.deepEqual(items.map(item=>item.content.videoId),['dQw4w9WgXcQ','DhKIqYVB_Ws']);
   assert.deepEqual(items.map(item=>item.config.watchAutoplay),[false,true]);
   const completed=[];let finished=0,reportFails=false,commitFails=false;
-  const api={submit:async()=>({correct:true}),progress:async id=>{if(commitFails)throw Error('offline');completed.push(id);},finish:async()=>{finished++;return {score:0,total:0};},watch:{state:async()=>[],report:async()=>{if(reportFails)throw Error('offline');return {completed:true,views:1,target:1};}}};
+  const api={submit:async()=>({correct:true}),progress:async id=>{if(commitFails)throw Error('offline');completed.push(id);},finish:async()=>{finished++;return {score:0,total:0};},watch:{state:async()=>items.map(item=>({item_id:item.id,days:[],target:1})),report:async()=>{if(reportFails)throw Error('offline');return {completed:true,views:1,target:1};}}};
   await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(Runner,{items,title:'Videos',api,initialAnswers:new Map(),finishedItems:new Set(),shadowLinesDone:new Map(),alreadyFinished:false,saveState:'saved',startImmediately:true}))));
   const first=players.get(items[0].content.videoId);assert(first);assert.equal(first.plays,0);
   const start=[...node.querySelectorAll('button')].find(button=>button.textContent.includes('studentHw.kidsWatch'));
@@ -59,6 +59,36 @@ try{
   assert(node.textContent.includes('숙제를 완료했어요'));
   await act(async()=>{await wait(50);});
   assert(node.textContent.includes('studentHw.stampCalendarTitle'));
+  const homeLink = node.querySelector('a[href="/s"]');
+  assert(homeLink?.textContent.includes('학생 홈으로'));
+  assert(node.textContent.indexOf('학생 홈으로') < node.textContent.indexOf('studentHw.stampCalendarTitle'));
   assert(node.querySelector('.hw-stamp-drop'));
+  const repeated=buildMaterialPlan(source,{activities:['watch'],watchTarget:2,watchDailyMax:1},[]).items.map((item,i)=>({...item,id:'repeat-'+i}));
+  assert.deepEqual(repeated.map(i=>[i.config.targetViews,i.config.watchDailyMax]),[[2,1],[2,1]]);
+  let today='2030-05-01';
+  const records=repeated.map(item=>({item_id:item.id,days:[],target:2}));
+  const scheduledApi={...api,watch:{
+    state:async()=>records.map(row=>({...row,days:[...row.days],today})),
+    report:async(id)=>{const row=records.find(r=>r.item_id===id);row.days.push(today);return {completed:true,views:row.days.length,target:2};},
+  }};
+  async function reopen(key) {
+    await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(Runner,{key,items:repeated,title:'Days',api:scheduledApi,initialAnswers:new Map(),finishedItems:new Set(),shadowLinesDone:new Map(),alreadyFinished:false,saveState:'saved',startImmediately:true}))));
+  }
+  await reopen('day-one');
+  await act(async()=>{first.ended();await wait(25);});
+  assert(node.textContent.includes('Videos · 2/2'));
+  await act(async()=>{second.ended();await wait(25);});
+  assert(node.textContent.includes('내일 이어서'));
+  assert(!node.querySelector('.hw-stamp-drop'));
+  await reopen('same-day-new-device');
+  assert(node.textContent.includes('내일 이어서'));
+  assert(![...node.querySelectorAll('button')].some(button=>button.textContent.includes('studentHw.kidsWatch')));
+  today='2030-05-02';
+  await reopen('day-two');
+  await act(async()=>{first.ended();await wait(1000);});
+  await act(async()=>{second.ended();await wait(1000);});
+  assert(node.querySelector('.hw-stamp-drop'));
+  assert.deepEqual(completed,['video-0','video-1','repeat-0','repeat-1']);
+  assert.equal(finished,2);
   console.log('PASS ordered full-video items, server validation, manual first start, automatic next start, network failure blocks completion, all-video finish and animated stamp calendar. Synthetic player/API.');
 }finally{await act(async()=>root.unmount());await server.close();await dom.happyDOM.close();}

@@ -394,11 +394,11 @@ function HomeworkCard({
           <button type="button" className={btn} onClick={()=>setPublicationMode('reissue')}>{en?'Reissue':'재발행'}</button>
           <button type="button" className={btn} aria-expanded={shareOpen} onClick={onShare}>{t('studentHw.share')}</button>
           {confirmDelete ? (
-            <span className="flex flex-wrap items-center gap-1.5 rounded-full bg-error-container/40 px-3" role="alert">
+            <div className="hw-delete-confirm" role="alert">
               <span className="text-sm text-on-error-container">{t('studentHw.deleteConfirm')}</span>
               <button
                 type="button"
-                className={`${btn} bg-error text-on-error`}
+                className="hw-delete-action"
                 onClick={() =>
                   void deleteHomework(hw.id).then(
                     () => {
@@ -411,10 +411,10 @@ function HomeworkCard({
               >
                 {t('studentHw.delete')}
               </button>
-              <button type="button" className={`${btn} border border-outline-variant`} onClick={() => setConfirmDelete(false)}>
+              <button type="button" className="hw-delete-cancel" onClick={() => setConfirmDelete(false)}>
                 {t('common.cancel')}
               </button>
-            </span>
+            </div>
           ) : (
             <button type="button" onClick={() => setConfirmDelete(true)} className={`${btn} text-error hover:bg-error-container/40`}>
               <span className="material-symbols-outlined text-[18px]">delete</span>

@@ -16,6 +16,8 @@ export type Material = {
   youtubeVideos?: string[];
 };
 export type Settings = {
+  watchTarget?: number;
+  watchDailyMax?: number;
   quantities?: Partial<Record<Activity, number>>;
   activities: Activity[]; spelling?: 'first' | 'one' | 'all'; mask?: 1 | 3 | 'all'; writing?: 'blank' | 'full'; role?: string;
 };
@@ -171,9 +173,11 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
     for (const [index, videoUrl] of videos.entries()) {
       const item = newBlock('watch');
       item.title = `${material.name} · ${index + 1}/${videos.length}`;
-      Object.assign(item.config.block!, { videoUrl, method: 'material:watch', materialName: material.name,
+      const views = settings.watchTarget ?? 1;
+      Object.assign(item.config.block!, { videoUrl, views, method: 'material:watch', materialName: material.name,
         groupKey: JSON.stringify(['scene',material.id,'watch',null]) });
-      Object.assign(item.config, { youtubePlaylist: true, watchAutoplay: index > 0 });
+      Object.assign(item.config, { youtubePlaylist: true, watchAutoplay: index > 0,
+        watchDailyMax: Math.min(views, settings.watchDailyMax ?? 1) });
       items.push(syncWatchItem(item));
     }
     return { items, issues };

@@ -84,7 +84,7 @@ try {
   const guard = read("074c_feature_guards.sql");
   await db.exec(guard.slice(guard.indexOf("create or replace function public.hw_attempt_for")));
   await db.exec(read("087_homework_blocks.sql"));
-  for (const f of ["093a_watch_tables.sql", "093b_watch_report.sql", "093c_watch_state.sql", "093d_watch_summary.sql", "093e_watch_grants.sql", "094a_watch_block_validate.sql", "094b_watch_progress_guard.sql"])
+  for (const f of ["093a_watch_tables.sql", "093b_watch_report.sql", "093c_watch_state.sql", "093d_watch_summary.sql", "093e_watch_grants.sql", "094a_watch_block_validate.sql", "094b_watch_progress_guard.sql", "164a_homework_watch_daily_limit.sql", "164b_homework_watch_completion.sql", "164c_homework_watch_today.sql"])
     await db.exec(read(f)).catch((e) => {
       throw new Error(`${f}: ${e.message}`);
     });
@@ -233,6 +233,29 @@ try {
     assert.equal(wrapped[2].config.block.type, "watch");
     assert.deepEqual(blocks.validateItems(wrapped), []);
     await db.query(`select hw_validate_items(${json(wrapped)})`);
+  });
+  await test("유튜브 일일 상한·자정 이후 이어보기·재전송·전체 목표 완료", async () => {
+    const scheduled = watch(3);
+    Object.assign(scheduled.config, { youtubePlaylist: true, watchDailyMax: 2 });
+    const draft = { ...blocks.newDraft(), title: 'Daily', items: [scheduled] };
+    const issued = await value(`select hw_assign_draft('${c}',${json(draft)},null,null,'${crypto.randomUUID()}') v`);
+    const id = await value(`select id v from homework_items where assignment_id='${issued.id}'`);
+    const token = await value(`insert into homework_attempts(assignment_id,student_id) values('${issued.id}','${s1}') returning token v`);
+    const finishItem = () => db.query(`select hw_progress('${token}','${id}','item_complete','{}','${crypto.randomUUID()}')`);
+    const tick = key => value(`select hw_watch_report('${token}','${id}','${key}',100,100) v`);
+    await assert.rejects(finishItem(), /incomplete/);
+    const keys = Array.from({length:3},()=>crypto.randomUUID());
+    for (const key of keys) { await tick(key); await age(key); }
+    assert.equal((await tick(keys[0])).views, 1);
+    assert.equal((await tick(keys[0])).views, 1);
+    assert.equal((await tick(keys[1])).views, 2);
+    assert.equal((await tick(keys[2])).completed, false);
+    await assert.rejects(finishItem(), /incomplete/);
+    await db.query(`update homework_watch_views set completed_at=completed_at-interval '1 day' where item_id='${id}' and completed_at is not null`);
+    assert.equal((await tick(keys[2])).views, 3);
+    const [state] = await value(`select hw_watch_state('${token}') v`);
+    assert.equal(state.days.filter(day=>day===state.today).length,1);
+    await finishItem();
   });
   const slots = await vite.ssrLoadModule("/src/lib/homework/slots.ts");
   const recOf = (labels) => ({

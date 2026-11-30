@@ -144,6 +144,9 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     for (let i = 0; i < items.length; i += 60) issues.push(...validateItems(items.slice(i, i + 60)));
   }
   const invalidDue = items.length > 0 && !!form.due && !(Date.parse(form.due) > Date.now());
+  const studyDays = Math.max(1, ...items.map(item => Math.ceil((item.config.targetViews ?? 1) / (item.config.watchDailyMax ?? 10))));
+  const kstDay = (ms: number) => Math.floor((ms + 9 * 3600000) / 86400000);
+  const tooFewDays = !!form.due && kstDay(Date.parse(form.due)) - kstDay(Date.now()) + 1 < studyDays;
   const sources = new Map<string,string>();
   for (const m of selected) sources.set(m.episode ? 'episode/' + m.episode.id : keyOf(m), m.episode?.name ?? m.name);
   const [creationDate] = useState(() => new Date());
@@ -152,7 +155,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const title = pending?.draft?.title ?? (form.titleEdited || form.title ? form.title : generatedTitle);
   const assignmentTitle = title.trim();
   const configValid = !missing.length && !issues.length && plans.every(plan=>!plan.issues.length) && configured && items.length > 0;
-  const ready = configValid && !!assignmentTitle && !invalidDue && targets.length > 0;
+  const ready = configValid && !!assignmentTitle && !invalidDue && !tooFewDays && targets.length > 0;
   const step = pending ? 2 : form.step;
   const heading = t(step === 0 ? 'choose' : step === 1 ? 'configure' : 'sendHeading');
   const sourceValid = selected.some(m=>m.kind!=='scene' || m.youtubeVideos?.length || m.cards.length || m.scene?.lines.length || (!form.selected[keyOf(m)].cardIds && !form.selected[keyOf(m)].lineIds))
@@ -178,6 +181,22 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     const selected = { ...form.selected };
     if (enabled) for (const key of Object.keys(selected)) { if (key.startsWith(kind + '/')) delete selected[key]; }
     edit({ categories: toggle(form.categories, kind), selected });
+  }
+  function changeYoutubeVideos(source: Material, videos: string[]) {
+    const key = keyOf(source);
+    const selected = { ...form.selected };
+    const sources = form.youtubeSources ?? [];
+    if (!videos.length) delete selected[key];
+    else {
+      const settings = selected[key];
+      const quantity = settings?.quantities?.watch;
+      if (quantity && quantity > videos.length) {
+        selected[key] = { ...settings, quantities: { ...settings.quantities, watch: videos.length } };
+      }
+    }
+    edit({ selected, youtubeSources: videos.length
+      ? sources.map(material => material.id === source.id ? { ...material, youtubeVideos: videos } : material)
+      : sources.filter(material => material.id !== source.id) });
   }
   function configure(m: Material, patch: Partial<Settings> & ContentSelection) {
     const key = keyOf(m);
@@ -276,7 +295,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     <fieldset className="hw-studio-body" disabled={busy || !!pending}>
       {step === 0 && <>
         <HomeworkMaterialSelection catalogue={catalogue} categories={form.categories} selected={form.selected}
-          youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube}
+          youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube} onChangeVideos={changeYoutubeVideos}
           episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView} next={nextInEpisode ? nextButton : null}
           failed={failed} onCategory={category} onChoose={choose} onConfigure={configure}
           onRetry={()=>setRevision(n=>n+1)}/>
@@ -307,6 +326,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
             {t(targets.length && targets.length===classStudents.length ? 'clearAll' : 'selectAll')}</button> · {t('selectedCount',{total:classStudents.length,n:targets.length})}</div>
         </div></div>
         {!!items.length && <div className="hw-date-row"><HomeworkDeadlinePicker value={form.due} onChange={due=>edit({due})} en={en}/></div>}
+        {tooFewDays && !invalidDue && <p role="alert">{en ? `Allow at least ${studyDays} days for the video goal, including today.` : `하루 재생 한도로 목표를 채우려면 오늘을 포함해 최소 ${studyDays}일이 필요해요. 마감일이나 시청 횟수를 조정해 주세요.`}</p>}
         <details className="hw-dispatch-summary">
           <summary><b>{t('summary')}</b><span>{[...summaryTypes].join(' · ')}</span><span className="hw-summary-toggle">{en ? 'Details' : '상세 보기'}</span></summary>
           {[...summarySources].map(([key,source]) => <section key={key}><strong>{source.name}</strong>
@@ -366,6 +386,16 @@ function MaterialOptions({ material, settings, capacities, onChange }: {
       </div>;
     })}</div>
     <div className="hw-activity-settings">
+    {material.youtubeVideos && activities.includes('watch') && <>
+      <label>{en ? 'Views per video by the deadline' : '마감일까지 영상 한 편당 총 시청 횟수'}<select value={settings.watchTarget ?? 1}
+        onChange={e => onChange({ watchTarget: Number(e.target.value), watchDailyMax: Math.min(Number(e.target.value), settings.watchDailyMax ?? 1) })}>
+        {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}{en ? (n === 1 ? ' view' : ' views') : '회'}</option>)}
+      </select></label>
+      <label>{en ? 'Daily maximum per video' : '영상 한 편당 하루 최대 재생 횟수'}<select value={settings.watchDailyMax ?? 1}
+        onChange={e => onChange({ watchDailyMax: Number(e.target.value) })}>
+        {Array.from({ length: settings.watchTarget ?? 1 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}{en ? (n === 1 ? ' view' : ' views') : '회'}</option>)}
+      </select></label>
+    </>}
     {activities.includes('spell') && <label>{t('spelling')}<select value={settings.spelling || 'first'} onChange={e => onChange({ spelling: e.target.value as Settings['spelling'] })}>
       <option value="first">{t('first')}</option><option value="one">{t('one')}</option><option value="all">{t('allLetters')}</option></select></label>}
     {activities.includes('hide') && <label>{t('hide')}<select value={settings.mask ?? 1} onChange={e => onChange({ mask: e.target.value === 'all' ? 'all' : e.target.value === '3' ? 3 : 1 })}>

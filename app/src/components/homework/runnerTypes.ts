@@ -1,4 +1,5 @@
 import type { SensorContext } from '../../lib/learningSensors/core';
+import type { WatchItemState } from '../../lib/homework/studentApi';
 import type { HintLevel, SpellingHint } from '../../lib/homework/spellingHints';
 
 /** 숙제 진행 화면들이 같이 쓰는 모양 */
@@ -19,8 +20,8 @@ export interface RunnerApi {
   progress: (itemId: string, event: 'shadow_line' | 'item_complete', meta: Record<string, unknown>) => Promise<void>;
   /** 영상 시청 기록(093). 없으면(미리보기·093 전) 영상 끝(ENDED)만으로 끝난 것으로 본다 */
   watch?: {
-    report: (itemId: string, viewKey: string, durationSec: number, watchedSec: number) => Promise<{ completed: boolean; views: number; target: number }>;
-    state: () => Promise<{ item_id: string; target: number; days: string[] }[]>;
+    report: (itemId: string, viewKey: string, durationSec: number, watchedSec: number, ended?: boolean) => Promise<{ completed: boolean; views: number; target: number }>;
+    state: () => Promise<WatchItemState[]>;
   };
   /** 철자 힌트 요청(안내형 철자 문제). level 0=현재 상태 조회 */
   spellingHint?: (itemId: string, qIndex: number, level: HintLevel) => Promise<SpellingHint>;

@@ -111,6 +111,7 @@ export const hwWatchReport = (token: string, itemId: string, viewKey: string, du
   rpc<WatchReport>('hw_watch_report', { p_token: token, p_item_id: itemId, p_view: viewKey, p_duration: Math.round(durationSec), p_watched: Math.round(watchedSec) });
 /** 영상마다 목표 횟수와 본 날짜(한국 시간 YYYY-MM-DD) */
 export interface WatchItemState {
+  today?: string;
   item_id: string;
   target: number;
   days: string[];

@@ -55,6 +55,11 @@
 .hw-youtube-source label { display:grid; gap:6px; font-weight:650; min-width:0; }
 .hw-youtube-source input, .hw-youtube-source textarea { width:100%; min-width:0; padding:10px 12px; border:1px solid #aebed1; border-radius:8px; background:white; color:#17294a; font-size:16px; }
 .hw-youtube-list { display:grid; gap:16px; padding:16px; }
+.hw-youtube-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem; margin:.25rem 0; }
+.hw-youtube-actions a { margin-inline-end:.5rem; }
+.hw-youtube-actions input { flex:1 1 16rem; min-width:0; padding:.5rem; border:1px solid #a9bddb; border-radius:.5rem; }
+.hw-youtube-actions button { min-height:40px; padding:.3rem .8rem; color:#183659; background:white; border:1px solid #becee4; border-radius:.5rem; }
+.hw-youtube-actions [role=alert] { flex-basis:100%; color:#a22a28; }
 .hw-youtube-list iframe { display:block; width:100%; max-width:560px; aspect-ratio:16/9; margin-top:8px; border:0; border-radius:12px; }
 .hw-youtube-source [role=alert] { color:#a12424; }
 .hw-youtube-source > button { justify-self:start; }

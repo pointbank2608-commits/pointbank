@@ -38,6 +38,14 @@
 .hw-row-menu>summary { list-style:none; padding:3px 7px; font-size:20px; }
 .hw-row-menu[open]>div { display:grid; position:absolute; z-index:5; right:0; width:210px; max-width:65vw; padding:12px; text-align:left; border:1px solid #cfd9e8; background:white; border-radius:8px; box-shadow:0 5px 14px #10234f1a; }
 .hw-row-menu p,.hw-recipient-count,.hw-plan-text small,.hw-intro,.hw-other-tools>div>p { color:#465875; font-size:14px; }
+.hw-delete-confirm { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 8px; margin-top:4px; padding:12px; border:1px solid #f3d0ce; border-radius:12px; background:#fff7f6; }
+.hw-delete-confirm>span { grid-column:1/-1; color:#812a2a; line-height:1.5; word-break:keep-all; }
+.hw-delete-confirm>button { min-height:44px; padding:6px 10px; border-radius:9px; font-weight:700; text-align:center; }
+.hw-delete-action { background:#b42332; color:white; }
+.hw-delete-action:hover { background:#921d29; }
+.hw-delete-cancel { background:white; border:1px solid #b9c6d7; color:#243754; }
+.hw-delete-cancel:hover { background:#f0f4f9; }
+.hw-delete-confirm>button:focus-visible { outline:3px solid #376dd4; outline-offset:2px; }
 .hw-other-tools { margin-top:24px; }
 .hw-other-tools>summary,.hw-extra>summary { color:#415472; font-size:14px; }
 .hw-other-tools>div { display:grid; gap:10px; margin-top:10px; }

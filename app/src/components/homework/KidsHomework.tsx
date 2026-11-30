@@ -258,7 +258,10 @@ export default function KidsShadowing({
  * 영상 하나를 끝까지 보는 화면 — 큰 "보자!" 버튼 하나, 화면을 누르면 멈춤/재생, 크게 보기, 끝나면 저절로 다음.
  * 건너뛰기 막대는 없다(유튜브 컨트롤을 껐다). 끝(ENDED)이 와야 이 활동이 끝난다.
  */
-export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwItem; index: number; total: number; watchApi?: RunnerApi['watch']; onDone: () => void | Promise<void> }) {
+type WatchProps = { item: HwItem; index: number; total: number; watchApi?: RunnerApi['watch']; onDone: () => void | Promise<void> };
+export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, onRefresh }: WatchProps & {
+  initialDays?: string[]; onRefresh?: (credited: boolean) => void;
+}) {
   const { t } = useTranslation();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [started, setStarted] = useState(false);
@@ -269,8 +272,8 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
   // 같은 영상을 여러 번 보는 숙제(093): 목표 횟수·지금까지 다 본 횟수·본 날짜
   const configTarget = Math.max(1, Math.min(Number(item.config.targetViews) || 1, 10));
   const [target, setTarget] = useState(configTarget);
-  const [views, setViews] = useState(0);
-  const [days, setDays] = useState<string[]>([]);
+  const [views, setViews] = useState(initialDays?.length ?? 0);
+  const [days, setDays] = useState<string[]>(initialDays ?? []);
   const [between, setBetween] = useState<'again' | 'redo' | null>(null);
   const viewKey = useRef(crypto.randomUUID());
   const doneRef = useRef(onDone);
@@ -284,6 +287,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
 
   // 이전에 본 기록(다른 날 본 것 포함)을 불러온다 — 못 불러와도 숙제는 된다
   useEffect(() => {
+    if (initialDays) return;
     let alive = true;
     void watchApi?.state().then(
       (rows) => {
@@ -330,7 +334,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
     let count: number | null = null;
     let ok = true;
     try {
-      const r = watchRef.current ? await watchRef.current.report(item.id, viewKey.current, durationSec, watchedSec) : null;
+      const r = watchRef.current ? await watchRef.current.report(item.id, viewKey.current, durationSec, watchedSec, true) : null;
       if (r) {
         ok = r.completed;
         count = r.views;
@@ -345,6 +349,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
     }
     if (!ok) {
       setBetween('redo');
+      onRefresh?.(false);
       return;
     }
     const next = count ?? viewsRef.current + 1;
@@ -356,6 +361,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
       window.setTimeout(() => void saveCompletedVideo(), 900);
     } else {
       setBetween('again');
+      onRefresh?.(true);
     }
   }
 
@@ -498,6 +504,20 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
               <div className="h-3 flex-1 overflow-hidden rounded-full bg-white/30">
                 <div className="h-full rounded-full bg-[#ffc83d] transition-all" style={{ width: `${Math.round(w.progress * 100)}%` }} />
               </div>
+              {!finished && !w.failed && <label className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-white px-2 text-sm font-bold text-deep-navy">
+                <span>{t('studentHw.watchCaptions')}</span>
+                <select aria-label={t('studentHw.watchCaptions')} disabled={!w.ready} value={w.caption} onChange={event => {
+                  const language = event.target.value;
+                  if (language === 'off' || language === 'en' || language === 'ko') w.chooseCaption(language);
+                }} className="min-h-11 bg-transparent text-deep-navy">
+                  <option value="off">{t('studentHw.watchCaptionsOff')}</option>
+                  <option value="en">{t('studentHw.watchCaptionsEnglish')}</option>
+                  <option value="ko">{t('studentHw.watchCaptionsKorean')}</option>
+                </select>
+              </label>}
+              {w.missingCaption && <p role="status" className="absolute bottom-full right-2 rounded-lg bg-black/85 px-3 py-2 text-sm text-white">
+                {t('studentHw.watchCaptionUnavailable', { language:t(w.missingCaption === 'en' ? 'studentHw.watchCaptionsEnglish' : 'studentHw.watchCaptionsKorean') })}
+              </p>}
               <button type="button" onClick={() => void toggleFull()} aria-label={full ? t('studentHw.kidsSmall') : t('studentHw.kidsBig')} className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-deep-navy">
                 <span className="material-symbols-outlined">{full ? 'fullscreen_exit' : 'fullscreen'}</span>
               </button>

@@ -4,8 +4,7 @@ import type { Material } from '../../../lib/homework/materialPlan';
 import type { CatalogueMaterial, HomeworkEpisode } from '../../../lib/homework/materialSources';
 import { dialogueKey, selectHomeworkMaterial, type ContentSelection } from '../../../lib/homework/materialSelection';
 import HomeworkEpisodeBrowser, { type EpisodeView } from './HomeworkEpisodeBrowser';
-import YoutubeHomeworkSource from './YoutubeHomeworkSource';
-import { extractYoutubeId } from '../../../lib/youtube';
+import YoutubeHomeworkSource, { YoutubeHomeworkVideo } from './YoutubeHomeworkSource';
 import './homework-material-selection.css';
 
 export { selectHomeworkMaterial, type ContentSelection };
@@ -21,6 +20,7 @@ type Props = {
   next: ReactNode;
   youtubeSources: Material[];
   onAddYoutube: (source: Material) => void;
+  onChangeVideos: (source: Material, videos: string[]) => void;
   catalogue: Partial<Record<Kind, CatalogueMaterial[]>>;
   categories: Kind[];
   selected: Record<string, ContentSelection>;
@@ -40,7 +40,7 @@ function CategoryArt({kind}:{kind:Kind}) {
   </span>;
 }
 
-function Contents({source,settings,onConfigure,en}:{source:Material;settings:ContentSelection;onConfigure:Props['onConfigure'];en:boolean}) {
+function Contents({source,settings,onConfigure,onChangeVideos,en}:{source:Material;settings:ContentSelection;onConfigure:Props['onConfigure'];onChangeVideos?:Props['onChangeVideos'];en:boolean}) {
   const chosen = selectHomeworkMaterial(source,settings);
   const chosenCards = new Set(chosen.cards.map(c=>c.id));
   const chosenLines = new Set(chosen.scene?.lines.map(dialogueKey));
@@ -56,10 +56,11 @@ function Contents({source,settings,onConfigure,en}:{source:Material;settings:Con
     <label className="hw-source-entry" key={field+id}><input type="checkbox" checked={keys.has(id)}
       onChange={()=>toggleItem(keys,id,field)}/><span lang="en">{english}</span><span>{korean}</span></label>;
   return <div className="hw-source-contents">
-    {source.youtubeVideos && <ol className="hw-youtube-list">{source.youtubeVideos.map((url,index)=><li key={index}>
-      <span>{index+1}. </span><a href={url} target="_blank" rel="noreferrer">{en?'Check video':'영상 확인'} {index+1}</a>
-      <iframe title={`${source.name} ${index+1}`} src={`https://www.youtube-nocookie.com/embed/${extractYoutubeId(url)}`} loading="lazy" allowFullScreen/>
-    </li>)}</ol>}
+    {source.youtubeVideos && onChangeVideos && <ol className="hw-youtube-list">{source.youtubeVideos.map((url,index,videos)=>
+      <YoutubeHomeworkVideo key={index+'-'+url} url={url} number={index+1} name={source.name} en={en}
+        onSave={replacement=>onChangeVideos(source,videos.map((original,i)=>i===index ? replacement : original))}
+        onRemove={()=>onChangeVideos(source,videos.filter((_,i)=>i!==index))}/>
+    )}</ol>}
     {fullCount>0 && <div className="hw-source-bulk"><button type="button" onClick={()=>onConfigure(source,{
       cardIds:source.cards.map(c=>c.id),lineIds:source.scene?.lines.map(dialogueKey),
     })} disabled={selectedCount===fullCount}>{en?'Select all':'전체 선택'}</button>
@@ -82,7 +83,7 @@ function Contents({source,settings,onConfigure,en}:{source:Material;settings:Con
   </div>;
 }
 
-function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'selected'|'onChoose'|'onConfigure'> & {
+function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'selected'|'onChoose'|'onConfigure'> & Partial<Pick<Props,'onChangeVideos'>> & {
   kind:Kind;rows:CatalogueMaterial[];en:boolean;expanded:string[];setExpanded:(keys:string[])=>void;
 }) {
   const parentField='school';
@@ -129,7 +130,7 @@ function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'se
           <input aria-label={name+(en?' selected':' 선택')} type="checkbox" checked={!!settings} disabled={!sourceTotal && !source.scene}
             onChange={()=>toggleSource(source)}/>
         </div>
-        {open && <Contents source={source} settings={settings} en={en} onConfigure={props.onConfigure}/>}
+        {open && <Contents source={source} settings={settings} en={en} onConfigure={props.onConfigure} onChangeVideos={props.onChangeVideos}/>}
       </div>;
     })}
   </div>;
@@ -150,7 +151,7 @@ export default function HomeworkMaterialSelection(props: Props) {
         setExpanded(previous=>[...previous,sourceKey(source)]);
       }}/>
       {!!props.youtubeSources.length && <SourceGroup kind="scene" rows={props.youtubeSources} en={en} expanded={expanded} setExpanded={setExpanded}
-        selected={props.selected} onChoose={props.onChoose} onConfigure={props.onConfigure}/>}
+        selected={props.selected} onChoose={props.onChoose} onConfigure={props.onConfigure} onChangeVideos={props.onChangeVideos}/>}
     </>}
     {hasAnimation && props.catalogue.scene && !props.failed.includes('scene') && <HomeworkEpisodeBrowser
       episodes={props.episodes} view={props.episodeView} onView={props.onEpisodeView} next={props.next} en={en}

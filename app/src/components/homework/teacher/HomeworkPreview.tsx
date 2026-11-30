@@ -21,7 +21,24 @@ export default function HomeworkPreview({ title, items, studentName, startImmedi
     const byId = new Map(withIds.map((it) => [it.id, it]));
     const firsts = new Map<string, boolean>();
     const hints = new Map<string, HintLevel>();
+    const watchDays = new Map<string, Map<string,string>>();
     return {
+      watch: {
+        state: async () => withIds.filter(it => it.config.watch).map(it => ({
+          item_id: it.id, target: it.config.targetViews ?? 1, days: [...(watchDays.get(it.id)?.values() ?? [])],
+        })),
+        report: async (id, key, _duration, _watched, ended) => {
+          const days = watchDays.get(id) ?? new Map<string,string>();
+          const cfg = byId.get(id)?.config;
+          const target = cfg?.targetViews ?? 1;
+          const today = new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Seoul'});
+          if (ended && !days.has(key) && days.size < target && [...days.values()].filter(d=>d===today).length < (cfg?.watchDailyMax ?? target)) {
+            days.set(key,today);
+            watchDays.set(id,days);
+          }
+          return { completed: days.has(key), views: days.size, target };
+        },
+      },
       spellingHint: async (id, index, level) => {
         const q = byId.get(id)?.content.questions[index];
         const configured = (byId.get(id)?.config.block?.spellingHints?.defaultLevel ?? 0) as HintLevel;
