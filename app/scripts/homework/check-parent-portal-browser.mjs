@@ -38,6 +38,7 @@ const server = await createServer({
         import ClassHomeworkCalendar from '/src/components/homework/teacher/ClassHomeworkCalendar.tsx';
         import {ToastProvider} from '/src/context/ToastContext.tsx';
         import ClassCommunication from '/src/components/ClassCommunication.tsx';
+        import StudentOverviewDialog from '/src/components/StudentOverviewDialog.tsx';
         import ParentAccessPanel from '/src/components/ParentAccessPanel.tsx';
         import AddStudentModal from '/src/components/AddStudentModal.tsx';
         import '/src/i18n/index.ts';
@@ -45,6 +46,7 @@ const server = await createServer({
           const [form,setForm]=useState(null);
           const [revision,setRevision]=useState(0);
           const [name,setName]=useState('민서');
+          if(location.search==='?overview') return form ? createElement(StudentOverviewDialog,{student:{id:'overview',name:'학생 가'},className:'가 반',month:'2026-08',onStats:()=>{},onClose:()=>setForm(null)}) : createElement('button',{onClick:()=>setForm({})},'학생 가');
           if(location.search==='?calendar') return createElement(ToastProvider,null,createElement(ClassHomeworkCalendar,{classId:'class',onChanged:()=>{}}));
           return createElement('div',null,
             createElement('button',{onClick:()=>setForm({})},'학생 등록'),
@@ -109,6 +111,10 @@ try {
     else if (fn === 'student_home_with_vocab_schedule') data = {name:'QA',class_name:'QA',academy:'QA',homework:[],lessons:[]};
     else if (fn === 'student_homework_push_state') data = { key:publicPushKey, enabled:studentSubscribed };
     else if (fn === 'student_set_homework_push') studentSubscribed = args.p_enabled;
+    else if (fn === 'staff_student_calendar') {assert.equal(args.p_student,'overview'); data=[{day:args.p_from.slice(0,8)+'02',kind:'missing',title:'복습 숙제'},{day:args.p_from.slice(0,8)+'02',kind:'attendance',title:''}];}
+    else if (fn === 'staff_student_recent_feedback') data=[{id:'one',published_at:snapshot,body:'철자를 스스로 썼어요.'}];
+    else if (fn === 'student_learning_card') data={graded:0,completed_activities:0,skills:[],passbook_homework:{done:0,missing:0},habit:{assigned:0,finished:0},retries:{count:0,corrected:0}};
+    else if (fn === 'student_info_contacts' && args.p_student==='overview') data={parent:{name:'가 보호자',last4:'0042'},can_reveal:false};
     else if (fn === 'student_info_contacts') data = {parent:account,login_last4:'9876',can_reveal:true};
     else if (fn === 'student_guardian_reveal' || fn === 'parent_contact_reveal') {
       phoneReads++; data = fn === 'parent_contact_reveal' ? '01012345678' : '01088889876';
@@ -157,6 +163,18 @@ try {
     else if (fn === 'parent_logout') linked = false;
     await route.fulfill({ json: data });
   });
+  const overview=await ctx.newPage();
+  await overview.goto(origin+'/parent-staff-qa?overview');
+  await overview.getByRole('button',{name:'학생 가'}).click();
+  const profile=overview.getByRole('dialog');
+  await profile.getByText('2026년 8월',{exact:true}).waitFor();
+  await profile.getByRole('button',{name:/2.*출석.*미완료/}).click();
+  await profile.getByText('미완료 · 복습 숙제',{exact:true}).waitFor();
+  for (const value of ['철자를 스스로 썼어요.','가 보호자','***-****-0042','어휘']) await profile.getByText(value,{exact:true}).waitFor();
+  assert.equal(await profile.getByRole('button',{name:/전화번호 보기/}).count(),0);
+  await overview.keyboard.press('Escape');
+  await profile.waitFor({state:'hidden'});
+  await overview.close();
   const calendar=await ctx.newPage();
   await calendar.goto(origin+'/parent-staff-qa?calendar');
   await calendar.getByRole('button',{name:/3.*완료 1.*미완료 1/}).click();

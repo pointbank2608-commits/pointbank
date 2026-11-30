@@ -6,6 +6,7 @@ import i18n from '../i18n';
 import ClassCommunication from '../components/ClassCommunication';
 import ClassChipRow from '../components/ClassChipRow';
 import ClassroomHeader from '../components/ClassroomHeader';
+import StudentOverviewDialog from '../components/StudentOverviewDialog';
 import LearningCardModal from '../components/homework/teacher/LearningCardModal';
 import StudentLoginPanel from '../components/StudentLoginPanel';
 import ParentAccessPanel from '../components/ParentAccessPanel';
@@ -82,6 +83,7 @@ export default function AttendancePage() {
   const [attendance, setAttendance] = useState<Attendance[]>([]);
   const [loading, setLoading] = useState(true);
   // 학생 이름 옆 "스탯" → 숙제 결과·리포트와 같은 학습 카드 창
+  const [overviewStudent, setOverviewStudent] = useState<Student | null>(null);
   const [statStudent, setStatStudent] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   /** 상세 팝업 대상: 셀을 눌렀을 때 등원/하원 시각을 보여주는 용도 */
@@ -123,6 +125,7 @@ export default function AttendancePage() {
   // 반이나 월이 바뀌면 열려 있던 상세 팝업은 닫는다.
   useEffect(() => {
     setDetail(null);
+    setOverviewStudent(null);
   }, [selectedId, year, month]);
 
   async function handleAddClass() {
@@ -390,7 +393,10 @@ export default function AttendancePage() {
                     <td className="sticky left-0 z-10 whitespace-nowrap bg-white px-4 py-2 text-left font-label-md text-[15px] font-bold text-deep-navy">
                       <div className="flex items-center gap-1">
                         <span className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold text-deep-navy" style={{ background: avatarTone(s.name) }}>{s.name.slice(0, 1)}</span>
-                        <span>{s.name}</span>
+                        <button type="button" aria-haspopup="dialog" onClick={() => setOverviewStudent(s)}
+                          className="min-h-10 rounded px-1 font-bold text-deep-navy underline decoration-slate-300 underline-offset-4 hover:text-primary focus-visible:outline-primary">
+                          {s.name}
+                        </button>
                         <button
                           onClick={() => setEditingStudent(s)}
                           aria-label={t('parentPortal.editStudentInfo', { name: s.name })}
@@ -561,6 +567,9 @@ export default function AttendancePage() {
           onAdded={(n, problem) => void handleStudentAdded(n, problem)}
         />
       )}
+      {overviewStudent && overviewStudent.class_id === selectedId && <StudentOverviewDialog key={overviewStudent.id}
+        student={overviewStudent} className={classes.find(c=>c.id===selectedId)?.name ?? ''}
+        month={from.slice(0,7)} onClose={()=>setOverviewStudent(null)} onStats={()=>setStatStudent(overviewStudent.id)} />}
       {statStudent && <LearningCardModal studentId={statStudent} onClose={() => setStatStudent(null)} />}
       {editingStudent && academy?.id && selectedId && (
         <AddStudentModal key={editingStudent.id} student={editingStudent}

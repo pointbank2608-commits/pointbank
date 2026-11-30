@@ -9,24 +9,30 @@ const kinds = ['attendance', 'done', 'missing'] as const;
 const colors = { attendance: 'border-sky-200 bg-sky-50 text-sky-900', done: 'border-green-200 bg-green-50 text-green-900',
   missing: 'border-red-300 bg-red-50 text-red-900' };
 
-export default function StudentStampCalendar({ token, parent = false }: { token: string; parent?: boolean }) {
+type CalendarProps = { token: string; parent?: boolean; studentId?: never; initialMonth?: never }
+  | { studentId: string; initialMonth: string; token?: never; parent?: never };
+
+export default function StudentStampCalendar({ token, parent = false, studentId, initialMonth }: CalendarProps) {
   const { t, i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
   const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
-  const [date, setDate] = useState(() => new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1));
-  const [selection, setSelection] = useState(today);
+  const start = initialMonth ?? today.slice(0,7);
+  const [date, setDate] = useState(() => new Date(Number(start.slice(0,4)), Number(start.slice(5,7)) - 1, 1));
+  const [selection, setSelection] = useState(today.startsWith(start) ? today : '');
   const [refresh, setRefresh] = useState(0);
   const [result, setResult] = useState<{ key: string; rows?: PortalStamp[] }>();
   const year = date.getFullYear(), month = date.getMonth() + 1;
   const days = new Date(year, month, 0).getDate();
   const prefix = `${year}-${pad(month)}-`;
   const from = prefix + '01', to = prefix + pad(days);
-  const key = token + from;
+  const key = (studentId ?? token) + from;
   useEffect(() => {
     let active = true;
     async function load() {
-      if (!parent) return studentStamps(token, from, to);
-      const { data, error } = await supabase.rpc('parent_calendar', { p_token: token, p_from: from, p_to: to });
+      if (token !== undefined && !parent) return studentStamps(token, from, to);
+      const { data, error } = studentId !== undefined
+        ? await supabase.rpc('staff_student_calendar', { p_student: studentId, p_from: from, p_to: to })
+        : await supabase.rpc('parent_calendar', { p_token: token, p_from: from, p_to: to });
       if (error) throw error;
       return data as PortalStamp[];
     }
@@ -35,7 +41,7 @@ export default function StudentStampCalendar({ token, parent = false }: { token:
     update();
     window.addEventListener('focus', update);
     return () => { active = false; window.removeEventListener('focus', update); };
-  }, [parent, token, from, to, key, refresh]);
+  }, [parent, token, studentId, from, to, key, refresh]);
   const rows = result?.key === key ? result.rows : undefined;
   const labels = en ? { attendance: 'Present', done: 'Done', missing: 'Missing' } : { attendance: '출석', done: '완료', missing: '미완료' };
   const byDay = new Map<string, PortalStamp[]>();
@@ -52,7 +58,7 @@ export default function StudentStampCalendar({ token, parent = false }: { token:
   const selected = byDay.get(selection) ?? [];
   const weekdays = en ? ['Su','Mo','Tu','We','Th','Fr','Sa'] : ['일','월','화','수','목','금','토'];
   return <section className="mx-auto w-full max-w-xl rounded-3xl bg-white p-4 text-deep-navy shadow-sm sm:p-5">
-    <h2 className="text-xl font-bold">{parent ? (en ? 'Attendance and homework calendar' : '출석·숙제 캘린더') : t('studentHw.stampCalendarTitle')}</h2>
+    <h2 className="text-xl font-bold">{parent || studentId ? (en ? 'Attendance and homework calendar' : '출석·숙제 캘린더') : t('studentHw.stampCalendarTitle')}</h2>
     <div className="my-3 flex items-center justify-between">
       <button aria-label={t('homework.prevMonth')} className="h-11 w-11 rounded-full bg-deep-navy/5" onClick={() => shift(-1)}>‹</button>
       <strong>{t('homework.monthLabel', { year, month })}</strong>
@@ -60,7 +66,10 @@ export default function StudentStampCalendar({ token, parent = false }: { token:
     </div>
     {!rows ? <p role="status">{result?.key !== key ? t('common.loading') : <button className="underline" onClick={() => setRefresh(n => n + 1)}>
       {en ? 'Could not load calendar. Retry' : '캘린더를 불러오지 못했어요. 다시 시도'}</button>}</p> : <>
-      {!parent && <p className="mb-2 text-sm">{t('studentHw.stampCount', { count: rows.filter(row => (row.kind ?? 'done') === 'done').length })}</p>}
+      {studentId && <div className="mb-3 flex flex-wrap gap-2">{kinds.map(kind =>
+        <span key={kind} className={`rounded-md border px-2 py-1 text-xs font-bold ${colors[kind]}`}>
+          {labels[kind]} {rows.filter(r=>r.kind===kind).length}</span>)}</div>}
+      {!parent && !studentId && <p className="mb-2 text-sm">{t('studentHw.stampCount', { count: rows.filter(row => (row.kind ?? 'done') === 'done').length })}</p>}
       <div className="grid grid-cols-7 gap-1">
         {weekdays.map(day => <div key={day} className="text-center text-xs font-bold">{day}</div>)}
         {Array.from({ length: date.getDay() }, (_, i) => <div key={'blank'+i} />)}
@@ -73,7 +82,7 @@ export default function StudentStampCalendar({ token, parent = false }: { token:
             {kinds.map(kind => {
               const count = marks.filter(mark => (mark.kind ?? 'done') === kind).length;
               return count > 0 && <span key={kind} className={`rounded-md border px-0.5 text-[10px] font-bold ${colors[kind]}`}>
-                {!parent && kind === 'done' && <HomeworkStamp size={20} label="OK" className="mx-auto" />}{labels[kind]}{count > 1 && ' ×'+count}</span>;
+                {!parent && !studentId && kind === 'done' && <HomeworkStamp size={20} label="OK" className="mx-auto" />}{labels[kind]}{count > 1 && ' ×'+count}</span>;
             })}
           </button>;
         })}
