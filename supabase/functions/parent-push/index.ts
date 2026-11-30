@@ -27,7 +27,8 @@ Deno.serve(async (req) => {
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data, error } = await db.rpc('inquiry_claim_push');
   if (error) return new Response('Queue unavailable', { status: 503 });
-  const jobs = data as Job[];
+  const student = await db.rpc('student_claim_homework_push');
+  const jobs = [...data, ...(student.data ?? [])] as Job[];
   let failed = 0;
   for (let i = 0; i < jobs.length; i += 10) {
     await Promise.all(jobs.slice(i, i + 10).map(async (job) => {
@@ -41,6 +42,7 @@ Deno.serve(async (req) => {
           if (!body) throw new Error('Unknown parent notification event');
           const payload = JSON.stringify({
             title: job.event === 'inquiry' ? (job.lang === 'en' ? 'ClassBank' : '수업뚝딱 교사용')
+              : job.event === 'student_missing' ? (job.lang === 'en' ? 'ClassBank for students' : '수업뚝딱 학생')
               : job.lang === 'en' ? 'ClassBank for parents' : '수업뚝딱 학부모',
             thread: job.thread_id, classId: job.class_id,
             body,
@@ -65,10 +67,10 @@ Deno.serve(async (req) => {
       }
       if (result === 'retry') failed++;
       else {
-        const { error: finishError } = await db.rpc(job.event === 'inquiry' ? 'teacher_finish_inquiry_push' : 'parent_finish_push', { p_id: job.id, p_try: job.tries, p_result: result });
+        const { error: finishError } = await db.rpc(job.event === 'inquiry' ? 'teacher_finish_inquiry_push' : job.event === 'student_missing' ? 'student_finish_homework_push' : 'parent_finish_push', { p_id: job.id, p_try: job.tries, p_result: result });
         if (finishError) failed++;
       }
     }));
   }
-  return Response.json({ claimed: jobs.length, retrying: failed });
+  return Response.json({ claimed: jobs.length, retrying: failed }, { status: student.error ? 503 : 200 });
 });

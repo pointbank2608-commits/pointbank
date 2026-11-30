@@ -138,6 +138,7 @@ export async function studentHome(token: string): Promise<PortalHome> {
 
 /** 학생이 끝낸 숙제(날짜별 도장) — 068 student_stamps */
 export interface PortalStamp {
+  kind?: 'done' | 'missing' | 'attendance';
   day: string;
   title: string;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import StudentStampCalendar from '../components/homework/StudentStampCalendar';
 import InquiryBoard from '../components/InquiryBoard';
 import BrandMark from '../components/BrandMark';
 import {
@@ -23,7 +24,7 @@ export default function ParentPortalPage() {
   const [phone, setPhone] = useState('');
   const [adding, setAdding] = useState(() => !!inviteFromHash());
   const [installedRequired] = useState(iosNeedsInstall);
-  const [selectedView, setView] = useState<'homework' | 'attendance' | 'notices' | 'inquiry'>(() =>
+  const [selectedView, setView] = useState<'homework' | 'attendance' | 'notices' | 'inquiry' | 'calendar'>(() =>
     new URLSearchParams(location.search).has('inquiry') ? 'inquiry' :
     new URLSearchParams(location.search).get('view') === 'notices' ? 'notices' : 'homework');
   const [busy, setBusy] = useState(false);
@@ -290,6 +291,8 @@ export default function ParentPortalPage() {
                 aria-pressed={view === 'homework'} onClick={() => setView('homework')}>{t('parentPortal.homework')}</button>}
               {channels?.attendance !== false && <button type="button" className={view === 'attendance' ? primary : secondary}
                 aria-pressed={view === 'attendance'} onClick={() => setView('attendance')}>{t('parentPortal.attendance')}</button>}
+              <button type="button" className={view === 'calendar' ? primary : secondary}
+                aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>{en ? 'Calendar' : '캘린더'}</button>
               <button type="button" className={view === 'notices' ? primary : secondary}
                 aria-pressed={view === 'notices'} onClick={() => setView('notices')}>
                 {t('parentPortal.notices')}{unreadCount > 0 ? ` · ${unreadCount}` : ''}
@@ -297,7 +300,7 @@ export default function ParentPortalPage() {
               {channels?.inquiry && <button className={view === 'inquiry' ? primary : secondary} aria-pressed={view === 'inquiry'}
                 onClick={() => setView('inquiry')}>{en ? 'Ask your teacher' : '선생님께 문의하기'}</button>}
             </nav>
-            {view === 'inquiry' ? <InquiryBoard key={active.id} threads={home.threads ?? []} onAsk={async (question, request) => {
+            {view === 'calendar' ? <StudentStampCalendar key={active.id} token={active.token} parent /> : view === 'inquiry' ? <InquiryBoard key={active.id} threads={home.threads ?? []} onAsk={async (question, request) => {
               await askTeacher(active.token, request, question);
               setRefresh(x => x + 1);
             }} /> : view === 'homework' ? (

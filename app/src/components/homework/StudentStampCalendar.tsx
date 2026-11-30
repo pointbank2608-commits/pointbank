@@ -1,98 +1,89 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { studentStamps, type PortalStamp } from '../../lib/studentPortal';
 import { HomeworkStamp } from './HomeworkStamp';
+import { supabase } from '../../lib/supabase';
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const kinds = ['attendance', 'done', 'missing'] as const;
+const colors = { attendance: 'border-sky-200 bg-sky-50 text-sky-900', done: 'border-green-200 bg-green-50 text-green-900',
+  missing: 'border-red-300 bg-red-50 text-red-900' };
 
-/**
- * 학생 홈의 "내 도장 달력" — 숙제를 끝낸 날마다 도장이 찍혀 있다(선생님 숙제 캘린더와 같은 도장).
- * 도장 수는 이번 달 숫자로 크게 보여 주고, 지난달도 넘겨 볼 수 있다. 서버 함수 student_stamps(068)가 없으면 조용히 숨는다.
- */
-export default function StudentStampCalendar({ token }: { token: string }) {
-  const { t } = useTranslation();
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
-  const [stamps, setStamps] = useState<PortalStamp[] | null>(null);
-  const [unavailable, setUnavailable] = useState(false);
-
-  const daysInMonth = new Date(year, month, 0).getDate();
-  const from = `${year}-${pad(month)}-01`;
-  const to = `${year}-${pad(month)}-${pad(daysInMonth)}`;
-
+export default function StudentStampCalendar({ token, parent = false }: { token: string; parent?: boolean }) {
+  const { t, i18n } = useTranslation();
+  const en = i18n.language.startsWith('en');
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+  const [date, setDate] = useState(() => new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1));
+  const [selection, setSelection] = useState(today);
+  const [refresh, setRefresh] = useState(0);
+  const [result, setResult] = useState<{ key: string; rows?: PortalStamp[] }>();
+  const year = date.getFullYear(), month = date.getMonth() + 1;
+  const days = new Date(year, month, 0).getDate();
+  const prefix = `${year}-${pad(month)}-`;
+  const from = prefix + '01', to = prefix + pad(days);
+  const key = token + from;
   useEffect(() => {
-    let cancelled = false;
-    setStamps(null);
-    studentStamps(token, from, to)
-      .then((r) => !cancelled && setStamps(r))
-      .catch(() => !cancelled && setUnavailable(true));
-    return () => {
-      cancelled = true;
-    };
-  }, [token, from, to]);
-
-  const byDay = useMemo(() => {
-    const m = new Map<number, number>();
-    for (const s of stamps ?? []) m.set(Number(s.day.slice(8, 10)), (m.get(Number(s.day.slice(8, 10))) ?? 0) + 1);
-    return m;
-  }, [stamps]);
-
-  if (unavailable) return null;
-  const first = new Date(year, month - 1, 1).getDay();
-  const cells: (number | null)[] = [...Array.from({ length: first }, () => null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
-  const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const total = (stamps ?? []).length;
-
-  function shift(delta: number) {
-    let m = month + delta;
-    let y = year;
-    if (m < 1) {
-      m = 12;
-      y -= 1;
-    } else if (m > 12) {
-      m = 1;
-      y += 1;
+    let active = true;
+    async function load() {
+      if (!parent) return studentStamps(token, from, to);
+      const { data, error } = await supabase.rpc('parent_calendar', { p_token: token, p_from: from, p_to: to });
+      if (error) throw error;
+      return data as PortalStamp[];
     }
-    setYear(y);
-    setMonth(m);
+    const update = () => { void load().then(rows => { if (active) setResult({ key, rows }); })
+      .catch(() => { if (active) setResult({ key }); }); };
+    update();
+    window.addEventListener('focus', update);
+    return () => { active = false; window.removeEventListener('focus', update); };
+  }, [parent, token, from, to, key, refresh]);
+  const rows = result?.key === key ? result.rows : undefined;
+  const labels = en ? { attendance: 'Present', done: 'Done', missing: 'Missing' } : { attendance: '출석', done: '완료', missing: '미완료' };
+  const byDay = new Map<string, PortalStamp[]>();
+  for (const row of rows ?? []) {
+    const entries = byDay.get(row.day) ?? [];
+    entries.push(row);
+    byDay.set(row.day, entries);
   }
-
-  return (
-    <section className="mx-auto w-full max-w-xl rounded-3xl bg-white p-5 text-deep-navy">
-      <div className="mb-3 flex items-center gap-2">
-        <HomeworkStamp size={36} label="OK" />
-        <h2 className="min-w-0 flex-1 text-xl font-bold">{t('studentHw.stampCalendarTitle')}</h2>
-        <button type="button" onClick={() => shift(-1)} aria-label={t('homework.prevMonth')} className="flex h-10 w-10 items-center justify-center rounded-full bg-deep-navy/10">
-          <span className="material-symbols-outlined">chevron_left</span>
-        </button>
-        <span className="min-w-[5.5rem] text-center text-base font-bold">{t('homework.monthLabel', { year, month })}</span>
-        <button type="button" onClick={() => shift(1)} aria-label={t('homework.nextMonth')} className="flex h-10 w-10 items-center justify-center rounded-full bg-deep-navy/10">
-          <span className="material-symbols-outlined">chevron_right</span>
-        </button>
-      </div>
-      <p className="mb-3 text-base text-deep-navy/70">{stamps && total === 0 ? t('studentHw.stampCalendarEmpty') : t('studentHw.stampCount', { count: total })}</p>
-      <div className="grid grid-cols-7 gap-1.5">
-        {['일', '월', '화', '수', '목', '금', '토'].map((w, i) => (
-          <div key={w} className={`text-center text-sm font-bold ${i === 0 ? 'text-[#e5484d]' : i === 6 ? 'text-[#4dabf7]' : 'text-deep-navy/60'}`}>
-            {w}
-          </div>
-        ))}
-        {cells.map((d, i) => {
-          if (d == null) return <div key={`e${i}`} />;
-          const has = byDay.has(d);
-          const isToday = `${year}-${pad(month)}-${pad(d)}` === todayKey;
-          return (
-            <div
-              key={d}
-              className={`relative flex aspect-square items-center justify-center rounded-xl text-sm ${isToday ? 'border-2 border-[#4dabf7] bg-[#e7f5ff]' : 'bg-deep-navy/5'}`}
-            >
-              <span className={`absolute left-1 top-0.5 text-xs ${isToday ? 'font-bold text-[#1971c2]' : 'text-deep-navy/50'}`}>{d}</span>
-              {has && <HomeworkStamp size={44} label="OK" className="hw-stamp-drop" />}
-            </div>
-          );
+  function shift(delta: number) {
+    const next = new Date(year, month - 1 + delta, 1);
+    setDate(next);
+    setSelection('');
+  }
+  const selected = byDay.get(selection) ?? [];
+  const weekdays = en ? ['Su','Mo','Tu','We','Th','Fr','Sa'] : ['일','월','화','수','목','금','토'];
+  return <section className="mx-auto w-full max-w-xl rounded-3xl bg-white p-4 text-deep-navy shadow-sm sm:p-5">
+    <h2 className="text-xl font-bold">{parent ? (en ? 'Attendance and homework calendar' : '출석·숙제 캘린더') : t('studentHw.stampCalendarTitle')}</h2>
+    <div className="my-3 flex items-center justify-between">
+      <button aria-label={t('homework.prevMonth')} className="h-11 w-11 rounded-full bg-deep-navy/5" onClick={() => shift(-1)}>‹</button>
+      <strong>{t('homework.monthLabel', { year, month })}</strong>
+      <button aria-label={t('homework.nextMonth')} className="h-11 w-11 rounded-full bg-deep-navy/5" onClick={() => shift(1)}>›</button>
+    </div>
+    {!rows ? <p role="status">{result?.key !== key ? t('common.loading') : <button className="underline" onClick={() => setRefresh(n => n + 1)}>
+      {en ? 'Could not load calendar. Retry' : '캘린더를 불러오지 못했어요. 다시 시도'}</button>}</p> : <>
+      {!parent && <p className="mb-2 text-sm">{t('studentHw.stampCount', { count: rows.filter(row => (row.kind ?? 'done') === 'done').length })}</p>}
+      <div className="grid grid-cols-7 gap-1">
+        {weekdays.map(day => <div key={day} className="text-center text-xs font-bold">{day}</div>)}
+        {Array.from({ length: date.getDay() }, (_, i) => <div key={'blank'+i} />)}
+        {Array.from({ length: days }, (_, i) => {
+          const day = prefix + pad(i+1);
+          const marks = byDay.get(day) ?? [];
+          return <button key={day} type="button" aria-pressed={selection === day} onClick={() => setSelection(day)}
+            className={`flex min-h-14 flex-col items-center gap-0.5 rounded-lg border py-1 ${selection === day ? 'border-primary bg-blue-50' : 'border-slate-100'}`}>
+            <span className={today === day ? 'font-bold text-primary' : 'text-sm'}>{i+1}</span>
+            {kinds.map(kind => {
+              const count = marks.filter(mark => (mark.kind ?? 'done') === kind).length;
+              return count > 0 && <span key={kind} className={`rounded-md border px-0.5 text-[10px] font-bold ${colors[kind]}`}>
+                {!parent && kind === 'done' && <HomeworkStamp size={20} label="OK" className="mx-auto" />}{labels[kind]}{count > 1 && ' ×'+count}</span>;
+            })}
+          </button>;
         })}
       </div>
-    </section>
-  );
+      <div aria-live="polite" className="mt-3 border-t pt-3 text-sm">
+        {selection.startsWith(prefix) && <strong>{selection}</strong>}
+        {selected.map((row, i) => <p key={i} className="mt-1 break-words">{labels[row.kind ?? 'done']}{row.title && ' · '+row.title}</p>)}
+        {!selected.length && <p>{!rows.length ? (en ? 'No stamps this month.' : '이번 달은 기록된 도장이 없어요.')
+          : selection ? (en ? 'No stamps on this day.' : '이날은 기록된 도장이 없어요.') : (en ? 'Select a day to see its stamps.' : '날짜를 누르면 도장 내역을 볼 수 있어요.')}</p>}
+      </div>
+    </>}
+  </section>;
 }

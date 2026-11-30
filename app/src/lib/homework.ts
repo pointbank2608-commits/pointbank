@@ -171,7 +171,7 @@ export const fetchReviewCandidates = (studentId: string) => rpc<import('./homewo
 export const fetchHomeworkUsage = (from: Date, to: Date) => rpc<{ active_students: number }>('academy_homework_usage', { p_from: from.toISOString(), p_to: to.toISOString() });
 
 export async function closeHomework(id: string, closed: boolean): Promise<void> {
-  const { error } = await supabase.from('homework_assignments').update({ closed_at: closed ? new Date().toISOString() : null }).eq('id', id);
+  const { error } = await supabase.rpc('hw_set_closed', { p_assignment: id, p_closed: closed });
   if (error) throw error;
 }
 

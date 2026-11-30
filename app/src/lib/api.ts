@@ -226,6 +226,7 @@ export async function fetchHomeworkTransactions(
 
 /** 숙제 도장: 학생이 온라인 숙제·개별수업 숙제를 끝낸 기록(날짜별). 통장 포인트와 별개로 끝낸 것만으로 도장이 찍힌다. */
 export interface HomeworkStamp {
+  kind?: 'missing' | 'done';
   /** YYYY-MM-DD (이 기기 날짜 기준) */
   day: string;
   title: string;
@@ -267,7 +268,9 @@ export async function fetchHomeworkStamps(studentId: string, from: string, to: s
       out.push({ day: dayOf(r.finished_at), title: l?.name ?? '' });
     }
   }
-  return out;
+  const missing = await supabase.rpc('hw_teacher_missing_calendar', { p_student: studentId, p_from: from, p_to: to });
+  if (missing.error) throw missing.error;
+  return [...out, ...(missing.data ?? [])];
 }
 
 /** 특정 반의 "오늘" 거래 전부. 카드별 오늘 적립액과 오늘 내역을 한 번에 채운다. */

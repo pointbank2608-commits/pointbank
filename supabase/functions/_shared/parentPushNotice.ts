@@ -11,7 +11,8 @@ const messages = {
   feedback: ['선생님이 학생 피드백을 보냈어요.', 'Your teacher sent student feedback.'],
   daily_completed: ['오늘 분량의 단어 학습을 마쳤어요.', 'Today’s word practice was completed.'],
   homework_checked: ['선생님이 숙제 완료를 확인했어요.', 'Your teacher recorded homework as completed.'],
-  homework_missing: ['선생님이 숙제 미제출을 기록했어요.', 'Your teacher recorded missing homework.'],
+  homework_missing: ['숙제를 완료하지 못했습니다.', 'Homework was not completed.'],
+  student_missing: ['숙제를 완료하지 못했습니다.', 'You did not complete the homework.'],
 } as const;
 
 export type ParentPushEvent = keyof typeof messages;

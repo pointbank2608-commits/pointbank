@@ -254,6 +254,9 @@ export default function HomeworkResults({
         ))}
       </section>
 
+      {!hw.closed_at && <p className="text-sm text-on-surface-variant">{i18n.language.startsWith('en')
+        ? 'Closing marks unfinished homework as missing and notifies those students and their parents with alerts enabled.'
+        : '마감하면 미제출 학생에게 오늘 날짜로 미완료 도장이 찍히고, 알림을 켠 학생과 학부모에게 푸시가 갑니다.'}</p>}
       <div className="flex flex-wrap items-center gap-2 border-t border-outline-variant/30 pt-3">
         <button
           type="button"

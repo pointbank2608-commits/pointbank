@@ -34,6 +34,7 @@ const server = await createServer({
       if (id === fixtureId) return `
         import { createElement, useState } from 'react';
         import { createRoot } from 'react-dom/client';
+        import {AuthProvider} from '/src/context/AuthContext.tsx';
         import ClassCommunication from '/src/components/ClassCommunication.tsx';
         import ParentAccessPanel from '/src/components/ParentAccessPanel.tsx';
         import AddStudentModal from '/src/components/AddStudentModal.tsx';
@@ -54,7 +55,7 @@ const server = await createServer({
             }),
           );
         }
-        createRoot(document.getElementById('root')).render(createElement(Fixture));
+        createRoot(document.getElementById('root')).render(createElement(AuthProvider,null,createElement(Fixture)));
       `;
     },
   }],
@@ -73,7 +74,7 @@ try {
   let publishedFeedback = '';
   const settings = { published:true,started:false,completed:true,overdue:true,attendance:true,feedback:true,inquiry:false };
   const threads = [];
-  let teacherSubscribed = false;
+  let teacherSubscribed = false, studentSubscribed = false;
   await ctx.addInitScript((url) => {
     let current = null;
     const fake = { endpoint: url, unsubscribe: async () => { current = null; return true; }, toJSON: () => ({ keys: { p256dh: 'a'.repeat(87), auth: 'a'.repeat(22) } }) };
@@ -88,6 +89,14 @@ try {
     const args = route.request().postDataJSON();
     let data = null;
     if (fn === 'parent_account_status') data = account;
+    else if (fn === 'parent_calendar' || fn === 'student_stamps') {
+      const day = args.p_from.slice(0,8)+'03';
+      data = [{day,kind:'missing',title:'철자 연습'}, {day,kind:'done',title:'단어 연습'}];
+      if (fn === 'parent_calendar') data.push({day,kind:'attendance',title:''});
+    }
+    else if (fn === 'student_home_with_vocab_schedule') data = {name:'QA',class_name:'QA',academy:'QA',homework:[],lessons:[]};
+    else if (fn === 'student_homework_push_state') data = { key:publicPushKey, enabled:studentSubscribed };
+    else if (fn === 'student_set_homework_push') studentSubscribed = args.p_enabled;
     else if (fn === 'student_info_contacts') data = {parent:account,login_last4:'9876',can_reveal:true};
     else if (fn === 'student_guardian_reveal' || fn === 'parent_contact_reveal') {
       phoneReads++; data = fn === 'parent_contact_reveal' ? '01012345678' : '01088889876';
@@ -195,6 +204,21 @@ try {
   await page.getByRole('button', { name: '푸시 켜기' }).click();
   await page.getByRole('button', { name: '푸시 끄기' }).waitFor();
   assert.equal(enabled, true);
+  await page.getByRole('button', {name:'캘린더',exact:true}).click();
+  await page.getByRole('heading', {name:'출석·숙제 캘린더'}).waitFor();
+  await page.getByRole('button',{name:/3.*출석.*완료.*미완료/}).click();
+  await page.getByText('미완료 · 철자 연습', {exact:true}).waitFor();
+  await page.getByText('완료 · 단어 연습', {exact:true}).waitFor();
+  const studentPage = await ctx.newPage();
+  await studentPage.addInitScript(()=>sessionStorage.setItem('classbank.studentToken','fake-student-token'));
+  await studentPage.goto(origin+'/s');
+  await studentPage.getByRole('button',{name:'푸시 켜기'}).click();
+  await studentPage.getByRole('button',{name:'푸시 끄기'}).waitFor();
+  assert.equal(studentSubscribed,true);
+  await studentPage.goto(origin+'/s?tab=calendar');
+  await studentPage.getByRole('button',{name:/3.*완료.*미완료/}).click();
+  await studentPage.getByText('미완료 · 철자 연습',{exact:true}).waitFor();
+  await studentPage.close();
   await page.getByRole('button', { name: '출석', exact: true }).click();
   await page.getByText('출석 기록 있음', { exact: true }).waitFor();
   assert.equal(await page.getByText('12:00', { exact: false }).count(),0);
@@ -233,7 +257,7 @@ try {
   await apple.goto(origin + '/p');
   await apple.getByRole('heading', { name: '학부모 로그인' }).waitFor();
   await apple.getByText(/Safari 공유 메뉴/).waitFor();
-  console.log('PASS: parent registration inside student add/edit, teacher feedback, parent login, attendance, private inquiries and replies, teacher and family push (simulated API).');
+  console.log('PASS: parent registration inside student add/edit, teacher feedback, parent login, attendance, student/parent stamp calendars and student push opt-in, private inquiries and replies, teacher and family push (simulated API).');
 } finally {
   await browser?.close();
   await server.close();

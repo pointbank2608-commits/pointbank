@@ -6,6 +6,7 @@ import BrandMark from '../components/BrandMark';
 import WordMemoryPortalLinks from '../components/wordMemory/WordMemoryPortalLinks';
 import StudentStudyCards, { isStudyDetail } from '../components/solo/StudentStudyCards';
 import ReviewSection from '../components/solo/ReviewSection';
+import StudentHomeworkPush from '../components/homework/StudentHomeworkPush';
 import StudentStampCalendar from '../components/homework/StudentStampCalendar';
 import ClassNoticeBanner from '../components/solo/ClassNoticeBanner';
 import GrammarPortalLinks from '../components/grammar/GrammarPortalLinks';
@@ -234,6 +235,7 @@ function HomeView({
         </button>
       </header>
 
+      {section === 'homework' && !hwClosed && savedToken() && <StudentHomeworkPush token={savedToken()!} en={en} />}
       {grammar.error && <div role="status" className="mx-auto w-full max-w-xl">
         문법 목록을 불러오지 못했어요. <button type="button" onClick={grammar.retry} className="underline">다시 시도</button>
       </div>}

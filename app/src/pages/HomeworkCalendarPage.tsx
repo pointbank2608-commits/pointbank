@@ -19,7 +19,7 @@ const WEEKDAY_KEYS = [
   'homework.weekdaySat',
 ];
 
-type DayStatus = 'done' | 'missing' | 'none';
+type DayStatus = 'done' | 'missing';
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -64,42 +64,29 @@ export default function HomeworkCalendarPage() {
   useEffect(() => {
     if (!studentId) return;
     setLoading(true);
-    fetchHomeworkStamps(studentId, from, to)
-      .then(setStamps)
-      .catch(() => setStamps([]));
-    fetchHomeworkTransactions(studentId, from, to)
-      .then(setTxs)
-      .catch((err) => notify(err instanceof Error ? err.message : String(err), 'error'))
-      .finally(() => setLoading(false));
+    let current = true;
+    Promise.all([fetchHomeworkStamps(studentId, from, to), fetchHomeworkTransactions(studentId, from, to)])
+      .then(([nextStamps, nextTxs]) => { if (current) { setStamps(nextStamps); setTxs(nextTxs); } })
+      .catch(err => { if (current) { setStamps([]); setTxs([]); notify(err.message, 'error'); } })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
   }, [studentId, from, to, notify]);
 
   const statusByDay = useMemo(() => {
-    const m = new Map<number, DayStatus>();
-    for (const t of txs) {
-      const day = new Date(t.created_at).getDate();
-      const current = m.get(day);
-      if (t.delta > 0) m.set(day, 'done');
-      else if (t.delta < 0 && current !== 'done') m.set(day, 'missing');
+    const days = new Map<number, Set<DayStatus>>();
+    function mark(day: number, status: DayStatus) {
+      const marks = days.get(day) ?? new Set<DayStatus>();
+      marks.add(status);
+      days.set(day, marks);
     }
-    // 온라인 숙제를 끝낸 날은 도장이 찍힌 완료 — 통장에서 포인트를 안 줘도 완료로 센다
-    for (const sRow of stamps) {
-      if (sRow.day.startsWith(`${year}-${pad(month)}-`)) m.set(Number(sRow.day.slice(8, 10)), 'done');
+    for (const tx of txs) {
+      if (tx.delta) mark(new Date(tx.created_at).getDate(), tx.delta > 0 ? 'done' : 'missing');
     }
-    return m;
-  }, [txs, stamps, year, month]);
-
-  const stampTitlesByDay = useMemo(() => {
-    const m = new Map<number, string[]>();
-    for (const sRow of stamps) {
-      if (!sRow.day.startsWith(`${year}-${pad(month)}-`)) continue;
-      const d = Number(sRow.day.slice(8, 10));
-      m.set(d, [...(m.get(d) ?? []), sRow.title].filter(Boolean));
-    }
-    return m;
-  }, [stamps, year, month]);
-
-  const doneDays = [...statusByDay.values()].filter((s) => s === 'done').length;
-  const missingDays = [...statusByDay.values()].filter((s) => s === 'missing').length;
+    for (const stamp of stamps) mark(Number(stamp.day.slice(8)), stamp.kind ?? 'done');
+    return days;
+  }, [txs, stamps]);
+  const doneDays = [...statusByDay.values()].filter(day => day.has('done')).length;
+  const missingDays = [...statusByDay.values()].filter(day => day.has('missing')).length;
   const completionRate =
     doneDays + missingDays > 0 ? Math.round((doneDays / (doneDays + missingDays)) * 100) : null;
 
@@ -220,12 +207,13 @@ export default function HomeworkCalendarPage() {
                 ))}
                 {cells.map((day, i) => {
                   if (day == null) return <div key={`empty-${i}`} />;
-                  const status = statusByDay.get(day) ?? 'none';
+                  const marks = statusByDay.get(day);
+                  const dayStamps = stamps.filter(stamp => Number(stamp.day.slice(8)) === day);
                   const isToday = `${year}-${pad(month)}-${pad(day)}` === today;
                   return (
                     <div
                       key={day}
-                      className={`aspect-square rounded-lg border p-1.5 flex flex-col items-center justify-between ${
+                      className={`min-h-20 rounded-lg border p-1.5 flex flex-col items-center justify-between ${
                         isToday ? 'border-2 border-primary bg-primary-container/10' : 'border-surface-container'
                       }`}
                     >
@@ -236,23 +224,12 @@ export default function HomeworkCalendarPage() {
                       >
                         {day}
                       </span>
-                      {stampTitlesByDay.has(day) || stamps.some((x) => x.day === `${year}-${pad(month)}-${pad(day)}`) ? (
-                        <span title={(stampTitlesByDay.get(day) ?? []).join('\n')} className="flex items-center justify-center">
-                          <HomeworkStamp size={40} label="OK" />
-                        </span>
-                      ) : status !== 'none' && (
-                        <span
-                          className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center ${
-                            status === 'done'
-                              ? 'bg-secondary-container text-on-secondary-container'
-                              : 'bg-error-container text-on-error-container'
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-[16px] sm:text-[20px]">
-                            {status === 'done' ? 'check' : 'close'}
-                          </span>
-                        </span>
-                      )}
+                      {marks?.has('done') && <span title={dayStamps.filter(s => s.kind !== 'missing').map(s => s.title).join(' · ')}>
+                        {dayStamps.some(stamp => stamp.kind !== 'missing') ? <HomeworkStamp size={32} label="OK" />
+                          : <span className="material-symbols-outlined text-secondary" aria-label={t('homework.done')}>check</span>}
+                      </span>}
+                      {marks?.has('missing') && <span title={dayStamps.filter(s => s.kind === 'missing').map(s => s.title).join(' · ')}
+                        className="rounded-full border border-red-300 bg-red-50 px-1 text-xs font-bold text-red-800">{t('homework.missing')}</span>}
                     </div>
                   );
                 })}

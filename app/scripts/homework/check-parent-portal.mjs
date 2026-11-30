@@ -338,6 +338,54 @@ try {
   await db.exec("set test.owner='yes'");
   assert.equal(await reveal(older.student_id),'01099998888');
   await assert.rejects(reveal(other),/not_found/);
+  await db.exec('reset role');
+  // The older test fixture models only the columns required by the initial parent portal.
+  await db.exec(`
+    alter table student_sessions add column token uuid primary key default gen_random_uuid(), add column expires_at timestamptz default now()+interval '90 days';
+    alter table homework_assignments add column class_id uuid;
+    create function hw_staff_academy() returns uuid language sql as $$select my_academy_id() where is_staff()$$;
+    create function hw_block_academy(uuid) returns uuid language sql as $$select academy_id from classes where id=$1 and academy_id=hw_staff_academy()$$;
+    create function student_session_student(uuid) returns uuid language sql as $$select student_id from student_sessions where token=$1 and expires_at>now()$$;
+  `);
+  for (const name of ['068_homework_stamps','164_manual_homework_close']) {
+    await db.exec(readFileSync(new URL('../../../supabase/'+name+'.sql', import.meta.url),'utf8'));
+  }
+  const closeId = crypto.randomUUID();
+  const studentToken = await val('insert into student_sessions(student_id) values($1) returning token value',[student]);
+  const finishedStudent = family.sessions[1].student_id;
+  await db.query("insert into homework_assignments(id,academy_id,class_id,title) values($1,$2,$3,'닫기 검사')",[closeId,academy,classId]);
+  await db.query('insert into homework_assignment_targets(assignment_id,student_id) values($1,$2),($1,$3)',[closeId,student,finishedStudent]);
+  await db.query('insert into homework_attempts(assignment_id,student_id) values($1,$2),($1,$3)',[closeId,student,finishedStudent]);
+  await db.query('update homework_attempts set finished_at=now() where assignment_id=$1 and student_id=$2',[closeId,finishedStudent]);
+  await db.query('insert into attendance(student_id,academy_id,attended_on,checked_in_at) values($1,$2,current_date,now())',[student,academy]);
+  await db.exec('set role anon');
+  const close = on => db.query('select hw_set_closed($1,$2)',[closeId,on]);
+  await assert.rejects(close(true),/permission denied/);
+  await db.query("select student_set_homework_push($1,$2,true,$3,$4,'ko')",[studentToken,endpoint+'/student','b'.repeat(87),'c'.repeat(22)]);
+  await db.exec('set role authenticated');
+  await close(true); await close(true);
+  const month = tk => val('select parent_calendar($1,current_date-2,current_date+2) value',[tk]);
+  assert.ok((await month(token)).some(r=>r.kind==='attendance'));
+  assert.equal((await month(token)).filter(r=>r.kind==='missing' && r.title==='닫기 검사').length,1);
+  assert.ok((await month(family.sessions[1].token)).some(r=>r.kind==='done' && r.title==='닫기 검사'));
+  assert.ok(!(await month(family.sessions[1].token)).some(r=>r.kind==='missing' && r.title==='닫기 검사'));
+  assert.equal((await val('select student_stamps($1,current_date-2,current_date+2) value',[studentToken])).filter(r=>r.kind==='missing').length,1);
+  await assert.rejects(month('bad'),/expired/);
+  await db.exec('reset role');
+  await assert.rejects(db.query('update homework_attempts set finished_at=now() where assignment_id=$1 and student_id=$2',[closeId,student]),/closed/);
+  const parentJobs=(await db.query('select * from inquiry_claim_push()')).rows.filter(j=>j.event==='homework_missing');
+  assert.ok(parentJobs.some(j=>j.session_id===family.sessions[0].id));
+  assert.ok(!parentJobs.some(j=>j.session_id===family.sessions[1].id));
+  const studentJobs=(await db.query('select * from student_claim_homework_push()')).rows;
+  assert.deepEqual(studentJobs.map(j=>j.endpoint),[endpoint+'/student']);
+  assert.equal((await db.query('select * from student_claim_homework_push()')).rows.length,0);
+  await channel('overdue',false);
+  assert.ok(!(await month(token)).some(r=>r.kind==='missing'));
+  await close(false);
+  assert.equal(await val('select count(*)::int value from homework_missing_stamps where assignment_id=$1',[closeId]),0);
+  await close(true);
+  assert.ok(!(await db.query('select * from inquiry_claim_push()')).rows.some(j=>j.event==='homework_missing'));
+  console.log('PASS: manual close, late submission, reopen, child calendars, channel switches and both push queues.');
   console.log('PASS: masked contact summaries and owner-only, academy-scoped parent phone reveal.');
   console.log('PASS: seven class switches, assigned-teacher and child isolation, idempotent inquiries/replies, restricted starts and bidirectional push routing.');
   console.log('PASS: existing-account login migration, parent credentials/siblings/lockout, academy isolation, homework/attendance/feedback/daily push, retries and revocation.');
