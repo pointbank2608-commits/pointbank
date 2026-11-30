@@ -5,6 +5,7 @@ import { parentPushBody, type ParentPushEvent } from '../_shared/parentPushNotic
 
 type Job = {
   id: string; session_id: string; tries: number; endpoint: string; p256dh: string; auth_key: string;
+  homework_title?: string; due_day?: string; code?: string;
   thread_id?: string; class_id?: string; lang: 'ko' | 'en'; event: ParentPushEvent;
 };
 const allowed = new Set(['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com']);
@@ -25,10 +26,9 @@ Deno.serve(async (req) => {
     return new Response('Push configuration is incomplete', { status: 503 });
   }
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await db.rpc('inquiry_claim_push');
+  const { data, error } = await db.rpc('homework_claim_family_push');
   if (error) return new Response('Queue unavailable', { status: 503 });
-  const student = await db.rpc('student_claim_homework_push');
-  const jobs = [...data, ...(student.data ?? [])] as Job[];
+  const jobs = data as Job[];
   let failed = 0;
   for (let i = 0; i < jobs.length; i += 10) {
     await Promise.all(jobs.slice(i, i + 10).map(async (job) => {
@@ -38,12 +38,17 @@ Deno.serve(async (req) => {
         if (endpoint.protocol !== 'https:' || endpoint.port || endpoint.username || endpoint.password || !allowed.has(endpoint.hostname)) {
           result = 'discard';
         } else {
-          const body = parentPushBody(job.event, job.lang);
+          const studentJob = job.event.startsWith('student_');
+          const reissued = job.event === 'student_reissued' || job.event === 'parent_reissued';
+          const due = job.due_day ? (job.lang === 'en' ? 'Due ' : '마감 ') + job.due_day : (job.lang === 'en' ? 'No due date' : '마감일 없음');
+          const body = reissued ? [parentPushBody(job.event, job.lang), job.homework_title?.slice(0,120), due].filter(Boolean).join(' · ')
+            : parentPushBody(job.event, job.lang);
           if (!body) throw new Error('Unknown parent notification event');
           const payload = JSON.stringify({
             title: job.event === 'inquiry' ? (job.lang === 'en' ? 'ClassBank' : '수업뚝딱 교사용')
-              : job.event === 'student_missing' ? (job.lang === 'en' ? 'ClassBank for students' : '수업뚝딱 학생')
+              : studentJob ? (job.lang === 'en' ? 'ClassBank for students' : '수업뚝딱 학생')
               : job.lang === 'en' ? 'ClassBank for parents' : '수업뚝딱 학부모',
+            homework: job.event === 'student_reissued' ? job.code : undefined,
             thread: job.thread_id, classId: job.class_id,
             body,
             tag: job.id,
@@ -67,10 +72,10 @@ Deno.serve(async (req) => {
       }
       if (result === 'retry') failed++;
       else {
-        const { error: finishError } = await db.rpc(job.event === 'inquiry' ? 'teacher_finish_inquiry_push' : job.event === 'student_missing' ? 'student_finish_homework_push' : 'parent_finish_push', { p_id: job.id, p_try: job.tries, p_result: result });
+        const { error: finishError } = await db.rpc(job.event === 'inquiry' ? 'teacher_finish_inquiry_push' : job.event.startsWith('student_') ? 'student_finish_homework_push' : 'parent_finish_push', { p_id: job.id, p_try: job.tries, p_result: result });
         if (finishError) failed++;
       }
     }));
   }
-  return Response.json({ claimed: jobs.length, retrying: failed }, { status: student.error ? 503 : 200 });
+  return Response.json({ claimed: jobs.length, retrying: failed });
 });

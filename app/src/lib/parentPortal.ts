@@ -29,7 +29,7 @@ export type ParentHome = {
 export type ParentNoticeKind = 'answered' | 'started' | 'published' | 'completed' | 'overdue' | 'attendance' | 'checkout' | 'attendance_changed' | 'feedback' | 'daily_completed' | 'homework_checked' | 'homework_missing';
 export type ParentNotice = {
   source: string; assignment_id: string; kind: ParentNoticeKind; happened_at: string;
-  title: string | null; body: string | null; details: { day?: string };
+  title: string | null; body: string | null; details: { day?: string; reissued?: boolean; due?: string | null };
 };
 export type ParentAttendance = {
   id: string; day: string; present: boolean; check_in_kind: 'unknown' | 'time' | 'day';

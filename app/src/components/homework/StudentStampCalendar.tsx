@@ -80,7 +80,9 @@ export default function StudentStampCalendar({ token, parent = false }: { token:
       </div>
       <div aria-live="polite" className="mt-3 border-t pt-3 text-sm">
         {selection.startsWith(prefix) && <strong>{selection}</strong>}
-        {selected.map((row, i) => <p key={i} className="mt-1 break-words">{labels[row.kind ?? 'done']}{row.title && ' · '+row.title}</p>)}
+        {selected.map((row, i) => <div key={i} className="mt-1 break-words"><p>{labels[row.kind ?? 'done']}{row.title && ' · '+row.title}</p>
+          {row.followups?.map((copy, j) => <p key={j} className="pl-3 text-sm">↳ {copy.issued} {en ? 'Reissued' : '재발행'} · {copy.title}
+            {copy.done && ' → '+copy.done+' '+labels.done}</p>)}</div>)}
         {!selected.length && <p>{!rows.length ? (en ? 'No stamps this month.' : '이번 달은 기록된 도장이 없어요.')
           : selection ? (en ? 'No stamps on this day.' : '이날은 기록된 도장이 없어요.') : (en ? 'Select a day to see its stamps.' : '날짜를 누르면 도장 내역을 볼 수 있어요.')}</p>}
       </div>

@@ -35,6 +35,8 @@ const server = await createServer({
         import { createElement, useState } from 'react';
         import { createRoot } from 'react-dom/client';
         import {AuthProvider} from '/src/context/AuthContext.tsx';
+        import ClassHomeworkCalendar from '/src/components/homework/teacher/ClassHomeworkCalendar.tsx';
+        import {ToastProvider} from '/src/context/ToastContext.tsx';
         import ClassCommunication from '/src/components/ClassCommunication.tsx';
         import ParentAccessPanel from '/src/components/ParentAccessPanel.tsx';
         import AddStudentModal from '/src/components/AddStudentModal.tsx';
@@ -43,6 +45,7 @@ const server = await createServer({
           const [form,setForm]=useState(null);
           const [revision,setRevision]=useState(0);
           const [name,setName]=useState('민서');
+          if(location.search==='?calendar') return createElement(ToastProvider,null,createElement(ClassHomeworkCalendar,{classId:'class',onChanged:()=>{}}));
           return createElement('div',null,
             createElement('button',{onClick:()=>setForm({})},'학생 등록'),
             createElement(ClassCommunication,{classId:'class',userId:'teacher',owner:true}),
@@ -74,6 +77,7 @@ try {
   let publishedFeedback = '';
   const settings = { published:true,started:false,completed:true,overdue:true,attendance:true,feedback:true,inquiry:false };
   const threads = [];
+  let calendarCopy;
   let teacherSubscribed = false, studentSubscribed = false;
   await ctx.addInitScript((url) => {
     let current = null;
@@ -88,7 +92,15 @@ try {
     const fn = url.pathname.split('/').pop();
     const args = route.request().postDataJSON();
     let data = null;
-    if (fn === 'parent_account_status') data = account;
+    if (fn === 'hw_class_calendar') data = [{ id:'original',title:'검사 원본',day:args.p_month.slice(0,8)+'03',closed:true,
+      students:[{id:'missing',name:'학생 가',started:true,eligible:true,status:'missing',followups:[]},
+        {id:'done',name:'학생 나',started:true,eligible:true,status:'done',followups:[]}] }];
+    else if(fn==='students') data=[{id:'missing',name:'학생 가'},{id:'done',name:'학생 나'}];
+    else if(fn==='hw_publication') data={classId:'class',version:'v',title:'검사 원본',closed:true,students:['missing','done'],itemIds:['one'],
+      items:[{kind:'quiz',title:'뜻 확인',config:{block:{type:'recall',schemaVersion:1,completion:'answers',text:'',videoUrl:'',hiddenWords:[],stages:[]}},
+        content:{questions:[{id:'q',prompt:'사과',qtype:'text',style:'spell',correct:'apple',word:'apple',skill:'vocab.spelling'}]}}]};
+    else if(fn==='hw_reissue_missing'){calendarCopy=args; data={id:'copy',code:'123456'};}
+    else if (fn === 'parent_account_status') data = account;
     else if (fn === 'parent_calendar' || fn === 'student_stamps') {
       const day = args.p_from.slice(0,8)+'03';
       data = [{day,kind:'missing',title:'철자 연습'}, {day,kind:'done',title:'단어 연습'}];
@@ -145,6 +157,21 @@ try {
     else if (fn === 'parent_logout') linked = false;
     await route.fulfill({ json: data });
   });
+  const calendar=await ctx.newPage();
+  await calendar.goto(origin+'/parent-staff-qa?calendar');
+  await calendar.getByRole('button',{name:/3.*완료 1.*미완료 1/}).click();
+  await calendar.getByRole('checkbox',{name:/학생 가/}).check();
+  await calendar.getByRole('button',{name:/선택한 학생에게 다시 내기/}).click();
+  const copyDialog=calendar.getByRole('dialog');
+  await copyDialog.getByRole('checkbox',{name:'학생 가'}).waitFor();
+  assert.equal(await copyDialog.getByRole('checkbox').count(),1);
+  await copyDialog.getByLabel('숙제 이름').fill('가 학생 보충');
+  await copyDialog.getByRole('button',{name:'학생 1명에게 재발행',exact:true}).click();
+  await copyDialog.waitFor({state:'hidden',timeout:5000}).catch(async e=>{throw new Error(await copyDialog.innerText(),{cause:e});});
+  assert.deepEqual(calendarCopy.p_students,['missing']);
+  assert.equal(calendarCopy.p_draft.title,'가 학생 보충');
+  assert.ok(calendarCopy.p_due);
+  await calendar.close();
   const staff = await ctx.newPage();
   await staff.goto(origin + '/parent-staff-qa');
   await staff.getByText('학부모 계정·피드백', { exact: true }).click();

@@ -48,7 +48,7 @@ export default function StudentHomeworkPush({ token, en }: { token: string; en: 
   }
 
   return <section className="mx-auto flex w-full max-w-xl flex-wrap items-center justify-between gap-2 rounded-2xl bg-white px-5 py-3">
-    <span className="font-bold">{en ? 'Missing homework alerts' : '숙제 미완료 알림'}</span>
+    <span className="font-bold">{en ? 'Missing and reissued homework alerts' : '숙제 미완료·재발행 알림'}</span>
     {device && <button type="button" disabled={busy} onClick={toggle} className="min-h-11 rounded-full border px-4 text-sm font-bold">
       {device.enabled ? (en ? 'Turn off push' : '푸시 끄기') : (en ? 'Turn on push' : '푸시 켜기')}
     </button>}

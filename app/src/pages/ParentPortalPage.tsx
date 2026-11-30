@@ -353,9 +353,10 @@ export default function ParentPortalPage() {
                 {!notices.length && <p className="mt-4 rounded-xl bg-background p-4 text-sm">{t('parentPortal.emptyNotices')}</p>}
                 <ul className="divide-y divide-outline-variant">
                   {notices.map((notice) => <li key={`${notice.source}:${notice.assignment_id}:${notice.kind}`} className="py-4">
-                    <p className="font-bold">{t(`parentPortal.notice_${notice.kind}`)} {unread(notice.happened_at) && <span className="ml-1 text-xs font-bold text-primary">{t('parentPortal.new')}</span>}</p>
+                    <p className="font-bold">{notice.details.reissued ? (en ? 'Homework was reissued' : '숙제가 다시 배정됐어요') : t(`parentPortal.notice_${notice.kind}`)} {unread(notice.happened_at) && <span className="ml-1 text-xs font-bold text-primary">{t('parentPortal.new')}</span>}</p>
                     <p className="mt-1 break-words text-sm text-on-surface-variant">
                       {notice.title ? `${notice.title} · ` : ''}{date(notice.happened_at)}
+                      {notice.details.reissued && ' · '+(notice.details.due ? (en ? 'Due ' : '마감 ')+notice.details.due : (en ? 'No due date' : '마감일 없음'))}
                       {notice.details.day ? ` · ${t('parentPortal.recordDay', { day: notice.details.day })}` : ''}
                     </p>
                     {notice.kind === 'answered' && <button className="min-h-11 text-primary underline" onClick={() => {

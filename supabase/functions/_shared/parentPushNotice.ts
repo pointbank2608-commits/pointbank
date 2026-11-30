@@ -12,6 +12,8 @@ const messages = {
   daily_completed: ['오늘 분량의 단어 학습을 마쳤어요.', 'Today’s word practice was completed.'],
   homework_checked: ['선생님이 숙제 완료를 확인했어요.', 'Your teacher recorded homework as completed.'],
   homework_missing: ['숙제를 완료하지 못했습니다.', 'Homework was not completed.'],
+  student_reissued: ['숙제가 다시 배정됐어요. 눌러서 열어 보세요.', 'Homework was reissued. Tap to open.'],
+  parent_reissued: ['자녀에게 숙제가 다시 배정됐어요.', 'Your child was assigned homework again.'],
   student_missing: ['숙제를 완료하지 못했습니다.', 'You did not complete the homework.'],
 } as const;
 
