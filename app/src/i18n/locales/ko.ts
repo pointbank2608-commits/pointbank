@@ -5336,6 +5336,7 @@ const ko = {
     reopened: '숙제를 다시 열었어요.',
     delete: '삭제',
     deleteConfirm: '이 숙제와 학생들의 기록을 지울까요?',
+    deleteClosedConfirm: '마감한 숙제를 삭제할까요? 풀이 기록은 삭제되고, 캘린더의 완료·미완료 도장은 남아요.',
     deleted: '숙제를 지웠어요.',
     period: '기간',
     lastDays: '최근 {{n}}일',

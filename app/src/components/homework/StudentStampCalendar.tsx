@@ -12,6 +12,41 @@ const colors = { attendance: 'border-sky-200 bg-sky-50 text-sky-900', done: 'bor
 type CalendarProps = { token: string; parent?: boolean; studentId?: never; initialMonth?: never }
   | { studentId: string; initialMonth: string; token?: never; parent?: never };
 
+function RetainedStampEditor({ studentId, row, en, reload }: {
+  studentId: string; row: PortalStamp; en: boolean; reload: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const target = row.kind === 'done' ? 'missing' : 'done';
+  const label = target === 'done' ? (en ? 'Done' : '완료') : (en ? 'Missing' : '미완료');
+  async function save() {
+    setBusy(true);
+    setMessage('');
+    try {
+      const { error } = await supabase.rpc('staff_edit_retained_stamp', {
+        p_student: studentId, p_assignment: row.retainedId, p_revision: row.revision, p_kind: target,
+      });
+      if (error) throw error;
+      setEditing(false);
+      reload();
+    } catch (error) {
+      if ((error as { message?: string })?.message?.includes('stamp_changed')) {
+        setEditing(false);
+        reload();
+      } else setMessage(en ? 'Could not save. Please retry.' : '저장하지 못했어요. 다시 시도해 주세요.');
+    } finally { setBusy(false); }
+  }
+  return <div className="flex flex-wrap items-center gap-3 text-sm">
+    {editing ? <>
+      <button type="button" disabled={busy} className="font-bold text-primary underline" onClick={() => void save()}>
+        {en ? 'Save as '+label : label+'로 저장'}</button>
+      <button type="button" disabled={busy} onClick={() => { setEditing(false); setMessage(''); }}>{en ? 'Cancel' : '취소'}</button>
+    </> : <button type="button" className="text-primary underline" onClick={() => setEditing(true)}>{en ? 'Edit stamp' : '도장 수정'}</button>}
+    {message && <span role="alert">{message}</span>}
+  </div>;
+}
+
 export default function StudentStampCalendar({ token, parent = false, studentId, initialMonth }: CalendarProps) {
   const { t, i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
@@ -89,7 +124,8 @@ export default function StudentStampCalendar({ token, parent = false, studentId,
       </div>
       <div aria-live="polite" className="mt-3 border-t pt-3 text-sm">
         {selection.startsWith(prefix) && <strong>{selection}</strong>}
-        {selected.map((row, i) => <div key={i} className="mt-1 break-words"><p>{labels[row.kind ?? 'done']}{row.title && ' · '+row.title}</p>
+        {selected.map((row, i) => <div key={row.retainedId ?? i} className="mt-1 break-words"><p>{labels[row.kind ?? 'done']}{row.title && ' · '+row.title}</p>
+          {studentId && row.retainedId && <RetainedStampEditor key={row.revision} studentId={studentId} row={row} en={en} reload={() => setRefresh(n => n+1)}/>}
           {row.followups?.map((copy, j) => <p key={j} className="pl-3 text-sm">↳ {copy.issued} {en ? 'Reissued' : '재발행'} · {copy.title}
             {copy.done && ' → '+copy.done+' '+labels.done}</p>)}</div>)}
         {!selected.length && <p>{!rows.length ? (en ? 'No stamps this month.' : '이번 달은 기록된 도장이 없어요.')

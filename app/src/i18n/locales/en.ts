@@ -5339,6 +5339,7 @@ const en: Ko = {
     reopened: 'Homework reopened.',
     delete: 'Delete',
     deleteConfirm: "Delete this homework and the students' records?",
+    deleteClosedConfirm: 'Delete this closed homework and its attempts? Completed and missing stamps will stay on the calendar.',
     deleted: 'Homework deleted.',
     period: 'Period',
     lastDays: 'Last {{n}} days',

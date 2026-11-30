@@ -80,6 +80,7 @@ try {
   const settings = { published:true,started:false,completed:true,overdue:true,attendance:true,feedback:true,inquiry:false };
   const threads = [];
   let calendarCopy;
+  let stampKind='missing', stampRevision=0;
   let teacherSubscribed = false, studentSubscribed = false;
   await ctx.addInitScript((url) => {
     let current = null;
@@ -111,7 +112,11 @@ try {
     else if (fn === 'student_home_with_vocab_schedule') data = {name:'QA',class_name:'QA',academy:'QA',homework:[],lessons:[]};
     else if (fn === 'student_homework_push_state') data = { key:publicPushKey, enabled:studentSubscribed };
     else if (fn === 'student_set_homework_push') studentSubscribed = args.p_enabled;
-    else if (fn === 'staff_student_calendar') {assert.equal(args.p_student,'overview'); data=[{day:args.p_from.slice(0,8)+'02',kind:'missing',title:'복습 숙제'},{day:args.p_from.slice(0,8)+'02',kind:'attendance',title:''}];}
+    else if (fn === 'staff_student_calendar') {assert.equal(args.p_student,'overview'); data=[{day:args.p_from.slice(0,8)+'02',kind:stampKind,title:'복습 숙제',retainedId:'original',revision:stampRevision},{day:args.p_from.slice(0,8)+'02',kind:'attendance',title:''}];}
+    else if (fn === 'staff_edit_retained_stamp') {
+      assert.deepEqual(args,{p_student:'overview',p_assignment:'original',p_revision:0,p_kind:'done'});
+      stampKind=args.p_kind; stampRevision++;
+    }
     else if (fn === 'staff_student_recent_feedback') data=[{id:'one',published_at:snapshot,body:'철자를 스스로 썼어요.'}];
     else if (fn === 'student_learning_card') data={graded:0,completed_activities:0,skills:[],passbook_homework:{done:0,missing:0},habit:{assigned:0,finished:0},retries:{count:0,corrected:0}};
     else if (fn === 'student_info_contacts' && args.p_student==='overview') data={parent:{name:'가 보호자',last4:'0042'},can_reveal:false};
@@ -170,6 +175,12 @@ try {
   await profile.getByText('2026년 8월',{exact:true}).waitFor();
   await profile.getByRole('button',{name:/2.*출석.*미완료/}).click();
   await profile.getByText('미완료 · 복습 숙제',{exact:true}).waitFor();
+  await profile.getByRole('button',{name:'도장 수정'}).click();
+  await profile.getByRole('button',{name:'취소',exact:true}).click();
+  assert.equal(stampRevision,0);
+  await profile.getByRole('button',{name:'도장 수정'}).click();
+  await profile.getByRole('button',{name:'완료로 저장'}).click();
+  await profile.getByText('완료 · 복습 숙제',{exact:true}).waitFor();
   for (const value of ['철자를 스스로 썼어요.','가 보호자','***-****-0042','어휘']) await profile.getByText(value,{exact:true}).waitFor();
   assert.equal(await profile.getByRole('button',{name:/전화번호 보기/}).count(),0);
   await overview.keyboard.press('Escape');

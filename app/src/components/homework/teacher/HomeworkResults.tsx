@@ -276,7 +276,7 @@ export default function HomeworkResults({
         </button>
         {confirmDelete ? (
           <span className="flex flex-wrap items-center gap-2 rounded-xl bg-error-container/40 px-3 py-1.5" role="alert">
-            <span className="text-base text-on-error-container">{t('studentHw.deleteConfirm')}</span>
+            <span className="text-base text-on-error-container">{t(hw.closed_at ? 'studentHw.deleteClosedConfirm' : 'studentHw.deleteConfirm')}</span>
             <button
               type="button"
               className={`${small} bg-error px-4 text-on-error`}

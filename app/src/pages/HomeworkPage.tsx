@@ -402,7 +402,7 @@ function HomeworkCard({
           <button type="button" className={btn} aria-expanded={shareOpen} onClick={onShare}>{t('studentHw.share')}</button>
           {confirmDelete ? (
             <div className="hw-delete-confirm" role="alert">
-              <span className="text-sm text-on-error-container">{t('studentHw.deleteConfirm')}</span>
+              <span className="text-sm text-on-error-container">{t(hw.closed_at ? 'studentHw.deleteClosedConfirm' : 'studentHw.deleteConfirm')}</span>
               <button
                 type="button"
                 className="hw-delete-action"
