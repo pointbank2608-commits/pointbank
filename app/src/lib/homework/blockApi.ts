@@ -23,8 +23,8 @@ export interface PublishedHomework {
   shortRepeat: HomeworkDraft["shortRepeat"] | null;
 }
 export const loadPublication = (id: string) => rpc<PublishedHomework>("hw_publication", { p_assignment: id });
-export const reissuePublication = (sourceId: string, draft: HomeworkDraft, students: string[], due: string, request: string) =>
-  rpc<{ id: string; code: string }>('hw_reissue_publication', {
+export const reissuePublication = (sourceId: string, draft: HomeworkDraft, students: string[], due: string, request: string, missingOnly = false) =>
+  rpc<{ id: string; code: string }>(missingOnly ? 'hw_reissue_missing' : 'hw_reissue_publication', {
     p_source: sourceId, p_draft: draft, p_students: students, p_due: due ? new Date(due).toISOString() : null, p_request: request,
   });
 export const revisePublication = (id: string, version: string, title: string, due: string | null, items: HomeworkDraft["items"], itemIds: (string | null)[]) =>

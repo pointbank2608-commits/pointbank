@@ -11,6 +11,7 @@ import ClassChipRow from '../components/ClassChipRow';
 import HomeworkResults from '../components/homework/teacher/HomeworkResults';
 import HomeworkSharePanel from '../components/homework/teacher/HomeworkSharePanel';
 import HomeworkBlockEditor from '../components/homework/teacher/HomeworkBlockEditor';
+import ClassHomeworkCalendar from '../components/homework/teacher/ClassHomeworkCalendar';
 import PublishedHomeworkDialog from '../components/homework/teacher/PublishedHomeworkDialog';
 import type { CheckType } from '../lib/homework/guided';
 import HomeworkComposer from '../components/homework/teacher/HomeworkComposer';
@@ -75,6 +76,7 @@ export default function HomeworkPage() {
   }, [openPlanId, location.key]);
   const [shareId, setShareId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [calendar,setCalendar]=useState(false);
   const [cardStudent, setCardStudent] = useState<string | null>(null);
   const [sent, setSent] = useState<{classId:string; id?:string; count?:number; existing?:boolean} | null>(null);
   const [usage, setUsage] = useState<number | null>(null);
@@ -282,6 +284,11 @@ export default function HomeworkPage() {
       )}
 
       {panel.k==='none' && <>
+        {classId && <nav aria-label={en?'Homework view':'숙제 보기 방식'} className="mb-3 flex gap-2">
+          {[false,true].map(value=><button key={String(value)} type="button" aria-pressed={calendar===value}
+            className={headerBtn+(calendar===value?' bg-primary text-white':' border bg-white')} onClick={()=>setCalendar(value)}>
+            {value?(en?'Class calendar':'반 캘린더'):(en?'Homework list':'숙제 목록')}</button>)}</nav>}
+        {calendar && classId ? <ClassHomeworkCalendar key={classId} classId={classId} onChanged={()=>void reload()}/> : <>
         {wordPlans?.classId===classId && wordPlans?.error && <p role="alert">{en?'Could not load vocabulary homework.':'단어 프로젝트를 불러오지 못했어요.'} <button type="button" onClick={()=>void reload()}>{en?'Retry':'다시 불러오기'}</button></p>}
         {classesLoading || (classId && !error && (list===null || loadedClass!==classId || wordPlans?.classId!==classId)) ? <p role="status">{t('common.loading')}</p> :
         !register.length ? (!classesError && !error && !wordPlans?.error && (!classId || adaptiveState[classId]==='empty') && <div className="hw-empty"><span className="material-symbols-outlined" aria-hidden>assignment</span>
@@ -298,7 +305,7 @@ export default function HomeworkPage() {
                 <td><button className="hw-result" type="button" aria-expanded={openId===plan.id} onClick={()=>setOpenId(openId===plan.id?null:plan.id)}>{en?'Results':'결과'}</button></td></tr>
               {openId===plan.id && classId && <tr className="hw-register-detail"><td colSpan={4}><WordMemoryResults key={wordProjectRevision} classId={classId} onlyPlanId={plan.id} initialPlanId={plan.id} onDeleted={()=>{setOpenId(null);void reload();}}/></td></tr>}
             </Fragment>)}</tbody></table></div>}
-      {classId && <AdaptiveHomeworkResults key={`adaptive-${classId}`} classId={classId} revision={adaptiveRevision} onAvailability={onAdaptiveAvailability}/> }
+      {classId && <AdaptiveHomeworkResults key={`adaptive-${classId}`} classId={classId} revision={adaptiveRevision} onAvailability={onAdaptiveAvailability}/> }</>}
 
         <details className="hw-other-tools"><summary>{en?'More homework tools':'다른 숙제 도구'}</summary><div>
           <button type="button" disabled={!classId||!students.length} onClick={()=>setPanel({k:'recommend',studentIds:students.map(s=>s.id),gamesOnly:true})} className={`${headerBtn} bg-deep-navy text-white`}>{i18n.language.startsWith('en')?'Personal game practice':'학생별 맞춤 게임'}</button>

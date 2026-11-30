@@ -385,6 +385,59 @@ try {
   assert.equal(await val('select count(*)::int value from homework_missing_stamps where assignment_id=$1',[closeId]),0);
   await close(true);
   assert.ok(!(await db.query('select * from inquiry_claim_push()')).rows.some(j=>j.event==='homework_missing'));
+  await db.exec(`
+    alter table homework_assignments add column created_at timestamptz default now(), add column block_request uuid unique, add column code text default '123456';
+    alter table wm_plans add column game_assignment_id uuid;
+    create function hw_reissue_publication(p_source uuid,p_draft jsonb,p_students uuid[],p_due timestamptz,p_request uuid)
+    returns jsonb language plpgsql as $fn$
+    declare aid uuid;
+    begin
+      select id into aid from homework_assignments where block_request=p_request;
+      if aid is null then
+        aid:=gen_random_uuid();
+        insert into homework_assignments(id,academy_id,class_id,title,due_at,block_request)
+        select aid,academy_id,class_id,p_draft->>'title',p_due,p_request from homework_assignments where id=p_source;
+        insert into homework_assignment_targets(assignment_id,student_id) select aid,s from unnest(p_students) s;
+      end if;
+      return jsonb_build_object('id',aid,'code','123456');
+    end $fn$;
+  `);
+  await channel('published',true); await channel('overdue',true);
+  await close(false); await close(true);
+  await db.exec(readFileSync(new URL('../../../supabase/165_class_homework_calendar.sql', import.meta.url),'utf8'));
+  const requestId=crypto.randomUUID();
+  const reissue=(sid,req=requestId)=>val("select hw_reissue_missing($1,'{\"title\":\"재연습\"}',array[$2::uuid],current_date+2,$3) value",[closeId,sid,req]);
+  await db.exec('set role anon');
+  await assert.rejects(reissue(student),/permission denied/);
+  await assert.rejects(db.query('select * from homework_claim_family_push()'),/permission denied/);
+  await db.exec('set role authenticated');
+  await assert.rejects(reissue(finishedStudent),/missing_targets_changed/);
+  const issued=await reissue(student);
+  assert.deepEqual(await reissue(student),issued);
+  const getCalendar=()=>val("select hw_class_calendar($1,(now() at time zone 'Asia/Seoul')::date) value",[classId]);
+  const original=(await getCalendar()).find(row=>row.id===closeId);
+  assert.deepEqual(original.students.map(s=>s.status).sort(),['done','missing']);
+  assert.equal(original.students.find(s=>s.id===student).followups.length,1);
+  assert.equal(original.students.find(s=>s.id===finishedStudent).followups.length,0);
+  assert.equal((await home(token)).notices.find(n=>n.assignment_id===issued.id).details.reissued,true);
+  await db.exec('set role service_role');
+  const jobs=(await db.query('select * from homework_claim_family_push()')).rows.filter(j=>j.event.endsWith('_reissued'));
+  assert.deepEqual(jobs.map(j=>j.event).sort(),['parent_reissued','student_reissued']);
+  assert.ok(jobs.every(j=>j.due_day && j.homework_title==='재연습'));
+  assert.equal(jobs.find(j=>j.event==='student_reissued').code,'123456');
+  assert.equal(jobs.find(j=>j.event==='parent_reissued').session_id,family.sessions[0].id);
+  assert.ok(!(await db.query('select * from homework_claim_family_push()')).rows.some(j=>j.event.endsWith('_reissued')));
+  await db.exec('reset role');
+  await db.query('insert into homework_attempts(assignment_id,student_id,finished_at) values($1,$2,now())',[issued.id,student]);
+  const followup=(await month(token)).find(row=>row.kind==='missing' && row.title==='닫기 검사').followups[0];
+  assert.ok(followup.done); assert.equal(followup.title,'재연습');
+  await channel('completed',false);
+  assert.equal((await month(token)).find(r=>r.kind==='missing' && r.title==='닫기 검사').followups[0].done,null);
+  await channel('published',false);
+  assert.deepEqual((await month(token)).find(r=>r.kind==='missing' && r.title==='닫기 검사').followups,[]);
+  await close(false);
+  await assert.rejects(reissue(student,crypto.randomUUID()),/missing_targets_changed/);
+  console.log('PASS: class calendar, selected reissue, retry deduplication, recipient-specific delivery and protected parent follow-up history.');
   console.log('PASS: manual close, late submission, reopen, child calendars, channel switches and both push queues.');
   console.log('PASS: masked contact summaries and owner-only, academy-scoped parent phone reveal.');
   console.log('PASS: seven class switches, assigned-teacher and child isolation, idempotent inquiries/replies, restricted starts and bidirectional push routing.');

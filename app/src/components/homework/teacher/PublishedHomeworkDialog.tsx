@@ -18,8 +18,8 @@ type Activity = HomeworkDraft['items'][number];
 const field = 'mt-1 block min-h-11 w-full rounded-xl border border-outline-variant bg-white px-3 py-2';
 const button = 'min-h-11 rounded-xl border border-outline-variant px-4 font-bold';
 
-export default function PublishedHomeworkDialog({ id, initialMode, onClose, onSaved }: {
-  id: string; initialMode: Mode; onClose: () => void; onSaved: (newId?: string, code?: string) => void;
+export default function PublishedHomeworkDialog({ id, initialMode, selectedMissing, onClose, onSaved }: {
+  id: string; initialMode: Mode; selectedMissing?: string[]; onClose: () => void; onSaved: (newId?: string, code?: string) => void;
 }) {
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
@@ -70,10 +70,12 @@ export default function PublishedHomeworkDialog({ id, initialMode, onClose, onSa
       setExpanded(null); setAdding(false);
       setMode(initialMode);
       setDay(initialMode === 'reissue' && data.due && Date.parse(data.due) <= Date.now() ? addDays(kstToday(), 1) : dueDay);
-      setStudents(roster); setTargets(roster.filter(s => data.students.includes(s.id)).map(s => s.id));
+      const eligible = selectedMissing ? roster.filter(s => selectedMissing.includes(s.id) && data.students.includes(s.id)) : roster;
+      setStudents(eligible); setTargets(eligible.filter(s => data.students.includes(s.id)).map(s => s.id));
+      if (selectedMissing && !dueDay) setDay(addDays(kstToday(), 1));
     })().catch(() => { if (active) setError(en ? 'Could not load this assignment.' : '발행한 숙제를 불러오지 못했어요.'); });
     return () => { active = false; };
-  }, [id, initialMode, reload, en]);
+  }, [id, initialMode, selectedMissing, reload, en]);
 
   function switchToCopy() {
     setMode('reissue'); setError('');
@@ -95,6 +97,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, onClose, onSa
     setNeedsReload(false);
     if (!name) { setError(l('숙제 이름을 입력해 주세요.', 'Enter a homework title.')); return; }
     const due = original.due && day === originalDay && (!copying || Date.parse(original.due) > Date.now()) ? original.due : guidedDeadline(day);
+    if (selectedMissing && !due) { setError(l('새 마감일을 선택해 주세요.', 'Choose a new due date.')); return; }
     if (copying && (!targets.length || (due && Date.parse(due) <= Date.now()))) {
       setError(l('학생을 선택하고 마감일을 오늘 이후로 정하거나 비워 주세요.', 'Select students and choose today or a later due date, or clear it.'));
       return;
@@ -114,7 +117,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, onClose, onSa
         if (receipt.current?.key !== key) receipt.current = { key, request: crypto.randomUUID(), draft: {
           ...newDraft(), title: name, items, shortRepeat: original.shortRepeat ?? undefined,
         }};
-        const result = await reissuePublication(id, receipt.current.draft, recipients, due || '', receipt.current.request);
+        const result = await reissuePublication(id, receipt.current.draft, recipients, due || '', receipt.current.request, !!selectedMissing);
         onSaved(result.id, result.code);
       } else {
         await revisePublication(id, original.version, name, due || null, items, rows.map(row => original.itemIds.includes(row.key) ? row.key : null));
@@ -123,7 +126,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, onClose, onSa
     } catch (cause) {
       const msg = String((cause as {message?: string})?.message);
       setNeedsReload(msg.includes('publication_changed'));
-      setError(msg.includes('publication_changed') ? l('다른 창에서 숙제가 변경됐어요. 최신 내용을 다시 불러와 주세요.', 'This homework has changed. Reload the latest version.')
+      setError(msg.includes('missing_targets_changed') ? l('마감 상태나 대상 학생이 바뀌었어요. 캘린더에서 다시 선택해 주세요.', 'The assignment or recipients changed. Select them again in the calendar.') : msg.includes('publication_changed') ? l('다른 창에서 숙제가 변경됐어요. 최신 내용을 다시 불러와 주세요.', 'This homework has changed. Reload the latest version.')
         : l('저장하지 못했어요. 연결과 입력 내용을 확인한 뒤 다시 시도해 주세요.', 'Could not save. Check your connection and entries, then retry.'));
     } finally { lock.current = false; setBusy(false); }
   }
@@ -138,7 +141,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, onClose, onSa
           : original.started ? l('활동을 추가하거나 빼고 저장하면 진행 중인 학생은 다음에 열 때 새 구성을 봐요. 이미 제출한 학생의 결과는 보관돼요.', 'Students still working will see the revised activities when they reopen the homework. Submitted results are preserved.')
           : l('기존 숙제 번호와 대상 학생을 유지하면서 내용을 수정해요.', 'Save changes to the existing assignment for the same students.')}</p>
         <label className="block">{l('숙제 이름','Title')}<input className={field} value={title} onChange={e=>setTitle(e.target.value)} /></label>
-        <label className="block">{l('마감일 (선택)','Due date (optional)')}<input type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>
+        <label className="block">{selectedMissing ? l('새 마감일','New due date') : l('마감일 (선택)','Due date (optional)')}<input required={!!selectedMissing} type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>
         {original.closed && !copying && <p>{l('닫힌 숙제예요. 학생에게 다시 내려면 재발행해 주세요.', 'This assignment is closed. Reissue it to assign it again.')}</p>}
         {copying && <fieldset><legend tabIndex={-1} ref={recipientsRef} className="font-bold">{l('대상 학생','Recipients')}</legend>
           <div className="flex flex-wrap gap-2">{students.map(s=><label className="flex min-h-11 items-center gap-2 px-2" key={s.id}>
