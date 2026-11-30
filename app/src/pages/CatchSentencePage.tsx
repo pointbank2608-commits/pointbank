@@ -6,7 +6,6 @@ import ClassChipRow from '../components/ClassChipRow';
 import CatchSentence, { CATCH_DEFAULT_SECONDS, type CatchLevel } from '../components/CatchSentence';
 import GameInfoPanel from '../components/GameInfoPanel';
 import GameThemeFrame from '../components/GameThemeFrame';
-import { updateGameTemplate } from '../lib/api';
 import { useGameTemplates } from '../lib/useGameTemplates';
 import type { GameItem, UndoHandle } from '../lib/types';
 
@@ -40,7 +39,6 @@ export default function CatchSentencePage() {
     classId,
     roster,
     templates,
-    setTemplates,
     selected,
     selectedId,
     setSelectedId,
@@ -55,7 +53,6 @@ export default function CatchSentencePage() {
     handleCreate,
     handleDeleteTemplate,
     scopeLabel,
-    reload,
   } = g;
 
   const [roundKey, setRoundKey] = useState(0);
@@ -64,20 +61,6 @@ export default function CatchSentencePage() {
   const teams = selected?.config.catchTeams ?? DEFAULT_TEAMS;
   const level = ((selected?.config.catchLevel as CatchLevel | undefined) ?? DEFAULT_LEVEL) as CatchLevel;
   const seconds = selected?.config.catchSeconds ?? CATCH_DEFAULT_SECONDS[level];
-
-  /** 문장 목록의 문장(+해석)을 "영어 | 해석" 한 줄로 담는다 */
-
-  async function commitConfig(patch: { catchTeams?: number; catchLevel?: number; catchSeconds?: number }) {
-    if (!selected) return;
-    const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
-    const nextConfig = { ...selected.config, ...clean };
-    setTemplates((prev) => prev.map((tpl) => (tpl.id === selected.id ? { ...tpl, config: nextConfig } : tpl)));
-    try {
-      await updateGameTemplate(selected.id, { config: nextConfig });
-    } catch {
-      await reload();
-    }
-  }
 
   if (g.noClasses) {
     return (
@@ -254,7 +237,6 @@ export default function CatchSentencePage() {
               teams={teams}
               level={level}
               seconds={seconds}
-              onChange={isStaff ? (patch) => void commitConfig({ catchLevel: patch.level, catchSeconds: patch.seconds }) : undefined}
             />
           </GameThemeFrame>
 

@@ -1,6 +1,6 @@
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef,useGameHistoryMemo} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
-import CatchSentenceSettings, {type CatchLevel} from './CatchSentenceSettings';
+import type { CatchLevel } from './CatchSentenceSettings';
 export {CATCH_DEFAULT_SECONDS, type CatchLevel} from './CatchSentenceSettings';
 
 import {forwardRef, useImperativeHandle, useMemo} from 'react';
@@ -24,8 +24,6 @@ interface Props {
   teams: number;
   level: CatchLevel;
   seconds: number;
-  /** 단계·시간을 게임 화면에서 바로 바꾼다(저장은 페이지가) */
-  onChange?: (patch: { level?: CatchLevel; seconds?: number }) => void;
   onContinue?: () => void;
   onSubmit?: () => void;
   onHint?: () => void;
@@ -86,21 +84,16 @@ const STYLE = `
 @media (prefers-reduced-motion: reduce) { .cs-anim { animation-duration:.01s !important; animation-iteration-count:1 !important; } }
 `;
 
-const CatchSentence = forwardRef<UndoHandle, Props>(function CatchSentence({ items, teams, level: levelProp, seconds: secondsProp, onChange: onChangeProp, onContinue, onSubmit, onHint, onReveal }, ref) {
+const CatchSentence = forwardRef<UndoHandle, Props>(function CatchSentence({ items, teams, level, seconds, onContinue, onSubmit, onHint, onReveal }, ref) {
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
- useGameHistorySnapshot('src/components/CatchSentence.tsx:CatchSentence',()=>({state:{answer,tryAgain,demo,order,pos,round,scores,phase,runId,pulse,snapshot},refs:{timers:captureGameRef(timers.current)}}),(snapshot,elapsed)=>{setAnswer(()=>snapshot.state.answer);setTryAgain(()=>snapshot.state.tryAgain);setDemo(()=>snapshot.state.demo);setOrder(()=>snapshot.state.order);setPos(()=>snapshot.state.pos);setRound(()=>snapshot.state.round);setScores(()=>snapshot.state.scores);setPhase(()=>snapshot.state.phase);setRunId(()=>snapshot.state.runId);setPulse(()=>snapshot.state.pulse);setSnapshot(()=>snapshot.state.snapshot);restoreGameRef(timers,snapshot.refs.timers,elapsed,false);});
+ useGameHistorySnapshot('src/components/CatchSentence.tsx:CatchSentence',()=>({state:{answer,tryAgain,order,pos,round,scores,phase,runId,pulse,snapshot},refs:{timers:captureGameRef(timers.current)}}),(snapshot,elapsed)=>{setAnswer(()=>snapshot.state.answer);setTryAgain(()=>snapshot.state.tryAgain);setOrder(()=>snapshot.state.order);setPos(()=>snapshot.state.pos);setRound(()=>snapshot.state.round);setScores(()=>snapshot.state.scores);setPhase(()=>snapshot.state.phase);setRunId(()=>snapshot.state.runId);setPulse(()=>snapshot.state.pulse);setSnapshot(()=>snapshot.state.snapshot);restoreGameRef(timers,snapshot.refs.timers,elapsed,false);});
 
   const pictureTurn = usePictureWordTurn();
   const { t } = useTranslation();
   const solo = !!onContinue;
   const [answer, setAnswer] = useGameHistoryState("app/src/components/CatchSentence.tsx:CatchSentence:answer",'');
   const [tryAgain, setTryAgain] = useGameHistoryState("app/src/components/CatchSentence.tsx:CatchSentence:tryAgain",false);
-  // 저장할 곳이 없는 시범 화면(템플릿 만들기 전)에서도 단계·시간 칩이 보이고, 그 자리에서만 바뀐다
-  const [demo, setDemo] = useGameHistoryState<{ level?: CatchLevel; seconds?: number }>("app/src/components/CatchSentence.tsx:CatchSentence:demo",{});
-  const level = onChangeProp ? levelProp : (demo.level ?? levelProp);
-  const seconds = onChangeProp ? secondsProp : (demo.seconds ?? secondsProp);
-  const onChange = onChangeProp ?? ((patch: { level?: CatchLevel; seconds?: number }) => setDemo((d) => ({ ...d, ...patch })));
   const teamCount = Math.min(8, Math.max(2, teams));
   const itemKey = items.map((i) => i.id).join(',');
   const [order, setOrder] = useGameHistoryState<number[]>("app/src/components/CatchSentence.tsx:CatchSentence:order",() => shuffle(items.map((_, i) => i)));
@@ -302,8 +295,6 @@ const CatchSentence = forwardRef<UndoHandle, Props>(function CatchSentence({ ite
           {solo ? `${pos + 1} / ${order.length}` : t('gameCatchSentence.roundLabel', { n: round })}
         </span>
       </div>
-
-      {!solo && <CatchSentenceSettings level={level} seconds={seconds} disabled={phase==='show'} onChange={onChange}/>}
 
       <div
         className="relative w-full overflow-hidden rounded-[24px] shadow-lg"
