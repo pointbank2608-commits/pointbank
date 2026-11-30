@@ -343,6 +343,10 @@ export default function HomeworkRunner({
 
   const playlistCompletion = items.some(item => item.config.youtubePlaylist) && <>
     <p role="status" className="text-xl font-bold">{i18n.language.startsWith('en') ? 'You watched every video! Homework completed.' : '영상을 모두 봤어요! 숙제를 완료했어요.'}</p>
+    {!preview && <a href="/s" className="inline-flex min-h-12 w-full max-w-md items-center justify-center gap-2 rounded-full bg-[#174acb] px-5 text-lg font-bold text-white">
+      <span className="material-symbols-outlined" aria-hidden="true">home</span>
+      {en ? 'Student home' : '학생 홈으로'}
+    </a>}
     {!preview && savedToken() && <StudentStampCalendar token={savedToken()!}/>}
   </>;
   if (kids && phase.k === 'done') {
@@ -417,7 +421,7 @@ export default function HomeworkRunner({
             {allowLegacyRetry && <p className="text-sm text-[#5b6580]">{t('studentHw.retryNote')}</p>}
           </div>
         )}
-        {onHome && (
+        {onHome && !playlistCompletion && (
           <button type="button" onClick={onHome} className="min-h-12 w-full max-w-md rounded-full border border-[#d9d3c3] text-lg font-bold text-[#1c2742] hover:bg-sky-50">
             {t('studentHw.goHome')}
           </button>

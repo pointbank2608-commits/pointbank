@@ -24,6 +24,10 @@ declare global {
   }
 }
 
+export interface YoutubeCaptionTrack {
+  languageCode?: string;
+  translationLanguage?: { languageCode?: string };
+}
 /** window.YT.Player 인스턴스가 실제로 쓰는 메서드만 최소로 타입 선언 — 전체 SDK 타입을 끌어오지 않는다. */
 export interface YoutubePlayer {
   loadVideoById: (opts: { videoId: string; startSeconds?: number; endSeconds?: number }) => void;
@@ -39,8 +43,12 @@ export interface YoutubePlayer {
   getAvailablePlaybackRates?: () => number[];
   loadModule?: (module:'captions') => void;
   unloadModule?: (module:'captions') => void;
-  getOption?: (module:'captions',option:'track') => {languageCode?:string}|undefined;
-  setOption?: (module:'captions',option:'track',value:{languageCode?:string}) => void;
+  getOptions?: () => string[];
+  getOption?: {
+    (module:'captions',option:'track'): YoutubeCaptionTrack | undefined;
+    (module:'captions',option:'tracklist'): YoutubeCaptionTrack[] | undefined;
+  };
+  setOption?: (module:'captions',option:'track',value:YoutubeCaptionTrack) => void;
   destroy: () => void;
 }
 

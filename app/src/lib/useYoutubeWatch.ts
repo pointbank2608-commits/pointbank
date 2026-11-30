@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadYoutubeIframeApi, type YoutubePlayer } from './youtube';
+import { watchCaptions, type WatchCaption } from './homework/watchCaptions';
 
 /** 시청 기록을 서버에 알리는 간격(초) */
 const TICK_SECONDS = 5;
+type PlaybackPosition = { time: number; playing: boolean };
 
 /**
  * 유튜브 영상 하나를 처음부터 끝까지 보는 훅(2026-10-13, 유치원 영상 보기 숙제).
@@ -31,25 +33,63 @@ export function useYoutubeWatch(
   const [failed, setFailed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
+  const captions = useRef<ReturnType<typeof watchCaptions> | null>(null);
+  const [caption, setCaption] = useState<WatchCaption>('off');
+  const [missingCaption, setMissingCaption] = useState<WatchCaption | null>(null);
+  const resume = useRef<PlaybackPosition | null>(null);
+  const changeLanguage = useCallback((language: WatchCaption, position?: PlaybackPosition | null) => {
+    const player = playerRef.current;
+    resume.current = position ?? (player ? { time: player.getCurrentTime(), playing: player.getPlayerState?.() === window.YT?.PlayerState.PLAYING } : null);
+    setCaption(language);
+  }, []);
+  function chooseCaption(language: WatchCaption) {
+    setMissingCaption(null);
+    if (language !== caption) changeLanguage(language);
+  }
 
   useEffect(() => {
     if (!videoId) return;
     let cancelled = false;
-    firedRef.current = false;
+    const bookmark = resume.current;
+    lastRef.current = null;
     const timeout = window.setTimeout(() => !cancelled && setFailed((f) => f || !playerRef.current), 12000);
     loadYoutubeIframeApi()
       .then(() => {
         if (cancelled || !window.YT) return;
-        playerRef.current = new window.YT.Player(elementId, {
+        const container = document.getElementById(elementId);
+        if (!container) return;
+        const mount = document.createElement('div');
+        mount.id = `${elementId}-iframe`;
+        container.replaceChildren(mount);
+        playerRef.current = new window.YT.Player(mount.id, {
           videoId,
+          width: '100%', height: '100%',
           host: 'https://www.youtube-nocookie.com',
-          playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 0, disablekb: 1, iv_load_policy: 3, fs: 0 },
+          playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 0, disablekb: 1, iv_load_policy: 3, fs: 0,
+            start: Math.floor(bookmark?.time ?? 0), cc_lang_pref: caption === 'off' ? 'en' : caption,
+            ...(caption === 'off' ? {} : {cc_load_policy: 1}) },
           events: {
-            onReady: () => setReady(true),
-            onError: () => setFailed(true),
+            onReady: ({target}: {target: YoutubePlayer}) => {
+              if (cancelled) return;
+              resume.current = null;
+              if (bookmark?.time) target.seekTo(bookmark.time, true);
+              if (bookmark?.playing) target.playVideo();
+              else if (bookmark) target.pauseVideo();
+              let startingPosition = bookmark;
+              captions.current = watchCaptions(target, language => {
+                setMissingCaption(language);
+                changeLanguage('off', startingPosition);
+              });
+              captions.current.choose(caption);
+              startingPosition = null;
+              setReady(true);
+            },
+            onApiChange: () => { if (!cancelled) captions.current?.moduleChanged(); },
+            onError: () => { if (!cancelled) setFailed(true); },
             onStateChange: (e: { data: number }) => {
               const YT = window.YT;
-              if (!YT) return;
+              if (!YT || cancelled) return;
+              if (e.data === YT.PlayerState.PLAYING) captions.current?.sync(true);
               setPlaying(e.data === YT.PlayerState.PLAYING);
               if (e.data !== YT.PlayerState.PLAYING) lastRef.current = null;
               if (e.data === YT.PlayerState.ENDED && !firedRef.current) {
@@ -67,16 +107,18 @@ export function useYoutubeWatch(
       window.clearTimeout(timeout);
       playerRef.current?.destroy();
       playerRef.current = null;
+      captions.current = null;
       setReady(false);
       setPlaying(false);
     };
-  }, [videoId, elementId]);
+  }, [videoId, elementId, caption, changeLanguage]);
 
   // 진행 막대(0~1)와 본 초 세기 — 0.5초마다 읽는다
   useEffect(() => {
     if (!ready) return;
     const id = window.setInterval(() => {
       const p = playerRef.current;
+      captions.current?.sync();
       const d = p?.getDuration?.() ?? 0;
       if (!p || d <= 0) return;
       const now = p.getCurrentTime();
@@ -115,5 +157,5 @@ export function useYoutubeWatch(
     playerRef.current?.seekTo(0, true);
     playerRef.current?.playVideo();
   }, []);
-  return { elementId, ready, failed, playing, progress, play, pause, snapshot, replay };
+  return { elementId, ready, failed, playing, progress, play, pause, snapshot, replay, caption, chooseCaption, missingCaption };
 }

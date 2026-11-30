@@ -179,6 +179,22 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     if (enabled) for (const key of Object.keys(selected)) { if (key.startsWith(kind + '/')) delete selected[key]; }
     edit({ categories: toggle(form.categories, kind), selected });
   }
+  function changeYoutubeVideos(source: Material, videos: string[]) {
+    const key = keyOf(source);
+    const selected = { ...form.selected };
+    const sources = form.youtubeSources ?? [];
+    if (!videos.length) delete selected[key];
+    else {
+      const settings = selected[key];
+      const quantity = settings?.quantities?.watch;
+      if (quantity && quantity > videos.length) {
+        selected[key] = { ...settings, quantities: { ...settings.quantities, watch: videos.length } };
+      }
+    }
+    edit({ selected, youtubeSources: videos.length
+      ? sources.map(material => material.id === source.id ? { ...material, youtubeVideos: videos } : material)
+      : sources.filter(material => material.id !== source.id) });
+  }
   function configure(m: Material, patch: Partial<Settings> & ContentSelection) {
     const key = keyOf(m);
     const next = {...form.selected[key],...patch};
@@ -276,7 +292,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     <fieldset className="hw-studio-body" disabled={busy || !!pending}>
       {step === 0 && <>
         <HomeworkMaterialSelection catalogue={catalogue} categories={form.categories} selected={form.selected}
-          youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube}
+          youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube} onChangeVideos={changeYoutubeVideos}
           episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView} next={nextInEpisode ? nextButton : null}
           failed={failed} onCategory={category} onChoose={choose} onConfigure={configure}
           onRetry={()=>setRevision(n=>n+1)}/>

@@ -498,6 +498,20 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
               <div className="h-3 flex-1 overflow-hidden rounded-full bg-white/30">
                 <div className="h-full rounded-full bg-[#ffc83d] transition-all" style={{ width: `${Math.round(w.progress * 100)}%` }} />
               </div>
+              {!finished && !w.failed && <label className="flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-white px-2 text-sm font-bold text-deep-navy">
+                <span>{t('studentHw.watchCaptions')}</span>
+                <select aria-label={t('studentHw.watchCaptions')} disabled={!w.ready} value={w.caption} onChange={event => {
+                  const language = event.target.value;
+                  if (language === 'off' || language === 'en' || language === 'ko') w.chooseCaption(language);
+                }} className="min-h-11 bg-transparent text-deep-navy">
+                  <option value="off">{t('studentHw.watchCaptionsOff')}</option>
+                  <option value="en">{t('studentHw.watchCaptionsEnglish')}</option>
+                  <option value="ko">{t('studentHw.watchCaptionsKorean')}</option>
+                </select>
+              </label>}
+              {w.missingCaption && <p role="status" className="absolute bottom-full right-2 rounded-lg bg-black/85 px-3 py-2 text-sm text-white">
+                {t('studentHw.watchCaptionUnavailable', { language:t(w.missingCaption === 'en' ? 'studentHw.watchCaptionsEnglish' : 'studentHw.watchCaptionsKorean') })}
+              </p>}
               <button type="button" onClick={() => void toggleFull()} aria-label={full ? t('studentHw.kidsSmall') : t('studentHw.kidsBig')} className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-deep-navy">
                 <span className="material-symbols-outlined">{full ? 'fullscreen_exit' : 'fullscreen'}</span>
               </button>

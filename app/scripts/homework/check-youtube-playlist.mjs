@@ -59,6 +59,9 @@ try{
   assert(node.textContent.includes('숙제를 완료했어요'));
   await act(async()=>{await wait(50);});
   assert(node.textContent.includes('studentHw.stampCalendarTitle'));
+  const homeLink = node.querySelector('a[href="/s"]');
+  assert(homeLink?.textContent.includes('학생 홈으로'));
+  assert(node.textContent.indexOf('학생 홈으로') < node.textContent.indexOf('studentHw.stampCalendarTitle'));
   assert(node.querySelector('.hw-stamp-drop'));
   console.log('PASS ordered full-video items, server validation, manual first start, automatic next start, network failure blocks completion, all-video finish and animated stamp calendar. Synthetic player/API.');
 }finally{await act(async()=>root.unmount());await server.close();await dom.happyDOM.close();}
