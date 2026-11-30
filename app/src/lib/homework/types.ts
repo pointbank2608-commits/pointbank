@@ -6,6 +6,8 @@
 /** choice: 보기 번호 · text: 철자 입력('/'로 여러 답) · order: 낱말·글자 순서(배열) */
 export type HwQType = 'choice' | 'text' | 'order';
 
+export const MAX_YOUTUBE_WATCH_VIEWS = 20;
+
 /** 문제 화면 모양(채점과 무관, 그리기만) */
 export type HwQStyle = 'meaning' | 'reverse' | 'picture' | 'listen' | 'blank' | 'spell' | 'letters' | 'sentence' | 'ox' | 'match' | 'content' | 'flash' | 'fade' | 'confuse' | 'whack' | 'fish' | 'balloon' | 'hangman' | 'dictation' | 'typepic' | 'hint' | 'copy' | 'swrite' | 'sfade' | 'frame' | 'monster' | 'claw' | 'maze' | 'plane' | 'group' | 'cross' | 'detective' | 'train' | 'rocket' | 'tower' | 'bridge' | 'splash';
 

@@ -8,7 +8,7 @@ import { bankCard, frequentMaterials, savedMaterials, homeworkEpisodes, type Cat
 import { dispatchMaterials, type DispatchResult, type MaterialDispatch } from '../../../lib/homework/materialDispatch';
 import { activityCountLabel, activityGroups } from '../../../lib/homework/activityGroups';
 import { newDraft, validateItems } from '../../../lib/homework/blocks';
-import type { HwItemDraft } from '../../../lib/homework/types';
+import { MAX_YOUTUBE_WATCH_VIEWS, type HwItemDraft } from '../../../lib/homework/types';
 import AccessibleDialog from '../../AccessibleDialog';
 import HomeworkPreview from './HomeworkPreview';
 import HomeworkDeadlinePicker from './HomeworkDeadlinePicker';
@@ -423,7 +423,7 @@ function MaterialOptions({ material, settings, capacities, onChange }: {
     <div className="hw-activity-settings">
     {material.youtubeVideos && activities.includes('watch') && <>
       <WatchCountInput label={en ? 'Views per video by the deadline' : '마감일까지 영상 한 편당 총 시청 횟수'}
-        en={en} value={settings.watchTarget ?? 1} max={5}
+        en={en} value={settings.watchTarget ?? 1} max={MAX_YOUTUBE_WATCH_VIEWS}
         onChange={watchTarget => onChange({watchTarget, watchDailyMax: Math.min(watchTarget, settings.watchDailyMax ?? 1)})}/>
       <WatchCountInput label={en ? 'Daily maximum per video' : '영상 한 편당 하루 최대 재생 횟수'}
         en={en} value={settings.watchDailyMax ?? 1} max={settings.watchTarget ?? 1}

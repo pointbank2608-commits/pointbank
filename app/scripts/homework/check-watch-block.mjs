@@ -84,7 +84,7 @@ try {
   const guard = read("074c_feature_guards.sql");
   await db.exec(guard.slice(guard.indexOf("create or replace function public.hw_attempt_for")));
   await db.exec(read("087_homework_blocks.sql"));
-  for (const f of ["093a_watch_tables.sql", "093b_watch_report.sql", "093c_watch_state.sql", "093d_watch_summary.sql", "093e_watch_grants.sql", "094a_watch_block_validate.sql", "094b_watch_progress_guard.sql", "164a_homework_watch_daily_limit.sql", "164b_homework_watch_completion.sql", "164c_homework_watch_today.sql"])
+  for (const f of ["093a_watch_tables.sql", "093b_watch_report.sql", "093c_watch_state.sql", "093d_watch_summary.sql", "093e_watch_grants.sql", "094a_watch_block_validate.sql", "094b_watch_progress_guard.sql", "156_material_homework_card_limits.sql", "164a_homework_watch_daily_limit.sql", "164b_homework_watch_completion.sql", "164c_homework_watch_today.sql", "168a_youtube_watch_validation.sql", "168b_youtube_watch_targets.sql"])
     await db.exec(read(f)).catch((e) => {
       throw new Error(`${f}: ${e.message}`);
     });
@@ -256,6 +256,39 @@ try {
     const [state] = await value(`select hw_watch_state('${token}') v`);
     assert.equal(state.days.filter(day=>day===state.today).length,1);
     await finishItem();
+  });
+  await test("유튜브 숙제는 학생·교사 모두 20회를 목표로 보고, 20회째에만 완료된다", async () => {
+    const video = watch(1);
+    Object.assign(video.config, {youtubePlaylist: true, watchDailyMax: 20});
+    video.config.block.views = 20;
+    const item = blocks.syncWatchItem(video);
+    assert.equal(item.config.targetViews, 20);
+    assert.deepEqual(blocks.validateItems([item]), []);
+    for (const change of [{watchDailyMax:21}, {watchDailyMax:0}, {targetViews:21, block:{...item.config.block,views:21}}]) {
+      const invalid = {...item, config:{...item.config,...change}};
+      await rejects(`select hw_validate_items(${json([invalid])})`, /bad_views/);
+    }
+    const draft = {...blocks.newDraft(), title:'20 views', items:[item]};
+    const issued = await value(`select hw_assign_draft('${c}',${json(draft)},null,null,'${crypto.randomUUID()}') v`);
+    const id = await value(`select id v from homework_items where assignment_id='${issued.id}'`);
+    const token = await value(`insert into homework_attempts(assignment_id,student_id) values('${issued.id}','${s1}') returning token v`);
+    const tick = key => value(`select hw_watch_report('${token}','${id}','${key}',100,100) v`);
+    const finish = () => db.query(`select hw_progress('${token}','${id}','item_complete','{}','${crypto.randomUUID()}')`);
+    for (let n=1; n<=20; n++) {
+      const key = crypto.randomUUID();
+      await tick(key);
+      await age(key);
+      const credit = await tick(key);
+      assert.equal(credit.target, 20);
+      assert.equal(credit.views, n);
+      if (n === 19) await assert.rejects(finish(), /incomplete/);
+    }
+    const [state] = await value(`select hw_watch_state('${token}') v`);
+    assert.equal(state.target, 20);
+    assert.equal(state.days.length, 20);
+    const summary = await value(`select hw_watch_summary('${issued.id}') v`);
+    assert.equal(summary.find(row=>row.item_id===id).target, 20);
+    await finish();
   });
   const slots = await vite.ssrLoadModule("/src/lib/homework/slots.ts");
   const recOf = (labels) => ({

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { HwItem } from '../../lib/homework/types';
+import { MAX_YOUTUBE_WATCH_VIEWS, type HwItem } from '../../lib/homework/types';
 import type { RunnerApi } from './runnerTypes';
 import { playSfx } from '../../lib/gameSfx';
 import { speak } from '../../lib/speech';
@@ -270,7 +270,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, o
   const [saveError, setSaveError] = useState(false);
   const [saving, setSaving] = useState(false);
   // 같은 영상을 여러 번 보는 숙제(093): 목표 횟수·지금까지 다 본 횟수·본 날짜
-  const configTarget = Math.max(1, Math.min(Number(item.config.targetViews) || 1, 10));
+  const configTarget = Math.max(1, Math.min(Number(item.config.targetViews) || 1, item.config.youtubePlaylist ? MAX_YOUTUBE_WATCH_VIEWS : 10));
   const [target, setTarget] = useState(configTarget);
   const [views, setViews] = useState(initialDays?.length ?? 0);
   const [days, setDays] = useState<string[]>(initialDays ?? []);
@@ -426,7 +426,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, o
         </div>}
         {target > 1 && (
           <div className="flex flex-col items-center gap-1" aria-live="polite">
-            <div className="flex items-center gap-1" aria-label={t('studentHw.kidsWatchCount', { done: views, target })}>
+            <div className="flex max-w-full flex-wrap items-center justify-center gap-1" aria-label={t('studentHw.kidsWatchCount', { done: views, target })}>
               {Array.from({ length: target }, (_, i) => (
                 <span key={i} className={`material-symbols-outlined text-[30px] ${i < views ? 'text-[#ffc83d]' : 'text-deep-navy/20'}`} style={{ fontVariationSettings: "'FILL' 1" }}>
                   star

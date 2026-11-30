@@ -10,6 +10,9 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid
 const origin='http://127.0.0.1:'+port;
 const {db,students}=await materialDatabase();
 await installMaterialProjects(db);
+for (const file of ['093b_watch_report.sql','164a_homework_watch_daily_limit.sql','164b_homework_watch_completion.sql','164c_homework_watch_today.sql','168b_youtube_watch_targets.sql']) {
+  await db.exec(readFileSync(new URL('../../../supabase/'+file,import.meta.url),'utf8'));
+}
 const bank=await curriculumFixture(db);
 if (process.env.HOMEWORK_STUDENT_QA === '1') {
   await db.exec(readFileSync(new URL('../../../supabase/162_student_practice_words.sql',import.meta.url),'utf8'));

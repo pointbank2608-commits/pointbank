@@ -31,6 +31,7 @@ import {
   whackQ,
 } from "./build";
 import type { HwItemDraft, HwQuestion } from "./types";
+import { MAX_YOUTUBE_WATCH_VIEWS } from "./types";
 import { isMeaning } from "./quality";
 import type { SpellingHintPolicy } from "./spellingHints";
 export { isMeaning } from "./quality";
@@ -40,7 +41,7 @@ export interface HomeworkBlock {
   schemaVersion: 1;
   type: BlockType;
   completion: "confirm" | "answers" | "recording" | "review" | "watch";
-  /** watch 블록: 한 영상을 끝까지 몇 번 보면 끝나는지(1~5, 093 서버가 시청 기록으로 센다) */
+  /** 한 영상을 끝까지 봐야 하는 횟수 */
   views?: number;
   /** recall 블록: 암기 방식(memory.ts)과 만들 때의 문제 수 — 같은 방식으로 다시 만들 때 쓴다 */
   method?: string;
@@ -96,7 +97,8 @@ export const BLOCK_NAMES: Record<BlockType, [string, string]> = {
 export function syncWatchItem(item: HwItemDraft): HwItemDraft {
   const b = item.config.block as HomeworkBlock | undefined;
   if (!b || b.type !== "watch") return item;
-  const views = Math.max(1, Math.min(Math.round(Number(b.views) || 1), 5));
+  const max = item.config.youtubePlaylist ? MAX_YOUTUBE_WATCH_VIEWS : 5;
+  const views = Math.max(1, Math.min(Math.round(Number(b.views) || 1), max));
   return {
     ...item,
     kind: "shadowing",
@@ -273,8 +275,9 @@ export function validateItems(items: HwItemDraft[]): string[] {
       if (b.type === "watch") {
         if (!extractYoutubeId(b.videoUrl))
           errors.push(prefix + "지원하는 YouTube 주소 필요 / Check video address");
-        if (!Number.isInteger(b.views) || (b.views ?? 0) < 1 || (b.views ?? 0) > 5)
-          errors.push(prefix + "시청 횟수는 1~5번 / Views must be 1–5");
+        const max = it.config.youtubePlaylist ? MAX_YOUTUBE_WATCH_VIEWS : 5;
+        if (!Number.isInteger(b.views) || (b.views ?? 0) < 1 || (b.views ?? 0) > max)
+          errors.push(prefix + `시청 횟수는 1~${max}번 / Views must be 1–${max}`);
       }
       if (
         b.type === "video" &&
