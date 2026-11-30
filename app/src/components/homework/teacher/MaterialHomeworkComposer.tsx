@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchStudentsOfClass, fetchWordBank, fetchWordLists } from '../../../lib/api';
 import type { ClassRow, Student, WordBankEntry } from '../../../lib/types';
@@ -353,6 +353,41 @@ const materialHeaders = {
   frequent: { icon: 'style', label: 'categoryFrequent' },
 } as const;
 
+function WatchCountInput({ label, value, max, en, onChange }: {
+  label: string; value: number; max: number; en: boolean; onChange: (count: number) => void;
+}) {
+  const id = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  return <div className="hw-watch-count">
+    <label htmlFor={id}>{label}</label>
+    <div className="hw-watch-stepper">
+      <input id={id} type="number" inputMode="numeric" min={1} max={max} step={1} value={draft ?? value}
+        onFocus={event => event.currentTarget.select()}
+        onChange={event => {
+          setDraft(event.target.value);
+          const n = event.target.valueAsNumber;
+          if (Number.isInteger(n) && n >= 1 && n <= max) onChange(n);
+        }}
+        onBlur={event => {
+          const n = event.target.valueAsNumber;
+          const count = Number.isFinite(n) ? Math.min(max, Math.max(1, Math.round(n))) : 1;
+          if (count !== value) onChange(count);
+          setDraft(null);
+        }}
+        onKeyDown={event => {
+          if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
+        }}/>
+      {!en && <span aria-hidden="true">회</span>}
+      <div className="hw-watch-arrows">
+        <button type="button" aria-label={label + (en ? ' increase' : ' 늘리기')} disabled={value >= max}
+          onClick={() => onChange(value + 1)}><span className="material-symbols-outlined" aria-hidden="true">expand_less</span></button>
+        <button type="button" aria-label={label + (en ? ' decrease' : ' 줄이기')} disabled={value <= 1}
+          onClick={() => onChange(value - 1)}><span className="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+      </div>
+    </div>
+  </div>;
+}
+
 function MaterialOptions({ material, settings, capacities, onChange }: {
   material: Material; settings: Settings; capacities: Partial<Record<Activity,number>>; onChange: (patch: Partial<Settings>) => void;
 }) {
@@ -387,14 +422,12 @@ function MaterialOptions({ material, settings, capacities, onChange }: {
     })}</div>
     <div className="hw-activity-settings">
     {material.youtubeVideos && activities.includes('watch') && <>
-      <label>{en ? 'Views per video by the deadline' : '마감일까지 영상 한 편당 총 시청 횟수'}<select value={settings.watchTarget ?? 1}
-        onChange={e => onChange({ watchTarget: Number(e.target.value), watchDailyMax: Math.min(Number(e.target.value), settings.watchDailyMax ?? 1) })}>
-        {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}{en ? (n === 1 ? ' view' : ' views') : '회'}</option>)}
-      </select></label>
-      <label>{en ? 'Daily maximum per video' : '영상 한 편당 하루 최대 재생 횟수'}<select value={settings.watchDailyMax ?? 1}
-        onChange={e => onChange({ watchDailyMax: Number(e.target.value) })}>
-        {Array.from({ length: settings.watchTarget ?? 1 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}{en ? (n === 1 ? ' view' : ' views') : '회'}</option>)}
-      </select></label>
+      <WatchCountInput label={en ? 'Views per video by the deadline' : '마감일까지 영상 한 편당 총 시청 횟수'}
+        en={en} value={settings.watchTarget ?? 1} max={5}
+        onChange={watchTarget => onChange({watchTarget, watchDailyMax: Math.min(watchTarget, settings.watchDailyMax ?? 1)})}/>
+      <WatchCountInput label={en ? 'Daily maximum per video' : '영상 한 편당 하루 최대 재생 횟수'}
+        en={en} value={settings.watchDailyMax ?? 1} max={settings.watchTarget ?? 1}
+        onChange={watchDailyMax => onChange({watchDailyMax})}/>
     </>}
     {activities.includes('spell') && <label>{t('spelling')}<select value={settings.spelling || 'first'} onChange={e => onChange({ spelling: e.target.value as Settings['spelling'] })}>
       <option value="first">{t('first')}</option><option value="one">{t('one')}</option><option value="all">{t('allLetters')}</option></select></label>}

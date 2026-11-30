@@ -75,6 +75,17 @@
 .hw-activity-quantity small { color:#536783; }
 .hw-activity-settings:not(:empty) { display:flex; flex-wrap:wrap; gap:1rem; margin-top:.8rem; }
 .hw-activity-settings select { margin-inline-start:.5rem; max-width:100%; border:1px solid #c4d3e7; border-radius:6px; padding:.35rem; }
+.hw-watch-count { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.hw-watch-stepper { display:inline-flex; align-items:center; border:1px solid #b9cbe1; border-radius:8px; background:white; }
+.hw-watch-stepper input { width:2.6rem; padding:.5rem .15rem; text-align:center; font-weight:700; appearance:textfield; }
+.hw-watch-stepper input::-webkit-inner-spin-button,.hw-watch-stepper input::-webkit-outer-spin-button { appearance:none; }
+.hw-watch-stepper>span { padding-right:.5rem; }
+.hw-watch-arrows { display:grid; border-left:1px solid #d5dfed; }
+.hw-watch-arrows button { display:grid; place-items:center; min-width:2rem; min-height:24px; color:#18448b; }
+.hw-watch-arrows button+button { border-top:1px solid #d5dfed; }
+.hw-watch-arrows button:hover:enabled { background:#edf4ff; }
+.hw-watch-arrows button:disabled { opacity:.35; }
+.hw-watch-arrows .material-symbols-outlined { font-size:18px; }
 .hw-assignment-preview { justify-self:start; border:1px solid #9eb9e4; border-radius:8px; color:#153f86; padding:.65rem 1rem; font-weight:700; font-size:1.1rem; }
 .hw-plan-head,.hw-plan-row>summary { min-height:58px; padding:10px 15px; }
 .hw-plan-head>strong,.hw-plan-row>summary>strong { padding:4px 9px; border-radius:5px; background:#dce8fa; font-size:16px; }
