@@ -72,6 +72,9 @@ export interface HwItemContent {
 }
 
 export interface HwItemConfig {
+  /** Teacher-added videos use the existing server watch checks. */
+  youtubePlaylist?: boolean;
+  watchAutoplay?: boolean;
   materialList?: { id: string; name: string; kind: 'word' | 'sentence'; version: string };
   grammarWordSource?: import('../grammarCoreWords').GrammarWordReference;
   /** Versioned homework activity, while preserving the legacy item and player contracts. */

@@ -1,5 +1,5 @@
 import type { FullCardItem } from '../types';
-import { newBlock, type BlockType } from './blocks';
+import { newBlock, syncWatchItem, type BlockType } from './blocks';
 import { meaningQ, shuffleWith, SKILL } from './build';
 import { isMeaning } from './quality';
 import type { HwItemDraft, HwQuestion, HwShadowLine } from './types';
@@ -13,6 +13,7 @@ export type Activity = keyof typeof labels;
 export type Material = {
   id: string; name: string; kind: 'word' | 'sentence' | 'scene' | 'frequent'; cards: FullCardItem[];
   scene?: { videoUrl: string; start: number; end: number; lines: HwShadowLine[] };
+  youtubeVideos?: string[];
 };
 export type Settings = {
   quantities?: Partial<Record<Activity, number>>;
@@ -145,6 +146,7 @@ function usableCard(card: FullCardItem, activity: Activity, settings: Settings, 
 }
 
 export function activityCapacity(material: Material, activity: Activity, settings: Settings, _pool?: FullCardItem[]) {
+  if (material.youtubeVideos) return activity === 'watch' ? material.youtubeVideos.length : 0;
   if (material.scene && ['watch','echo','shadow','dub'].includes(activity)) {
     if (!material.scene.videoUrl || material.scene.end <= material.scene.start) return 0;
     const lines = timedLines(material.scene);
@@ -163,6 +165,19 @@ export function activityQuantity(settings: Settings, activity: Activity, maximum
 
 export function buildMaterialPlan(material: Material, settings: Settings, pool: LevelCard[]) {
   const items: HwItemDraft[] = [], issues: string[] = [];
+  if (material.youtubeVideos) {
+    if (!settings.activities.includes('watch')) return { items, issues };
+    const videos = material.youtubeVideos.slice(0, activityQuantity(settings, 'watch', material.youtubeVideos.length));
+    for (const [index, videoUrl] of videos.entries()) {
+      const item = newBlock('watch');
+      item.title = `${material.name} · ${index + 1}/${videos.length}`;
+      Object.assign(item.config.block!, { videoUrl, method: 'material:watch', materialName: material.name,
+        groupKey: JSON.stringify(['scene',material.id,'watch',null]) });
+      Object.assign(item.config, { youtubePlaylist: true, watchAutoplay: index > 0 });
+      items.push(syncWatchItem(item));
+    }
+    return { items, issues };
+  }
   const scene = material.scene;
   if (material.kind === 'scene' && (!scene || !scene.videoUrl || scene.end <= scene.start)) {
     return {items,issues:[material.name+'의 영상 구간을 확인해 주세요.']};

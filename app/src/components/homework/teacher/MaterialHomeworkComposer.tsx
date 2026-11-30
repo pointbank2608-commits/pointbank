@@ -26,6 +26,7 @@ const defaults: Settings = { activities: [], quantities: {}, spelling: 'first', 
 type Form = {
   request: string; step: number; categories: Kind[]; selected: Record<string, Settings & ContentSelection>; titleEdited?:boolean; gameEnabled:boolean; games:ReviewGame[];
   recipientClass?: string; students: string[]; title: string; due: string;
+  youtubeSources?: Material[];
 };
 const fresh = (): Form => ({ request: crypto.randomUUID(), step: 0, categories: [], selected: {}, students: [],
   title: '', gameEnabled:false, games:[], due: '' });
@@ -117,7 +118,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     setError('');
     setForm(old => ({ ...old, ...patch }));
   }
-  const materials = useMemo(() => kinds.flatMap(kind => catalogue[kind] ?? []), [catalogue]);
+  const materials = useMemo<CatalogueMaterial[]>(() => [...kinds.flatMap(kind => catalogue[kind] ?? []), ...(form.youtubeSources ?? [])], [catalogue, form.youtubeSources]);
   const selected = useMemo(() => materials.filter(m => form.categories.includes(m.kind) && form.selected[keyOf(m)]).map(m => selectHomeworkMaterial(m, form.selected[keyOf(m)])), [materials, form.categories, form.selected]);
   const selectedKeys = Object.keys(form.selected);
   const missing = selectedKeys.filter(key => !selected.some(m => keyOf(m) === key));
@@ -154,7 +155,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const ready = configValid && !!assignmentTitle && !invalidDue && targets.length > 0;
   const step = pending ? 2 : form.step;
   const heading = t(step === 0 ? 'choose' : step === 1 ? 'configure' : 'sendHeading');
-  const sourceValid = selected.some(m=>m.kind!=='scene' || m.cards.length || m.scene?.lines.length || (!form.selected[keyOf(m)].cardIds && !form.selected[keyOf(m)].lineIds))
+  const sourceValid = selected.some(m=>m.kind!=='scene' || m.youtubeVideos?.length || m.cards.length || m.scene?.lines.length || (!form.selected[keyOf(m)].cardIds && !form.selected[keyOf(m)].lineIds))
     && !missing.length && !emptySources.length;
   const dismissal = () => {
     if (!busy) onClose();
@@ -165,6 +166,11 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     const next = { ...form.selected };
     if (next[key]) delete next[key]; else next[key] = { ...defaults };
     edit({ selected: next, categories: [...new Set([...form.categories, m.kind])] });
+  }
+  function addYoutube(material: Material) {
+    const previous = form.youtubeSources ?? [];
+    edit({ youtubeSources: [...previous.filter(source => source.id !== material.id), material],
+      selected: { ...form.selected, [keyOf(material)]: { ...defaults, activities: material.scene?.lines.length ? ['watch','shadow'] : ['watch'] } } });
   }
   function category(kind: Kind) {
     const enabled = form.categories.includes(kind);
@@ -252,7 +258,8 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     section.rows.push({name:group.title, count:activityCountLabel(item,group.count,en)});
     summarySources.set(key,section);
   }
-  const nextInEpisode = step===0 && form.categories.includes('scene') && !!catalogue.scene && !failed.includes('scene');
+  const nextInEpisode = step===0 && form.categories.includes('scene') && !!catalogue.scene && !failed.includes('scene')
+    && !selected.some(material => material.id.startsWith('youtube:'));
   const nextButton = <button type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
     onClick={()=>{setNotice('');edit({step:step+1});}}>{t(step===0 ? 'toConfigure' : 'toStudents')} <span aria-hidden>→</span></button>;
   return <section className="hw-studio" aria-label={heading}>
@@ -269,7 +276,8 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     <fieldset className="hw-studio-body" disabled={busy || !!pending}>
       {step === 0 && <>
         <HomeworkMaterialSelection catalogue={catalogue} categories={form.categories} selected={form.selected}
-          episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView} next={nextButton}
+          youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube}
+          episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView} next={nextInEpisode ? nextButton : null}
           failed={failed} onCategory={category} onChoose={choose} onConfigure={configure}
           onRetry={()=>setRevision(n=>n+1)}/>
         {!!missing.length && <p role="status">{t('missing')}</p>}
@@ -328,7 +336,8 @@ const materialHeaders = {
 function MaterialOptions({ material, settings, capacities, onChange }: {
   material: Material; settings: Settings; capacities: Partial<Record<Activity,number>>; onChange: (patch: Partial<Settings>) => void;
 }) {
-  const { t } = useTranslation('materialHomework');
+  const { t, i18n } = useTranslation('materialHomework');
+  const en = i18n.language.startsWith('en');
   const activities = settings.activities;
   const header = materialHeaders[material.kind];
   const roles = [...new Set(material.scene?.lines.flatMap(line => line.speaker ? [line.speaker] : []) ?? [])];
@@ -336,9 +345,9 @@ function MaterialOptions({ material, settings, capacities, onChange }: {
     <header className="hw-material-heading">
       <strong className="hw-material-type"><span className="material-symbols-outlined" aria-hidden="true">{header.icon}</span>{t(header.label)}</strong>
       <h2>{material.name}</h2>
-      <span className="hw-material-count">{counts([material],t)}</span>
+      <span className="hw-material-count">{material.youtubeVideos ? `${material.youtubeVideos.length}${en ? ' videos' : '개 영상'}` : counts([material],t)}</span>
     </header>
-    <div className="hw-activity-grid">{activitiesByKind[material.kind].map(activity => {
+    <div className="hw-activity-grid">{(material.youtubeVideos ? ['watch'] as const : activitiesByKind[material.kind]).map(activity => {
       const maximum = capacities[activity] ?? 0;
       const checked = activities.includes(activity);
       const quantity = activityQuantity(settings, activity, maximum);

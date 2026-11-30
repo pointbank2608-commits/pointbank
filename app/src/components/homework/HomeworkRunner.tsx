@@ -17,6 +17,8 @@ import ShadowingActivity from './ShadowingActivity';
 import BlockActivity from './BlockActivity';
 import KidsShadowing, { KidsFrame, KidsIntro, KidsWatch, StarFriend } from './KidsHomework';
 import { StampCelebration } from './HomeworkStamp';
+import StudentStampCalendar from './StudentStampCalendar';
+import { savedToken } from '../../lib/studentPortal';
 
 const SFX_CORRECT = 4015;
 const SFX_WRONG = 4025;
@@ -339,11 +341,16 @@ export default function HomeworkRunner({
     );
   }
 
+  const playlistCompletion = items.some(item => item.config.youtubePlaylist) && <>
+    <p role="status" className="text-xl font-bold">{i18n.language.startsWith('en') ? 'You watched every video! Homework completed.' : '영상을 모두 봤어요! 숙제를 완료했어요.'}</p>
+    {!preview && savedToken() && <StudentStampCalendar token={savedToken()!}/>}
+  </>;
   if (kids && phase.k === 'done') {
     return (
       <KidsFrame>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <StampCelebration kids />
+          {playlistCompletion}
           <div className="mt-2 flex items-center gap-2">
             <StarFriend size={72} cheer />
             <span className="text-xl font-bold">{t('studentHw.kidsSeeYou')}</span>
@@ -365,6 +372,7 @@ export default function HomeworkRunner({
     return (
       <div className="flex flex-1 flex-col items-center gap-4 p-5 text-center">
         <StampCelebration />
+        {playlistCompletion}
         {phase.total > 0 && <div className="flex gap-2 pt-2" aria-label={t('studentHw.starsN', { n: stars })}>
           {[1, 2, 3].map((s) => (
             <span key={s} className="material-symbols-outlined text-[52px]" style={{ color: s <= stars ? '#fcd34d' : 'rgba(255,255,255,0.2)', fontVariationSettings: "'FILL' 1" }}>
@@ -441,7 +449,7 @@ export default function HomeworkRunner({
       content = <BlockActivity key={it.id} item={it} api={api} preview={preview} previewHidden={previewHidden&&phase.i===first} onSensor={sensor} onDone={(meta) => completeItem(phase.i, meta, true)} />;
       if (finalCheck) content = <StudioCard label={it.title}>{content}</StudioCard>;
     } else if (it.config.watch) {
-      content = <KidsWatch key={it.id} item={it} index={phase.i} total={items.length} watchApi={api.watch} onDone={() => void completeItem(phase.i)} />;
+      content = <KidsWatch key={it.id} item={it} index={phase.i} total={items.length} watchApi={api.watch} onDone={() => completeItem(phase.i, {}, !!it.config.youtubePlaylist)} />;
     } else if (it.kind === 'shadowing' && phase.sub === 'lines') {
       const Shadow = kids ? KidsShadowing : ShadowingActivity;
       content = (

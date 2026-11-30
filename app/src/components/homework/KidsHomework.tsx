@@ -258,12 +258,14 @@ export default function KidsShadowing({
  * 영상 하나를 끝까지 보는 화면 — 큰 "보자!" 버튼 하나, 화면을 누르면 멈춤/재생, 크게 보기, 끝나면 저절로 다음.
  * 건너뛰기 막대는 없다(유튜브 컨트롤을 껐다). 끝(ENDED)이 와야 이 활동이 끝난다.
  */
-export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwItem; index: number; total: number; watchApi?: RunnerApi['watch']; onDone: () => void }) {
+export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwItem; index: number; total: number; watchApi?: RunnerApi['watch']; onDone: () => void | Promise<void> }) {
   const { t } = useTranslation();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [started, setStarted] = useState(false);
   const [full, setFull] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [saving, setSaving] = useState(false);
   // 같은 영상을 여러 번 보는 숙제(093): 목표 횟수·지금까지 다 본 횟수·본 날짜
   const configTarget = Math.max(1, Math.min(Number(item.config.targetViews) || 1, 10));
   const [target, setTarget] = useState(configTarget);
@@ -306,6 +308,21 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
   );
   const wRef = useRef(w);
   wRef.current = w;
+  const autoplayAttempted = useRef(false);
+  useEffect(() => {
+    if (!item.config.watchAutoplay || !w.ready || autoplayAttempted.current) return;
+    autoplayAttempted.current = true;
+    setStarted(true);
+    w.play();
+  }, [item.config.watchAutoplay, w.ready, w.play]);
+
+  async function saveCompletedVideo() {
+    setSaveError(false);
+    setSaving(true);
+    try { await doneRef.current(); }
+    catch { setSaveError(true); }
+    finally { setSaving(false); }
+  }
 
   /** 영상이 끝났다 — 서버가 본 구간을 확인해 "한 번 봤다"로 인정하면 횟수가 오른다 */
   async function handleEnded() {
@@ -320,6 +337,10 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
         setTarget(r.target);
       }
     } catch {
+      if (item.config.youtubePlaylist) {
+        setBetween('redo');
+        return;
+      }
       /* 인터넷이 끊겼다 — 이 기기에서 센다(이전처럼 끝까지 보면 인정) */
     }
     if (!ok) {
@@ -332,7 +353,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
     playSfx(4015);
     if (next >= targetRef.current) {
       setFinished(true);
-      window.setTimeout(() => doneRef.current(), 900);
+      window.setTimeout(() => void saveCompletedVideo(), 900);
     } else {
       setBetween('again');
     }
@@ -381,7 +402,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
   return (
     <KidsFrame>
       <div className="flex flex-1 flex-col gap-4 p-5">
-        <div className="flex items-center justify-center gap-2" aria-label={t('studentHw.kidsVideoN', { n: index + 1, total })}>
+        <div className="flex flex-wrap items-center justify-center gap-2" aria-label={t('studentHw.kidsVideoN', { n: index + 1, total })}>
           {Array.from({ length: total }, (_, i) => (
             <span
               key={i}
@@ -393,6 +414,10 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
           ))}
         </div>
         <div className="text-center text-2xl font-bold">{item.title}</div>
+        {saveError && <div role="alert" className="rounded-xl bg-white p-4 text-deep-navy">
+          <p>{t('studentHw.videoSaveFailed', { defaultValue:'시청 완료를 저장하지 못했어요. 연결을 확인하고 다시 저장해 주세요.' })}</p>
+          <button type="button" disabled={saving} onClick={()=>void saveCompletedVideo()} className="min-h-12 rounded-xl bg-primary px-5 text-white">{t('studentHw.videoSaveRetry', { defaultValue:'다시 저장' })}</button>
+        </div>}
         {target > 1 && (
           <div className="flex flex-col items-center gap-1" aria-live="polite">
             <div className="flex items-center gap-1" aria-label={t('studentHw.kidsWatchCount', { done: views, target })}>
@@ -481,7 +506,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone }: { item: HwIt
         </div>
 
         {w.failed && (
-          <button type="button" onClick={onDone} className="kids-btn mx-auto min-h-16 w-full max-w-sm rounded-[2rem] bg-[#51cf66] text-2xl font-bold text-white">
+          !item.config.youtubePlaylist && <button type="button" onClick={onDone} className="kids-btn mx-auto min-h-16 w-full max-w-sm rounded-[2rem] bg-[#51cf66] text-2xl font-bold text-white">
             {t('studentHw.kidsSkipFailed')}
           </button>
         )}

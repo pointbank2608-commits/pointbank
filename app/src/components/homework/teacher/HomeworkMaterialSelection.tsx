@@ -4,6 +4,8 @@ import type { Material } from '../../../lib/homework/materialPlan';
 import type { CatalogueMaterial, HomeworkEpisode } from '../../../lib/homework/materialSources';
 import { dialogueKey, selectHomeworkMaterial, type ContentSelection } from '../../../lib/homework/materialSelection';
 import HomeworkEpisodeBrowser, { type EpisodeView } from './HomeworkEpisodeBrowser';
+import YoutubeHomeworkSource from './YoutubeHomeworkSource';
+import { extractYoutubeId } from '../../../lib/youtube';
 import './homework-material-selection.css';
 
 export { selectHomeworkMaterial, type ContentSelection };
@@ -17,6 +19,8 @@ type Props = {
   episodeView: EpisodeView;
   onEpisodeView: (view:EpisodeView)=>void;
   next: ReactNode;
+  youtubeSources: Material[];
+  onAddYoutube: (source: Material) => void;
   catalogue: Partial<Record<Kind, CatalogueMaterial[]>>;
   categories: Kind[];
   selected: Record<string, ContentSelection>;
@@ -52,6 +56,10 @@ function Contents({source,settings,onConfigure,en}:{source:Material;settings:Con
     <label className="hw-source-entry" key={field+id}><input type="checkbox" checked={keys.has(id)}
       onChange={()=>toggleItem(keys,id,field)}/><span lang="en">{english}</span><span>{korean}</span></label>;
   return <div className="hw-source-contents">
+    {source.youtubeVideos && <ol className="hw-youtube-list">{source.youtubeVideos.map((url,index)=><li key={index}>
+      <span>{index+1}. </span><a href={url} target="_blank" rel="noreferrer">{en?'Check video':'영상 확인'} {index+1}</a>
+      <iframe title={`${source.name} ${index+1}`} src={`https://www.youtube-nocookie.com/embed/${extractYoutubeId(url)}`} loading="lazy" allowFullScreen/>
+    </li>)}</ol>}
     {fullCount>0 && <div className="hw-source-bulk"><button type="button" onClick={()=>onConfigure(source,{
       cardIds:source.cards.map(c=>c.id),lineIds:source.scene?.lines.map(dialogueKey),
     })} disabled={selectedCount===fullCount}>{en?'Select all':'전체 선택'}</button>
@@ -105,9 +113,9 @@ function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'se
       const key=sourceKey(source);
       const settings=props.selected[key];
       const open=!!settings && expanded.includes(key);
-      const sourceTotal=source.cards.length+(source.scene?.lines.length ?? 0);
+      const sourceTotal=source.youtubeVideos?.length ?? source.cards.length+(source.scene?.lines.length ?? 0);
       const chosen=settings && selectHomeworkMaterial(source,settings);
-      const count=chosen ? chosen.cards.length+(chosen.scene?.lines.length ?? 0):0;
+      const count=chosen ? chosen.youtubeVideos?.length ?? chosen.cards.length+(chosen.scene?.lines.length ?? 0):0;
       const name=label+' · '+source.name;
       function toggleOpen() {
         if(!settings) props.onChoose(source);
@@ -136,6 +144,14 @@ export default function HomeworkMaterialSelection(props: Props) {
     <div className="hw-category-grid">{kinds.map(kind=><label key={kind} className={'hw-category'+(props.categories.includes(kind)?' is-selected':'')}>
       <input type="checkbox" checked={props.categories.includes(kind)} onChange={()=>props.onCategory(kind)}/>
       <CategoryArt kind={kind}/><strong>{t(category[kind])}</strong></label>)}</div>
+    {hasAnimation && <>
+      <YoutubeHomeworkSource en={en} onAdd={source=>{
+        props.onAddYoutube(source);
+        setExpanded(previous=>[...previous,sourceKey(source)]);
+      }}/>
+      {!!props.youtubeSources.length && <SourceGroup kind="scene" rows={props.youtubeSources} en={en} expanded={expanded} setExpanded={setExpanded}
+        selected={props.selected} onChoose={props.onChoose} onConfigure={props.onConfigure}/>}
+    </>}
     {hasAnimation && props.catalogue.scene && !props.failed.includes('scene') && <HomeworkEpisodeBrowser
       episodes={props.episodes} view={props.episodeView} onView={props.onEpisodeView} next={props.next} en={en}
       selected={chapter=>!!props.selected[sourceKey(chapter)]} onChoose={props.onChoose}/>}

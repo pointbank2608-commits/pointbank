@@ -49,3 +49,12 @@
   .hw-category-grid .hw-category { height: 90px; }
   .hw-source-contents .hw-source-entry { padding: 8px; gap: 8px; }
 }
+.hw-youtube-source { display:grid; gap:14px; padding:20px; margin-bottom:18px; border:1px solid #c7d8ef; border-radius:16px; background:#f8fbff; min-width:0; }
+.hw-youtube-source h2 { margin:0; font-size:22px; font-weight:800; }
+.hw-youtube-source p { margin:0; color:#526b88; }
+.hw-youtube-source label { display:grid; gap:6px; font-weight:650; min-width:0; }
+.hw-youtube-source input, .hw-youtube-source textarea { width:100%; min-width:0; padding:10px 12px; border:1px solid #aebed1; border-radius:8px; background:white; color:#17294a; font-size:16px; }
+.hw-youtube-list { display:grid; gap:16px; padding:16px; }
+.hw-youtube-list iframe { display:block; width:100%; max-width:560px; aspect-ratio:16/9; margin-top:8px; border:0; border-radius:12px; }
+.hw-youtube-source [role=alert] { color:#a12424; }
+.hw-youtube-source > button { justify-self:start; }
