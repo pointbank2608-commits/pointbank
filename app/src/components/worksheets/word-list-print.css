@@ -1,0 +1,52 @@
+.vocab-paper {
+  box-sizing: border-box;
+  margin: 0 auto 1.5rem;
+  padding: 8mm;
+  background: white;
+  color: #172f49;
+  border: 1px solid #d5dfe8;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.vocab-paper header { margin-bottom: 5mm; }
+.vocab-paper-meta, .vocab-revisit { display: flex; align-items: baseline; gap: 3mm; }
+.vocab-paper-meta { justify-content: space-between; font-size: .85rem; }
+.vocab-paper-meta span:last-child { flex-shrink: 0; }
+.vocab-paper h3 { font-size: 1.65rem; font-weight: 750; margin: 2mm 0; }
+.vocab-name { text-align: right; margin-top: 3mm; }
+.vocab-fold-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid #c3ced7;
+}
+.vocab-fold-row > div { display: grid; align-content: center; gap: 1mm; padding: 2mm 4mm; min-height: 17mm; }
+.vocab-fold-row > div + div { border-left: 1.5px dashed #52677c; }
+.vocab-fold-head { border-top: 2px solid #294c6d; background: #eef4f7; font-weight: 700; }
+.vocab-fold-head > div { min-height: 9mm; }
+.vocab-fold-row img { width: auto; max-width: 100%; height: 12mm; object-fit: contain; justify-self: start; }
+.vocab-fold-row img:not([hidden]) + .picture-fallback { display: none; }
+.vocab-fold-row img[hidden] { display: none; }
+.vocab-write-line { display: block; min-height: 6mm; border-bottom: 1px solid #546578; }
+.vocab-revisit { margin-top: 5mm; font-weight: 600; }
+.vocab-revisit .vocab-write-line { flex: 1; }
+.vocab-questions { border-top: 2px solid #294c6d; }
+.vocab-questions li {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2mm;
+  min-height: 16mm;
+  padding: 2mm 1mm;
+  border-bottom: 1px solid #c3ced7;
+}
+.vocab-questions small { display: block; color: #455c70; }
+.vocab-paper strong, .vocab-number { font-weight: 700; }
+@media screen and (max-width: 600px) {
+  .vocab-paper { padding: 12px; }
+  .vocab-fold-row > div { padding-inline: 6px; }
+}
+@media print {
+  .vocab-paper { margin: 0; padding: 0; border: 0; border-radius: 0; color: #000; }
+  body:has(.word-list-print) [data-app-main], body:has(.word-list-print) [data-app-content] { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  body:has(.word-list-print) [data-app-chrome] { display: none !important; }
+}

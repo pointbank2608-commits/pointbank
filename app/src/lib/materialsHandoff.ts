@@ -49,3 +49,9 @@ export const MATERIAL_TARGETS = [
   { id: 'bingo', path: '/materials/bingo', icon: 'grid_on', labelKey: 'materials.launch.bingo', primary: false },
   { id: 'memorycards', path: '/materials/memory-cards', icon: 'style', labelKey: 'materials.launch.memoryCards', primary: false },
 ] as const;
+
+export const WORD_LIST_SHEETS = ['foldStudy', 'quickReview', 'writtenTest'] as const;
+export type WordListSheet = (typeof WORD_LIST_SHEETS)[number];
+export function isWordListSheet(tab?: string): tab is WordListSheet {
+  return WORD_LIST_SHEETS.some(format => format === tab);
+}

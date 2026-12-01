@@ -11,7 +11,8 @@ import { usePresenting } from '../context/LessonRunnerContext';
 import { boardTheme as findBoardTheme, boardWorksheetCss } from '../lib/boardThemes';
 import { GAME_CATALOG } from '../lib/gameCatalog';
 import { prepareClassroomGame } from '../lib/gameWorkspace';
-import { handoffFromLocationState, wordsFromLocationState } from '../lib/materialsHandoff';
+import { handoffFromLocationState, isWordListSheet, wordsFromLocationState } from '../lib/materialsHandoff';
+import WordListPrintSheet from '../components/worksheets/WordListPrintSheet';
 import { useMaterialsWordLists } from '../lib/useMaterialsWordLists';
 import type { FullCardItem, GameType } from '../lib/types';
 import BasicWorksheetSheets, { worksheetQuiz } from '../components/worksheets/BasicWorksheetSheets';
@@ -95,6 +96,10 @@ const TAB_GAME_BRIDGE: Partial<Record<Tab, GameType>> = {
 export default function WorksheetPrintPage() {
   const location=useLocation();
   const search=new URLSearchParams(location.search);
+  const format = handoffFromLocationState(location.state).materialsTab;
+  if (!search.has('activity') && search.get('studio') !== '1' && isWordListSheet(format)) {
+    return <WordListPrintSheet key={location.key} format={format} />;
+  }
   const legacy=search.get('legacy')==='1'||(!search.has('activity')&&search.get('studio')!=='1'&&!!handoffFromLocationState(location.state).materialsTab);
   return legacy?<LegacyWorksheetPrintPage/>:<WorksheetStudio/>;
 }

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { MATERIAL_TARGETS, type MaterialsHandoffState } from '../lib/materialsHandoff';
+import { MATERIAL_TARGETS, WORD_LIST_SHEETS, type MaterialsHandoffState } from '../lib/materialsHandoff';
 import type { FullCardItem } from '../lib/types';
 import {useAuth} from '../context/AuthContext';
 
@@ -18,6 +18,13 @@ export default function MaterialsLaunchButtons({ words, phonics = false,sourceId
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {sourceId && kind === 'word' && WORD_LIST_SHEETS.map(format => (
+        <button key={format} type="button" disabled={!words.length}
+          onClick={() => go('/materials/worksheet', format)}
+          className="min-h-11 rounded-full border-2 border-primary/40 bg-surface-container-lowest px-4 py-2 font-label-md text-label-md text-primary hover:bg-surface-container-low">
+          {t(`wordLists.paper.${format}`)}
+        </button>
+      ))}
       {phonics && (
         <button
           type="button"
