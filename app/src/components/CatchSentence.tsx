@@ -297,6 +297,7 @@ const CatchSentence = forwardRef<UndoHandle, Props>(function CatchSentence({ ite
       </div>
 
       <div
+        data-game-contained={level === 4 || undefined}
         className="relative w-full overflow-hidden rounded-[24px] shadow-lg"
         style={{ aspectRatio: '16 / 9', containerType: 'size', background: `#322a6b url(${IMG('scene')}) center / cover no-repeat` }}
       >
