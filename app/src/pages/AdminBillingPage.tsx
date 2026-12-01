@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import AdminBillingHistory from '../components/admin/AdminBillingHistory';
 import { Badge, DataState, PageHead, StatCard } from '../components/admin/AdminUi';
 import { adminBillingOverview, adminBillingReconcile, adminOverview, fmtKst, useAdminQuery } from '../lib/adminOps';
 
@@ -80,6 +81,8 @@ export default function AdminBillingPage() {
           )}
         </DataState>
       </section>
+
+      <AdminBillingHistory />
 
       <section aria-labelledby="bill-rec" className="space-y-3">
         <h2 id="bill-rec" className="font-display-lg text-[20px] font-black text-deep-navy">{t('adminV2.billing.reconTitle')}</h2>
