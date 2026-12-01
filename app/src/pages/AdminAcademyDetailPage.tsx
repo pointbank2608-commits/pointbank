@@ -20,6 +20,7 @@ import {
   adminAcademyLoginPolicy, adminSetAcademyLoginPolicy, errorText, fmtKst, useAdminQuery, type AcademyLoginPolicy,
 } from '../lib/adminOps';
 import { supabase } from '../lib/supabase';
+import AdminBillingHistory from '../components/admin/AdminBillingHistory';
 
 function FeatureSwitch({ label, checked, disabled, onClick }: {
   label: string; checked: boolean; disabled: boolean; onClick: () => void;
@@ -596,6 +597,7 @@ export default function AdminAcademyDetailPage() {
           </DataState>
         </section>
       </div>
+      <AdminBillingHistory key={id} academyId={id} />
       {planAsk && (
         <ReasonDialog
           title={planAsk.title}

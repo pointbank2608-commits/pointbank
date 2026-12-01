@@ -68,6 +68,10 @@ export interface BillingHistoryRow {
   period_end: string;
   student_count: number;
   amount_krw: number;
+  base_amount_krw?: number | null;
+  student_unit_amount_krw?: number | null;
+  billed_student_count?: number | null;
+  price_snapshot_source?: 'recorded' | 'reconstructed' | null;
   status: 'success' | 'failed';
   portone_payment_id: string | null;
   failure_reason: string | null;
