@@ -11,7 +11,7 @@ import { useGameWorkspace } from '../context/GameWorkspaceContext';
 
 const field='mt-1 min-h-11 w-full rounded-xl border border-outline-variant bg-white px-3 py-2';
 /** Options from the dedicated editors, with content selection owned by the toolbar. */
-export default function GameNativeOptions({type,value,onChange,quizQuestions}:{type:GameType;value:GameTemplateConfig;quizQuestions?:LiveQuestion[];onChange:(config:GameTemplateConfig)=>void}) {
+export default function GameNativeOptions({type,value,onChange,quizQuestions,rewardDraft,onRewardDraft}:{rewardDraft:string;onRewardDraft:(draft:string)=>void;type:GameType;value:GameTemplateConfig;quizQuestions?:LiveQuestion[];onChange:(config:GameTemplateConfig)=>void}) {
   const {i18n}=useTranslation(),en=i18n.language.startsWith('en'),text=(ko:string,en:string)=>i18n.language.startsWith('en')?en:ko;
   const workspace=useGameWorkspace();
   const a=value.adventure,s=value.storybook;
@@ -25,7 +25,7 @@ export default function GameNativeOptions({type,value,onChange,quizQuestions}:{t
     <label className="block font-bold">{text('참여 방식','Participation')}<select className={field} value={value.saveOrGiveMode??'team'} onChange={e=>patch({saveOrGiveMode:e.target.value as 'team'|'individual'})}><option value="team">{text('팀전','Teams')}</option><option value="individual">{text('개인전','Individuals')}</option></select></label>
     <label className="block font-bold">{text('팀 수','Teams')}<input className={field} type="number" min={2} max={8} value={value.saveOrGiveTeamCount??2} onChange={e=>patch({saveOrGiveTeamCount:e.target.valueAsNumber})}/></label>
     <label className="block font-bold">{text('개인 참가자 · 한 줄에 한 명','Individual players · one per line')}<textarea className={field} value={(value.saveOrGiveParticipants??[]).map(p=>p.label).join('\n')} onChange={e=>patch({saveOrGiveParticipants:e.target.value.split('\n').map((label,i)=>({id:value.saveOrGiveParticipants?.[i]?.id??crypto.randomUUID(),label}))})}/></label>
-    <label className="block font-bold">{text('반전 결과 · 점수 또는 swap을 한 줄에 하나','Rewards · one score or swap per line')}<textarea className={field} value={(value.rewardPool??[{kind:'points',value:100},{kind:'points',value:-50},{kind:'swap'},{kind:'points',value:0}]).map(r=>r.kind==='swap'?'swap':String(r.value??0)).join('\n')} onChange={e=>patch({rewardPool:e.target.value.split('\n').map(row=>row.trim()==='swap'?{kind:'swap'}:{kind:'points',value:Number(row)})})}/></label>
+    <label className="block font-bold">{text('반전 결과 · 점수 또는 swap을 한 줄에 하나','Rewards · one score or swap per line')}<textarea className={field} value={rewardDraft} onChange={event => onRewardDraft(event.currentTarget.value)}/></label>
   </div>;
   if((ADVENTURE_TYPES as readonly string[]).includes(type)&&a) {
     const set=(p:Partial<typeof a>)=>patch({adventure:{...a,...p}});

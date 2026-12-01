@@ -1,3 +1,4 @@
+import { DEFAULT_REWARD_POOL } from '../lib/saveOrGiveRewards';
 import { useRecoverableField } from '../lib/useRecoverableField';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,7 +18,7 @@ import { updateGameTemplate } from '../lib/api';
 import { colorFor } from '../lib/wheel';
 import i18n from '../i18n';
 import { useGameTemplates } from '../lib/useGameTemplates';
-import type { GameItem, SaveOrGiveReward } from '../lib/types';
+import type { GameItem } from '../lib/types';
 
 function uid(): string {
   return crypto.randomUUID();
@@ -26,13 +27,6 @@ function uid(): string {
 function defaultItems(): GameItem[] {
   return [1, 2, 3, 4, 5].map((n) => ({ id: uid(), label: i18n.t('gameSaveOrGive.defaultItem', { n }) }));
 }
-
-const DEFAULT_REWARD_POOL: SaveOrGiveReward[] = [
-  { kind: 'points', value: 100 },
-  { kind: 'points', value: -50 },
-  { kind: 'swap' },
-  { kind: 'points', value: 0 },
-];
 
 const MIN_TEAM_COUNT = 2;
 const MAX_TEAM_COUNT = 8;

@@ -79,7 +79,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
  cards:FullCardItem[];gameSources:ReturnType<typeof lessonGameSources>;slides:LessonSlide[];replaceTargetId:string|null;insertAfterId?:string|null;
  selected:LessonSlide|null;sourceName:string;entries:PhonicsBankEntry[];lessonName:string;
  academyId:string;onPdf:(asset:Omit<PdfSlide,'id'|'kind'>)=>void;
- onStem:(lesson:StemLesson)=>void; onPowerPoint?:()=>void;
+ onStem:(lesson:StemLesson)=>void; onPowerPoint?:(file: File | null, afterId: string | null)=>void;
  onSightWord:(url:string,title:string)=>void;
  onVideo?:(block:BlockDef,source:'provided'|'custom')=>void;
 }){
@@ -113,6 +113,8 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
  const [worksheetBlock,setWorksheetBlock]=useState<BlockDef|null>(null);
  const [stemPreview,setStemPreview]=useState<StemLesson|null>(null);
  const [stemPage,setStemPage]=useState(0);
+ const pptInput = useRef<HTMLInputElement>(null);
+ const pptAnchor = useRef<string | null>(null);
  const pdfInput = useRef<HTMLInputElement>(null);
  const pdfButton = useRef<HTMLButtonElement>(null);
  const locked=useRef(false);
@@ -166,7 +168,14 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
   cat==='games'?gameCards.filter(block=>gameGroup==='all'||belongsToGameGroup(block,gameGroup)):
   cat==='print'?printSections.flatMap(section=>section.blocks):activities.filter(b=>activityCategory(b)===cat);
  const bundleShown=!q||`${t('lessonUx.bundle')} 단어장으로 단어 수업 word lesson set bundle`.toLocaleLowerCase().includes(q);
- const choose=(b:BlockDef,layout?:CanvasExample)=>{if(locked.current)return;if(b.slide?.kind==='grammar'){setCat('grammar');setQuery('');setPreview(null);return;}if(b.id==='media.ppt'){onPowerPoint?.();return;}if(b.id==='media.pdf'){pdfInput.current?.click();return;}if(b.slide?.kind==='stem'){setStemOpen(true);return;}if(b.slide?.materialId==='library'||(b.slide?.materialId==='worksheet'&&!b.id.startsWith('worksheet.'))){setWorksheetBlock(b);return;}locked.current=true;onPick(b,layout,theme);};
+ function choosePowerPoint() {
+   const input = pptInput.current;
+   if (!input) return;
+   pptAnchor.current = insertAfterId ?? selected?.id ?? null;
+   input.oncancel = () => onPowerPoint?.(null, pptAnchor.current);
+   input.click();
+ }
+ const choose=(b:BlockDef,layout?:CanvasExample)=>{if(locked.current)return;if(b.slide?.kind==='grammar'){setCat('grammar');setQuery('');setPreview(null);return;}if(b.id==='media.ppt'){choosePowerPoint();return;}if(b.id==='media.pdf'){pdfInput.current?.click();return;}if(b.slide?.kind==='stem'){setStemOpen(true);return;}if(b.slide?.materialId==='library'||(b.slide?.materialId==='worksheet'&&!b.id.startsWith('worksheet.'))){setWorksheetBlock(b);return;}locked.current=true;onPick(b,layout,theme);};
  const canvasTitle = lessonName.trim() || t('lessonUx.sampleTitle');
  const selectedName = sourceName || t('lessonUx.linked');
  const after = insertAfterId ? slides.findIndex(slide => slide.id === insertAfterId) : -1;
@@ -318,6 +327,15 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
          <button type="button" className="activity-preview-button" onClick={()=>{setStemPage(0);setStemPreview(lesson);}}>{t('stem.preview')}</button>
        </article>)}</div>}
      </div>}
+     <input ref={pptInput} type="file" accept=".pptx" aria-label={t('lessonPpt.choose')} hidden
+       onChange={event => {
+         const file = event.currentTarget.files?.[0];
+         event.currentTarget.value = '';
+         if (file && !locked.current) {
+           locked.current = true;
+           onPowerPoint?.(file, pptAnchor.current);
+         }
+       }} />
      <input ref={pdfInput} type="file" accept="application/pdf,.pdf" aria-label={t('lessonUx.pdfSelect')} hidden
        onChange={event => { const file=event.target.files?.[0];event.target.value='';if(file)void choosePdf(file); }}/>
      {preview && <div className="activity-expanded">

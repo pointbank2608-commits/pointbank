@@ -36,6 +36,7 @@ import GameReportButton from './GameReportButton';
 import GameClassSettingsContent from './GameClassSettingsContent';
 import GameContentEditor from './GameContentEditor';
 import SavedGameMaterialList from './SavedGameMaterialList';
+import { formatRewardPool, parseRewardPool } from '../lib/saveOrGiveRewards';
 import GameNativeOptions from './GameNativeOptions';
 import GameHistoryButtons from './GameHistoryButtons';
 import {useGameHistory} from '../context/GameHistoryContext';
@@ -210,6 +211,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
   const [savedMsg, setSavedMsg] = useState('');
   // 적용을 누르기 전까지 고른 값
   const [contentDraft, setContentDraft] = useState<GameEditDraft|null>(null);
+  const [rewardDraft, setRewardDraft] = useState('');
   const [nativeOptions, setNativeOptions] = useState<GameTemplateConfig>({});
   const [itemEditing, setItemEditing] = useState(false);
   const [pGrammar, setPGrammar] = useState('');
@@ -393,6 +395,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
     setPanelError('');
     if (!open) return;
     if (info?.selected) {setContentDraft(gameEditDraft(info.selected));setNativeOptions(structuredClone(info.selected.config));}
+    if (type === 'saveorgive') setRewardDraft(formatRewardPool(info?.selected?.config.rewardPool));
     setItemEditing(false);
     const play = getGrammarPlay();
     setPGrammar(current);
@@ -641,7 +644,15 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
         Object.assign(config, {bombMode:pBombMode,bombTimerWords:pBombTW,bombStartFromCaught:pBombCaught,bombRange:{min,max},bombSound:pBombSound});
       }
       if(type==='winlosequiz'&&config.winLoseBetOptions?.some(n=>!Number.isFinite(n)||n<1)) throw new Error(text('걸 수 있는 점수는 1 이상으로 입력하세요.','Bet amounts must be at least 1.'));
-      if(type==='saveorgive'&&((config.rewardPool?.some(r=>r.kind==='points'&&!Number.isFinite(r.value)))||(config.saveOrGiveTeamCount!==undefined&&(!Number.isInteger(config.saveOrGiveTeamCount)||config.saveOrGiveTeamCount<2||config.saveOrGiveTeamCount>8)))) throw new Error(text('반전 점수와 팀 수를 확인해 주세요.','Check reward points and team count.'));
+      if (type === 'saveorgive') {
+        const rewards = parseRewardPool(rewardDraft);
+        if ('invalidLine' in rewards) {
+          throw new Error(text(rewards.invalidLine + '번째 줄에 점수 또는 swap을 입력해 주세요.', 'Enter a score or swap on line ' + rewards.invalidLine + '.'));
+        }
+        config.rewardPool = rewards.pool;
+        const teams = config.saveOrGiveTeamCount;
+        if (teams !== undefined && (!Number.isInteger(teams) || teams < 2 || teams > 8)) throw new Error(text('팀 수는 2~8로 입력해 주세요.', 'Enter 2 to 8 teams.'));
+      }
       if(type==='quizshow'&&config.liveContestRounds?.some(r=>r.on&&((r.count!==-1&&(!Number.isInteger(r.count)||r.count<1))||(r.seconds!==undefined&&(!Number.isFinite(r.seconds)||r.seconds<5||r.seconds>120))||(r.points!==undefined&&(!Number.isFinite(r.points)||r.points<0))))) throw new Error(text('라운드별 문제 수·시간·점수를 확인해 주세요.','Check questions, time and points for each round.'));
       const content = gameEditContent(info.selected, contentDraft, config);
       if (pPictureMode && !pictureWordQuestions(content.config).length) throw new Error(pictureSelectionIssue);
@@ -1293,7 +1304,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
           <input type="checkbox" className="h-5 w-5" checked={pSound} onChange={(e) => setPSound(e.target.checked)} />
           {text('효과음 켜기', 'Sound effects')}
         </label>
-        {unified && info?.selected && <GameNativeOptions type={info.gameType} value={nativeOptions} quizQuestions={quizPreviewQuestions} onChange={next=>{
+        {unified && info?.selected && <GameNativeOptions rewardDraft={rewardDraft} onRewardDraft={draft => { setRewardDraft(draft); setPanelError(''); }} type={info.gameType} value={nativeOptions} quizQuestions={quizPreviewQuestions} onChange={next=>{
           setNativeOptions(next);
           if(next.adventure?.cases!==nativeOptions.adventure?.cases && contentDraft) setContentDraft(gameEditDraft({...info.selected!,config:next}));
         }}/>}

@@ -229,7 +229,7 @@ export default function LessonSlideSorter({
   const [pickerOpen,setPickerOpen]=useState(false);
   const [videoActivity,setVideoActivity]=useState<{block:BlockDef;source:'provided'|'custom'}|null>(null);
   const [insertAfterId, setInsertAfterId] = useState<string | null>(null);
-  const [powerPoint, setPowerPoint] = useState<{ afterId: string | null } | null>(null);
+  const [powerPoint, setPowerPoint] = useState<{ file: File; afterId: string | null } | null>(null);
   const [phonicsEntries, setPhonicsEntries] = useState<PhonicsBankEntry[]>([]);
   const [phonicsLoaded, setPhonicsLoaded] = useState(false);
   const pendingActivity=useRef<string|null>(null);
@@ -547,7 +547,13 @@ export default function LessonSlideSorter({
         setPickerOpen(false);
         setAddMode(null);
       }}
-      onPowerPoint={()=>{setPickerOpen(false);setAddMode(null);setPowerPoint({afterId:insertAfterId??selected?.id??null});}}
+      onPowerPoint={(file, afterId) => {
+        setPickerOpen(false);
+        setAddMode(null);
+        setInsertAfterId(null);
+        setSelectedId(afterId);
+        if (file) setPowerPoint({ file, afterId });
+      }}
       onSightWord={(url,title)=>{
         if(!inputSession.active)return;
         addSlide({id:uid(),kind:'web',mode:'window',url,title});
@@ -563,7 +569,10 @@ export default function LessonSlideSorter({
       }} onBundle={()=>{pendingActivity.current='wordset';setPickerOpen(false);setAddMode('wordset');}}/>}
 
     {videoActivity&&<VideoActivitySetup shadow={videoActivity.block.id==='learn.shadow'} source={videoActivity.source} onClose={()=>{setVideoActivity(null);setInsertAfterId(null);pendingActivity.current=null;}} onAdd={draft=>{if(!inputSession.active)return;if(placeSlides([{...draft,id:uid()}])){setVideoActivity(null);setAddMode(null);}}}/>}
-    {powerPoint && <LessonPowerPointImport academyId={academyId} onClose={() => setPowerPoint(null)} onInsert={made => {
+    {powerPoint && <LessonPowerPointImport file={powerPoint.file} academyId={academyId} onClose={() => {
+      setSelectedId(powerPoint.afterId);
+      setPowerPoint(null);
+    }} onInsert={made => {
       if (!placeSlides(made, powerPoint.afterId, null)) throw new Error('Slide insertion is busy');
       setAddMode(null);
       setPowerPoint(null);
@@ -955,7 +964,7 @@ function SlideThumb({
         ) : slide.kind === 'game' && GAME_CATALOG.find((g) => g.type === slide.gameType)?.cover ? (
           <img src={GAME_CATALOG.find((g) => g.type === slide.gameType)!.cover ?? undefined} alt="" className="h-full w-full object-cover" />
         ) : slide.kind === 'image' && slide.imageUrl ? (
-          <img src={slide.imageUrl} alt="" className="h-full w-full object-cover" />
+          <img src={slide.imageUrl} alt="" className="h-full w-full object-contain" />
         ) : speakers.length ? (
           <div className="flex h-full w-full flex-wrap items-center justify-center gap-1 bg-sky-100 px-3">
             {speakers.map(speaker=><strong key={speaker} className="rounded-xl rounded-bl-sm bg-white px-2 py-1 text-xs text-deep-navy">{speaker}</strong>)}

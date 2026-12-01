@@ -11,6 +11,8 @@ export const lessonPptKo = {
   format: 'PowerPoint에서 .pptx 형식으로 저장한 파일을 선택해 주세요.',
   size: '{{mb}}MB 이하의 파일을 선택해 주세요.',
   pages: '슬라이드가 1~{{pages}}장인 PPTX 파일을 선택해 주세요.',
+  renderPage: '{{number}}페이지의 글이나 그림을 변환하지 못했어요. 파일을 확인하고 다시 선택해 주세요.',
+  uploadPage: '{{number}}페이지를 저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.',
   renderError: 'PPTX를 열 수 없어요. 파일을 확인하고 다시 선택해 주세요.',
   uploadError: '슬라이드를 추가하지 못했어요. 연결을 확인하고 다시 시도해 주세요.',
 };
@@ -28,6 +30,8 @@ export const lessonPptEn = {
   format: 'Choose a file saved in PowerPoint .pptx format.',
   size: 'Choose a file of {{mb}} MB or less.',
   pages: 'Choose a PPTX with 1–{{pages}} slides.',
+  renderPage: 'Could not render the content of page {{number}}. Check the file and try again.',
+  uploadPage: 'Could not save page {{number}}. Check the connection and try again.',
   renderError: 'Could not open this PPTX. Check the file and try again.',
   uploadError: 'Could not add the slides. Check your connection and try again.',
 };
