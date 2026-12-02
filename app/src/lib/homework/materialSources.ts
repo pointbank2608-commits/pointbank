@@ -10,6 +10,7 @@ export interface CatalogueMaterial extends Material {
   chapter?: Pick<EpisodeChapter, 'title' | 'start' | 'end' | 'intent'>;
   school?: { id:string; name:string };
   band?: { id:string; name:string };
+  topic?: string;
 }
 
 export function savedMaterials(lists: WordList[]): Material[] {
@@ -52,12 +53,12 @@ export function bankCard(entry: WordBankEntry): FullCardItem & {level?:number | 
 }
 
 export function frequentMaterials(bank: WordBankEntry[]): CatalogueMaterial[] {
-  return buildCurriculumWords(bank).filter(school => school.id !== 'high').flatMap(school =>
+  return buildCurriculumWords(bank).flatMap(school =>
     school.bands.filter(band => band.id !== 'moe800').flatMap(band =>
       band.units.map(unit => ({
         id: `curriculum:${school.id}:${band.id}:${unit.id}`, kind: 'frequent' as const,
         name: [school.ko, band.label, unit.label].join(' → '),
-        school: { id: school.id,name: school.ko }, band: { id: band.id, name: band.label },
+        school: { id: school.id,name: school.ko }, band: { id: band.id, name: band.label }, topic: unit.label,
         cards: unit.sets.flatMap(set => set.entries.map(bankCard)),
       })),
     ),

@@ -13,6 +13,7 @@ import AccessibleDialog from '../../AccessibleDialog';
 import HomeworkPreview from './HomeworkPreview';
 import HomeworkDeadlinePicker from './HomeworkDeadlinePicker';
 import HomeworkMaterialSelection, { selectHomeworkMaterial, type ContentSelection } from './HomeworkMaterialSelection';
+import type { FrequentWordView } from './FrequentWordPanel';
 import MaterialReviewGames from './MaterialReviewGames';
 import { buildReviewGames, reviewGameSource, type ReviewGame } from '../../../lib/homework/materialReviewGames';
 import '../../../styles/homework-composer.css';
@@ -70,6 +71,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const [catalogue, setCatalogue] = useState<Catalogue>({});
   const [episodes,setEpisodes] = useState<HomeworkEpisode[]>([]);
   const [episodeView,setEpisodeView] = useState({id:'',series:'',query:''});
+  const [frequentView,setFrequentView] = useState<FrequentWordView>({school:'elementary',band:'lv1'});
   const [bank, setBank] = useState<WordBankEntry[]>([]);
   const [failed, setFailed] = useState<Kind[]>([]);
   const [revision, setRevision] = useState(0);
@@ -281,6 +283,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     && !selected.some(material => material.id.startsWith('youtube:'));
   const nextButton = <button type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
     onClick={()=>{setNotice('');edit({step:step+1});}}>{t(step===0 ? 'toConfigure' : 'toStudents')} <span aria-hidden>→</span></button>;
+  const nextInPanel = nextInEpisode || (step===0 && form.categories.includes('frequent'));
   return <section className="hw-studio" aria-label={heading}>
     <nav className="hw-breadcrumb" aria-label={t('path')}><span>{t('ourClass')}</span><span aria-hidden>›</span>
       <button type="button" onClick={dismissal} disabled={busy}>{t('homework')}</button><span aria-hidden>›</span><span>{t('newHomework')}</span></nav>
@@ -296,7 +299,8 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       {step === 0 && <>
         <HomeworkMaterialSelection catalogue={catalogue} categories={form.categories} selected={form.selected}
           youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube} onChangeVideos={changeYoutubeVideos}
-          episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView} next={nextInEpisode ? nextButton : null}
+          episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView} next={nextInPanel ? nextButton : null}
+          frequentView={frequentView} onFrequentView={setFrequentView}
           failed={failed} onCategory={category} onChoose={choose} onConfigure={configure}
           onRetry={()=>setRevision(n=>n+1)}/>
         {!!missing.length && <p role="status">{t('missing')}</p>}
@@ -338,7 +342,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     {error && <p role="alert" className="hw-studio-issue">{error}</p>}
     <footer className="hw-studio-footer">
       <button type="button" className="hw-back" disabled={busy || !!pending} onClick={()=>step ? edit({step:step-1}) : dismissal()}>{step ? t('back') : t('close')}</button>
-      {step < 2 ? (!nextInEpisode && nextButton) :
+      {step < 2 ? (!nextInPanel && nextButton) :
         <button type="button" className="hw-forward" disabled={busy || (!pending&&!ready)} onClick={()=>void send()}><span className="material-symbols-outlined" aria-hidden>send</span>{t(busy?'sending':'sendButton')}</button>}
     </footer>
     {preview && <AccessibleDialog label={t('preview')} onClose={() => setPreview(null)}><div className="hw-preview-dialog"><header><h3>{t('preview')}</h3><button type="button" onClick={() => setPreview(null)}>{t('close')}</button></header>

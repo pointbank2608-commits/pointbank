@@ -27,6 +27,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { PowerPointImportError } from '../lib/lessonPowerPointTypes';
 import LessonPowerPointImport from './LessonPowerPointImport';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -227,6 +228,11 @@ export default function LessonSlideSorter({
   const inputSession=useMemo(()=>({mode:addMode,active:true}),[addMode]);
   useEffect(()=>{inputSession.active=true;return()=>{inputSession.active=false;};},[inputSession]);
   const [pickerOpen,setPickerOpen]=useState(false);
+  const pptAnchorId = useRef<string | null>(null);
+  function openActivityPicker() {
+    pptAnchorId.current = selectedId;
+    setPickerOpen(true);
+  }
   const [videoActivity,setVideoActivity]=useState<{block:BlockDef;source:'provided'|'custom'}|null>(null);
   const [insertAfterId, setInsertAfterId] = useState<string | null>(null);
   const [powerPoint, setPowerPoint] = useState<{ file: File; afterId: string | null } | null>(null);
@@ -402,24 +408,24 @@ export default function LessonSlideSorter({
     if (!addMode) setReplaceTargetId(null);
   }, [addMode]);
 
-  function placeSlides(made: LessonSlide[], afterId = insertAfterId, replaceId = replaceTargetId) {
+  function placeSlides(made: LessonSlide[], afterId = insertAfterId, replaceId = replaceTargetId, current = slides) {
     if (made.length === 0 || additionLock.current) return false;
     additionLock.current=true;
     requestAnimationFrame(()=>{additionLock.current=false;});
     rememberActivity(recentKey,pendingActivity.current??blockOfSlide(made[0])?.id??'');
     pendingActivity.current=null;
-    const idx = replaceId ? slides.findIndex((sl) => sl.id === replaceId) : -1;
+    const idx = replaceId ? current.findIndex((sl) => sl.id === replaceId) : -1;
     if (idx >= 0) {
       // 주 블록을 바꿔도 제목·타이머 같은 보조 블록은 그대로 남는다(BLOCK_SPEC §6)
-      const kept = slides[idx].helpers;
+      const kept = current[idx].helpers;
       const first = kept && kept.length > 0 && !made[0].helpers?.length ? { ...made[0], helpers: kept } : made[0];
-      onChange([...slides.slice(0, idx), first, ...made.slice(1), ...slides.slice(idx + 1)]);
+      onChange([...current.slice(0, idx), first, ...made.slice(1), ...current.slice(idx + 1)]);
       setReplaceTargetId(null);
       notify(t('curriculum.slides.replacedToast'));
     } else {
-      const after = afterId ? slides.findIndex(slide => slide.id === afterId) : -1;
-      const position = after < 0 ? slides.length : after + 1;
-      onChange([...slides.slice(0, position), ...made, ...slides.slice(position)]);
+      const after = afterId ? current.findIndex(slide => slide.id === afterId) : -1;
+      const position = after < 0 ? current.length : after + 1;
+      onChange([...current.slice(0, position), ...made, ...current.slice(position)]);
     }
     setInsertAfterId(null);
     // 방금 넣은 슬라이드가 열리며 스스로 채우는 값(게임 슬라이드가 고른 게임 내용 등)은 넣기와 한 번으로
@@ -547,7 +553,8 @@ export default function LessonSlideSorter({
         setPickerOpen(false);
         setAddMode(null);
       }}
-      onPowerPoint={(file, afterId) => {
+      onPowerPoint={file => {
+        const afterId = pptAnchorId.current;
         setPickerOpen(false);
         setAddMode(null);
         setInsertAfterId(null);
@@ -573,7 +580,11 @@ export default function LessonSlideSorter({
       setSelectedId(powerPoint.afterId);
       setPowerPoint(null);
     }} onInsert={made => {
-      if (!placeSlides(made, powerPoint.afterId, null)) throw new Error('Slide insertion is busy');
+      const current = lastEmitRef.current;
+      if (powerPoint.afterId && !current.some(slide => slide.id === powerPoint.afterId)) {
+        throw new PowerPointImportError('anchorMissing');
+      }
+      if (!placeSlides(made, powerPoint.afterId, null, current)) throw new Error('Slide insertion is busy');
       setAddMode(null);
       setPowerPoint(null);
     }} />}
@@ -632,7 +643,7 @@ export default function LessonSlideSorter({
           onClick={() => {
             setReplaceTargetId(null);
             setInsertAfterId(null);
-            setPickerOpen(true);
+            openActivityPicker();
           }}
           aria-haspopup="dialog"
           className="flex shrink-0 items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-primary bg-white px-4 py-3 font-bold text-primary hover:bg-primary-fixed lg:w-full"
@@ -653,7 +664,7 @@ export default function LessonSlideSorter({
                 : t('curriculum.slides.addPanelTitle', { n: slides.length + 1 })}
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="min-h-11 rounded-xl border px-4 text-primary" onClick={()=>setPickerOpen(true)}>{t('lessonUx.change')}</button>
+              <button type="button" className="min-h-11 rounded-xl border px-4 text-primary" onClick={openActivityPicker}>{t('lessonUx.change')}</button>
               <button type="button" className="ml-auto min-h-11 px-4" onClick={()=>{setAddMode(null);pendingActivity.current=null;}}>{t('curriculum.slides.closeAddPanel')}</button>
             </div>
 
@@ -725,7 +736,7 @@ export default function LessonSlideSorter({
               <button type="button" onClick={() => {
                 setReplaceTargetId(null);
                 setInsertAfterId(selected.id);
-                setPickerOpen(true);
+                openActivityPicker();
               }} className="rounded-full border border-primary px-4 py-1.5 font-label-md text-label-md text-primary hover:bg-primary-fixed">
                 {t('lessonPpt.addAfter')}
               </button>
@@ -739,7 +750,7 @@ export default function LessonSlideSorter({
                   setReplaceTargetId(selected.id);
                   setInsertAfterId(null);
                   setAddMode('library');
-                  setPickerOpen(true);
+                  openActivityPicker();
                 }}
                 title={t('curriculum.slides.replaceKindHint')}
                 className="flex items-center gap-1 rounded-full border border-primary px-4 py-1.5 font-label-md text-label-md text-primary hover:bg-primary-fixed"

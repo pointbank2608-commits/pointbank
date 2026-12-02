@@ -1,4 +1,5 @@
 export const lessonPptKo = {
+  anchorMissing: '선택한 활동이 수업에서 사라졌어요. 닫은 뒤 PPT를 넣을 활동을 다시 선택해 주세요.',
   title: 'PPT 가져오기',
   choose: 'PowerPoint 파일 선택',
   select: 'PPT 파일 선택',
@@ -22,6 +23,7 @@ export const lessonPptKo = {
 };
 
 export const lessonPptEn = {
+  anchorMissing: 'The selected activity is no longer in the lesson. Close this window and choose where to insert the slides.',
   select: 'Choose PPT file',
   retry: 'Try again',
   readTimeout: 'Reading the file timed out. Try again or choose another file.',

@@ -4,6 +4,7 @@ import type { Material } from '../../../lib/homework/materialPlan';
 import type { CatalogueMaterial, HomeworkEpisode } from '../../../lib/homework/materialSources';
 import { dialogueKey, selectHomeworkMaterial, type ContentSelection } from '../../../lib/homework/materialSelection';
 import HomeworkEpisodeBrowser, { type EpisodeView } from './HomeworkEpisodeBrowser';
+import FrequentWordPanel, { type FrequentWordView } from './FrequentWordPanel';
 import YoutubeHomeworkSource, { YoutubeHomeworkVideo } from './YoutubeHomeworkSource';
 import './homework-material-selection.css';
 
@@ -16,6 +17,8 @@ const sourceKey = (source: Material) => source.kind + '/' + source.id;
 type Props = {
   episodes: HomeworkEpisode[];
   episodeView: EpisodeView;
+  frequentView: FrequentWordView;
+  onFrequentView: (view:FrequentWordView)=>void;
   onEpisodeView: (view:EpisodeView)=>void;
   next: ReactNode;
   youtubeSources: Material[];
@@ -86,15 +89,7 @@ function Contents({source,settings,onConfigure,onChangeVideos,en}:{source:Materi
 function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'selected'|'onChoose'|'onConfigure'> & Partial<Pick<Props,'onChangeVideos'>> & {
   kind:Kind;rows:CatalogueMaterial[];en:boolean;expanded:string[];setExpanded:(keys:string[])=>void;
 }) {
-  const parentField='school';
-  const selectedRow=rows.find(row=>props.selected[sourceKey(row)]);
-  const [parent,setParent]=useState(selectedRow?.[parentField]?.id ?? '');
-  const [band,setBand]=useState(selectedRow?.band?.id ?? '');
-  const parents=new Map(rows.flatMap(row=>row[parentField]?[[row[parentField].id,row[parentField].name] as const]:[]));
-  const withinParent=parents.size?rows.filter(row=>row[parentField]?.id===parent):rows;
-  const bands=new Map(withinParent.flatMap(row=>row.band?[[row.band.id,row.band.name] as const]:[]));
-  const matches=bands.size?withinParent.filter(row=>row.band?.id===band):withinParent;
-  const visible=rows.filter(row=>props.selected[sourceKey(row)] || (matches.includes(row) && !row.chapter));
+  const visible=rows.filter(row=>props.selected[sourceKey(row)] || !row.chapter);
   function toggleSource(source:Material) {
     const key = sourceKey(source);
     const otherExpanded = expanded.filter(value=>value!==key);
@@ -104,12 +99,6 @@ function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'se
   const label=en?{word:'Word list',sentence:'Sentence list',scene:'Scene',frequent:'Vocabulary range'}[kind]:
     {word:'단어장',sentence:'문장 모음',scene:'장면',frequent:'빈출 단어'}[kind];
   return <div className="hw-source-group">
-    {parents.size>0 && <label className="hw-source-filter">{en?'School level':'학교급'}
-      <select value={parent} onChange={e=>{setParent(e.target.value);setBand('');}}><option value="">{en?'Choose':'선택해 주세요'}</option>
-        {Array.from(parents,([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
-    {bands.size>0 && <label className="hw-source-filter">{en?'Level':'단계'}
-      <select value={band} onChange={e=>setBand(e.target.value)}><option value="">{en?'Choose':'선택해 주세요'}</option>
-        {Array.from(bands,([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
     {visible.map(source=>{
       const key=sourceKey(source);
       const settings=props.selected[key];
@@ -141,10 +130,15 @@ export default function HomeworkMaterialSelection(props: Props) {
   const en=i18n.language.startsWith('en');
   const [expanded,setExpanded]=useState<string[]>(()=>Object.keys(props.selected));
   const hasAnimation=props.categories.includes('scene');
+  const hasFrequent=props.categories.includes('frequent');
   return <div className="hw-source-studio">
     <div className="hw-category-grid">{kinds.map(kind=><label key={kind} className={'hw-category'+(props.categories.includes(kind)?' is-selected':'')}>
       <input type="checkbox" checked={props.categories.includes(kind)} onChange={()=>props.onCategory(kind)}/>
       <CategoryArt kind={kind}/><strong>{t(category[kind])}</strong></label>)}</div>
+    {hasFrequent && <FrequentWordPanel rows={props.catalogue.frequent ?? []} view={props.frequentView} onView={props.onFrequentView}
+      selected={props.selected} onChoose={props.onChoose} en={en} next={props.next}
+      status={props.failed.includes('frequent') ? <p role="alert">{t('loadFailed')} <button type="button" onClick={props.onRetry}>{t('reload')}</button></p> :
+        !props.catalogue.frequent ? <p role="status">{t('loading')}</p> : null}/>}
     {hasAnimation && <>
       <YoutubeHomeworkSource en={en} onAdd={source=>{
         props.onAddYoutube(source);
@@ -154,9 +148,9 @@ export default function HomeworkMaterialSelection(props: Props) {
         selected={props.selected} onChoose={props.onChoose} onConfigure={props.onConfigure} onChangeVideos={props.onChangeVideos}/>}
     </>}
     {hasAnimation && props.catalogue.scene && !props.failed.includes('scene') && <HomeworkEpisodeBrowser
-      episodes={props.episodes} view={props.episodeView} onView={props.onEpisodeView} next={props.next} en={en}
+      episodes={props.episodes} view={props.episodeView} onView={props.onEpisodeView} next={hasFrequent ? null : props.next} en={en}
       selected={chapter=>!!props.selected[sourceKey(chapter)]} onChoose={props.onChoose}/>}
-    {kinds.filter(kind=>props.categories.includes(kind)).map(kind=>{
+    {kinds.filter(kind=>kind!=='frequent' && props.categories.includes(kind)).map(kind=>{
       const content = props.failed.includes(kind) ? <p role="alert">{t('loadFailed')} <button type="button" onClick={props.onRetry}>{t('reload')}</button></p> :
         !props.catalogue[kind] ? <p role="status">{t('loading')}</p> : !props.catalogue[kind].length ? <p>{t(emptyMessage[kind])}</p> :
         <SourceGroup kind={kind} rows={props.catalogue[kind]} en={en} expanded={expanded} setExpanded={setExpanded}

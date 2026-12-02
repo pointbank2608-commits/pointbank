@@ -79,7 +79,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
  cards:FullCardItem[];gameSources:ReturnType<typeof lessonGameSources>;slides:LessonSlide[];replaceTargetId:string|null;insertAfterId?:string|null;
  selected:LessonSlide|null;sourceName:string;entries:PhonicsBankEntry[];lessonName:string;
  academyId:string;onPdf:(asset:Omit<PdfSlide,'id'|'kind'>)=>void;
- onStem:(lesson:StemLesson)=>void; onPowerPoint?:(file: File | null, afterId: string | null)=>void;
+ onStem:(lesson:StemLesson)=>void; onPowerPoint?:(file: File | null)=>void;
  onSightWord:(url:string,title:string)=>void;
  onVideo?:(block:BlockDef,source:'provided'|'custom')=>void;
 }){
@@ -114,7 +114,6 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
  const [stemPreview,setStemPreview]=useState<StemLesson|null>(null);
  const [stemPage,setStemPage]=useState(0);
  const pptInput = useRef<HTMLInputElement>(null);
- const pptAnchor = useRef<string | null>(null);
  const pdfInput = useRef<HTMLInputElement>(null);
  const pdfButton = useRef<HTMLButtonElement>(null);
  const locked=useRef(false);
@@ -171,8 +170,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
  function choosePowerPoint() {
    const input = pptInput.current;
    if (!input) return;
-   pptAnchor.current = insertAfterId ?? selected?.id ?? null;
-   input.oncancel = () => onPowerPoint?.(null, pptAnchor.current);
+   input.oncancel = () => onPowerPoint?.(null);
    input.click();
  }
  const choose=(b:BlockDef,layout?:CanvasExample)=>{if(locked.current)return;if(b.slide?.kind==='grammar'){setCat('grammar');setQuery('');setPreview(null);return;}if(b.id==='media.ppt'){choosePowerPoint();return;}if(b.id==='media.pdf'){pdfInput.current?.click();return;}if(b.slide?.kind==='stem'){setStemOpen(true);return;}if(b.slide?.materialId==='library'||(b.slide?.materialId==='worksheet'&&!b.id.startsWith('worksheet.'))){setWorksheetBlock(b);return;}locked.current=true;onPick(b,layout,theme);};
@@ -333,7 +331,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
          event.currentTarget.value = '';
          if (file && !locked.current) {
            locked.current = true;
-           onPowerPoint?.(file, pptAnchor.current);
+           onPowerPoint?.(file);
          }
        }} />
      <input ref={pdfInput} type="file" accept="application/pdf,.pdf" aria-label={t('lessonUx.pdfSelect')} hidden
