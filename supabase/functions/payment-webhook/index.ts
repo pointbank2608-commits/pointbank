@@ -14,6 +14,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.109.0';
 import { verify } from '../_shared/standardWebhook.mjs';
+import { reconcileSeatPayment } from '../_shared/seatPayment.ts';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -50,5 +51,10 @@ Deno.serve(async (req: Request) => {
     p_payload: payload,
   });
   if (error) return json({ error: 'record_failed' }, 500); // 포트원이 다시 보낸다
+  const seatId = payload.data?.paymentId;
+  if (/^hs_[a-f0-9-]{36}$/.test(seatId ?? '')) {
+    try { await reconcileSeatPayment(admin, seatId!.slice(3)); }
+    catch { return json({ error: 'seat_reconciliation_pending' }, 503); }
+  }
   return json({ ok: true, result: data });
 });

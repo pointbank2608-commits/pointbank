@@ -7,6 +7,7 @@ import { confirmStudentLimit, cancelBilling, changeSubscriptionCard, fetchBillin
 import { monthlyFee } from '../lib/planLimits';
 import '../styles/billing-plans.css';
 import { issueBillingKey } from '../lib/portone';
+import HomeworkSeatBilling, { useSeatPlan } from '../components/HomeworkSeatBilling';
 import type { BillingHistoryRow } from '../lib/types';
 
 function formatKrw(n: number): string {
@@ -30,6 +31,7 @@ export default function BillingPage() {
 
   const [limitInput, setLimitInput] = useState('');
   const isOwner = profile?.role === 'owner';
+  const seatBilling = useSeatPlan(isOwner ? academy?.id : undefined);
   const hasSubscription = isPaid && !!academy?.next_billing_at;
   const currentQuote = quote?.academyId === academy?.id ? quote : null;
 
@@ -107,6 +109,10 @@ export default function BillingPage() {
   }
 
 
+  if (seatBilling.loading) return <p role="status">{t('billing.quoteLoading')}</p>;
+  if (seatBilling.error) return <button onClick={seatBilling.reload}>{t('billing.retryQuote')}</button>;
+  if (seatBilling.plan?.reviewer) return <HomeworkSeatBilling key={seatBilling.plan.academy_id} plan={seatBilling.plan} name={academy?.name ?? ''} reload={seatBilling.reload}/>;
+
   const quoteStatus = <div role="status" className="text-sm text-on-surface-variant">
     {t(quoteFailed ? 'billing.quoteFailed' : 'billing.quoteLoading')}
     {quoteFailed && <button type="button" className="ml-2 text-primary underline" onClick={() => setQuoteVersion(v => v + 1)}>{t('billing.retryQuote')}</button>}
@@ -121,7 +127,8 @@ export default function BillingPage() {
         {t('billing.backToSettings')}
       </Link>
 
-      <section className="billing-comparison" aria-labelledby="plan-comparison-title">
+      {seatBilling.plan && <HomeworkSeatBilling key={seatBilling.plan.academy_id} plan={seatBilling.plan} name={academy?.name ?? ''} reload={seatBilling.reload}/>}
+      {!seatBilling.plan && <section className="billing-comparison" aria-labelledby="plan-comparison-title">
         <header className="billing-comparison-header">
           <h2 id="plan-comparison-title">{t('settings.billingTitle')}</h2>
           <p>{t('landing.pricingDesc')}</p>
@@ -156,7 +163,7 @@ export default function BillingPage() {
             </article>;
           })}
         </div>
-      </section>
+      </section>}
 
       {!isOwner ? <p>{t('billing.ownerOnly')}</p> : <>
       <div id="subscription-management" className="scroll-mt-20 bg-surface-container-lowest rounded-xl p-5 shadow-card space-y-4">
@@ -187,8 +194,8 @@ export default function BillingPage() {
             )}
             {hasSubscription && currentQuote && <>
               <p>{t('billing.estimatedAmount', { amount: formatKrw(currentQuote.amountKrw) })}</p>
-              <p>{currentQuote.limit === null ? t('billing.legacyPrice') : t('billing.approvedLimit', { count: currentQuote.limit })}</p>
-              {academy?.plan_status === 'active' && <div className="space-y-2">
+              {!seatBilling.plan && <p>{currentQuote.limit === null ? t('billing.legacyPrice') : t('billing.approvedLimit', { count: currentQuote.limit })}</p>}
+              {!seatBilling.plan && academy?.plan_status === 'active' && <div className="space-y-2">
                 <label className="flex items-center gap-2">{t('billing.limitLabel')}
                   <input type="number" min={currentQuote.studentCount} max={400000} value={limitInput}
                     placeholder={String(currentQuote.limit ?? currentQuote.studentCount)} onChange={e => setLimitInput(e.target.value)}

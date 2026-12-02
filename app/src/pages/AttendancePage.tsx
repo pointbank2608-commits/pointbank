@@ -11,6 +11,7 @@ import LearningCardModal from '../components/homework/teacher/LearningCardModal'
 import StudentLoginPanel from '../components/StudentLoginPanel';
 import ParentAccessPanel from '../components/ParentAccessPanel';
 import AddStudentModal from '../components/AddStudentModal';
+import { HomeworkSeatLink } from '../components/HomeworkSeatBilling';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -273,6 +274,7 @@ export default function AttendancePage() {
   return (
     <div className="space-y-5">
       <ClassroomHeader />
+      {profile?.role === 'owner' && <HomeworkSeatLink academyId={academy?.id}/>}
       <div className="flex flex-wrap items-center gap-2">
         <ClassChipRow classes={classes} selectedId={selectedId} onSelect={select} onReorder={reorder} />
         <button

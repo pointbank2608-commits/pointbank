@@ -57,6 +57,16 @@ Deno.serve(async (req: Request) => {
 
     // 수동 부여된 유료 권한에는 다음 청구일이 없다. 기존 구독은 플랜 출처가 없는 오래된 기록도 지원한다.
     const subscribed = academy.plan === 'paid' && !!academy.next_billing_at;
+    const {data: seats, error: seatsError} = await admin.from('homework_seat_plans')
+      .select('reviewer, renewal_seats, period_end').eq('academy_id', academyId).maybeSingle();
+    if (seatsError) throw new Error('구독 요금제를 확인할 수 없습니다.');
+    if (seats && request.action === 'quote') {
+      return json({ok:true,firstChargeOn:seats.period_end,amountKrw:studentMonthlyAmount(seats.renewal_seats),
+        studentCount:seats.renewal_seats,limit:null,chargeNow:false});
+    }
+    if (seats && (seats.reviewer || request.action !== 'change-card')) {
+      throw new Error('이 학원은 숙제 자리 관리 화면을 이용해 주세요.');
+    }
     if (request.action === 'change-card') {
       if (!subscribed) throw new Error('먼저 구독을 시작해 주세요.');
       if (typeof request.billingKey !== 'string' || !request.billingKey.trim()) throw new Error('카드 등록 정보가 필요해요.');
