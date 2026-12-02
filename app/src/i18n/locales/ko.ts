@@ -1873,6 +1873,7 @@ const ko = {
     needParticipants: '게임을 시작하려면 참가자가 2명 이상 또는 2팀 이상이어야 해요.',
     classOrderHint: '결석을 제외한 학생이나 팀이 게임의 색깔 원과 차례에 표시돼요. 게임에서 다음 차례로 넘길 수 있어요.',
     classPlayerCountHint: '참가자 수는 선택한 반의 출석 학생 또는 팀에 맞춰져요.',
+    unnamedStrike: '⚡ 번개! 앉으세요!',
     outLine: '{{n}}번 학생 번개 맞음! 앉으세요',
     winnerLine: '{{n}}번 학생 승리!',
     namedOut: '{{name}} 번개 맞음! 앉으세요',

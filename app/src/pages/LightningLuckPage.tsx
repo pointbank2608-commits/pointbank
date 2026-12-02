@@ -75,10 +75,10 @@ export default function LightningLuckPage() {
   const turnScope = `${session?.user.id}:${g.academy?.id}`;
   const participants = useMemo(() => {
     void rosterRevision;
+    if (!isShowOrderOn()) return null;
     if (!isTeacher || !classId || !roster.length) return undefined;
     const absent = new Set(loadAbsent(classId));
     const present = roster.filter(student => !absent.has(student.id));
-    if (!isShowOrderOn()) return { entries: present, teams: false };
     const order = loadTeamOrder(present, turnScope);
     if (order.mode === 'individual') {
       const byId = new Map(present.map(student => [student.id, student]));
@@ -91,7 +91,7 @@ export default function LightningLuckPage() {
     });
     return { entries, teams: true };
   }, [classId, isTeacher, roster, turnScope, rosterRevision, t]);
-  const participantKey = JSON.stringify([classId, participants?.entries.map(row => row.id)]);
+  const participantKey = JSON.stringify([classId, participants === null ? 'none' : participants?.teams ? 'team' : 'solo', participants?.entries.map(row => row.id)]);
   const demoItems = useMemo(defaultItems, []);
   const gameRef = useRef<UndoHandle>(null);
   const players = selected?.config.lightningPlayers ?? LIGHTNING_DEFAULTS.players;

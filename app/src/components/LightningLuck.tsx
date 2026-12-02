@@ -22,7 +22,7 @@ export const LIGHTNING_DEFAULTS = { players: 8, min: 4, max: 12 };
 interface Props {
   items: GameItem[];
   players: number;
-  participants?: { entries: GameItem[]; teams: boolean };
+  participants?: { entries: GameItem[]; teams: boolean } | null;
   minSec: number;
   maxSec: number;
   /** 번개를 맞을 캐릭터 — 게임 시작 전에 고른다(저장은 페이지가) */
@@ -80,7 +80,8 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
 
   const pictureTurn = usePictureWordTurn();
   const { t } = useTranslation();
-  const n = participants?.entries.length ?? Math.min(40, Math.max(2, players));
+  const tracksTurns = participants !== null;
+  const n = tracksTurns ? participants?.entries.length ?? Math.min(40, Math.max(2, players)) : 0;
   const lo = Math.max(2, Math.min(minSec, maxSec));
   const hi = Math.max(lo, maxSec);
   const itemKey = items.map((i) => i.id).join(',');
@@ -135,7 +136,7 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
   };
 
   function sendClouds() {
-    if (phase !== 'ready' || n < 2 || !items.length) return;
+    if (phase !== 'ready' || (tracksTurns && n < 2) || !items.length) return;
     clearTimers();
     setSnapshot({ alive: [...alive], cur, pos, round });
     setRunId((r) => r + 1);
@@ -154,6 +155,7 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
     setPhase('struck');
     setReading(false);
     playSfx(GAME_SFX.lightning.strike);
+    if (!tracksTurns) return;
     // 읽고 있던 학생이 아웃
     setAlive((a) => {
       const na = [...a];
@@ -165,13 +167,13 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
   function nextReader() {
     if (phase !== 'clouds') return;
     playSfx(GAME_SFX.lightning.pass);
-    setCur((c) => nextAlive(c, alive));
+    if (tracksTurns) setCur((c) => nextAlive(c, alive));
   }
 
   function nextRound() {
     if (phase !== 'struck') return;
     const left = alive.filter(Boolean).length;
-    if (left <= 1) {
+    if (tracksTurns && left <= 1) {
       setPhase('won');
       playSfx(GAME_SFX.lightning.win);
       return;
@@ -183,20 +185,20 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
     }
     setPos(np);
     setRound((r) => r + 1);
-    setCur((c) => nextAlive(c, alive));
+    if (tracksTurns) setCur((c) => nextAlive(c, alive));
     setPhase('ready');
   }
 
   // 번개로 남은 학생이 한 명이면 바로 승리 화면으로
   useGameHistoryEffect(() => {
-    if (phase === 'struck' && aliveCount <= 1) {
+    if (tracksTurns && phase === 'struck' && aliveCount <= 1) {
       later(() => {
         setPhase('won');
         playSfx(GAME_SFX.lightning.win);
       }, 1800);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, aliveCount], false, "app/src/components/LightningLuck.tsx:effect3");
+  }, [phase, aliveCount, tracksTurns], false, "app/src/components/LightningLuck.tsx:effect3");
 
   function pickReader(i: number) {
     if (phase === 'won' || phase === 'struck') return;
@@ -249,7 +251,7 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
     [],
   );
 
-  if (!items.length || n < 2) {
+  if (!items.length || (tracksTurns && n < 2)) {
     return (
       <div className="rounded-xl border-2 border-dashed border-outline-variant px-5 py-12 text-center text-on-surface-variant">
         {t(!items.length ? 'gameLightning.needItems' : 'gameLightning.needParticipants')}
@@ -261,14 +263,14 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
   const paper =
     'rounded-[1.6cqw] border-[0.35cqw] border-amber-300 bg-[#fffbe8] px-[2cqw] py-[1cqw] font-bold text-deep-navy shadow-xl';
   const fs = (len: number) => (len > 60 ? 'clamp(14px,2.6cqw,34px)' : len > 36 ? 'clamp(16px,3.4cqw,46px)' : len > 18 ? 'clamp(20px,4.6cqw,60px)' : 'clamp(26px,7cqw,92px)');
-  const btn = 'rounded-full px-6 py-3 font-bold text-white shadow-lg transition-transform hover:scale-105 active:scale-95';
+  const btn = 'min-h-12 min-w-36 rounded-full px-6 py-3 font-bold text-white shadow-lg transition-colors';
 
   return (
-    <div className="mx-auto w-full max-w-[1100px] select-none">
+    <div data-game-contained className="mx-auto w-full max-w-[1100px] select-none">
       <style>{STYLE}</style>
 
-      {phase === 'ready' && round === 1 && onChar && (
-        <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+      {onChar && (
+        <div className="mb-3 flex flex-wrap items-center justify-center gap-2" style={{ visibility: phase === 'ready' && round === 1 ? 'visible' : 'hidden' }}>
           <span className="font-label-md text-label-md text-on-surface-variant">{t('gameLightning.charLabel')}</span>
           {CHARS.map((c) => (
             <button
@@ -333,7 +335,7 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
         {/* 읽을 글 */}
         {phase !== 'won' && (
           <div className="absolute left-[6%] right-[6%] z-10 flex flex-col items-center gap-[0.8cqw]" style={{ top: '22%' }}>
-            <div className={`lt-anim ${paper} text-center`} style={{ fontSize: fs(current.text.length), animation: 'lt-pop .4s both', maxWidth: '100%' }}>
+            <div className={`lt-anim ${paper} text-center [overflow-wrap:anywhere]`} style={{ fontSize: fs(current.text.length), animation: 'lt-pop .4s both', maxWidth: '100%' }}>
               {current.text}
             </div>
             {current.ko && phase !== 'clouds' && (
@@ -349,7 +351,7 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
           <span className="inline-block rounded-full bg-white/85 px-[2.4cqw] py-[0.6cqw] font-bold text-slate-800 shadow" style={{ fontSize: 'clamp(11px, 1.9cqw, 26px)' }}>
             {phase === 'ready' && t('gameLightning.readyTitle')}
             {phase === 'clouds' && (reading ? t('gameLightning.startReading') : t('gameLightning.cloudsComing'))}
-            {phase === 'struck' && (currentName ? t('gameLightning.namedOut', { name: currentName }) : t('gameLightning.outLine', { n: cur + 1 }))}
+            {phase === 'struck' && (!tracksTurns ? t('gameLightning.unnamedStrike') : currentName ? t('gameLightning.namedOut', { name: currentName }) : t('gameLightning.outLine', { n: cur + 1 }))}
             {phase === 'won' && winnerText}
           </span>
         </div>
@@ -407,10 +409,13 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
         )}
       </div>
 
-      {currentName && (phase === 'ready' || phase === 'clouds') && <p role="status" className="mt-3 text-center text-sm font-bold text-deep-navy">
-        {t('gameLightning.currentReader', { n: cur + 1, name: currentName })}
-      </p>}
-      <div role="group" aria-label={t('gameLightning.participants')} className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+      <div className="mt-2 min-h-5 text-center text-sm font-bold text-deep-navy" role="status">
+        {currentName && (phase === 'ready' || phase === 'clouds') && (
+        t('gameLightning.currentReader', { n: cur + 1, name: currentName })
+        )}
+      </div>
+      <div className="flex h-14 items-center justify-center overflow-x-auto">
+      {tracksTurns && <div role="group" aria-label={t('gameLightning.participants')} className="mx-auto flex w-max shrink-0 items-center gap-1.5 px-2">
         {alive.map((ok, i) => {
           const isCur = i === cur && phase !== 'won';
           const participant = participants?.entries[i];
@@ -437,13 +442,14 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
             </button>
           );
         })}
+      </div>}
       </div>
       <div className="mt-1 text-center font-label-md text-label-md text-on-surface-variant">
-        {t(participants?.teams ? 'gameLightning.teamSurvivors' : 'gameLightning.survivors', { n: aliveCount, total: alive.length })} · {t('gameLightning.roundLabel', { n: round })}
+        {tracksTurns && <>{t(participants?.teams ? 'gameLightning.teamSurvivors' : 'gameLightning.survivors', { n: aliveCount, total: alive.length })} · </>} {t('gameLightning.roundLabel', { n: round })}
       </div>
 
       {/* 조작 */}
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
+      <div className="mt-3 flex min-h-12 flex-wrap items-center justify-center gap-3">
         <button
           type="button"
           onClick={() => current.text && speak(current.text)}
@@ -453,7 +459,7 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
           🔊
         </button>
         {phase === 'ready' && (
-          <button data-initial-game-start type="button" onClick={sendClouds} className={`${btn} min-h-20 bg-primary text-2xl`}>
+          <button data-initial-game-start type="button" onClick={sendClouds} className={`${btn} bg-primary`}>
             {t('flow.start')}
           </button>
         )}
@@ -462,7 +468,7 @@ const LightningLuck = forwardRef<UndoHandle, Props>(function LightningLuck({ ite
             ▶ {t('gameLightning.nextReader')}
           </button>
         )}
-        {phase === 'struck' && aliveCount > 1 && (
+        {phase === 'struck' && (!tracksTurns || aliveCount > 1) && (
           <button type="button" onClick={nextRound} className={btn} style={{ background: '#f59e0b' }}>
             {t('gameLightning.nextRound')}
           </button>

@@ -128,8 +128,8 @@ export function LessonActivityExample({ block, cards, gameMatch, phonicsMatch, s
     actual = !!url;
     next = url ? undefined : 'needImage';
     picture = <img src={url || LESSON_SAMPLE_WORDS[0].imageUrl!} alt="" />;
-  } else if (kind === 'pdf') {
-    picture = <div className="activity-generic-example"><span className="material-symbols-outlined text-4xl" aria-hidden>picture_as_pdf</span><b>{t('lessonUx.pdfSelect')}</b></div>;
+  } else if (kind === 'pdf' || block.id === 'media.ppt') {
+    picture = <div className="activity-generic-example"><span className="material-symbols-outlined text-4xl" aria-hidden>{kind === 'pdf' ? 'picture_as_pdf' : 'slideshow'}</span><b>{t(kind === 'pdf' ? 'lessonUx.pdfSelect' : 'lessonPpt.select')}</b></div>;
   } else if (phonicsGame) {
     actual = !!phonicsMatch?.linked;
     const recommended = actual ? phonicsMatch?.unit : undefined;
@@ -185,7 +185,7 @@ export function LessonActivityExample({ block, cards, gameMatch, phonicsMatch, s
   }
   return <>
     <div className={`activity-example ${large ? 'activity-example-large' : ''} ${kind === 'material' ? 'activity-example-print' : ''} ${kind === 'video' && large ? 'activity-example-video' : ''}`}>{picture}</div>
-    {kind !== 'pdf' && <div className="activity-example-tags">
+    {kind !== 'pdf' && block.id !== 'media.ppt' && <div className="activity-example-tags">
       <span className={actual ? 'is-linked' : ''}>{t(!actual ? 'lessonUx.sample' : !game ? 'lessonUx.linked'
         : gameMatch?.kind === 'builtin' ? 'lessonUx.gameBuiltinReady'
           : gameMatch?.kind === 'grammar' ? 'lessonUx.gameFollowsGrammar' : 'lessonUx.gameReady')}</span>

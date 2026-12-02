@@ -288,7 +288,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
              else choose(block,layout);
            }}>
            <span className="activity-card-label"><span className="material-symbols-outlined activity-icon" aria-hidden>{block.icon}</span><strong>{label}</strong></span>
-           {!helper && (block.id==='media.ppt'?<p>PowerPoint 파일에서 슬라이드를 가져와요.</p>:example(block, layout))}
+           {!helper && example(block, layout)}
            {description && <small className="activity-description">{description}</small>}
          </button>
          {!helper && !['media.pdf','media.ppt'].includes(block.id) && <button type="button" className="activity-preview-button" aria-label={t('lessonUx.previewActivity', { name: label })}

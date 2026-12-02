@@ -1,6 +1,10 @@
 export const lessonPptKo = {
   title: 'PPT 가져오기',
   choose: 'PowerPoint 파일 선택',
+  select: 'PPT 파일 선택',
+  retry: '다시 시도',
+  readTimeout: '파일을 읽는 데 시간이 오래 걸려 중단했어요. 다시 시도하거나 다른 파일을 선택해 주세요.',
+  change: '다른 파일 선택',
   help: 'PPTX 파일을 최대 {{pages}}장, {{mb}}MB까지 가져올 수 있어요. 각 페이지는 정지 이미지로 추가돼요. 글꼴이나 복잡한 도형은 미리보기에서 확인해 주세요.',
   storage: '추가한 이미지는 링크를 아는 사람이 볼 수 있어요.',
   page: 'PPT {{number}}페이지',
@@ -18,6 +22,10 @@ export const lessonPptKo = {
 };
 
 export const lessonPptEn = {
+  select: 'Choose PPT file',
+  retry: 'Try again',
+  readTimeout: 'Reading the file timed out. Try again or choose another file.',
+  change: 'Choose another file',
   title: 'Import PowerPoint',
   choose: 'Choose a PowerPoint file',
   help: 'Import a PPTX of up to {{pages}} slides and {{mb}} MB. Each page becomes a still image. Check fonts and complex shapes in the preview.',

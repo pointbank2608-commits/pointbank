@@ -16,6 +16,7 @@
 .activity-card { min-width:0; overflow:hidden; border:1px solid #cbd9ef; border-radius:10px; background:#fff; }
 .activity-card:hover, .activity-card:focus-within { border-color:#0865ff; }
 .activity-card-main { display:block; width:100%; text-align:left; padding:10px; }
+.activity-card-main[data-activity-id="media.ppt"] { cursor:pointer; }
 .activity-card-main:disabled { color:#627088; cursor:default; }
 .activity-card-label { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
 .activity-card-label .activity-icon { font-size:21px; }

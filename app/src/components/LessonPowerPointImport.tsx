@@ -4,7 +4,7 @@ import AccessibleDialog from './AccessibleDialog';
 import { PowerPointImportError, PPTX_LIMITS, renderLessonPowerPoint, storeLessonPowerPoint } from '../lib/lessonPowerPoint';
 import type { ImageSlide } from '../lib/types';
 
-export default function LessonPowerPointImport({ file, academyId, onClose, onInsert }: {
+export default function LessonPowerPointImport({ file: initialFile, academyId, onClose, onInsert }: {
   file: File;
   academyId: string;
   onClose: () => void;
@@ -14,11 +14,18 @@ export default function LessonPowerPointImport({ file, academyId, onClose, onIns
   const [preview, setPreview] = useState<{ file: File; url: string }[]>([]);
   const [status, setStatus] = useState<{ phase: 'rendering' | 'uploading'; done: number; total: number } | null>(null);
   const [error, setError] = useState<{ key: string; number?: number } | null>(null);
+  const [file, setFile] = useState(initialFile);
+  const [attempt, setAttempt] = useState(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const rendering = useRef<AbortController | null>(null);
   const upload = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    rendering.current = controller;
     const { signal } = controller;
+    setPreview([]);
+    setError(null);
     setStatus({ phase: 'rendering', done: 0, total: 0 });
     const urls: string[] = [];
     renderLessonPowerPoint(file, signal, (done, total) => {
@@ -39,7 +46,13 @@ export default function LessonPowerPointImport({ file, academyId, onClose, onIns
       upload.current?.abort();
       urls.forEach(url => URL.revokeObjectURL(url));
     };
-  }, [file]);
+  }, [file, attempt]);
+
+  function close() {
+    rendering.current?.abort();
+    upload.current?.abort();
+    onClose();
+  }
 
   async function add() {
     if (upload.current || !preview.length) return;
@@ -61,16 +74,25 @@ export default function LessonPowerPointImport({ file, academyId, onClose, onIns
     }
   }
   return (
-    <AccessibleDialog label={t('lessonPpt.title')} onClose={onClose}>
+    <AccessibleDialog label={t('lessonPpt.title')} onClose={close}>
       <div className="space-y-4 p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{t('lessonPpt.title')}</h2>
-          <button type="button" className="min-h-11 px-3" onClick={onClose}>{t('common.close')}</button>
+          <button type="button" className="min-h-11 px-3" onClick={close}>{t('common.close')}</button>
         </div>
         <p className="text-sm">{t('lessonPpt.help', PPTX_LIMITS)} {t('lessonPpt.storage')}</p>
         <p className="break-all font-bold">{file.name}</p>
         {status && <p role="status">{t(`lessonPpt.${status.phase}`)} {status.total > 0 && `${status.done}/${status.total}`}</p>}
         {error && <p role="alert" className="text-error">{t(`lessonPpt.${error.key}`, { ...PPTX_LIMITS, number: error.number })}</p>}
+        {error && <div className="flex gap-3">
+          <button type="button" className="min-h-11 px-3" onClick={() => preview.length ? void add() : setAttempt(n => n + 1)}>{t('lessonPpt.retry')}</button>
+          <button type="button" className="min-h-11 px-3" onClick={() => fileInput.current?.click()}>{t('lessonPpt.change')}</button>
+          <input hidden ref={fileInput} type="file" accept=".pptx" onChange={event => {
+            const chosen = event.currentTarget.files?.[0];
+            event.currentTarget.value = '';
+            if (chosen) { setFile(chosen); setAttempt(n => n + 1); }
+          }} />
+        </div>}
         {preview.length > 0 && <>
           <ol className="grid max-h-[40vh] grid-cols-2 gap-3 overflow-auto sm:grid-cols-3">
             {preview.map((page, index) => (

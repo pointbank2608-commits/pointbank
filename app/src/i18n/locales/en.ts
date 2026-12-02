@@ -1876,6 +1876,7 @@ const en: Ko = {
     needParticipants: 'At least two players or two teams are needed to start.',
     classOrderHint: 'The circles and turns use the students or teams that are present. Advance turns inside the game.',
     classPlayerCountHint: 'The player count follows the students or teams present in the selected class.',
+    unnamedStrike: '⚡ Lightning! Sit down!',
     outLine: 'Student {{n}} got struck! Sit down',
     winnerLine: 'Student {{n}} wins!',
     namedOut: '{{name}} got struck! Sit down',
