@@ -84,6 +84,7 @@ const PassBallPage = lazyPage(() => import('./pages/PassBallPage'));
 const PopcornPage = lazyPage(() => import('./pages/PopcornPage'));
 const PrivacyPage = lazyPage(() => import('./pages/PrivacyPage'));
 const RefundPolicyPage = lazyPage(() => import('./pages/RefundPolicyPage'));
+const HomeworkSeatProductPage = lazyPage(() => import('./pages/HomeworkSeatProductPage'));
 const TermsPage = lazyPage(() => import('./pages/TermsPage'));
 const QuizPage = lazyPage(() => import('./pages/QuizPage'));
 const RankOrderPage = lazyPage(() => import('./pages/RankOrderPage'));
@@ -165,7 +166,12 @@ const LessonSlideViewerPage = lazyPage(() => import('./pages/LessonSlideViewerPa
 function AppRoutes() {
   const { t } = useTranslation();
   const { loading, session, sessionReplaced, profile, isStaff, isAdmin, hasFullAccess } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+
+  if (pathname.replace(/\/$/, '') === '/products/homework-seat') return <HomeworkSeatProductPage />;
+  if (!loading && session && pathname === '/login' && search === '?product=homework-seat') {
+    return <Navigate to="/products/homework-seat" replace />;
+  }
 
   if (pathname === '/p' || pathname === '/p/') return <ParentPortalPage />;
 

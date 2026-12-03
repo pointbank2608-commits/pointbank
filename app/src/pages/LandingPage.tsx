@@ -465,6 +465,10 @@ export default function LandingPage() {
               ))}
             </div>
             <p className="mx-auto mt-8 max-w-[900px] text-[15px] leading-7 text-[#6a7590]">{t('landing.pricingNote')}</p>
+            <Link to="/products/homework-seat" className="lp-card mx-auto mt-6 flex max-w-[980px] flex-wrap items-center justify-between gap-4 rounded-3xl p-7 text-[var(--lp-navy)] hover:underline">
+              <span><strong className="block text-xl">{t('seatProduct.name')}</strong><span>{t('seatProduct.rate')}</span></span>
+              <span className="font-bold">{t('seatProduct.details')} →</span>
+            </Link>
           </div>
         </section>
 
