@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PortOne from '@portone/browser-sdk/v2';
 import { supabase } from '../lib/supabase';
+import HomeworkSeatGuide from './HomeworkSeatGuide';
 
 export interface SeatPlan { academy_id:string; seats:number; renewal_seats:number; period_start:string; period_end:string; reviewer:boolean }
 export function useSeatPlan(academyId?:string) {
@@ -103,6 +104,7 @@ export default function HomeworkSeatBilling({plan,reload,name}:{plan:SeatPlan; r
       <button className={button} disabled={busy || !!pending || remaining<=0 || !Number.isInteger(quantity) || quantity<1 || quantity+plan.seats>10000} onClick={()=>void act(pay)}>금액에 동의하고 카드 일반결제</button>
       <p><Link to="/products/homework-seat" className="underline">숙제 자리 추가 이용권 상세</Link> · <Link to="/terms" className="underline">이용약관</Link> · <Link to="/refund-policy" className="underline">취소·환불 안내</Link></p>
     </section>
+    <HomeworkSeatGuide />
     {pending && <section className="space-x-2 rounded-xl bg-white p-4"><p>확인 중인 주문 · {won(pending.total)}</p>
       {(['verify','abandon'] as const).map(action=><button className={button} key={action} disabled={busy} onClick={()=>void act(async()=>statuses[(await checkout({action,id:pending.id})).status])}>{action==='verify'?'결제 결과 확인':'미결제 주문 닫기'}</button>)}</section>}
     <section className="space-y-3 rounded-xl bg-white p-5 shadow-card"><h2 className="font-bold">학생 자리 배정</h2>

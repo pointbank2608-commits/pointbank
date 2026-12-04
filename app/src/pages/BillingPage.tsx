@@ -8,6 +8,7 @@ import { monthlyFee } from '../lib/planLimits';
 import '../styles/billing-plans.css';
 import { issueBillingKey } from '../lib/portone';
 import HomeworkSeatBilling, { useSeatPlan } from '../components/HomeworkSeatBilling';
+import HomeworkSeatGuide from '../components/HomeworkSeatGuide';
 import type { BillingHistoryRow } from '../lib/types';
 
 function formatKrw(n: number): string {
@@ -110,7 +111,7 @@ export default function BillingPage() {
 
 
   if (seatBilling.loading) return <p role="status">{t('billing.quoteLoading')}</p>;
-  if (seatBilling.error) return <button onClick={seatBilling.reload}>{t('billing.retryQuote')}</button>;
+  if (seatBilling.error) return <div className="space-y-4"><button onClick={seatBilling.reload}>{t('billing.retryQuote')}</button><HomeworkSeatGuide /></div>;
   if (seatBilling.plan?.reviewer) return <HomeworkSeatBilling key={seatBilling.plan.academy_id} plan={seatBilling.plan} name={academy?.name ?? ''} reload={seatBilling.reload}/>;
 
   const quoteStatus = <div role="status" className="text-sm text-on-surface-variant">
@@ -164,6 +165,7 @@ export default function BillingPage() {
           })}
         </div>
       </section>}
+      {!seatBilling.plan && <HomeworkSeatGuide />}
 
       {!isOwner ? <p>{t('billing.ownerOnly')}</p> : <>
       <div id="subscription-management" className="scroll-mt-20 bg-surface-container-lowest rounded-xl p-5 shadow-card space-y-4">

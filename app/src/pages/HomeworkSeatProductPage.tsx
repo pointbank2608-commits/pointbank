@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import BrandLogo from '../components/BrandLogo';
+import { SeatPriceTerms, SeatRefundTerms } from '../components/HomeworkSeatGuide';
 import { useSeatPlan } from '../components/HomeworkSeatBilling';
 import { useAuth } from '../context/AuthContext';
 
@@ -22,17 +23,11 @@ export default function HomeworkSeatProductPage() {
           <h1 className="text-3xl font-bold">{t('seatProduct.name')}</h1>
           <p>{t('seatProduct.description')}</p>
           <p className="text-xl font-bold text-primary">{t('seatProduct.rate')}</p>
-          <p>{t('seatProduct.period')}</p>
-          <p>{t('seatProduct.renewal')}</p>
-          <div className="rounded-xl bg-surface-container-low p-4">{t('seatProduct.example')}</div>
+          <SeatPriceTerms />
         </section>
         <section className="space-y-3">
           <h2 className="text-xl font-bold">{t('seatProduct.refundHeading')}</h2>
-          <p>{t('seatProduct.decrease')}</p>
-          <p>{t('seatProduct.refund')}</p>
-          <p>{t('seatProduct.contact')} <a className={linkStyle} href="mailto:fluxmedia20@naver.com">fluxmedia20@naver.com</a> · <a className={linkStyle} href="tel:01079793621">010-7979-3621</a></p>
-          <p>{t('seatProduct.processing')}</p>
-          <Link className={linkStyle} to="/refund-policy">{t('landing.refundLink')}</Link>
+          <SeatRefundTerms />
         </section>
         <section className="space-y-2 border-t border-outline-variant pt-6">
           <p>{t('seatProduct.review')}</p>
