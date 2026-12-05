@@ -1,3 +1,4 @@
+import { ParentClassPosts } from '../components/ClassPosts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import StudentStampCalendar from '../components/homework/StudentStampCalendar';
@@ -297,8 +298,6 @@ export default function ParentPortalPage() {
                 aria-pressed={view === 'notices'} onClick={() => setView('notices')}>
                 {t('parentPortal.notices')}{unreadCount > 0 ? ` · ${unreadCount}` : ''}
               </button>
-              {channels?.inquiry && <button className={view === 'inquiry' ? primary : secondary} aria-pressed={view === 'inquiry'}
-                onClick={() => setView('inquiry')}>{en ? 'Ask your teacher' : '선생님께 문의하기'}</button>}
             </nav>
             {view === 'calendar' ? <StudentStampCalendar key={active.id} token={active.token} parent /> : view === 'inquiry' ? <InquiryBoard key={active.id} threads={home.threads ?? []} onAsk={async (question, request) => {
               await askTeacher(active.token, request, question);
@@ -350,7 +349,8 @@ export default function ParentPortalPage() {
                     setRefresh((x) => x + 1);
                   })}>{t('parentPortal.markRead')}</button>}
                 </div>
-                {!notices.length && <p className="mt-4 rounded-xl bg-background p-4 text-sm">{t('parentPortal.emptyNotices')}</p>}
+                {channels?.inquiry && <button className={secondary} onClick={() => setView('inquiry')}>{en ? 'Ask your teacher' : '선생님께 문의하기'}</button>}
+                <ParentClassPosts key={active.id} token={active.token} hasNotices={notices.length>0}/>
                 <ul className="divide-y divide-outline-variant">
                   {notices.map((notice) => <li key={`${notice.source}:${notice.assignment_id}:${notice.kind}`} className="py-4">
                     <p className="font-bold">{notice.details.reissued ? (en ? 'Homework was reissued' : '숙제가 다시 배정됐어요') : t(`parentPortal.notice_${notice.kind}`)} {unread(notice.happened_at) && <span className="ml-1 text-xs font-bold text-primary">{t('parentPortal.new')}</span>}</p>

@@ -14,7 +14,7 @@ import {
   readLiveToken,
   type LiveStudentState,
 } from '../lib/liveQuiz';
-import { CHOICE_STYLES } from '../components/QuizShowHost';
+import { liveChoiceLabel } from '../lib/liveQuiz';
 
 /**
  * 대회 퀴즈쇼 — 학생 휴대폰 화면(/join, /join/:code). 로그인 없이 입장 번호 + 닉네임만.
@@ -331,7 +331,7 @@ export default function LiveJoinPage() {
   const secs = q.seconds ?? 20;
   const remaining =
     q.kind !== 'buzzer' && state.started_at
-      ? Math.max(0, Math.ceil(secs - (now + offsetRef.current - Date.parse(state.started_at)) / 1000))
+      ? Math.min(secs, Math.max(0, Math.ceil(secs - (now + offsetRef.current - Date.parse(state.started_at)) / 1000)))
       : null;
   const timeUp = remaining === 0;
 
@@ -342,7 +342,7 @@ export default function LiveJoinPage() {
         <span className="text-sm text-white/70">{t('liveQuiz.questionOf', { n: state.q_index + 1, total: state.q_count })}</span>
         {remaining != null && (
           <span className={`ml-auto rounded-full px-3 py-1 text-lg font-bold tabular-nums ${remaining <= 5 ? 'bg-error' : 'bg-white/15'}`}>
-            {remaining}
+            {remaining}{t('liveQuiz.timeUnit')}
           </span>
         )}
       </div>
@@ -352,7 +352,6 @@ export default function LiveJoinPage() {
       {q.kind === 'choice' && (
         <div className="grid flex-1 grid-cols-1 gap-3 p-4 min-[400px]:grid-cols-2">
           {(q.choices ?? []).map((c, i) => {
-            const st = CHOICE_STYLES[i % CHOICE_STYLES.length];
             return (
               <button
                 key={i}
@@ -360,9 +359,9 @@ export default function LiveJoinPage() {
                 disabled={pending != null || timeUp}
                 onClick={() => void submit(i, null, 'choice')}
                 className={`flex min-h-[84px] items-center gap-3 rounded-2xl px-4 text-left text-xl font-bold shadow-lg active:scale-95 disabled:opacity-60 ${pending === i ? 'ring-4 ring-white' : ''}`}
-                style={{ background: st.bg }}
+                style={{ background: 'white', color: '#102952' }}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '30px',  fontVariationSettings: "'FILL' 1" }}>{st.icon}</span>
+                {q.style === 'picture' && <small className="text-blue-700">{liveChoiceLabel(i)}</small>}
                 <span className="min-w-0 flex-1 break-words">{c}</span>
               </button>
             );

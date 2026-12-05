@@ -1,5 +1,6 @@
 import { GAME_CATALOG } from './gameCatalog';
 import { guideContent, guideFamily, guideProblem, guideRows } from './gameGuide';
+import { pictureWordQuestions } from './pictureWordQuestions';
 import { isSentenceList, prepareClassroomGame } from './gameWorkspace';
 import { wordListToCards } from './gameFromWords';
 import { ADVENTURE_TYPES, sampleAdventure, wordTokens, targetKey, type AdventureType, type IslandTarget } from './adventureGames';
@@ -75,6 +76,7 @@ export function materialForGame(type: GameType, list: WordList, base: GameTempla
   const content = prepareClassroomGame(type, list);
   if (!content) return null;
   const config = mergeGameMaterial(base, { ...content.config, classroomSource: { id: list.id, name: list.name, version: list.updated_at, kind: isSentenceList(list) ? 'sentence' : 'word', cards: wordListToCards(list) } });
+  if(type==='wordclaw' && config.adventure) config.adventure.count=config.pictureWordMode ? pictureWordQuestions(config).length : config.adventure.words.length;
   if(type==='quizshow') config.liveQuestions=buildContestQuestions(wordListToCards(list),contestRoundNames(i18n.t.bind(i18n) as (key:string,options?:Record<string,unknown>)=>string),base.liveContestRounds);
   applyQuestionDirection(type,config,wordListToCards(list));
   return guideProblem({game_type: type, items: content.items, config}) ? null : markSource(type,{items: content.items, config});

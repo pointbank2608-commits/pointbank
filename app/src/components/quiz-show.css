@@ -1,0 +1,29 @@
+.voca-host { background:#d9f1ff; color:#102952; }
+.voca-host [class*="text-white/"], .voca-host .text-white {color:#254260}
+.voca-host .text-warm-yellow {color:#14579c}
+.voca-host .voca-code {background:#102952; color:white; padding:.25em 1em; border-radius:2em; font-weight:750}
+.voca-code strong {color:#ffdb40; letter-spacing:.06em}
+.voca-body {flex:1; display:flex; flex-direction:column; gap:clamp(6px,1cqw,16px); padding:clamp(8px,1.5cqw,24px)}
+.voca-question,.voca-intro {background:white; border:2px solid #498aff; border-radius:18px; padding:clamp(10px,1.2cqw,22px)}
+.voca-question {overflow-wrap:anywhere}
+.voca-intro {margin:1cqw 1.5cqw}
+.voca-options {display:grid; flex:1; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:1fr; gap:clamp(6px,1cqw,18px)}
+.voca-option {position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:white; border:2px solid #87a4c7; border-radius:16px; padding:.65em 1.45em .25em; font-weight:800; line-height:1.06; font-size:clamp(22px,min(4cqw,7vh),72px); overflow-wrap:anywhere}
+.voca-option-text small {color:#3260a5; font-size:.56em}
+.voca-ox .voca-option-text {font-size:1.7em}
+.voca-count {font-size:clamp(14px,1.5cqw,26px); line-height:1.2; margin:.2em}
+.voca-option[data-correct] {background:#1059ce; border-color:#1059ce; color:white}
+.voca-option[data-correct] small {color:white}
+.voca-option[data-correct=x] {background:#ad2b44; border-color:#ad2b44}
+.voca-badge {position:absolute; top:4px; right:7px; background:white; color:#1059ce; padding:.15em .6em; border-radius:2em; font-size:clamp(11px,1.2cqw,20px)}
+.voca-option[data-correct=x] .voca-badge {color:#ad2b44}
+.voca-picture {width:min(45%,36vh); height:clamp(64px,22vh,220px)}
+.voca-picture img {width:100%; height:100%}
+.voca-landscape,.voca-phone {position:relative; height:clamp(65px,13vh,145px); aspect-ratio:1.55; margin:.5em 0 1em}
+.voca-landscape:before,.voca-landscape i {content:""; position:absolute; inset:0; border:4px solid #2765a7; border-radius:12px; background:white url('/word-bank-images/landscape.webp') center/cover; transform:rotate(-6deg)}
+.voca-landscape:before {filter:blur(2px)}
+.voca-landscape i {inset:-8% -8% 6% 34%; border:7px solid #ffc82e; box-shadow:0 0 0 3px #163760; border-radius:50%; background-size:155%}
+.voca-landscape i:after {content:""; position:absolute; width:40%; height:13%; left:83%; top:94%; background:#ffc82e; border:2px solid #163760; transform:rotate(40deg)}
+.voca-phone {aspect-ratio:.67; background:#eaf8ff; border:6px solid #1a4067; border-radius:14px; transform:rotate(-9deg)}
+.voca-phone i {position:absolute; inset:30% 15%; border-radius:50%; background:#ffcb33; box-shadow:0 4px #a56b13}
+.voca-phone span {position:absolute; top:45%; left:45%; font-size:clamp(28px,5cqw,68px)}

@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useGameTemplates } from '../lib/useGameTemplates';
 import { createGameTemplate, renameGameTemplate } from '../lib/api';
 import { sampleAdventure, adventureErrors, ADVENTURE_NAMES, hasAdventureRoundSettings, wordKey, type AdventureConfig, type AdventureRound, type AdventureType } from '../lib/adventureGames';
+import { shuffled } from '../lib/storybook';
 import { pictureQuizDeck } from '../lib/pictureWordQuestions';
 import type { GameTemplate } from '../lib/types';
 import GameThemeFrame from '../components/GameThemeFrame';
@@ -31,8 +32,10 @@ export default function AdventureGamePage({ type }: { type: AdventureType }) {
   const selected=g.selected;
   const config=selected?.config.adventure || fallback.adventure;
   const validationOptions={pictureMode:!!selected?.config.pictureWordMode};
-  const pictureRounds: AdventureRound[] | undefined = selected?.config.pictureWordMode && hasAdventureRoundSettings(type)
-    ? pictureQuizDeck(selected.config, [], config.choices).slice(0, config.count).map(row => {
+  const pictureDeck = selected?.config.pictureWordMode && hasAdventureRoundSettings(type)
+    ? pictureQuizDeck(selected.config, [], config.choices) : undefined;
+  const pictureRounds: AdventureRound[] | undefined = pictureDeck
+    ? (type === 'wordclaw' && config.shuffle ? shuffled(pictureDeck) : pictureDeck).slice(0, config.count).map(row => {
       const choices = row.choices.map((word, index) => ({ id: `${row.id}-${index}`, word, meaning: '', tags: [] }));
       const word = choices[row.correctIndex];
       if (type === 'wordclaw' && row.imageUrl) return { kind: 'draw', id: row.id, picture: { imageUrl: row.imageUrl, answer: word.word, words: choices } };

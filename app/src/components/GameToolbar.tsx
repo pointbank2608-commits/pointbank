@@ -290,6 +290,9 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
   const editedPictureCards = unified && contentDraft?.cards ? contentDraft.rows.map(row=>({id:row.id,word:row.cells[0]??'',imageUrl:row.cells[2]||null})) : undefined;
   const pictureConfig = { ...info?.selected?.config, ...(editedPictureCards ? {pictureWords:editedPictureCards} : pictureCards ? { pictureWords: pictureCards, pictureWordListId: pictureList?.id } : {}) };
   const pictureCount = pPictureMode ? pictureWordQuestions(pictureConfig).length : 0;
+  const selectedWordCount = contentDraft?.rows.length ?? 0;
+  const roundLimit = type === 'wordclaw' ? Math.max(MAX_ADVENTURE_QUESTIONS, selectedWordCount) : MAX_ADVENTURE_QUESTIONS;
+  const playableWordCount = Math.max(0,Math.min(Number(pAdventureCount)||0,pPictureMode?pictureCount:selectedWordCount));
   const pictureSelectionIssue = text('현재 자료로 만들 수 있는 그림 문제가 없어요. 내 단어/문장에서 그림이 포함된 단어장을 고르거나, 기존 게임 방식을 선택해 주세요.', 'This material has no usable picture questions. Choose a word list with pictures from My words / sentences, or select Original game.');
   const isGrammar = !!type && (GRAMMAR_GAME_TYPES as readonly string[]).includes(type);
   const caps = gamePreparation(type || 'wheel');
@@ -403,7 +406,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
     const chosenListId = selection && selection.templateId === info?.selected?.id ? selection.listId : detectiveListId;
     setPList(isDetective ? chosenListId : isLadder && info?.selected?.config.ladderMode==='study' ? info.selected.config.ladderStudy?.listId ?? '' : currentSourceId);
     setPPictureMode(currentPictureMode);
-    setPAdventureCount(String(info?.selected?.config.adventure?.count ?? defaultAdventureQuestionCount(type)));
+    setPAdventureCount(String(info?.selected?.config.adventure?.count ?? defaultAdventureQuestionCount(type, info?.selected?.config.adventure?.words.length)));
     setPPictureList('');
     setPSaved('');
     setPClass(info?.classId || '');
@@ -623,7 +626,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
         config.adventure.sound = pSound;
         if (hasRoundSettings) {
           const count = Number(pAdventureCount);
-          if (!Number.isInteger(count) || count < 1 || count > MAX_ADVENTURE_QUESTIONS) throw new Error(text('라운드당 문제 수는 1~50 사이 정수로 입력해 주세요.', 'Questions per round: 1–50.'));
+          if (!Number.isInteger(count) || count < 1 || count > roundLimit) throw new Error(text(`라운드당 문제 수는 1~${roundLimit} 사이 정수로 입력해 주세요.`, `Questions per round: 1–${roundLimit}.`));
           config.adventure.count = count;
         }
       }
@@ -672,8 +675,8 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
       const config = { ...pictureConfig, pictureWordMode: pPictureMode };
       if (hasRoundSettings) {
         const count = Number(pAdventureCount);
-        if (!Number.isInteger(count) || count < 1 || count > MAX_ADVENTURE_QUESTIONS) {
-          throw new Error(text(`라운드당 문제 수는 1~${MAX_ADVENTURE_QUESTIONS} 사이 정수로 입력해 주세요.`, `Enter a whole number from 1 to ${MAX_ADVENTURE_QUESTIONS}.`));
+        if (!Number.isInteger(count) || count < 1 || count > roundLimit) {
+          throw new Error(text(`라운드당 문제 수는 1~${roundLimit} 사이 정수로 입력해 주세요.`, `Enter a whole number from 1 to ${roundLimit}.`));
         }
         config.adventure = { ...(config.adventure ?? sampleAdventure(type)), count };
       }
@@ -1020,10 +1023,11 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
           <div className="space-y-2 rounded-xl bg-surface-container-low p-3">
             <label className="block text-sm font-bold">
               {text('라운드당 문제 수', 'Questions per round')}
-              <input className={`${field} !w-28`} type="number" min={1} max={MAX_ADVENTURE_QUESTIONS} step={1}
+              <input className={`${field} !w-28`} type="number" min={1} max={roundLimit} step={1}
                 value={pAdventureCount} onChange={event => setPAdventureCount(event.target.value)} />
             </label>
 
+            {type==='wordclaw' && <p className="text-sm font-bold" aria-live="polite">{text(`선택한 단어 ${selectedWordCount}개 · 이번 게임 ${playableWordCount}문제`, `${selectedWordCount} words · ${playableWordCount} questions`)}{pPictureMode && ` · ${text(`그림이 있는 단어 ${pictureCount}개로 진행해요`,`${pictureCount} words with pictures available`)}`}</p>}
             <p className="text-sm text-on-surface-variant">{text('선택한 자료의 문제 수가 더 적으면, 만들 수 있는 문제만 나와요.', 'If your material has fewer questions, the round uses the available questions.')}</p>
           </div>
         )}
