@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { checkClassPosts } from './check-parent-class-posts.mjs';
 
 const modules = process.env.PARENT_TEST_NODE_MODULES
   ? pathToFileURL(resolve(process.env.PARENT_TEST_NODE_MODULES) + '/')
@@ -505,6 +506,7 @@ try {
   console.log('PASS: masked contact summaries and owner-only, academy-scoped parent phone reveal.');
   console.log('PASS: seven class switches, assigned-teacher and child isolation, idempotent inquiries/replies, restricted starts and bidirectional push routing.');
   console.log('PASS: existing-account login migration, parent credentials/siblings/lockout, academy isolation, homework/attendance/feedback/daily push, retries and revocation.');
+  await checkClassPosts(db, { academy, classId, otherClass, teacher, family });
 } finally {
   await db.close();
 }

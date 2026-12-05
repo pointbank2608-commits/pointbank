@@ -1,3 +1,4 @@
+import './quiz-show.css';
 import {useGameHistory,useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock} from '../context/GameHistoryContext';
 import {useCallback, useMemo, useRef, useState} from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,6 +6,7 @@ import QRCode from 'qrcode';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import {
+  liveChoiceLabel,
   liveChannelName,
   liveErrorKey,
   liveFetchAnswers,
@@ -32,14 +34,7 @@ import { useGameWorkspace } from '../context/GameWorkspaceContext';
  * (선생님은 "정답 살짝 보기"를 누르고 있는 동안만 본다).
  */
 
-export const CHOICE_STYLES = [
-  { bg: '#e5484d', icon: 'change_history' },
-  { bg: '#2f6fdb', icon: 'diamond' },
-  { bg: '#d99a00', icon: 'circle' },
-  { bg: '#2e9e5b', icon: 'square' },
-  { bg: '#8e4ec6', icon: 'hexagon' },
-  { bg: '#12a594', icon: 'star' },
-];
+
 
 const norm = (s: string) => s.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 
@@ -69,14 +64,14 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
  // Live answers belong to students. History moves the host phase through the existing RPC;
  // it never overwrites participants, submitted answers, or server grading.
  useGameHistorySnapshot('quizshow-host',()=>preview
-   ? {kind:'preview' as const,session,roundIntro,peek,startLocal,now,players,answers,autoRevealed:autoRevealed.current}
+   ? {kind:'preview' as const,session,roundIntro,peek,startLocal,now,players,answers}
    : {kind:'live' as const,session:session?{id:session.id,phase:session.phase,q_index:session.q_index}:null,roundIntro,
       grades:answers.filter(answer=>['text','buzzer'].includes(session?.questions[answer.q_index]?.kind??'')).map(({id,correct,points})=>({id,correct,points}))},
  async snapshot=>{
    if(snapshot.kind==='preview'){
      setSession(snapshot.session);setRoundIntro(snapshot.roundIntro);setPeek(snapshot.peek);
      setStartLocal(snapshot.startLocal);setNow(snapshot.now);setPlayers(snapshot.players);setAnswers(snapshot.answers);
-     autoRevealed.current=snapshot.autoRevealed;return;
+     return;
    }
    if(!snapshot.session||!session||snapshot.session.id!==session.id)return;
    for(const grade of snapshot.grades){
@@ -88,7 +83,7 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
    const row=session.phase===snapshot.session.phase&&session.q_index===snapshot.session.q_index?session
      :await liveHostSet(snapshot.session.id,snapshot.session.phase,snapshot.session.q_index);
    setAnswers(current=>current.map(answer=>{const grade=snapshot.grades.find(item=>item.id===answer.id);return grade?{...answer,...grade}:answer;}));
-   setSession(row);setRoundIntro(snapshot.roundIntro);setPeek(false);autoRevealed.current=-1;
+   setSession(row);setRoundIntro(snapshot.roundIntro);setPeek(false);
    if(row.phase==='question'){setStartLocal(Date.parse(row.q_started_at??'')||Date.now());setNow(Date.now());}
    ping();
    void refresh(row.id);
@@ -237,7 +232,11 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
         setRoundIntro(null);
         return;
       }
-      if (nextPhase === 'question') setStartLocal(Date.now());
+      if (nextPhase === 'question') {
+        const started = Date.now();
+        setStartLocal(started);
+        setNow(started);
+      }
       setSession(row);
       setPeek(false);
       ping();
@@ -296,25 +295,8 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
   const secs = current?.seconds ?? 20;
   const remaining =
     phase === 'question' && startLocal != null && current?.kind !== 'buzzer'
-      ? Math.max(0, Math.ceil(secs - (now - startLocal) / 1000))
+      ? Math.min(secs, Math.max(0, Math.ceil(secs - (now - startLocal) / 1000)))
       : null;
-  const everyoneAnswered = players.length > 0 && currentAnswers.length >= players.length;
-
-  // 시간이 다 되거나 모두 답하면 정답 공개(부저는 선생님이 판정)
-  const autoRevealed = useRef<number>(-1);
-  useGameHistoryEffect(() => {
-    if (phase !== 'question' || !current || current.kind === 'buzzer' || busy) return;
-    if ((remaining === 0 || everyoneAnswered) && autoRevealed.current !== qIndex) {
-      // 문제마다 한 번만. 타이머 숫자가 바뀌어 이 effect 가 다시 돌아도 예약을 취소하지 않는다.
-      autoRevealed.current = qIndex;
-      const at = qIndex;
-      clock.setTimeout(() => {
-        if (autoRevealed.current === at) void go('reveal', at);
-      }, everyoneAnswered ? 900 : 300);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remaining, everyoneAnswered, phase, qIndex], false, "app/src/components/QuizShowHost.tsx:effect7");
-
   // 듣기 라운드: 문제가 열릴 때 한 번 읽어 준다(다시 듣기 버튼도 있음)
   useGameHistoryEffect(() => {
     if (phase === 'question' && current?.style === 'listen' && current.speak) {
@@ -393,7 +375,7 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
   }
 
   /* ---------- 화면 ---------- */
-  const stage = 'relative flex min-h-[62vh] flex-col overflow-hidden rounded-[24px] bg-[#16213e] text-white [container-type:inline-size]';
+  const stage = 'relative flex min-h-[62vh] flex-col overflow-hidden rounded-[24px] voca-host [container-type:inline-size]';
   const bigBtn =
     'flex items-center gap-2 rounded-full bg-warm-yellow px-7 py-3 text-[clamp(16px,1.6cqw,26px)] font-bold text-deep-navy shadow-lg transition-transform hover:scale-[1.03] disabled:opacity-50';
 
@@ -421,10 +403,11 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
 
   const header = (
     <div className="flex flex-wrap items-center gap-3 px-5 pt-4 text-[clamp(12px,1.2cqw,18px)] text-white/80">
-      <span className="rounded-full bg-white/10 px-3 py-1 font-bold tracking-widest">
-        {preview ? t('liveQuiz.previewOpen') : `${t('liveQuiz.codeLabel')} ${session.code}`}
+      <span className="voca-code">
+        {preview ? t('liveQuiz.previewOpen') : <>{t('liveQuiz.codeLabel')} <strong>{session.code}</strong></>}
       </span>
-      {current && phase !== 'lobby' && (
+      {roundIntro != null && <span>{t('liveQuiz.roundReady', { round: qs[roundIntro].round?.split(' · ')[0] })}</span>}
+      {roundIntro == null && current && phase !== 'lobby' && (
         <span>
           {t('liveQuiz.questionOf', { n: qIndex + 1, total: qs.length })}
           {current.round ? ` · ${current.round}` : ''}
@@ -432,7 +415,7 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
       )}
       <span className="ml-auto flex items-center gap-1">
         <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>group</span>
-        {players.length}
+        {t('liveQuiz.participating', { count: players.length })}
       </span>
       <button type="button" onClick={endContest} className="rounded-full px-3 py-1 text-white/60 hover:bg-white/10 hover:text-white">
         {t('liveQuiz.end')}
@@ -515,8 +498,8 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
     return (
       <div className={stage}>
         {header}
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-          <span className="material-symbols-outlined text-warm-yellow" style={{ fontSize: 'clamp(44px,6cqw,96px)' }}>{KIND_ICON[q.style ?? q.kind]}</span>
+        <div className="voca-intro flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+          {q.style === 'picture' ? <div aria-hidden="true" className="voca-landscape"><i /></div> : q.kind === 'buzzer' ? <div aria-hidden="true" className="voca-phone"><i /><span>👆</span></div> : <span className="material-symbols-outlined" style={{ fontSize: 'clamp(44px,6cqw,96px)' }}>{KIND_ICON[q.style ?? q.kind]}</span>}
           <h2 className="text-[clamp(30px,5cqw,80px)] font-bold">{q.round}</h2>
           <p className="max-w-3xl text-[clamp(15px,1.8cqw,28px)] text-white/80">{t(`liveQuiz.howTo_${q.style ?? q.kind}`)}</p>
         </div>
@@ -606,16 +589,16 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
   return (
     <div className={stage}>
       {header}
-      <div className="flex flex-1 flex-col gap-4 p-5">
-        {/* 문제 */}
+      <div className="voca-body">
+        <section className="voca-question">
         <div className="flex items-center gap-4">
-          {remaining != null && (
-            <div
+          {current.kind !== 'buzzer' && (
+            <div style={{visibility: remaining == null ? 'hidden' : 'visible'}}
               className={`flex h-[clamp(56px,7cqw,110px)] w-[clamp(56px,7cqw,110px)] shrink-0 items-center justify-center rounded-full text-[clamp(22px,3.2cqw,52px)] font-bold tabular-nums ${
-                remaining <= 5 ? 'bg-error text-on-error' : 'bg-white/15'
+                remaining != null && remaining <= 5 ? 'bg-error text-on-error' : 'bg-white/15'
               }`}
             >
-              {remaining}
+              {remaining}{t('liveQuiz.timeUnit')}
             </div>
           )}
           <div className="min-w-0 flex-1 text-center">
@@ -658,7 +641,7 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
         )}
         {current.style === 'picture' && current.revealImage && (
           // 그림 보고 맞히기: 흐리게 시작해 제한 시간의 80% 동안 점점 선명해진다(정답 공개 땐 바로 선명)
-          <div className="mx-auto overflow-hidden rounded-2xl bg-white p-2">
+          <div className="voca-picture mx-auto overflow-hidden rounded-2xl bg-white p-2">
             <img
               key={current.id}
               src={current.revealImage}
@@ -672,50 +655,16 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
           </div>
         )}
 
-        {/* 보기·답 */}
-        {current.kind === 'choice' && (
-          <div className="grid flex-1 grid-cols-2 gap-3">
-            {(current.choices ?? []).map((c, i) => {
-              const st = CHOICE_STYLES[i % CHOICE_STYLES.length];
-              const right = i === current.correctIndex;
-              return (
-                <div
-                  key={i}
-                  className={`relative flex min-h-[clamp(56px,8cqw,130px)] items-center gap-3 rounded-2xl px-5 text-[clamp(18px,2.8cqw,46px)] font-bold transition-opacity ${
-                    revealed && !right ? 'opacity-35' : ''
-                  }`}
-                  style={{ background: st.bg }}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: '1.1em',  fontVariationSettings: "'FILL' 1" }}>{st.icon}</span>
-                  <span className="min-w-0 flex-1 break-words">{c}</span>
-                  {revealed && (
-                    <span className="flex items-center gap-1 rounded-full bg-black/25 px-3 py-1 text-[0.6em] tabular-nums">
-                      {right && <span className="material-symbols-outlined" style={{ fontSize: '1.2em' }}>check</span>}
-                      {counts[i]}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {current.kind === 'ox' && (
-          <div className="grid flex-1 grid-cols-2 gap-4">
-            {['O', 'X'].map((mark, i) => {
-              const right = i === current.correctIndex;
-              return (
-                <div
-                  key={mark}
-                  className={`flex min-h-[clamp(90px,14cqw,220px)] flex-col items-center justify-center rounded-3xl text-[clamp(60px,10cqw,170px)] font-black leading-none transition-opacity ${
-                    revealed && !right ? 'opacity-30' : ''
-                  }`}
-                  style={{ background: i === 0 ? '#2f6fdb' : '#e5484d' }}
-                >
-                  {mark}
-                  {revealed && <span className="mt-2 text-[clamp(14px,1.8cqw,28px)] font-bold tabular-nums">{t('liveQuiz.peopleCount', { count: counts[i] })}</span>}
-                </div>
-              );
+        </section>
+        {(current.kind === 'choice' || current.kind === 'ox') && (
+          <div className={`voca-options ${current.kind === 'ox' ? 'voca-ox' : ''}`}>
+            {(current.kind === 'ox' ? ['O','X'] : current.choices ?? []).map((choice, i) => {
+              const correct = revealed && i === current.correctIndex;
+              return <div key={i} className="voca-option" data-correct={correct ? (current.kind === 'ox' && i === 1 ? 'x' : 'yes') : undefined}>
+                {correct && <strong className="voca-badge">{t('liveQuiz.rightBadge')}</strong>}
+                <span className="voca-option-text">{current.style === 'picture' && <small>{liveChoiceLabel(i)} </small>}{choice}</span>
+                <span className="voca-count" style={{ visibility: revealed ? 'visible' : 'hidden' }}>{t('liveQuiz.peopleCount', { count: counts[i] })}</span>
+              </div>;
             })}
           </div>
         )}
@@ -729,6 +678,10 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
               onPointerDown={() => setPeek(true)}
               onPointerUp={() => setPeek(false)}
               onPointerLeave={() => setPeek(false)}
+              onPointerCancel={() => setPeek(false)}
+              onBlur={() => setPeek(false)}
+              onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setPeek(true); } }}
+              onKeyUp={() => setPeek(false)}
               className="rounded-full border border-white/25 px-4 py-1.5 text-[clamp(12px,1.2cqw,18px)] text-white/70 hover:bg-white/10"
             >
               {peek ? `${t('liveQuiz.answerIs')} ${current.answer}` : t('liveQuiz.peek')}
@@ -840,7 +793,7 @@ function TextAnswers({
     <div className="flex flex-1 flex-col gap-3">
       <div className="text-center">
         <span className="text-[clamp(14px,1.6cqw,24px)] text-white/70">{t('liveQuiz.answerIs')} </span>
-        <span className="text-[clamp(30px,4.6cqw,76px)] font-bold text-warm-yellow">{correct}</span>
+        <span className="text-[clamp(30px,4.6cqw,76px)] font-bold text-[#075acb]">{correct}</span>
       </div>
       {rows.length === 0 && <div className="text-center text-white/50">{t('liveQuiz.noAnswers')}</div>}
       <div className="grid gap-2 sm:grid-cols-2">

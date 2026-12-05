@@ -85,6 +85,18 @@ try {
   const claw=sampleAdventure('wordclaw');claw.count=5;claw.missions=[{id:'legacy',tag:'unknown',text:'Legacy classification'}];
   assert.deepEqual(adventureErrors('wordclaw',claw),[],'legacy classification cannot block a draw');
   assert.ok(adventureRounds('wordclaw',claw).every(r=>r.kind==='draw'&&!('mission' in r)));
+  const animals=['bear','bird','cat','cow','dog','duck','hen','horse','lion','monkey'];
+  const animalList={...list,items:animals.map((word,i)=>({id:word,word,meaning:`뜻 ${i}`,image_url:i<6?`/${word}.webp`:null}))};
+  const previous={adventure:{...claw,count:1}};
+  const full=materialForGame('wordclaw',animalList,previous).config.adventure;
+  assert.equal(full.count,animals.length,'a newly chosen list replaces an earlier manual limit');
+  assert.equal(previous.adventure.count,1,'the original saved configuration remains unchanged');
+  assert.equal(materialForGame('wordclaw',animalList,{...previous,pictureWordMode:true}).config.adventure.count,6);
+  const restored=JSON.parse(JSON.stringify(full));
+  for(const count of [1,5]) assert.equal(adventureRounds('wordclaw',{...restored,count}).length,count);
+  delete restored.count;
+  const shuffledRounds=adventureRounds('wordclaw',{...restored,shuffle:true});
+  assert.deepEqual(shuffledRounds.map(r=>r.word.word).sort(),[...animals].sort(),'legacy material without a count draws each word once');
   for(const type of ['wheel','ladder','order','timer','twodice','mathgen','grammarverb','grammarlab','airport','doctor','shufflefind','lastbox']) assert.equal(usesUnifiedGameSettings(type),false,`${type} stays out of scope`);
   console.log(`PASS: ${tested.length} native game configurations, source selection/editing adapters, option preservation, immutable sources, detective corrections, classification-free draw and scope exclusions.`);
 } finally {await server.close();}
