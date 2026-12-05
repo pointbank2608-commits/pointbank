@@ -565,7 +565,7 @@ export default function ClassBoardPage() {
         </div>
       )}
 
-      {seatSelection && seat.plan && <StudentSeatDialog key={seat.plan.academy_id} academyId={seat.plan.academy_id} selection={seatSelection}
+      {seatSelection && seat.plan && <StudentSeatDialog key={seat.plan.academy_id} academyId={seat.plan.academy_id} academyName={academy?.name ?? ''} classId={selectedId ?? ''} selection={seatSelection}
         onClose={()=>setSeatSelection(null)} onDone={()=>{
           setSeatSelection(null); seat.reload(); notify(t('seatRoster.saved'));
           setSelectedIds(prev => new Set([...prev].filter(id => seatSelection.mode !== 'withdraw' || id !== seatSelection.id))); void loadBoard();

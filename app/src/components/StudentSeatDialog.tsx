@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AccessibleDialog from './AccessibleDialog';
 import type { SeatPlan } from './HomeworkSeatBilling';
+import { purchaseSeats, seatPurchaseQuote } from '../lib/seatCheckout';
 import { supabase } from '../lib/supabase';
 
 export type SeatSelection = { mode: 'withdraw' | 'assign'; id: string } | { mode: 'reduce' };
@@ -10,8 +11,8 @@ type RosterStudent = { id: string; name: string; className: string | null; slot:
 type Roster = { plan: SeatPlan; students: RosterStudent[] };
 const button = 'min-h-10 rounded-lg border px-4 py-2 font-semibold disabled:opacity-50';
 
-export default function StudentSeatDialog({ academyId, selection, onClose, onDone }: {
-  academyId: string; selection: SeatSelection; onClose: () => void; onDone: () => void;
+export default function StudentSeatDialog({ academyId, academyName, classId, selection, onClose, onDone }: {
+  academyId: string; academyName: string; classId: string; selection: SeatSelection; onClose: () => void; onDone: (message?:string) => void;
 }) {
   const { t } = useTranslation();
   const [roster,setRoster] = useState<Roster | null>(null);
@@ -39,18 +40,29 @@ export default function StudentSeatDialog({ academyId, selection, onClose, onDon
   const transferable = roster?.students.filter(s => s.slot === null && s.id !== student?.id) ?? [];
   const willReduce = selection.mode === 'reduce' || (selection.mode === 'withdraw' && choice === 'reduce');
   const canReduce = !!plan && continuing < plan.renewal_seats;
-  const nextCount = plan ? plan.renewal_seats - Number(willReduce && (canReduce || selection.mode==='withdraw')) : 0;
+  const purchase = !!plan && selection.mode==='assign' && !!student && student.slot===null && used>=plan.seats;
+  const quote = plan && purchase ? seatPurchaseQuote(plan,1) : null;
+  const nextCount = plan ? plan.renewal_seats + Number(purchase) - Number(willReduce && (canReduce || selection.mode==='withdraw')) : 0;
   const hasSeat = student?.slot != null;
   const canSubmit = !!plan && !error && (selection.mode === 'reduce' ? canReduce :
-    !!student && (selection.mode === 'assign' ? !hasSeat && used < plan.seats :
+    !!student && (selection.mode === 'assign' ? !hasSeat && (used < plan.seats || !!quote?.available) :
       choice !== 'transfer' || !!target));
   const title = t(selection.mode === 'reduce' ? 'seatRoster.reduceTitle' :
-    selection.mode === 'withdraw' ? 'seatRoster.withdraw' : 'seatRoster.assign');
+    selection.mode === 'withdraw' ? 'seatRoster.withdraw' : purchase ? 'seatRoster.buy' : 'seatRoster.assign');
   async function submit() {
     if (!canSubmit || !plan || submitting.current) return;
     submitting.current = true;
     setBusy(true);
     try {
+      if (purchase && quote && student) {
+        const returnUrl=new URL('/attendance',location.origin);
+        returnUrl.searchParams.set('classId',classId);
+        const status=await purchaseSeats(plan,1,quote,academyName,returnUrl.href,student.id);
+        if (status==='applied') onDone(t('seatRoster.paidFor',{name:student.name}));
+        else setError(t(status==='failed' ? 'seatRoster.paymentFailed' :
+          status==='needs_review' ? 'seatRoster.review' : 'seatRoster.checkOrder'));
+        return;
+      }
       const action = selection.mode === 'withdraw' ? choice :
         selection.mode === 'reduce' ? 'reduce_empty' : temporary ? 'assign_period' : 'assign';
       const result = await supabase.rpc('change_roster_homework_seat', {
@@ -62,7 +74,7 @@ export default function StudentSeatDialog({ academyId, selection, onClose, onDon
       onDone();
     } catch (cause) {
       const message = (cause as {message?: string})?.message;
-      setError(t(message === 'pending_checkout' ? 'seatRoster.pending' : 'seatRoster.changed'));
+      setError(purchase && message ? message : t(message === 'pending_checkout' ? 'seatRoster.pending' : 'seatRoster.changed'));
     } finally { submitting.current = false; setBusy(false); }
   }
   return <AccessibleDialog label={title} onClose={() => { if (!busy) onClose(); }}>
@@ -73,8 +85,13 @@ export default function StudentSeatDialog({ academyId, selection, onClose, onDon
         <p>{t('seatRoster.capacity',{ used, total:plan.seats, free:Math.max(0,plan.seats-used) })}</p>
         {selection.mode !== 'reduce' && !student && <p>{t('seatRoster.inactive')}</p>}
         {selection.mode === 'assign' && student && <p>{hasSeat ? t('seatRoster.assigned') :
-          used >= plan.seats ? <Link className="text-primary underline" to="/settings/billing">{t('seatRoster.full')}</Link> :
+          purchase ? t('seatRoster.purchaseFor',{name:student.name}) :
           t(temporary ? 'seatRoster.periodOnly' : 'seatRoster.assignFree',{ date:plan.period_end })}</p>}
+        {quote && <div className="space-y-1">
+          {quote.available ? <p className="font-semibold">{t('seatRoster.today',{amount:quote.total.toLocaleString(),days:quote.remaining})}</p>
+            : <p role="alert">{t('seatRoster.unavailable')}</p>}
+          <Link className="text-primary underline" to="/settings/billing">{t('seatRoster.billing')}</Link>
+        </div>}
         {selection.mode === 'withdraw' && student && <>
           <p>{t('seatRoster.archive')}</p>
           {hasSeat && <fieldset className="space-y-2">
@@ -103,7 +120,7 @@ export default function StudentSeatDialog({ academyId, selection, onClose, onDon
       }}>{t('seatRoster.refresh')}</button></p>}
       <div className="flex justify-end gap-2">
         <button className={button} disabled={busy} onClick={onClose}>{t('common.cancel')}</button>
-        <button className={button+' bg-primary text-white'} disabled={!canSubmit || busy} onClick={()=>void submit()}>{title}</button>
+        <button className={button+' bg-primary text-white'} disabled={!canSubmit || busy} onClick={()=>void submit()}>{purchase ? t('seatRoster.confirmPay') : title}</button>
       </div>
     </div>
   </AccessibleDialog>;

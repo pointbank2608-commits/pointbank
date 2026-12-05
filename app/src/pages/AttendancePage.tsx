@@ -11,6 +11,7 @@ import LearningCardModal from '../components/homework/teacher/LearningCardModal'
 import StudentLoginPanel from '../components/StudentLoginPanel';
 import ParentAccessPanel from '../components/ParentAccessPanel';
 import AddStudentModal from '../components/AddStudentModal';
+import { useSeatPaymentReturn } from '../lib/seatCheckout';
 import { useSeatPlan } from '../components/HomeworkSeatBilling';
 import StudentSeatDialog, { type SeatSelection } from '../components/StudentSeatDialog';
 import { useAuth } from '../context/AuthContext';
@@ -62,6 +63,11 @@ export default function AttendancePage() {
   const [addingStudent, setAddingStudent] = useState(false);
   const seatAcademy = profile?.role === 'owner' ? academy?.id : undefined;
   const seat = useSeatPlan(seatAcademy);
+  const returned=useSeatPaymentReturn(seatAcademy);
+  const reloadSeats=seat.reload;
+  useEffect(()=>{
+    if (returned) reloadSeats();
+  },[returned,reloadSeats]);
   const [seatSelection,setSeatSelection] = useState<SeatSelection | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [studentInfoRevision, setStudentInfoRevision] = useState(0);
@@ -289,6 +295,8 @@ export default function AttendancePage() {
   return (
     <div className="space-y-5">
       <ClassroomHeader />
+      {returned && <p role="status">{t(returned.status==='applied' ? 'seatRoster.returnPaid' :
+        returned.status==='failed' ? 'seatRoster.paymentFailed' : returned.status==='needs_review' ? 'seatRoster.review' : 'seatRoster.checkOrder')}</p>}
       {seat.plan && <div className="flex flex-wrap items-center gap-4 text-sm">
         <Link className="font-bold text-primary underline" to="/settings/billing">{t('seatRoster.billing')}</Link>
         <button className="rounded-lg border px-3 py-2" onClick={()=>setSeatSelection({mode:'reduce'})}>{t('seatRoster.reduceTitle')}</button>
@@ -580,9 +588,9 @@ export default function AttendancePage() {
           </div>
         </div>
       )}
-      {seatSelection && seat.plan && <StudentSeatDialog key={seat.plan.academy_id} academyId={seat.plan.academy_id} selection={seatSelection}
-        onClose={()=>setSeatSelection(null)} onDone={()=>{
-          setSeatSelection(null); seat.reload(); notify(t('seatRoster.saved'));
+      {seatSelection && seat.plan && <StudentSeatDialog key={seat.plan.academy_id} academyId={seat.plan.academy_id} academyName={academy?.name ?? ''} classId={selectedId ?? ''} selection={seatSelection}
+        onClose={()=>setSeatSelection(null)} onDone={message=>{
+          setSeatSelection(null); seat.reload(); notify(message ?? t('seatRoster.saved'));
           void load(); void loadAcademyStudentCount();
         }}/>}
       {addingStudent && academy?.id && selectedId && (

@@ -26,6 +26,7 @@ for(const slot of [1,3,4,5]){
   await db.query('insert into homework_seat_students values($1,$2,$3)',[oldPlan,member,slot]);
 }
 await db.exec(readFileSync(SUPABASE_DIR+'/171_student_homework_seats.sql','utf8'));
+await db.exec(readFileSync(SUPABASE_DIR+'/172_student_seat_checkout.sql','utf8'));
 assert.deepEqual((await db.query('select student_id from homework_seat_students where academy_id=$1 and slot<=4',[oldPlan])).rows.map(r=>r.student_id).sort(),oldMembers.sort());
 await db.query('delete from academies where id=$1',[oldPlan]);
 await db.exec(`insert into academies(id,name,plan,next_billing_at) values('${academy}','seats','paid',${today}+15),('${other}','legacy','paid',${today}+15);
@@ -99,6 +100,40 @@ const survivors=(await roster()).students.filter(s=>s.slot!==null).map(s=>s.id).
 assert.deepEqual(survivors,[ids[3],ids[4],ids[5]].sort());
 for(const id of survivors) await db.query('insert into homework_assignment_targets values($1)',[id]);
 await assert.rejects(db.query('insert into homework_assignment_targets values($1)',[ids[6]]),/숙제/);
+// The new purchase renews even when the last occupied seat was due to expire.
+await db.exec(`delete from subscription_period_prices;
+ update homework_seat_plans set period_start=${today}-15,period_end=${today}+15,renewal_seats=2`);
+const member=()=>scalar("insert into students(academy_id,name) values($1,'new student') returning id",[academy]);
+const recipient=await member(), alternate=await member();
+const targeted=(id,next=24600)=>scalar(`select (open_homework_seat_order($1,$2,1,2450,$3,${today}+15,'one-time','store',$4)).id`,[academy,owner,next,id]);
+const slotOf=id=>scalar('select (select slot from homework_seat_students where student_id=$1)',[id]);
+const expiring=await scalar('select student_id from homework_seat_students where slot=3');
+await assert.rejects(targeted(outsider),/roster_changed/);
+await assert.rejects(targeted(expiring),/roster_changed/);
+await assert.rejects(targeted(recipient,14800),/quote_changed/);
+const unpaid=await targeted(recipient);
+assert.equal(await settle(unpaid,'failed'),'failed');
+assert.equal(await slotOf(recipient),null);
+const purchase=await targeted(recipient);
+assert.equal(await targeted(recipient),purchase);
+await assert.rejects(targeted(alternate),/pending_checkout/);
+await assert.rejects(targeted(null),/pending_checkout/);
+assert.equal(await settle(purchase,'paid'),'applied');
+assert.equal(await settle(purchase,'paid'),'applied');
+assert.equal(await slotOf(recipient),3);
+assert.equal(await slotOf(expiring),4);
+assert.equal((await roster()).plan.seats,4);
+assert.equal((await roster()).plan.renewal_seats,3);
+await db.query('insert into homework_assignment_targets values($1)',[recipient]);
+const stale=await targeted(alternate,29500);
+await db.query('update students set archived_at=now() where id=$1',[alternate]);
+assert.equal(await settle(stale,'paid'),'needs_review');
+assert.equal(await slotOf(alternate),null);
+assert.equal((await roster()).plan.seats,4);
+const available=await member();
+await db.query("select manage_homework_seats('release',$1,null)",[expiring]);
+await assert.rejects(targeted(available,29500),/roster_changed/);
+assert.equal(await scalar("select has_function_privilege('authenticated','public.open_homework_seat_order(uuid,uuid,integer,integer,integer,date,text,text,uuid)','EXECUTE')"),false);
 await as(db,null);
 await assert.rejects(withdraw(ids[5],'keep',null,3,3),/no rows/);
 assert.equal(await scalar("select has_function_privilege('authenticated','public.settle_homework_seat_order(uuid,text)','EXECUTE')"),false);

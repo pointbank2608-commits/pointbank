@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import PortOne from '@portone/browser-sdk/v2';
+import { checkout, purchaseSeats, seatPaymentStatuses as statuses, seatPurchaseQuote, useSeatPaymentReturn } from '../lib/seatCheckout';
 import { supabase } from '../lib/supabase';
 import HomeworkSeatGuide from './HomeworkSeatGuide';
 
@@ -18,22 +18,13 @@ export function useSeatPlan(academyId?:string) {
     });
     return ()=>{current=false;};
   },[academyId,version]);
+  const reload=useCallback(()=>setVersion(v=>v+1),[]);
   return {plan:plan?.academy_id===academyId?plan:null,loading:!!academyId && loaded!==academyId,error,
-    reload:()=>setVersion(v=>v+1)};
+    reload};
 }
 const won=(n:number)=>n.toLocaleString('ko-KR')+'원';
-const day=(s:string)=>Date.parse(s+'T00:00:00Z')/86400000;
 const button='rounded-lg border px-4 py-2 font-semibold disabled:opacity-50';
 interface Order {id:string; status:string; total:number; quantity:number}
-const statuses:Record<string,string>={applied:'자리 반영 완료',pending:'결제 확인 대기',needs_review:'운영자 확인 중',failed:'결제 미완료'};
-async function checkout(body:Record<string,unknown>) {
-  const {data,error}=await supabase.functions.invoke('homework-seat-checkout',{body});
-  if (error) {
-    const detail=await error.context?.json?.().catch(()=>null);
-    throw new Error(detail?.error??'결제 서버에 연결할 수 없습니다.');
-  }
-  return data;
-}
 export default function HomeworkSeatBilling({plan,reload,name}:{plan:SeatPlan; reload:()=>void; name:string}) {
   const [quantity,setQuantity]=useState(1);
   const [busy,setBusy]=useState(false);
@@ -42,10 +33,9 @@ export default function HomeworkSeatBilling({plan,reload,name}:{plan:SeatPlan; r
   const [students,setStudents]=useState<{id:string;name:string}[]>([]);
   const [assigned,setAssigned]=useState<Record<string,number>>({});
   const [nextSeats,setNextSeats]=useState(plan.renewal_seats);
-  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
-  const remaining=day(plan.period_end)-day(today);
-  const total=Math.round(4900*quantity*remaining/(day(plan.period_end)-day(plan.period_start)));
-  const nextTotal=9900+4900*(plan.renewal_seats+quantity);
+  const quote=seatPurchaseQuote(plan,quantity);
+  const {remaining,total,nextTotal}=quote;
+  const returned=useSeatPaymentReturn(plan.academy_id);
   const pending=orders.find(o=>o.status==='pending');
   const slots=Object.values(assigned);
   const continuing=slots.filter(slot=>slot<=plan.renewal_seats).length;
@@ -62,14 +52,9 @@ export default function HomeworkSeatBilling({plan,reload,name}:{plan:SeatPlan; r
   useEffect(()=>{void load().catch(e=>setMessage(e.message));},[load]);
   useEffect(()=>{setNextSeats(plan.renewal_seats);},[plan.renewal_seats]);
   useEffect(()=>{
-    const url=new URL(window.location.href);
-    const id=url.searchParams.get('paymentId');
-    if (!id?.startsWith('hs_')) return;
-    void checkout({action:'verify',id:id.slice(3)}).then(async r=>{
-      setMessage(statuses[r.status]); url.searchParams.delete('paymentId');window.history.replaceState(null,'',url);
-      await load();reload();
-    }).catch(e=>setMessage(e.message));
-  },[load]); // A redirect is consumed once on return from the card screen.
+    if (!returned) return;
+    setMessage(statuses[returned.status]); reload(); void load().catch(e=>setMessage(e.message));
+  },[returned,load,reload]);
   async function act(work:()=>Promise<string>) {
     if (busy) return;
     setBusy(true);
@@ -78,12 +63,8 @@ export default function HomeworkSeatBilling({plan,reload,name}:{plan:SeatPlan; r
     finally { setBusy(false); reload(); await load().catch(e=>setMessage(e.message)); }
   }
   async function pay() {
-    const order=await checkout({action:'open',quantity,total,nextTotal,end:plan.period_end});
-    const result=await PortOne.requestPayment({storeId:order.storeId,channelKey:order.channelKey,paymentId:'hs_'+order.id,
-      orderName:'수업뚝딱 숙제 자리 '+quantity+'개 · 잔여 기간 이용료',totalAmount:order.total,currency:'CURRENCY_KRW',payMethod:'CARD',
-      customer:{customerId:plan.academy_id,fullName:name},noticeUrls:order.noticeUrl?[order.noticeUrl]:undefined,redirectUrl:location.origin+'/settings/billing'});
-    const verified=await checkout({action:result?.code?'abandon':'verify',id:order.id});
-    return statuses[verified.status]??'결제 확인 중';
+    const status=await purchaseSeats(plan,quantity,quote,name,location.origin+'/settings/billing');
+    return statuses[status]??'결제 확인 중';
   }
   async function manage(action:string,student:string|null=null,count:number|null=null) {
     const {error}=await supabase.rpc('manage_homework_seats',{p_action:action,p_student:student,p_count:count});
@@ -100,7 +81,7 @@ export default function HomeworkSeatBilling({plan,reload,name}:{plan:SeatPlan; r
       <p>학생 명단 등록과 자리 교체는 무료입니다. 월중에 자리를 추가하면 오늘부터 다음 결제일 전날까지의 이용료를 카드로 결제합니다.</p>
       <label>추가할 자리 수 <input className="w-20 rounded border p-1" type="number" min={1} max={10000-plan.seats} value={quantity || ''} onChange={e=>setQuantity(Number(e.target.value))}/></label>
       {remaining>0 && quantity>0 && <p>오늘 {won(total)} · 남은 {remaining}일 · 추가 후 다음 결제 예정액 {won(nextTotal)}</p>}
-      <button className={button} disabled={busy || !!pending || remaining<=0 || !Number.isInteger(quantity) || quantity<1 || quantity+plan.seats>10000} onClick={()=>void act(pay)}>금액에 동의하고 카드 일반결제</button>
+      <button className={button} disabled={busy || !!pending || !quote.available} onClick={()=>void act(pay)}>금액에 동의하고 카드 일반결제</button>
       <p><Link to="/products/homework-seat" className="underline">숙제 자리 추가 이용권 상세</Link> · <Link to="/terms" className="underline">이용약관</Link> · <Link to="/refund-policy" className="underline">취소·환불 안내</Link></p>
     </section>
     <HomeworkSeatGuide />

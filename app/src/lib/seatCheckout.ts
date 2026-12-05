@@ -1,0 +1,53 @@
+import { useEffect, useState } from 'react';
+import PortOne from '@portone/browser-sdk/v2';
+import { supabase } from './supabase';
+import type { SeatPlan } from '../components/HomeworkSeatBilling';
+
+export const seatPaymentStatuses:Record<string,string>={applied:'자리 반영 완료',pending:'결제 확인 대기',needs_review:'운영자 확인 중',failed:'결제 미완료'};
+export async function checkout(body:Record<string,unknown>) {
+  const {data,error}=await supabase.functions.invoke('homework-seat-checkout',{body});
+  if (error) {
+    const detail=await error.context?.json?.().catch(()=>null);
+    throw new Error(detail?.error??'결제 서버에 연결할 수 없습니다.');
+  }
+  return data;
+}
+
+export function seatPurchaseQuote(plan:SeatPlan, quantity:number) {
+  const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  const day=(s:string)=>Date.parse(s+'T00:00:00Z')/86400000;
+  const remaining=day(plan.period_end)-day(today);
+  const total=Math.round(4900*quantity*remaining/(day(plan.period_end)-day(plan.period_start)));
+  return {remaining,total,nextTotal:9900+4900*(plan.renewal_seats+quantity),
+    available:today>=plan.period_start && remaining>0 && Number.isInteger(quantity) && quantity>0 && plan.seats+quantity<=10000};
+}
+
+export async function purchaseSeats(plan:SeatPlan, quantity:number, quote:ReturnType<typeof seatPurchaseQuote>,
+  name:string, redirectUrl:string, studentId?:string) {
+  const order=await checkout({action:'open',quantity,total:quote.total,nextTotal:quote.nextTotal,end:plan.period_end,studentId});
+  if (studentId && order.studentId!==studentId) throw new Error('학생의 자리 주문을 확인할 수 없습니다. 플랜 및 결제에서 주문을 확인해 주세요.');
+  const result=await PortOne.requestPayment({storeId:order.storeId,channelKey:order.channelKey,paymentId:'hs_'+order.id,
+    orderName:'수업뚝딱 숙제 자리 '+quantity+'개 · 잔여 기간 이용료',totalAmount:order.total,currency:'CURRENCY_KRW',payMethod:'CARD',
+    customer:{customerId:plan.academy_id,fullName:name},noticeUrls:order.noticeUrl?[order.noticeUrl]:undefined,redirectUrl});
+  const verified=await checkout({action:result?.code?'abandon':'verify',id:order.id});
+  return verified.status as string;
+}
+
+// Mobile card screens navigate away. Confirm the persisted order with the same server path as the webhook.
+export function useSeatPaymentReturn(academyId?:string) {
+  const [result,setResult]=useState<{status:string}|null>(null);
+  useEffect(()=>{
+    const url=new URL(window.location.href);
+    const id=url.searchParams.get('paymentId');
+    if (!academyId || !id?.startsWith('hs_')) return;
+    let active=true;
+    void checkout({action:url.searchParams.get('code')?'abandon':'verify',id:id.slice(3)}).then(r=>{
+      if (!active) return;
+      setResult({status:r.status});
+      for (const key of ['paymentId','code','message','pgCode','pgMessage','transactionType','txId']) url.searchParams.delete(key);
+      window.history.replaceState(window.history.state,'',url);
+    }).catch(()=>{if(active) setResult({status:'pending'});});
+    return ()=>{active=false;};
+  },[academyId]);
+  return result;
+}
