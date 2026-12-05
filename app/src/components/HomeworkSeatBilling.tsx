@@ -21,10 +21,6 @@ export function useSeatPlan(academyId?:string) {
   return {plan:plan?.academy_id===academyId?plan:null,loading:!!academyId && loaded!==academyId,error,
     reload:()=>setVersion(v=>v+1)};
 }
-export function HomeworkSeatLink({academyId}:{academyId?:string}) {
-  const {plan}=useSeatPlan(academyId);
-  return plan?<Link className="font-bold text-primary underline" to="/settings/billing">유료 숙제 자리 관리</Link>:null;
-}
 const won=(n:number)=>n.toLocaleString('ko-KR')+'원';
 const day=(s:string)=>Date.parse(s+'T00:00:00Z')/86400000;
 const button='rounded-lg border px-4 py-2 font-semibold disabled:opacity-50';
@@ -51,6 +47,9 @@ export default function HomeworkSeatBilling({plan,reload,name}:{plan:SeatPlan; r
   const total=Math.round(4900*quantity*remaining/(day(plan.period_end)-day(plan.period_start)));
   const nextTotal=9900+4900*(plan.renewal_seats+quantity);
   const pending=orders.find(o=>o.status==='pending');
+  const slots=Object.values(assigned);
+  const continuing=slots.filter(slot=>slot<=plan.renewal_seats).length;
+  const onlyThisPeriod=continuing>=plan.renewal_seats;
   const load=useCallback(async()=>{
     const [o,s,a]=await Promise.all([
       supabase.from('homework_seat_orders').select('id,status,total,quantity').eq('academy_id',plan.academy_id).order('created_at',{ascending:false}).limit(20),
@@ -109,12 +108,13 @@ export default function HomeworkSeatBilling({plan,reload,name}:{plan:SeatPlan; r
       {(['verify','abandon'] as const).map(action=><button className={button} key={action} disabled={busy} onClick={()=>void act(async()=>statuses[(await checkout({action,id:pending.id})).status])}>{action==='verify'?'결제 결과 확인':'미결제 주문 닫기'}</button>)}</section>}
     <section className="space-y-3 rounded-xl bg-white p-5 shadow-card"><h2 className="font-bold">학생 자리 배정</h2>
       {students.map(s=><div className="flex items-center justify-between" key={s.id}>{s.name}
-        {assigned[s.id] && <span>{assigned[s.id]}번 자리 · {assigned[s.id]>nextSeats?'이번 기간까지':'다음 기간 유지'}</span>}
+        {assigned[s.id] && <span>{assigned[s.id]}번 자리 · {assigned[s.id]>plan.renewal_seats?'이번 기간까지':'다음 기간 유지'}</span>}
         <button className={button} disabled={busy || (!assigned[s.id] && Object.keys(assigned).length>=plan.seats)}
-        onClick={()=>void act(()=>manage(assigned[s.id]?'release':'assign',s.id))}>{assigned[s.id]?'자리 비우기':'자리 배정'}</button></div>)}
-      <label>다음 기간에 유지할 자리 <input className="w-20 rounded border" type="number" min={0} max={plan.seats} value={nextSeats} onChange={e=>setNextSeats(Number(e.target.value))}/></label>
+        onClick={()=>void act(()=>manage(assigned[s.id]?'release':onlyThisPeriod?'assign_period':'assign',s.id))}>{assigned[s.id]?'자리 비우기':onlyThisPeriod?'이번 기간만 배정':'자리 배정'}</button></div>)}
+      <label>다음 기간에 유지할 자리 <input className="w-20 rounded border" type="number" min={continuing} max={plan.seats} value={nextSeats} onChange={e=>setNextSeats(Number(e.target.value))}/></label>
+      {nextSeats<continuing && <p role="alert">다음 기간에도 숙제를 받을 학생 {continuing}명의 자리는 유지해야 합니다.</p>}
       <p>다음 결제 예정액 {won(9900+4900*nextSeats)} · 감소는 다음 결제일부터 적용됩니다.</p>
-      <button className={button} disabled={busy || !!pending || nextSeats===plan.renewal_seats || !Number.isInteger(nextSeats) || nextSeats<0 || nextSeats>plan.seats} onClick={()=>void act(()=>manage('renewal',null,nextSeats))}>다음 기간 자리 수 저장</button>
+      <button className={button} disabled={busy || !!pending || nextSeats===plan.renewal_seats || !Number.isInteger(nextSeats) || nextSeats<continuing || nextSeats>plan.seats} onClick={()=>void act(()=>manage('renewal',null,nextSeats))}>다음 기간 자리 수 저장</button>
     </section>
     <p role="status">{message}</p>
     {!!orders.length && <section><h2 className="font-bold">최근 일반결제 주문</h2>{orders.map(o=><div key={o.id} className="py-1">

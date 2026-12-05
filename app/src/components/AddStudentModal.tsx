@@ -11,18 +11,19 @@ import type { Student } from '../lib/types';
 
 /** Shared student registration and editing form, including parent portal access. */
 export default function AddStudentModal({
-  academyId, classId, existingNames, student, onClose, onAdded,
+  academyId, classId, existingNames, student, onClose, onAdded, seatBilling = false,
 }: {
   academyId: string;
   classId: string;
   existingNames: string[];
   student?: Student;
+  seatBilling?: boolean;
   onClose: () => void;
   onAdded: (name: string, phoneProblem: string | null) => void;
 }) {
   const { t } = useTranslation();
   const { academy, profile } = useAuth();
-  const pricedOwner = !student && academy?.id === academyId && !!academy.next_billing_at && profile?.role === 'owner';
+  const pricedOwner = !seatBilling && !student && academy?.id === academyId && !!academy.next_billing_at && profile?.role === 'owner';
   const [quote, setQuote] = useState<SubscriptionQuote | null>(null);
   const [priceError, setPriceError] = useState(false);
   const [quoteAttempt, setQuoteAttempt] = useState(0);

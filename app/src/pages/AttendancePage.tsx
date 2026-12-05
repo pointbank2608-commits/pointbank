@@ -11,7 +11,8 @@ import LearningCardModal from '../components/homework/teacher/LearningCardModal'
 import StudentLoginPanel from '../components/StudentLoginPanel';
 import ParentAccessPanel from '../components/ParentAccessPanel';
 import AddStudentModal from '../components/AddStudentModal';
-import { HomeworkSeatLink } from '../components/HomeworkSeatBilling';
+import { useSeatPlan } from '../components/HomeworkSeatBilling';
+import StudentSeatDialog, { type SeatSelection } from '../components/StudentSeatDialog';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
@@ -59,6 +60,9 @@ export default function AttendancePage() {
   }, [classes, select]);
   const [academyStudentNames, setAcademyStudentNames] = useState<string[]>([]);
   const [addingStudent, setAddingStudent] = useState(false);
+  const seatAcademy = profile?.role === 'owner' ? academy?.id : undefined;
+  const seat = useSeatPlan(seatAcademy);
+  const [seatSelection,setSeatSelection] = useState<SeatSelection | null>(null);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [studentInfoRevision, setStudentInfoRevision] = useState(0);
 
@@ -141,6 +145,11 @@ export default function AttendancePage() {
 
   async function handleAddStudent() {
     if (!academy?.id || !selectedId) return;
+    if (seatAcademy && (seat.loading || seat.error)) {
+      notify(t('seatRoster.loadFailed'),'error');
+      seat.reload();
+      return;
+    }
     setAddingStudent(true);
   }
 
@@ -162,6 +171,12 @@ export default function AttendancePage() {
   }
 
   async function handleDeleteStudent(studentId: string, name: string) {
+    if (seatAcademy && (seat.loading || seat.error)) {
+      notify(t('seatRoster.loadFailed'),'error');
+      seat.reload();
+      return;
+    }
+    if (seat.plan) { setSeatSelection({mode:'withdraw',id:studentId}); return; }
     if (!confirm(t('board.removeStudentConfirm', { name }))) return;
     const ok = await run(() => deleteStudent(studentId), t('board.removeStudentToast'));
     if (ok) {
@@ -274,7 +289,10 @@ export default function AttendancePage() {
   return (
     <div className="space-y-5">
       <ClassroomHeader />
-      {profile?.role === 'owner' && <HomeworkSeatLink academyId={academy?.id}/>}
+      {seat.plan && <div className="flex flex-wrap items-center gap-4 text-sm">
+        <Link className="font-bold text-primary underline" to="/settings/billing">{t('seatRoster.billing')}</Link>
+        <button className="rounded-lg border px-3 py-2" onClick={()=>setSeatSelection({mode:'reduce'})}>{t('seatRoster.reduceTitle')}</button>
+      </div>}
       <div className="flex flex-wrap items-center gap-2">
         <ClassChipRow classes={classes} selectedId={selectedId} onSelect={select} onReorder={reorder} />
         <button
@@ -399,6 +417,8 @@ export default function AttendancePage() {
                           className="min-h-10 rounded px-1 font-bold text-deep-navy underline decoration-slate-300 underline-offset-4 hover:text-primary focus-visible:outline-primary">
                           {s.name}
                         </button>
+                        {seat.plan && <button className="rounded border px-2 py-1 text-xs text-primary"
+                          onClick={()=>setSeatSelection({mode:'assign',id:s.id})}>{t('seatRoster.seat')}</button>}
                         <button
                           onClick={() => setEditingStudent(s)}
                           aria-label={t('parentPortal.editStudentInfo', { name: s.name })}
@@ -408,10 +428,10 @@ export default function AttendancePage() {
                         </button>
                         <button
                           onClick={() => void handleDeleteStudent(s.id, s.name)}
-                          aria-label={t('board.removeStudent')}
+                          aria-label={t(seat.plan ? 'seatRoster.withdraw' : 'board.removeStudent')} title={seat.plan ? t('seatRoster.withdraw') : undefined}
                           className="p-1 rounded text-on-surface-variant hover:bg-surface-container-low hover:text-error transition-colors"
                         >
-                          <span className="material-symbols-outlined text-[16px]">delete</span>
+                          <span className="material-symbols-outlined text-[16px]">{seat.plan ? 'person_remove' : 'delete'}</span>
                         </button>
                         <button
                           onClick={() => setStatStudent(s.id)}
@@ -560,8 +580,14 @@ export default function AttendancePage() {
           </div>
         </div>
       )}
+      {seatSelection && seat.plan && <StudentSeatDialog key={seat.plan.academy_id} academyId={seat.plan.academy_id} selection={seatSelection}
+        onClose={()=>setSeatSelection(null)} onDone={()=>{
+          setSeatSelection(null); seat.reload(); notify(t('seatRoster.saved'));
+          void load(); void loadAcademyStudentCount();
+        }}/>}
       {addingStudent && academy?.id && selectedId && (
         <AddStudentModal
+          seatBilling={!!seat.plan}
           academyId={academy.id}
           classId={selectedId}
           existingNames={academyStudentNames}

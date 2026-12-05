@@ -6,6 +6,8 @@ import AddStudentModal from '../components/AddStudentModal';
 import ClassChipRow from '../components/ClassChipRow';
 import AccessibleDialog from '../components/AccessibleDialog';
 import PassbookCard from '../components/PassbookCard';
+import { useSeatPlan } from '../components/HomeworkSeatBilling';
+import StudentSeatDialog, { type SeatSelection } from '../components/StudentSeatDialog';
 import SettleModal from '../components/SettleModal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -19,6 +21,7 @@ import {
   deleteTransaction,
   fetchAttendance,
   fetchBalancesOfClass,
+  fetchStudentsOfClass,
   fetchPresets,
   fetchSettlement,
   fetchTransactionsSince,
@@ -68,6 +71,9 @@ export default function ClassBoardPage() {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [settlement, setSettlement] = useState<Settlement | null>(null);
   const [addingStudent, setAddingStudent] = useState(false);
+  const seatAcademy = profile?.role === 'owner' ? academy?.id : undefined;
+  const seat = useSeatPlan(seatAcademy);
+  const [seatSelection,setSeatSelection] = useState<SeatSelection | null>(null);
   const [showTotal, setShowTotal] = useState(false);
   const [sortByName, setSortByName] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -99,13 +105,15 @@ export default function ClassBoardPage() {
     }
     setLoading(true);
     try {
-      const [balances, txs, settled, att] = await Promise.all([
+      const [balances, txs, settled, att, activeStudents] = await Promise.all([
         fetchBalancesOfClass(selectedId),
         fetchTransactionsSince(selectedId, todayStart()),
         fetchSettlement(selectedId, today),
         fetchAttendance(selectedId, today, today),
+        fetchStudentsOfClass(selectedId),
       ]);
-      setStudents(balances);
+      const activeIds = new Set(activeStudents.map(s=>s.id));
+      setStudents(balances.filter(s=>activeIds.has(s.student_id)));
       setTodayTx(txs);
       setSettlement(settled);
       setAttendance(att);
@@ -286,10 +294,21 @@ export default function ClassBoardPage() {
 
   async function handleAddStudent() {
     if (!academy?.id || !selectedId) return;
+    if (seatAcademy && (seat.loading || seat.error)) {
+      notify(t('seatRoster.loadFailed'),'error');
+      seat.reload();
+      return;
+    }
     setAddingStudent(true);
   }
 
   async function handleRemoveStudent(studentId: string, name: string) {
+    if (seatAcademy && (seat.loading || seat.error)) {
+      notify(t('seatRoster.loadFailed'),'error');
+      seat.reload();
+      return;
+    }
+    if (seat.plan) { setSeatSelection({mode:'withdraw',id:studentId}); return; }
     if (!confirm(t('board.removeStudentConfirm', { name }))) return;
     const ok = await run(() => deleteStudent(studentId), t('board.removeStudentToast'));
     if (ok) {
@@ -546,8 +565,14 @@ export default function ClassBoardPage() {
         </div>
       )}
 
+      {seatSelection && seat.plan && <StudentSeatDialog key={seat.plan.academy_id} academyId={seat.plan.academy_id} selection={seatSelection}
+        onClose={()=>setSeatSelection(null)} onDone={()=>{
+          setSeatSelection(null); seat.reload(); notify(t('seatRoster.saved'));
+          setSelectedIds(prev => new Set([...prev].filter(id => seatSelection.mode !== 'withdraw' || id !== seatSelection.id))); void loadBoard();
+        }}/>}
       {addingStudent && academy?.id && selectedId && (
         <AddStudentModal
+          seatBilling={!!seat.plan}
           academyId={academy.id}
           classId={selectedId}
           existingNames={students.map((x) => x.name)}
