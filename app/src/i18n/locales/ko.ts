@@ -7899,6 +7899,7 @@ const ko = {
     inactive: "이미 퇴원했거나 명단이 변경된 학생입니다.",
     assigned: "이미 숙제 자리를 사용하고 있습니다.",
     buy: "숙제 자리 1개 추가",
+    cardInProgress: "카드 결제를 진행하고 있습니다.",
     purchaseFor: "빈자리가 없습니다. 카드 결제가 완료되면 {{name}} 학생에게 새 자리가 배정됩니다.",
     today: "오늘 결제할 차액 {{amount}}원 · 남은 {{days}}일",
     confirmPay: "금액에 동의하고 카드 결제",

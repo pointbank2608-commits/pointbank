@@ -7904,6 +7904,7 @@ const en: Ko = {
     inactive: "This student is no longer on the active roster.",
     assigned: "This student already has a homework seat.",
     buy: "Add one homework seat",
+    cardInProgress: "Card payment in progress.",
     purchaseFor: "All seats are in use. After payment, the new seat will be assigned to {{name}}.",
     today: "Due today: ₩{{amount}} for the remaining {{days}} days",
     confirmPay: "Agree to the amounts and pay by card",

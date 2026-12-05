@@ -77,6 +77,11 @@ export default function StudentSeatDialog({ academyId, academyName, classId, sel
       setError(purchase && message ? message : t(message === 'pending_checkout' ? 'seatRoster.pending' : 'seatRoster.changed'));
     } finally { submitting.current = false; setBusy(false); }
   }
+  // The card SDK mounts its own frame on document.body. A native modal above it
+  // would make the frame inert until the payment it is waiting for finishes.
+  if (purchase && busy) return <div className="fixed inset-0 z-40 grid place-items-center bg-black/20">
+    <p role="status" className="rounded-xl bg-white px-5 py-3 shadow-card">{t('seatRoster.cardInProgress')}</p>
+  </div>;
   return <AccessibleDialog label={title} onClose={() => { if (!busy) onClose(); }}>
     <div className="max-w-md space-y-4 p-5">
       <h2 className="text-xl font-bold">{student && student.name+' · '}{title}</h2>
