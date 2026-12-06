@@ -1,4 +1,6 @@
 import { PhotoGallery, PostBody } from './ClassPostContent';
+import AccessibleDialog from './AccessibleDialog';
+import './ClassPostComposer.css';
 import { fetchStudentsOfClass } from '../lib/api';
 import type { ParentNotice } from '../lib/parentPortal';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -104,7 +106,8 @@ function DraftPreview({file}: {file:File}) {
 }
 interface TeacherProps {classId:string;classes:{id:string;name:string}[];userId:string}
 type PostKind = 'lesson' | 'announcement';
-function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind:PostKind;done:(classId:string)=>void;cancel:()=>void}) {
+interface PublishedPost { classId:string; id:string; kind:PostKind }
+function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind:PostKind;done:(post:PublishedPost)=>void;cancel:()=>void}) {
   const label=useLabels();
   const [target,setTarget]=useState(classId);
   const [roster,setRoster]=useState<{classId:string;students:{id:string;name:string}[]}>();
@@ -112,6 +115,7 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
   const [attempt,setAttempt]=useState(0);
   const [title,setTitle]=useState('');
   const drag=useRef<string | null>(null);
+  const form=useRef<HTMLFormElement>(null);
   const [individual,setIndividual]=useState(false);
   const [student,setStudent]=useState('');
   const [body,setBody]=useState('');
@@ -123,6 +127,15 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
   const [request]=useState(()=>crypto.randomUUID());
   const students=roster?.classId===target ? roster.students : [];
   const className=classes.find(c=>c.id===target)?.name;
+  useEffect(()=>{
+    const viewport=window.visualViewport;
+    const dialog=form.current?.closest('dialog');
+    if(!viewport || !dialog) return;
+    const resize=()=>dialog.style.setProperty('--composer-height',viewport.height+'px');
+    resize();
+    viewport.addEventListener('resize',resize);
+    return ()=>viewport.removeEventListener('resize',resize);
+  },[]);
   useEffect(()=>{
     if(!individual || !target) return;
     let active=true;
@@ -181,14 +194,18 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
         catch {status(f.path,'failed');failed=true}
       }
       if(failed) {setError(label('첨부를 다시 시도하거나 제거한 뒤 게시해 주세요.','Retry or remove failed attachments.'));return}
-      await postRpc('teacher_publish_lesson_post',{p_title:title,p_kind:kind,p_request:request,p_class:target,p_student:individual?student:null,p_body:body,p_attachments:files.map(({path,kind})=>({path,kind})),p_comments_open:open});
-      done(target);
+      const id=await postRpc<string>('teacher_publish_lesson_post',{p_title:title,p_kind:kind,p_request:request,p_class:target,p_student:individual?student:null,p_body:body,p_attachments:files.map(({path,kind})=>({path,kind})),p_comments_open:open});
+      done({classId:target,id,kind});
     } catch {setError(label('게시하지 못했어요. 다시 시도해 주세요.','Could not publish. Please retry.'))}
     finally {lock.current=false;setBusy(false)}
   }
   const recipient=individual ? students.find(s=>s.id===student)?.name : className;
-  return <form className={card} onSubmit={e=>{e.preventDefault();void publish()}}><fieldset disabled={busy} className="min-w-0 space-y-3">
-    <legend className="mb-3 text-xl font-bold">{kind==='lesson'?label('수업 글 작성','Write lesson post'):label('공지 작성','Write announcement')}</legend>
+  const heading=kind==='lesson'?label('수업 글 작성','Write lesson post'):label('공지 작성','Write announcement');
+  const close=()=>void discard(files,true);
+  return <AccessibleDialog label={heading} className="class-post-composer" onClose={close}>
+    <header className="flex items-start justify-between gap-3"><div><p className="text-sm">{className}</p><h2 className="text-xl font-bold">{heading}</h2></div>
+      <button type="button" disabled={busy} onClick={close} aria-label={label('닫기','Close')} className="size-11 text-2xl">×</button></header>
+    <form ref={form} onSubmit={e=>{e.preventDefault();void publish()}}><fieldset disabled={busy} className="min-w-0 space-y-3">
     <div className="font-bold">{label('받는 대상','Recipients')}</div>
     <div className="grid grid-cols-2 gap-2">{[false,true].map(value=><label key={String(value)}
       className={button+' flex cursor-pointer items-center gap-2 '+(value===individual?'bg-primary text-white':'bg-white')}>
@@ -203,7 +220,7 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
       {students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     {individual && rosterError && <button type="button" className={button} onClick={()=>setAttempt(n=>n+1)}>{label('학생 목록 다시 불러오기','Retry student list')}</button>}
     <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr] sm:items-center">{label('제목 (선택)','Title (optional)')}<input className={field} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-    <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr]">{label('수업 내용','Lesson notes')}<textarea className={field} rows={4} value={body} onChange={e=>setBody(e.target.value)}/></label>
+    <label className="grid gap-2 font-bold">{kind==='lesson'?label('수업 내용','Lesson notes'):label('공지 내용','Announcement text')}<textarea className={field} rows={4} value={body} onChange={e=>setBody(e.target.value)}/></label>
     <div><b>{label('사진 첨부','Photos')}</b> <span>{files.length}/20{label('장','')}</span></div>
     <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">{files.map((f,i)=><li key={f.path} draggable={!busy}
       className="relative min-w-0 rounded-lg border p-1" onDragStart={()=>{drag.current=f.path}} onDragEnd={()=>{drag.current=null}}
@@ -217,15 +234,16 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
     <label className={button+' inline-flex cursor-pointer items-center focus-within:ring-2'}>＋ {label('사진 추가','Add photos')}
       <input className="sr-only" type="file" multiple accept={Object.keys(mediaTypes).filter(t=>t.startsWith('image/')).join(',')} onChange={e=>{add(e.target.files);e.target.value=''}}/></label>
     <label className="block"><input type="checkbox" role="switch" checked={open} onChange={e=>setOpen(e.target.checked)}/> {label('학부모 댓글 허용','Allow parent comments')}</label>
-    <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+    {error && <p role="alert" className="text-error">{error}</p>}
+    </fieldset><footer className="flex flex-wrap items-center justify-between gap-2 border-t">
       <span aria-live="polite">{recipient?recipient+label(' 학부모',' guardians'):label('학생을 선택해 주세요','Choose a student')} · {kind==='lesson'?label('알림함','Inbox'):label('공지','Announcements')}</span>
-      <div className="flex gap-2"><button type="button" className={button} onClick={()=>void discard(files,true)}>{label('취소','Cancel')}</button>
-      <button type="submit" className={primary} disabled={(!body.trim()&&!files.length)||!recipient}>{busy?label('게시 중…','Publishing…'):label('게시하기','Publish')}</button></div>
+      <div className="flex gap-2"><button type="button" disabled={busy} className={button} onClick={close}>{label('취소','Cancel')}</button>
+      <button type="submit" className={primary} disabled={busy||(!body.trim()&&!files.length)||!recipient}>{busy?label('게시 중…','Publishing…'):label('게시하기','Publish')}</button></div>
     </footer>
-  </fieldset>{error && <p role="alert">{error}</p>}</form>;
+  </form></AccessibleDialog>;
 }
 
-function Feed({classId,token,kind,legacy=[],author='',revision}: {classId?:string;token?:string;kind?:PostKind;legacy?:ParentNotice[];author?:string;revision?:number}) {
+function Feed({classId,token,kind,legacy=[],author='',postId}: {classId?:string;token?:string;kind?:PostKind;legacy?:ParentNotice[];author?:string;postId?:string}) {
   const label=useLabels();
   const [posts,setPosts]=useState<ClassPost[]|null>(null);
   const [error,setError]=useState(false);
@@ -241,29 +259,33 @@ function Feed({classId,token,kind,legacy=[],author='',revision}: {classId?:strin
     const refresh=()=>{if(document.visibilityState==='visible') void reload();};
     document.addEventListener('visibilitychange',refresh);
     return ()=>{serial.current++;document.removeEventListener('visibilitychange',refresh);};
-  },[reload,revision,kind]);
+  },[reload,kind]);
   const feedback:ClassPost[] = legacy.map(n=>({id:'feedback-'+n.assignment_id,author_name:author,student_id:'individual',body:n.body??'',title:n.title,created_at:n.happened_at,attachments:[],comments_open:false,comments:[]}));
-  const visible=[...(posts??[]).filter(p=>!kind || (p.kind??'lesson')===kind),...feedback].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+  const visible=[...(posts??[]).filter(p=>(!kind || (p.kind??'lesson')===kind) && (!postId || p.id===postId)),...feedback].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
   return <>{error && <button className={button} onClick={()=>void reload()}>{label('수업 소식 다시 불러오기','Retry class news')}</button>}
     {visible.map(p=><PostCard key={p.id} post={p} onRefresh={reload} token={token}/>)}
-    {token && posts && visible.length===0 && !error && <p>{kind==='announcement'?label('아직 등록된 공지가 없어요.','No announcements yet.'):label('아직 등록된 수업 소식이 없어요.','No class news yet.')}</p>}
+    {posts && visible.length===0 && !error && <p>{kind==='announcement'?label('아직 등록된 공지가 없어요.','No announcements yet.'):label('아직 등록된 수업 소식이 없어요.','No class news yet.')}</p>}
   </>;
 }
 export function ParentClassPosts(props:{token:string;kind:PostKind;legacy?:ParentNotice[];author:string}) {
   return <Feed key={props.token} {...props}/>;
 }
-export function TeacherClassPosts(props:TeacherProps) {
+export function TeacherClassPosts({showFeed,onShowFeed,...props}:TeacherProps & {showFeed:boolean;onShowFeed:(show:boolean)=>void}) {
   const label=useLabels();
   const [writing,setWriting]=useState<PostKind|null>(null);
-  const [expanded,setExpanded]=useState(false);
-  const [feedClass,setFeedClass]=useState(props.classId);
-  const [revision,setRevision]=useState(0);
-  useEffect(()=>setFeedClass(props.classId),[props.classId]);
+  const [published,setPublished]=useState<PublishedPost|null>(null);
+  const [detail,setDetail]=useState<PublishedPost|null>(null);
+  if(showFeed) return <section className={card}>
+    <button className={button} onClick={()=>{setDetail(null);onShowFeed(false)}}>{label('출석부로 돌아가기','Back to attendance')}</button>
+    <h3 className="font-bold">{props.classes.find(c=>c.id===(detail?.classId??props.classId))?.name} · {detail?.kind==='announcement'?label('공지','Announcement'):label('수업 소식','Class news')}</h3>
+    <Feed key={detail?.id??props.classId} classId={detail?.classId??props.classId} postId={detail?.id}/>
+  </section>;
   return <section className={card}><div className="flex flex-wrap justify-between gap-2">
-    <button className={button} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{label('수업 소식','Class news')}</button>
-    {!writing && <div className="flex gap-2"><button className={button} onClick={()=>setWriting('announcement')}>{label('공지 작성','Write announcement')}</button>
-      <button className={primary} onClick={()=>setWriting('lesson')}>{label('수업 글 작성','Write lesson post')}</button></div>}</div>
-    {writing && <Composer {...props} kind={writing} cancel={()=>setWriting(null)} done={id=>{setWriting(null);setFeedClass(id);setExpanded(true);setRevision(n=>n+1)}}/>}
-    {expanded && <><h3 className="font-bold">{props.classes.find(c=>c.id===feedClass)?.name}</h3><Feed key={feedClass} classId={feedClass} revision={revision}/></>}
+    <button className={button} onClick={()=>{setDetail(null);onShowFeed(true)}}>{label('수업 소식','Class news')}</button>
+    <div className="flex gap-2"><button className={button} onClick={()=>setWriting('announcement')}>{label('공지 작성','Write announcement')}</button>
+      <button className={primary} onClick={()=>setWriting('lesson')}>{label('수업 글 작성','Write lesson post')}</button></div></div>
+    {writing && <Composer {...props} kind={writing} cancel={()=>setWriting(null)} done={post=>{setWriting(null);setPublished(post)}}/>}
+    {published && <div role="status" className="flex flex-wrap items-center gap-2">{published.kind==='announcement'?label('공지를 게시했어요.','Announcement published.'):label('수업 글을 게시했어요.','Lesson post published.')}
+      <button className={button} onClick={()=>{setDetail(published);onShowFeed(true)}}>{published.kind==='announcement'?label('방금 쓴 공지 보기','View new announcement'):label('방금 쓴 글 보기','View new post')}</button></div>}
   </section>;
 }
