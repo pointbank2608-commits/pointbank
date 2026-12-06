@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import ClassScheduleEditor from '../components/ClassScheduleEditor';
+import TeacherSeatInvites from '../components/TeacherSeatInvites';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AccountDataSection from '../components/AccountDataSection';
@@ -185,6 +186,7 @@ export default function SettingsPage() {
       <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-deep-navy">
         {t('settings.title')}
       </h2>
+      {profile?.role==='owner'&&<TeacherSeatInvites key={academy?.id}/>}
 
       <Link
         to="/settings/billing"

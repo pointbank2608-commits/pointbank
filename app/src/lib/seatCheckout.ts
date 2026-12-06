@@ -22,9 +22,10 @@ export function seatPurchaseQuote(plan:SeatPlan, quantity:number) {
     available:today>=plan.period_start && remaining>0 && Number.isInteger(quantity) && quantity>0 && plan.seats+quantity<=10000};
 }
 
-export async function purchaseSeats(plan:SeatPlan, quantity:number, quote:ReturnType<typeof seatPurchaseQuote>,
-  name:string, redirectUrl:string, studentId?:string) {
-  const order=await checkout({action:'open',quantity,total:quote.total,nextTotal:quote.nextTotal,end:plan.period_end,studentId});
+export async function purchaseSeats(plan:Pick<SeatPlan,'academy_id'|'period_end'>, quantity:number, quote:{total:number;nextTotal:number},
+  name:string, redirectUrl:string, studentId?:string, dispatchId?:string) {
+  const order=await checkout({action:'open',quantity,total:quote.total,nextTotal:quote.nextTotal,end:plan.period_end,studentId,dispatchId});
+  if (dispatchId && order.dispatchId!==dispatchId) throw new Error('숙제와 결제 주문을 확인할 수 없습니다.');
   if (studentId && order.studentId!==studentId) throw new Error('학생의 자리 주문을 확인할 수 없습니다. 플랜 및 결제에서 주문을 확인해 주세요.');
   const result=await PortOne.requestPayment({storeId:order.storeId,channelKey:order.channelKey,paymentId:'hs_'+order.id,
     orderName:'수업뚝딱 숙제 자리 '+quantity+'개 · 잔여 기간 이용료',totalAmount:order.total,currency:'CURRENCY_KRW',payMethod:'CARD',

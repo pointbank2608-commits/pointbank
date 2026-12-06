@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import BrandMark from '../components/BrandMark';
 import { useAuth } from '../context/AuthContext';
 import { claimAdmin, createAcademy } from '../lib/api';
+import {supabase} from '../lib/supabase';
 import i18n from '../i18n';
 
 // 이 이메일로 로그인한 사람에게는 일반 온보딩 대신 "관리자로 시작하기"를 보여준다.
@@ -36,12 +37,19 @@ export default function OnboardingPage() {
   const [academyName, setAcademyName] = useState('');
   const [pointUnit, setPointUnit] = useState(i18n.t('onboarding.pointUnitDefault'));
   const [ownerName, setOwnerName] = useState('');
+  const [joining,setJoining]=useState(false),[inviteCode,setInviteCode]=useState('');
+  const en=i18n.language.startsWith('en');
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
+      if(joining){
+        const {error}=await supabase.rpc('accept_teacher_seat_invite',{p_code:inviteCode.trim(),p_name:ownerName.trim()});
+        if(error)throw Error(en?'Check the code, its expiry, and your verified email.':'초대 코드와 만료일, 인증한 이메일이 초대받은 주소와 같은지 확인해 주세요.');
+        await refresh();return;
+      }
       const academyId = await createAcademy(academyName, pointUnit, ownerName);
       // 첫 수업 1분 체험: 샘플 반·샘플 수업을 만들어 둔다(실패해도 가입은 계속).
       try {
@@ -89,6 +97,10 @@ export default function OnboardingPage() {
           </>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <button type="button" disabled={busy} className="text-primary underline" onClick={()=>{setJoining(!joining);setError(null);}}>
+              {joining?(en?'Create my own academy':'내 학원 만들기'):(en?'Join with an invitation':'초대 코드로 합류')}</button>
+            {joining?<label className="block">{en?'Invitation code':'초대 코드'}
+              <input required className="block w-full rounded border p-2" value={inviteCode} onChange={e=>setInviteCode(e.target.value)}/></label>:<>
             <div>
               <label htmlFor="aname" className="font-label-md text-label-md text-on-surface-variant block mb-1.5">
                 {t('onboarding.academyNameLabel')}
@@ -115,6 +127,7 @@ export default function OnboardingPage() {
                 className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
               />
             </div>
+            </>}
             <div>
               <label htmlFor="oname" className="font-label-md text-label-md text-on-surface-variant block mb-1.5">
                 {t('onboarding.myNameLabel')}
@@ -133,7 +146,7 @@ export default function OnboardingPage() {
               disabled={busy}
               className="w-full bg-primary hover:bg-primary-container disabled:opacity-60 text-on-primary font-title-md text-title-md py-3 rounded-lg shadow-sm transition-colors"
             >
-              {busy ? t('onboarding.processing') : t('onboarding.submit')}
+              {busy ? t('onboarding.processing') : joining?(en?'Join as teacher':'선생님으로 합류'):t('onboarding.submit')}
             </button>
           </form>
         )}

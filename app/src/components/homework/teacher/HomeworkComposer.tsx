@@ -3,7 +3,7 @@ import {useTranslation} from 'react-i18next';
 import {fetchCurriculumLessons,fetchCurriculumLessonById,fetchWordLists,fetchStudentsOfClass,fetchGameTemplateById} from '../../../lib/api';
 import type {CurriculumLesson,FullCardItem,GameTemplate,Student,WordList} from '../../../lib/types';
 import {effectiveSlides} from '../../../lib/lessonSlides';
-import {assignDraft} from '../../../lib/homework/blockApi';
+import {useHomeworkSeatSend} from './HomeworkSeatSend';
 import type {HomeworkDraft} from '../../../lib/homework/blocks';
 import {buildGuidedPractice,CHECK_TYPES,suggestedCheck,type CheckType,type FinalCheck,contentFromLesson,contentFromList,mergeLearningContent,splitLearningContent,type LearningSource,type PracticeGoal} from '../../../lib/homework/guided';
 import HomeworkDeadlinePicker from './HomeworkDeadlinePicker';
@@ -52,6 +52,7 @@ export default function HomeworkComposer({academyId,ownerId,classId,className,in
   }
   return {...empty(),mode:initialLessonId?'lesson':initialCards?.length?'list':initialMode||null,everyone:!initialStudents?.length,students:initialStudents||[],sourceId:initialLessonId||'',title:initialTitle||''};
  });
+ const assign=useHomeworkSeatSend();
  const patch=(next:Partial<State>)=>setState(old=>({...old,...next}));
  const [step,setStep]=useState(0),[lessons,setLessons]=useState<CurriculumLesson[]>([]),[lists,setLists]=useState<WordList[]>([]),[templates,setTemplates]=useState<GameTemplate[]>([]),[students,setStudents]=useState<Student[]>([]),[repeatIntent,setRepeatIntent]=useState(0);
  const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState(false),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[visible,setVisible]=useState(20),[preview,setPreview]=useState<PracticeGoal|'all'|'example'|null>(null),[exampleType,setExampleType]=useState<CheckType|null>(null);
@@ -115,7 +116,8 @@ export default function HomeworkComposer({academyId,ownerId,classId,className,in
    const pending=receipt.current;
    receipts.current=[pending,...receipts.current.filter(entry=>entry.fingerprint!==fingerprint)].slice(0,20);
    localStorage.setItem(cache,JSON.stringify({version:1,state,receipt:pending,receipts:receipts.current}));
-   const result=pending.result||await assignDraft(classId,pending.draft,targets,state.due,pending.request);
+   const result=pending.result||await assign(classId,pending.draft,targets,state.due,pending.request,students.map(s=>s.id));
+   if(!result)return;
    pending.result=result;
    const next={...state,part:part<parts.length-1?part+1:part};
    // Keep the exact request/result across reloads; retries never generate a second assignment.

@@ -33,11 +33,12 @@ Deno.serve(async req=>{
     const {data:order,error}=await admin.rpc('open_homework_seat_order',{
       p_academy:owner.academy_id,p_owner:user.id,p_channel:channel,p_store:store,
       p_quantity:body.quantity,p_today_total:body.total,p_next_total:body.nextTotal,p_end:body.end,p_student:body.studentId??null,
+      ...(body.dispatchId ? {p_dispatch:body.dispatchId} : {}),
     });
     if (error?.message==='roster_changed') return json({error:'학생의 배정 상태나 빈자리 수가 바뀌었습니다. 다시 확인해 주세요.'},409);
     if (error?.message==='review_required') return json({error:'이 학생의 이전 결제를 확인 중입니다. 플랜 및 결제에서 주문을 확인해 주세요.'},409);
     if (error) return json({error:'견적이 변경되었거나 확인 중인 주문이 있습니다. 화면을 새로 열어 주세요.'},409);
-    return json({id:order.id,studentId:order.target_student_id,channelKey:channel,storeId:store,total:order.total,quantity:order.quantity,
+    return json({id:order.id,studentId:order.target_student_id,dispatchId:order.dispatch_id,channelKey:channel,storeId:store,total:order.total,quantity:order.quantity,
       noticeUrl:url+'/functions/v1/payment-webhook'});
   } catch (err) { return json({error:err instanceof Error?err.message:'결제 확인에 실패했습니다.'},400); }
 });

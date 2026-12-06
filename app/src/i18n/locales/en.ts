@@ -7753,7 +7753,7 @@ const en: Ko = {
     submitLogin: 'Log in',
     submitSignup: 'Sign up',
     signupSentInfo: "We've sent a confirmation email. Click the link in it, then log in.",
-    footnote: 'Each teacher creates their own account to manage classes and students.',
+    footnote: 'Create your academy or join an existing one with an invitation from its owner.',
     footnoteBeta: '(During the beta, only teachers can log in.)',
     backToLanding: '← Back to overview',
     errorInvalidCredentials: 'Incorrect email or password.',

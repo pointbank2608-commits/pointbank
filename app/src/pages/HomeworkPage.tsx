@@ -15,6 +15,7 @@ import ClassHomeworkCalendar from '../components/homework/teacher/ClassHomeworkC
 import PublishedHomeworkDialog from '../components/homework/teacher/PublishedHomeworkDialog';
 import type { CheckType } from '../lib/homework/guided';
 import HomeworkComposer from '../components/homework/teacher/HomeworkComposer';
+import { HomeworkSeatSendProvider } from '../components/homework/teacher/HomeworkSeatSend';
 import MaterialHomeworkComposer from '../components/homework/teacher/MaterialHomeworkComposer';
 import AdaptiveHomeworkComposer from '../components/homework/teacher/AdaptiveHomeworkComposer';
 import AdaptiveHomeworkResults from '../components/homework/teacher/AdaptiveHomeworkResults';
@@ -211,6 +212,7 @@ export default function HomeworkPage() {
   if (!homeworkOpen) return <p className="p-6 text-on-surface-variant">{t('studentHw.err_feature_closed')}</p>;
 
   return (
+    <HomeworkSeatSendProvider key={academy?.id} academyId={academy?.id??''} academyName={academy?.name??''} owner={profile?.role==='owner'} onSent={reload}>
     <div className="hw-management">
       {!materialComposer && <>
         <nav className="hw-breadcrumb" aria-label={en?'Breadcrumb':'현재 위치'}><span>{en?'My classes':'우리 반'}</span><span aria-hidden>›</span><span>{en?'Homework':'숙제'}</span></nav>
@@ -326,7 +328,7 @@ export default function HomeworkPage() {
         </div></details>
       </>}
       {cardStudent && <LearningCardModal studentId={cardStudent} onClose={() => setCardStudent(null)} onRecommend={(id) => startRecommend([id])} />}
-    </div>
+    </div></HomeworkSeatSendProvider>
   );
 
   function renderPanels(hw: HomeworkOverviewRow) {

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useHomeworkSeatSend } from "./HomeworkSeatSend";
 import {
   fetchCurriculumLessons,
   fetchStudentsOfClass,
   fetchWordLists,
 } from "../../../lib/api";
 import {
-  assignDraft,
   listDrafts,
   saveDraft,
 } from "../../../lib/homework/blockApi";
@@ -113,6 +113,7 @@ export default function HomeworkBlockEditor({
   initialStudentIds?: string[] | null;
   initialDue?: string;
 }) {
+  const assign = useHomeworkSeatSend();
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith("en");
   const l = useCallback(
@@ -1779,13 +1780,15 @@ export default function HomeworkBlockEditor({
                 } catch {
                   /* in-memory request still protects this session */
                 }
-                const result = await assignDraft(
+                const result = await assign(
                   classId,
                   draft,
                   all ? null : targets,
                   due,
                   request.current,
+                  students.map(s=>s.id),
                 );
+                if (!result) return;
                 localStorage.removeItem(cache);
                 localStorage.removeItem(cache + ".assignment");
                 onCreated(result);

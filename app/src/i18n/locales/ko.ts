@@ -7748,7 +7748,7 @@ const ko = {
     submitLogin: '로그인',
     submitSignup: '가입하기',
     signupSentInfo: '가입 확인 메일을 보냈습니다. 메일의 링크를 눌러 인증한 뒤 로그인해 주세요.',
-    footnote: '선생님은 각자 계정을 만들고 내 수업과 학생을 관리해요.',
+    footnote: '내 학원을 만들거나, 원장의 초대를 받아 같은 학원에서 수업할 수 있어요.',
     footnoteBeta: '(베타 기간 동안은 선생님만 로그인할 수 있습니다.)',
     backToLanding: '← 서비스 소개로 돌아가기',
     errorInvalidCredentials: '이메일 또는 비밀번호가 올바르지 않습니다.',

@@ -6,6 +6,7 @@ import { fetchVideoClips } from '../../../lib/videoClips';
 import { activitiesByKind, activityCapacity, activityQuantity, buildMaterialPlan, type Activity, type Material, type Settings } from '../../../lib/homework/materialPlan';
 import { bankCard, frequentMaterials, savedMaterials, homeworkEpisodes, type CatalogueMaterial, type HomeworkEpisode } from '../../../lib/homework/materialSources';
 import { dispatchMaterials, type DispatchResult, type MaterialDispatch } from '../../../lib/homework/materialDispatch';
+import { useHomeworkSeatSend } from './HomeworkSeatSend';
 import { activityCountLabel, activityGroups } from '../../../lib/homework/activityGroups';
 import { newDraft, validateItems } from '../../../lib/homework/blocks';
 import { MAX_YOUTUBE_WATCH_VIEWS, type HwItemDraft } from '../../../lib/homework/types';
@@ -60,6 +61,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const [form, setForm] = useState<Form>(fresh);
   const targetClass = form.recipientClass || classId;
   const receiptKey = cache + '.sending';
+  const assign = useHomeworkSeatSend();
   const [pending, setPending] = useState<MaterialDispatch | null>(null);
   const [receipt,setReceipt] = useState<MaterialDispatch | null>(() => {
     try {
@@ -243,7 +245,10 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
         catch { throw Error(t('retryNote')); }
         setPending(payload);
       }
-      const result = await dispatchMaterials(payload);
+      const result = payload.draft && !payload.project
+        ? {assignment:await assign(payload.classId,payload.draft,payload.studentIds,payload.due,payload.request,payload.studentIds),project:null}
+        : await dispatchMaterials(payload);
+      if (!result.assignment && !result.project) return;
       localStorage.removeItem(cache);
       localStorage.removeItem(receiptKey);
       onCreated(result, payload.classId);
