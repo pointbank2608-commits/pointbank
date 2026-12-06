@@ -316,8 +316,8 @@ export default function AttendancePage() {
       {selectedId && profile && ['owner','teacher'].includes(profile.role) &&
         <ClassCommunication key={selectedId + profile.id} classId={selectedId} userId={profile.id} owner={profile.role === 'owner'} />}
       {selectedId && profile && ['owner','teacher'].includes(profile.role) &&
-        <TeacherClassPosts key={'posts-' + selectedId + profile.id} classId={selectedId} userId={profile.id}
-          className={classes.find(c => c.id === selectedId)?.name ?? ''} students={students.filter(s => s.class_id === selectedId)} />}
+        <TeacherClassPosts key={profile.id} classId={selectedId} userId={profile.id}
+          classes={classes} />}
       {selectedId && students.length > 0 && (
         <div className="rounded-[20px] bg-deep-navy px-2 py-5 shadow-card sm:px-4">
           <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-3 sm:divide-x sm:divide-white/20">

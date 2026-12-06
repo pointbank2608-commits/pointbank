@@ -12,6 +12,8 @@ export async function checkClassPosts(db, { academy, classId, otherClass, teache
     grant select,insert,delete on storage.objects to anon,authenticated;
   `);
   await db.exec(await readFile(new URL('../../../supabase/174_parent_class_posts.sql', import.meta.url), 'utf8'));
+  await db.exec("alter table classes add column name text not null default '테스트 반'");
+  await db.exec(await readFile(new URL('../../../supabase/175_parent_lesson_feed.sql', import.meta.url), 'utf8'));
   const val = async (query, args = []) => (await db.query(query, args)).rows[0]?.value;
   assert.equal(await val("select public value from storage.buckets where id='class-post-media'"), false);
   const [child, sibling] = family.sessions;
@@ -112,5 +114,33 @@ export async function checkClassPosts(db, { academy, classId, otherClass, teache
     assert.equal(await media(child.token,postId,path),path);
   }
   await db.exec('reset role');
+  for (const count of [0,4,5,12,20,21]) {
+    await staff();
+    const id=crypto.randomUUID(), pictures=[];
+    for (let i=0;i<count;i++) {
+      const path=teacher+'/'+id+'/'+i+'.png';
+      if(i<count-1) await upload(path,'image/png');
+      pictures.unshift({path,kind:'image'});
+    }
+    const title=count?'교실 사진 '+count:null;
+    const send=()=>val('select teacher_publish_lesson_post($1,$2,$3,$4,$5::jsonb,true,$6,$7) value',
+      [classId,child.student_id,id,'첫 문단\n둘째 문단',JSON.stringify(pictures),title,count?'lesson':'announcement']);
+    if(count===21) { await assert.rejects(send(),/too_many_attachments/); continue; }
+    if(count) {
+      await assert.rejects(send(),/invalid_attachment/);
+      assert.ok(!(await list(child.token)).some(row=>row.id===id));
+      await upload(pictures[0].path,'image/png');
+    }
+    assert.equal(await send(),id);
+    assert.equal(await send(),id);
+    const rows=(await list(child.token)).filter(row=>row.id===id);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].title,title);
+    assert.equal(rows[0].kind,count?'lesson':'announcement');
+    assert.deepEqual(rows[0].attachments,pictures);
+    assert.ok(!(await list(peerToken)).some(row=>row.id===id));
+  }
+  await db.exec('reset role');
+  console.log('PASS: photo limits, saved order, optional title, announcements, failed publication and retry.');
   console.log('PASS: mixed media, child-specific media and comments, source audience, publication/comment retries, comment settings after close and reopen.');
 }

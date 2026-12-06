@@ -1,4 +1,5 @@
 export const parentPortalKo = {
+  postMore:'더 보기',postLess:'접기',postPhoto:'수업 사진',photoFailed:'사진을 불러오지 못했어요.',openPhoto:'사진 {{n}} 크게 보기',prevPhoto:'이전 사진',nextPhoto:'다음 사진',
   savedLoginPhone: '등록된 학생 로그인 전화번호', savedParentPhone: '등록된 학부모 전화번호',
   changeLoginPhone: '학생 로그인 번호 변경', replacementParentPhone: '저장할 학부모 전화번호',
   showSavedPhone: '{{label}} 보기', hideSavedPhone: '{{label}} 숨기기', phoneLoadFailed: '번호를 확인하지 못했어요. 다시 시도해 주세요.',
@@ -68,6 +69,7 @@ export const parentPortalKo = {
 };
 
 export const parentPortalEn: typeof parentPortalKo = {
+  postMore:'More',postLess:'Less',postPhoto:'Class photo',photoFailed:'Could not load photo.',openPhoto:'Open photo {{n}}',prevPhoto:'Previous photo',nextPhoto:'Next photo',
   savedLoginPhone: 'Registered student login phone', savedParentPhone: 'Registered parent phone',
   changeLoginPhone: 'Change student login number', replacementParentPhone: 'Parent phone to save',
   showSavedPhone: 'Show {{label}}', hideSavedPhone: 'Hide {{label}}', phoneLoadFailed: 'Could not load this number. Please try again.',
