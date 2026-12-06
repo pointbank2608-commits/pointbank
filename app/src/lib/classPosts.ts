@@ -3,6 +3,9 @@ import { supabase } from './supabase';
 export interface PostMedia { path: string; kind: 'image' | 'video' }
 export interface PostComment { id: string; body: string; author_name: string; created_at: string }
 export interface ClassPost extends PostComment {
+  title?: string | null;
+  kind?: 'lesson' | 'announcement';
+  class_name?: string;
   student_id: string | null;
   comments_open: boolean;
   attachments: PostMedia[];

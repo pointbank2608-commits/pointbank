@@ -25,7 +25,7 @@ export default function ParentPortalPage() {
   const [phone, setPhone] = useState('');
   const [adding, setAdding] = useState(() => !!inviteFromHash());
   const [installedRequired] = useState(iosNeedsInstall);
-  const [selectedView, setView] = useState<'homework' | 'attendance' | 'notices' | 'inquiry' | 'calendar'>(() =>
+  const [selectedView, setView] = useState<'homework' | 'attendance' | 'announcements' | 'notices' | 'inquiry' | 'calendar'>(() =>
     new URLSearchParams(location.search).has('inquiry') ? 'inquiry' :
     new URLSearchParams(location.search).get('view') === 'notices' ? 'notices' : 'homework');
   const [busy, setBusy] = useState(false);
@@ -184,6 +184,12 @@ export default function ParentPortalPage() {
     { source: item.source, assignment_id: item.assignment_id, title: item.title, body: null, details: {}, happened_at: item.published_at, kind: 'published' },
     ...(item.completed_at ? [{ source: item.source, assignment_id: item.assignment_id, title: item.title, body: null, details: {}, happened_at: item.completed_at, kind: 'completed' as const }] : []),
   ]).sort((a, b) => Date.parse(b.happened_at) - Date.parse(a.happened_at));
+  const eventHistory = notices.filter(n=>{
+    if (n.kind==='feedback') return false;
+    if (n.kind==='answered') return view==='inquiry';
+    if (['attendance','attendance_changed','checkout'].includes(n.kind)) return view==='attendance';
+    return view==='homework';
+  });
   const unread = (time: string) => !!home && Date.parse(time) > Date.parse(home.read_through);
   const unreadCount = notices.filter((notice) => unread(notice.happened_at)).length;
   function time(iso: string) {
@@ -288,16 +294,14 @@ export default function ParentPortalPage() {
                 disabled={!worker || busy || !familyReady} onClick={togglePush}>{t(familyPushEnabled ? 'parentPortal.disable' : 'parentPortal.enable')}</button>}
             </section>
             <nav className="flex flex-wrap gap-2" aria-label={t('parentPortal.title')}>
+              <button type="button" className={view==='announcements'?primary:secondary} aria-pressed={view==='announcements'} onClick={()=>setView('announcements')}>{en?'Announcements':'공지'}</button>
+              <button type="button" className={view==='notices'?primary:secondary} aria-pressed={view==='notices'} onClick={()=>setView('notices')}>{en?'Inbox':'알림함'}</button>
               {channels?.published !== false && <button type="button" className={view === 'homework' ? primary : secondary}
                 aria-pressed={view === 'homework'} onClick={() => setView('homework')}>{t('parentPortal.homework')}</button>}
               {channels?.attendance !== false && <button type="button" className={view === 'attendance' ? primary : secondary}
                 aria-pressed={view === 'attendance'} onClick={() => setView('attendance')}>{t('parentPortal.attendance')}</button>}
               <button type="button" className={view === 'calendar' ? primary : secondary}
                 aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>{en ? 'Calendar' : '캘린더'}</button>
-              <button type="button" className={view === 'notices' ? primary : secondary}
-                aria-pressed={view === 'notices'} onClick={() => setView('notices')}>
-                {t('parentPortal.notices')}{unreadCount > 0 ? ` · ${unreadCount}` : ''}
-              </button>
             </nav>
             {view === 'calendar' ? <StudentStampCalendar key={active.id} token={active.token} parent /> : view === 'inquiry' ? <InquiryBoard key={active.id} threads={home.threads ?? []} onAsk={async (question, request) => {
               await askTeacher(active.token, request, question);
@@ -339,20 +343,18 @@ export default function ParentPortalPage() {
                   </li>)}
                 </ul>
               </section>
-            ) : (
-              <section className={card}>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold">{t('parentPortal.notices')}</h2>
-                  {!!unreadCount && <button type="button" className={secondary} disabled={busy} onClick={() => void forActive(async (s) => {
+            ) : <ParentClassPosts key={active.id} token={active.token} kind={view==='announcements'?'announcement':'lesson'}
+              author={home.academy} legacy={view==='notices'?notices.filter(n=>n.kind==='feedback'):undefined}/>}
+            {channels?.inquiry && view==='notices' && <button className={secondary} onClick={()=>setView('inquiry')}>{en?'Ask your teacher':'선생님께 문의하기'}</button>}
+            {eventHistory.length>0 && <details key={active.id+view} className={card}>
+              <summary className="cursor-pointer font-bold">{en?'Notification history':'알림 기록'}</summary>
+              {!!unreadCount && <button type="button" className={secondary} disabled={busy} onClick={() => void forActive(async (s) => {
                     await readParentNotices(s.token, home.snapshot);
                     setHomes((prev) => prev[s.id] ? { ...prev, [s.id]: { ...prev[s.id], read_through: home.snapshot } } : prev);
                     setRefresh((x) => x + 1);
                   })}>{t('parentPortal.markRead')}</button>}
-                </div>
-                {channels?.inquiry && <button className={secondary} onClick={() => setView('inquiry')}>{en ? 'Ask your teacher' : '선생님께 문의하기'}</button>}
-                <ParentClassPosts key={active.id} token={active.token} hasNotices={notices.length>0}/>
                 <ul className="divide-y divide-outline-variant">
-                  {notices.map((notice) => <li key={`${notice.source}:${notice.assignment_id}:${notice.kind}`} className="py-4">
+                  {eventHistory.map((notice) => <li key={`${notice.source}:${notice.assignment_id}:${notice.kind}`} className="py-4">
                     <p className="font-bold">{notice.details.reissued ? (en ? 'Homework was reissued' : '숙제가 다시 배정됐어요') : t(`parentPortal.notice_${notice.kind}`)} {unread(notice.happened_at) && <span className="ml-1 text-xs font-bold text-primary">{t('parentPortal.new')}</span>}</p>
                     <p className="mt-1 break-words text-sm text-on-surface-variant">
                       {notice.title ? `${notice.title} · ` : ''}{date(notice.happened_at)}
@@ -368,8 +370,7 @@ export default function ParentPortalPage() {
                     {notice.body && <p className="mt-2 whitespace-pre-wrap break-words text-sm">{notice.body}</p>}
                   </li>)}
                 </ul>
-              </section>
-            )}
+            </details>}
           </>}
         </>}
       </div>

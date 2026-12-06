@@ -1,3 +1,6 @@
+import { PhotoGallery, PostBody } from './ClassPostContent';
+import { fetchStudentsOfClass } from '../lib/api';
+import type { ParentNotice } from '../lib/parentPortal';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { discardPostMedia, mediaTypes, postRpc, readPostMedia, uploadPostMedia, type ClassPost, type PostMedia } from '../lib/classPosts';
@@ -12,13 +15,12 @@ function useLabels() {
   return (ko:string,en:string) => i18n.language.startsWith('en') ? en : ko;
 }
 
-function PostAttachment({media, postId, token}: {media:PostMedia; postId:string; token?:string}) {
+function PostVideo({media, postId, token}: {media:PostMedia; postId:string; token?:string}) {
   const label = useLabels();
   const [url, setUrl] = useState('');
   const [failed,setFailed] = useState(false);
-  const [requested,setRequested] = useState(media.kind==='image');
+  const [requested,setRequested] = useState(false);
   const [attempt,setAttempt] = useState(0);
-  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!requested) return;
     const controller = new AbortController();
@@ -32,14 +34,7 @@ function PostAttachment({media, postId, token}: {media:PostMedia; postId:string;
   if(failed) return <button className={button} onClick={()=>setAttempt(n=>n+1)}>{label('첨부 다시 불러오기','Retry attachment')}</button>;
   if(!requested) return <button className={button+' w-full bg-slate-100 py-6'} onClick={()=>setRequested(true)}>{label('▶ 영상 재생','▶ Play video')}</button>;
   if(!url) return <p role="status">{label('첨부 불러오는 중…','Loading media…')}</p>;
-  if(media.kind==='video') return <video controls autoPlay playsInline className="max-h-96 w-full rounded-lg bg-black" src={url}/>;
-  return <>
-    <button className="block w-full" onClick={()=>dialog.current?.showModal()} aria-label={label('사진 크게 보기','Enlarge photo')}><img alt={label('수업 사진','Class photo')} src={url} className="mx-auto max-h-96 max-w-full rounded-lg object-contain"/></button>
-    <dialog ref={dialog} className="m-auto max-h-[94dvh] max-w-[96vw] rounded-xl p-3 backdrop:bg-black/65">
-      <button className={button+' mb-2'} onClick={()=>dialog.current?.close()}>{label('× 닫기','× Close')}</button>
-      <img alt={label('확대 사진','Enlarged photo')} src={url} className="max-h-[78dvh] max-w-full object-contain"/>
-    </dialog>
-  </>;
+  return <video controls autoPlay playsInline className="max-h-96 w-full rounded-lg bg-black" src={url}/>;
 }
 
 function PostCard({post,token,onRefresh}: {post:ClassPost;token?:string;onRefresh:()=>Promise<void>}) {
@@ -74,14 +69,18 @@ function PostCard({post,token,onRefresh}: {post:ClassPost;token?:string;onRefres
     } finally {lock.current=false; setBusy(false);}
   }
   return <article className={card}>
-    <header className="flex flex-wrap items-center justify-between gap-2"><b>{post.author_name}</b><time className="text-sm" dateTime={post.created_at}>{new Date(post.created_at).toLocaleString()}</time></header>
+    <header><b>{post.author_name}</b><div className="text-sm text-on-surface-variant">
+      {post.student_id ? label('개별 피드백','Individual feedback') : post.class_name} · <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleDateString(label('ko-KR','en'),{month:'short',day:'numeric',timeZone:'Asia/Seoul'})}</time>
+    </div></header>
+    {post.title && <h3 className="text-xl font-bold">{post.title}</h3>}
     {editing ? <div className="space-y-2">
       <textarea className={field} aria-label={label('게시물 본문','Post text')} value={body} onChange={e=>setBody(e.target.value)}/>
       <label className="block"><input type="checkbox" role="switch" checked={open} onChange={e=>setOpen(e.target.checked)}/> {label('학부모 댓글 허용','Allow parent comments')}</label>
       <button className={button} disabled={busy} onClick={()=>setEditing(false)}>{label('취소','Cancel')}</button>{' '}
       <button className={primary} disabled={busy||(!body.trim()&&!post.attachments.length)} onClick={()=>void save()}>{label('저장','Save')}</button>
-    </div> : post.body && <p className="whitespace-pre-wrap break-words">{post.body}</p>}
-    {post.attachments.map(media=><PostAttachment key={media.path} media={media} postId={post.id} token={token}/>)}
+    </div> : post.body && <PostBody body={post.body}/>}
+    <PhotoGallery photos={post.attachments.filter(m=>m.kind==='image')} postId={post.id} token={token}/>
+    {post.attachments.filter(m=>m.kind==='video').map(media=><PostVideo key={media.path} media={media} postId={post.id} token={token}/>)}
     {!token && !editing && <button className={button} onClick={()=>{setBody(post.body);setOpen(post.comments_open);setEditing(true)}}>{label('게시물 수정','Edit post')}</button>}
     {(post.comments_open||post.comments.length>0) && <div className="border-t border-outline-variant pt-2">
       <b>{label('댓글','Comments')} {post.comments.length}</b>
@@ -101,11 +100,18 @@ function DraftPreview({file}: {file:File}) {
   const [url,setUrl]=useState('');
   useEffect(()=>{const src=URL.createObjectURL(file);setUrl(src);return ()=>URL.revokeObjectURL(src)},[file]);
   if(!url) return null;
-  return file.type.startsWith('image/') ? <img alt={file.name} src={url} className="max-h-28 max-w-full"/> : <video src={url} preload="metadata" controls className="max-h-28 max-w-full"/>;
+  return <img alt={file.name} src={url} className="aspect-[4/3] w-full rounded-lg object-cover"/>;
 }
-interface TeacherProps {classId:string;className:string;userId:string;students:{id:string;name:string}[]}
-function Composer({classId,className,userId,students,done,cancel}:TeacherProps & {done:()=>void;cancel:()=>void}) {
+interface TeacherProps {classId:string;classes:{id:string;name:string}[];userId:string}
+type PostKind = 'lesson' | 'announcement';
+function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind:PostKind;done:(classId:string)=>void;cancel:()=>void}) {
   const label=useLabels();
+  const [target,setTarget]=useState(classId);
+  const [roster,setRoster]=useState<{classId:string;students:{id:string;name:string}[]}>();
+  const [rosterError,setRosterError]=useState(false);
+  const [attempt,setAttempt]=useState(0);
+  const [title,setTitle]=useState('');
+  const drag=useRef<string | null>(null);
   const [individual,setIndividual]=useState(false);
   const [student,setStudent]=useState('');
   const [body,setBody]=useState('');
@@ -115,15 +121,37 @@ function Composer({classId,className,userId,students,done,cancel}:TeacherProps &
   const [busy,setBusy]=useState(false);
   const lock=useRef(false);
   const [request]=useState(()=>crypto.randomUUID());
+  const students=roster?.classId===target ? roster.students : [];
+  const className=classes.find(c=>c.id===target)?.name;
+  useEffect(()=>{
+    if(!individual || !target) return;
+    let active=true;
+    setRosterError(false);
+    fetchStudentsOfClass(target).then(students=>{if(active)setRoster({classId:target,students});})
+      .catch(()=>{if(active)setRosterError(true);});
+    return ()=>{active=false;};
+  },[target,individual,attempt]);
+  function movePhoto(path:string,to:number) {
+    setFiles(previous=>{
+      const next=[...previous], from=next.findIndex(f=>f.path===path);
+      if(from<0 || to<0 || to>=next.length) return previous;
+      next.splice(to,0,next.splice(from,1)[0]);
+      return next;
+    });
+  }
   function add(list:FileList|null) {
+    if((list?.length??0)>20-files.length) {
+      setError(label('사진을 '+(20-files.length)+'장 더 추가할 수 있어요.','You can add '+(20-files.length)+' more photos.'));
+      return;
+    }
     const valid: FileDraft[]=[];
     let invalid=false;
     for(const file of Array.from(list??[])) {
-      if(!mediaTypes[file.type] || file.size>100*1024*1024 || !file.size) {invalid=true;continue;}
-      valid.push({file,path:[userId,request,crypto.randomUUID()+'.'+mediaTypes[file.type]].join('/'),kind:file.type.startsWith('image/')?'image':'video',status:'ready'});
+      if(!file.type.startsWith('image/') || !mediaTypes[file.type] || file.size>100*1024*1024 || !file.size) {invalid=true;continue;}
+      valid.push({file,path:[userId,request,crypto.randomUUID()+'.'+mediaTypes[file.type]].join('/'),kind:'image',status:'ready'});
     }
     setFiles(prev=>[...prev,...valid]);
-    setError(invalid?label('100MB 이하의 지원되는 사진·영상 파일을 선택해 주세요.','Choose supported photos or videos up to 100 MB each.'):'');
+    setError(invalid?label('100MB 이하의 지원되는 사진 파일을 선택해 주세요.','Choose supported photos up to 100 MB each.'):'');
   }
   function status(path:string,value:FileDraft['status']) {setFiles(prev=>prev.map(f=>f.path===path?{...f,status:value}:f))}
   async function discard(removed: FileDraft[], close = false) {
@@ -143,7 +171,7 @@ function Composer({classId,className,userId,students,done,cancel}:TeacherProps &
     }
   }
   async function publish() {
-    if(lock.current) return;
+    if(lock.current || !recipient || (!body.trim() && !files.length)) return;
     lock.current=true; setBusy(true);setError('');
     try {
       let failed=false;
@@ -153,28 +181,51 @@ function Composer({classId,className,userId,students,done,cancel}:TeacherProps &
         catch {status(f.path,'failed');failed=true}
       }
       if(failed) {setError(label('첨부를 다시 시도하거나 제거한 뒤 게시해 주세요.','Retry or remove failed attachments.'));return}
-      await postRpc('teacher_publish_class_post',{p_request:request,p_class:classId,p_student:individual?student:null,p_body:body,p_attachments:files.map(({path,kind})=>({path,kind})),p_comments_open:open});
-      done();
+      await postRpc('teacher_publish_lesson_post',{p_title:title,p_kind:kind,p_request:request,p_class:target,p_student:individual?student:null,p_body:body,p_attachments:files.map(({path,kind})=>({path,kind})),p_comments_open:open});
+      done(target);
     } catch {setError(label('게시하지 못했어요. 다시 시도해 주세요.','Could not publish. Please retry.'))}
     finally {lock.current=false;setBusy(false)}
   }
   const recipient=individual ? students.find(s=>s.id===student)?.name : className;
   return <form className={card} onSubmit={e=>{e.preventDefault();void publish()}}><fieldset disabled={busy} className="min-w-0 space-y-3">
-    <legend className="font-bold">{label('수업 소식 글쓰기','Write class news')}</legend>
-    <label><input type="radio" checked={!individual} onChange={()=>setIndividual(false)}/> {label('반 전체','Whole class')}</label>{' '}
-    <label><input type="radio" checked={individual} onChange={()=>setIndividual(true)}/> {label('학생 개별','Individual student')}</label>
-    {individual && <select className={field} aria-label={label('받는 학생','Recipient student')} value={student} onChange={e=>setStudent(e.target.value)}><option value="">{label('학생 선택','Choose student')}</option>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>}
-    <textarea className={field} rows={3} aria-label={label('게시물 본문','Post text')} placeholder={label('수업 소식을 작성해 주세요','Share class news')} value={body} onChange={e=>setBody(e.target.value)}/>
-    <label className="block">{label('사진·영상 추가','Add photos and videos')}<input className="block max-w-full" type="file" multiple accept={Object.keys(mediaTypes).join(',')} onChange={e=>{add(e.target.files);e.target.value=''}}/></label>
-    {files.map(f=><div key={f.path} className="rounded border p-2"><DraftPreview file={f.file}/><p className="break-all">{f.file.name} {({ready:'',uploading:label('업로드 중…','Uploading…'),sent:label('업로드 완료','Uploaded'),failed:label('업로드 실패','Upload failed')})[f.status]}</p><button type="button" className={button} onClick={()=>void discard([f])}>{label('제거','Remove')}</button></div>)}
-    <p className="font-bold">{recipient && (individual?recipient+label(' 학생 보호자',"'s guardian"):recipient+label(' 전체',' (whole class)'))}</p>
+    <legend className="mb-3 text-xl font-bold">{kind==='lesson'?label('수업 글 작성','Write lesson post'):label('공지 작성','Write announcement')}</legend>
+    <div className="font-bold">{label('받는 대상','Recipients')}</div>
+    <div className="grid grid-cols-2 gap-2">{[false,true].map(value=><label key={String(value)}
+      className={button+' flex cursor-pointer items-center gap-2 '+(value===individual?'bg-primary text-white':'bg-white')}>
+      <input type="radio" name="class-post-recipient" checked={individual===value} onChange={()=>{setIndividual(value);setStudent('')}}/>
+      {value?label('개별 학생','Individual student'):label('반 전체','Whole class')}
+    </label>)}</div>
+    <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr] sm:items-center">{label('반 선택','Choose class')}<select className={field} value={target}
+      onChange={e=>{setTarget(e.target.value);setStudent('');setRoster(undefined);}}>
+      {classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    {individual && <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr] sm:items-center">{label('학생 선택','Choose student')}<select className={field} value={student}
+      onChange={e=>setStudent(e.target.value)}><option value="">{label('학생 선택','Choose student')}</option>
+      {students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+    {individual && rosterError && <button type="button" className={button} onClick={()=>setAttempt(n=>n+1)}>{label('학생 목록 다시 불러오기','Retry student list')}</button>}
+    <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr] sm:items-center">{label('제목 (선택)','Title (optional)')}<input className={field} value={title} onChange={e=>setTitle(e.target.value)}/></label>
+    <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr]">{label('수업 내용','Lesson notes')}<textarea className={field} rows={4} value={body} onChange={e=>setBody(e.target.value)}/></label>
+    <div><b>{label('사진 첨부','Photos')}</b> <span>{files.length}/20{label('장','')}</span></div>
+    <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">{files.map((f,i)=><li key={f.path} draggable={!busy}
+      className="relative min-w-0 rounded-lg border p-1" onDragStart={()=>{drag.current=f.path}} onDragEnd={()=>{drag.current=null}}
+      onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(drag.current)movePhoto(drag.current,i);drag.current=null}}>
+      <DraftPreview file={f.file}/><p className="truncate text-xs">{f.file.name}</p>
+      <div className="flex justify-center gap-2">
+        <button type="button" aria-label={label('사진 앞으로','Move photo earlier')} disabled={i===0} className={button} onClick={()=>movePhoto(f.path,i-1)}>←</button>
+        <button type="button" aria-label={label('사진 뒤로','Move photo later')} disabled={i===files.length-1} className={button} onClick={()=>movePhoto(f.path,i+1)}>→</button>
+        <button type="button" aria-label={label('사진 삭제','Remove photo')} className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-white/95 text-xl shadow" onClick={()=>void discard([f])}>×</button>
+      </div>{f.status==='failed' && <small>{label('업로드 실패','Upload failed')}</small>}</li>)}</ol>
+    <label className={button+' inline-flex cursor-pointer items-center focus-within:ring-2'}>＋ {label('사진 추가','Add photos')}
+      <input className="sr-only" type="file" multiple accept={Object.keys(mediaTypes).filter(t=>t.startsWith('image/')).join(',')} onChange={e=>{add(e.target.files);e.target.value=''}}/></label>
     <label className="block"><input type="checkbox" role="switch" checked={open} onChange={e=>setOpen(e.target.checked)}/> {label('학부모 댓글 허용','Allow parent comments')}</label>
-    <button type="submit" className={primary} disabled={(!body.trim()&&!files.length)||!recipient}>{busy?label('게시 중…','Publishing…'):label('게시하기','Publish')}</button>{' '}
-    <button type="button" className={button} onClick={()=>void discard(files,true)}>{label('취소','Cancel')}</button>
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+      <span aria-live="polite">{recipient?recipient+label(' 학부모',' guardians'):label('학생을 선택해 주세요','Choose a student')} · {kind==='lesson'?label('알림함','Inbox'):label('공지','Announcements')}</span>
+      <div className="flex gap-2"><button type="button" className={button} onClick={()=>void discard(files,true)}>{label('취소','Cancel')}</button>
+      <button type="submit" className={primary} disabled={(!body.trim()&&!files.length)||!recipient}>{busy?label('게시 중…','Publishing…'):label('게시하기','Publish')}</button></div>
+    </footer>
   </fieldset>{error && <p role="alert">{error}</p>}</form>;
 }
 
-function Feed({classId,token,hasNotices,revision}: {classId?:string;token?:string;hasNotices?:boolean;revision?:number}) {
+function Feed({classId,token,kind,legacy=[],author='',revision}: {classId?:string;token?:string;kind?:PostKind;legacy?:ParentNotice[];author?:string;revision?:number}) {
   const label=useLabels();
   const [posts,setPosts]=useState<ClassPost[]|null>(null);
   const [error,setError]=useState(false);
@@ -185,24 +236,34 @@ function Feed({classId,token,hasNotices,revision}: {classId?:string;token?:strin
       if(version===serial.current){setPosts(next);setError(false)}
     } catch {if(version===serial.current)setError(true)}
   },[classId,token]);
-  useEffect(()=>{void reload();return ()=>{serial.current++}},[reload,revision]);
+  useEffect(()=>{
+    void reload();
+    const refresh=()=>{if(document.visibilityState==='visible') void reload();};
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{serial.current++;document.removeEventListener('visibilitychange',refresh);};
+  },[reload,revision,kind]);
+  const feedback:ClassPost[] = legacy.map(n=>({id:'feedback-'+n.assignment_id,author_name:author,student_id:'individual',body:n.body??'',title:n.title,created_at:n.happened_at,attachments:[],comments_open:false,comments:[]}));
+  const visible=[...(posts??[]).filter(p=>!kind || (p.kind??'lesson')===kind),...feedback].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
   return <>{error && <button className={button} onClick={()=>void reload()}>{label('수업 소식 다시 불러오기','Retry class news')}</button>}
-    {posts?.map(p=><PostCard key={p.id} post={p} onRefresh={reload} token={token}/>)}
-    {token && posts?.length===0 && !hasNotices && !error && <p>{label('아직 알림이 없어요.','No notices yet.')}</p>}
+    {visible.map(p=><PostCard key={p.id} post={p} onRefresh={reload} token={token}/>)}
+    {token && posts && visible.length===0 && !error && <p>{kind==='announcement'?label('아직 등록된 공지가 없어요.','No announcements yet.'):label('아직 등록된 수업 소식이 없어요.','No class news yet.')}</p>}
   </>;
 }
-export function ParentClassPosts({token,hasNotices}: {token:string;hasNotices:boolean}) {
-  return <Feed key={token} token={token} hasNotices={hasNotices}/>;
+export function ParentClassPosts(props:{token:string;kind:PostKind;legacy?:ParentNotice[];author:string}) {
+  return <Feed key={props.token} {...props}/>;
 }
 export function TeacherClassPosts(props:TeacherProps) {
   const label=useLabels();
-  const [writing,setWriting]=useState(false);
+  const [writing,setWriting]=useState<PostKind|null>(null);
   const [expanded,setExpanded]=useState(false);
+  const [feedClass,setFeedClass]=useState(props.classId);
   const [revision,setRevision]=useState(0);
-  return <section className={card}><div className="flex items-center justify-between gap-2">
+  useEffect(()=>setFeedClass(props.classId),[props.classId]);
+  return <section className={card}><div className="flex flex-wrap justify-between gap-2">
     <button className={button} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{label('수업 소식','Class news')}</button>
-    {!writing && <button className={primary} onClick={()=>setWriting(true)}>{label('글쓰기','Write post')}</button>}</div>
-    {writing && <Composer {...props} cancel={()=>setWriting(false)} done={()=>{setWriting(false);setExpanded(true);setRevision(n=>n+1)}}/>}
-    {expanded && <Feed classId={props.classId} revision={revision}/>}
+    {!writing && <div className="flex gap-2"><button className={button} onClick={()=>setWriting('announcement')}>{label('공지 작성','Write announcement')}</button>
+      <button className={primary} onClick={()=>setWriting('lesson')}>{label('수업 글 작성','Write lesson post')}</button></div>}</div>
+    {writing && <Composer {...props} kind={writing} cancel={()=>setWriting(null)} done={id=>{setWriting(null);setFeedClass(id);setExpanded(true);setRevision(n=>n+1)}}/>}
+    {expanded && <><h3 className="font-bold">{props.classes.find(c=>c.id===feedClass)?.name}</h3><Feed key={feedClass} classId={feedClass} revision={revision}/></>}
   </section>;
 }
