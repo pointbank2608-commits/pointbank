@@ -6,6 +6,7 @@ import {useLayoutEffect} from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import GameFitText from './GameFitText';
+import './FindMissing.css';
 import { useGamePlay } from './GameThemeFrame';
 import { colorFor } from '../lib/wheel';
 import { playBuiltin, playShuffleSwish, preloadCardSwish } from '../lib/gameMusic';
@@ -426,12 +427,12 @@ export default function FindMissing({
       </button>
     </div>
   ) : (
-    <div className="flex flex-col items-center pt-1.5 pb-2" data-shuffle={shuffleCards ? 'on' : 'off'}>
+    <div className="find-missing-round flex w-full max-w-[520px] flex-col items-center pt-1.5 pb-2" data-shuffle={shuffleCards ? 'on' : 'off'}>
       {phase === 'showing' && (
         <div className="mb-4 flex flex-col items-center gap-3">
-          <div className="flex items-center gap-3 rounded-full bg-secondary px-6 py-2 font-label-md text-label-md text-on-secondary shadow-sm">
+          <div className="find-missing-prompt flex items-center gap-3 rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
             <span>{t('gameFindMissing.memorizeHint')}</span>
-            {memorizeSeconds != null && <span className="font-title-md text-title-md tabular-nums">{countdown}</span>}
+            {memorizeSeconds != null && <span className="find-missing-countdown tabular-nums">{countdown}</span>}
           </div>
           {memorizeSeconds == null && (
             <button onClick={proceedManually} className={pill}>
@@ -441,12 +442,12 @@ export default function FindMissing({
         </div>
       )}
       {phase === 'shuffling' && (
-        <div className="mb-4 rounded-full bg-secondary px-6 py-2 font-label-md text-label-md text-on-secondary shadow-sm">
+        <div className="find-missing-prompt mb-4 rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
           {t('gameFindMissing.shuffleHint')}
         </div>
       )}
       {phase === 'hidden' && (
-        <div className="mb-4 rounded-full bg-secondary px-6 py-2 font-label-md text-label-md text-on-secondary shadow-sm">
+        <div className="find-missing-prompt mb-4 rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
           {t('gameFindMissing.missingPrompt')}
         </div>
       )}
@@ -506,7 +507,7 @@ export default function FindMissing({
                 ) : (
                   <span className="block h-full w-full min-h-0">
                     {cardImages?.[item.id] ? <span className="flex h-full flex-col items-center justify-center"><img src={cardImages[item.id]} alt="" className="min-h-0 flex-1 object-contain"/><span className="text-center text-sm font-bold">{item.label}</span></span> :
-                    <GameFitText text={item.label} />
+                    <GameFitText text={item.label} className="find-missing-word" singleLine="when-readable" />
                     }
                   </span>
                 )}

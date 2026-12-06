@@ -577,3 +577,7 @@ export function contestRoundNames(t: (k: string, o?: Record<string, unknown>) =>
     blankPrompt: (sentence, meaning) => t('liveQuiz.blankPrompt', { sentence, meaning }),
   };
 }
+
+export function liveChoiceLabel(index: number) {
+  return String.fromCharCode(97 + index) + '.';
+}

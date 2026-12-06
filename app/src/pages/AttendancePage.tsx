@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import i18n from '../i18n';
+import { TeacherClassPosts } from '../components/ClassPosts';
 import ClassCommunication from '../components/ClassCommunication';
 import ClassChipRow from '../components/ClassChipRow';
 import ClassroomHeader from '../components/ClassroomHeader';
@@ -55,6 +56,8 @@ export default function AttendancePage() {
   const { notify, run } = useToast();
   const { t } = useTranslation();
   const { classes, selectedId, select, reload: reloadClasses, reorder } = useClasses(academy?.id);
+  const [showNews,setShowNews]=useState(false);
+  const canPublish=Boolean(selectedId && profile && ['owner','teacher'].includes(profile.role));
   useEffect(() => {
     const target = new URLSearchParams(location.search).get('classId');
     if (target && classes.some(c => c.id === target)) select(target);
@@ -312,8 +315,12 @@ export default function AttendancePage() {
         </button>
       </div>
 
-      {selectedId && profile && ['owner','teacher'].includes(profile.role) &&
+      {!showNews && selectedId && profile && ['owner','teacher'].includes(profile.role) &&
         <ClassCommunication key={selectedId + profile.id} classId={selectedId} userId={profile.id} owner={profile.role === 'owner'} />}
+      {selectedId && profile && ['owner','teacher'].includes(profile.role) &&
+        <TeacherClassPosts key={selectedId+profile.id} classId={selectedId} userId={profile.id}
+          classes={classes} showFeed={showNews} onShowFeed={setShowNews} />}
+      {(!showNews || !canPublish) && <>
       {selectedId && students.length > 0 && (
         <div className="rounded-[20px] bg-deep-navy px-2 py-5 shadow-card sm:px-4">
           <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-3 sm:divide-x sm:divide-white/20">
@@ -612,6 +619,7 @@ export default function AttendancePage() {
           academyId={academy.id} classId={selectedId} existingNames={academyStudentNames}
           onClose={() => setEditingStudent(null)} onAdded={() => void handleStudentUpdated()} />
       )}
+      </>}
     </div>
   );
 }

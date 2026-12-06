@@ -54,8 +54,8 @@ export const MAX_ADVENTURE_QUESTIONS = 50;
 export function hasAdventureRoundSettings(type?: string): type is 'balloonpop' | 'wordfishing' | 'wordclaw' {
   return type === 'balloonpop' || type === 'wordfishing' || type === 'wordclaw';
 }
-export function defaultAdventureQuestionCount(type?: string) {
-  return type === 'wordclaw' ? 1 : DEFAULT_ADVENTURE_QUESTIONS;
+export function defaultAdventureQuestionCount(type?: string, available = 6) {
+  return type === 'wordclaw' ? available : DEFAULT_ADVENTURE_QUESTIONS;
 }
 export const adventureId = () => crypto.randomUUID();
 export const wordKey = (value: string) => normalizeStory(value).normalize('NFKC').toLowerCase();
@@ -89,7 +89,7 @@ export function sampleAdventure(type: AdventureType): AdventureConfig {
       {id:'case-2',incorrect:'They is happy.',correct:'They are happy.',errors:[{id:'error-2',start:5,end:7,replacement:'are',choices:['is','are','am']}],accepted:[],explanation:'They에는 are를 사용해요.'},
       {id:'case-3',incorrect:'He like apples and she like bananas.',correct:'He likes apples and she likes bananas.',errors:[{id:'error-3a',start:3,end:7,replacement:'likes',choices:['like','likes','liking']},{id:'error-3b',start:23,end:27,replacement:'likes',choices:['like','likes','liking']}],accepted:[],explanation:'반복되는 like를 각각 찾아 고쳐요.'},
     ], places, clues, missions:[],
-    count: defaultAdventureQuestionCount(type), choices:4, speed:'slow',seconds:0,sound:true,shuffle:false,listening:false,
+    count: defaultAdventureQuestionCount(type, words.length), choices:4, speed:'slow',seconds:0,sound:true,shuffle:false,listening:false,
     detectiveMode:'choice',caseSensitive:true,punctuationSensitive:true,simpleClaw:false,
   };
 }
@@ -126,7 +126,9 @@ export function detectiveRoundSize(available: number, limit?: number): number | 
 
 export function adventureErrors(type: AdventureType,c: AdventureConfig,{pictureMode=false}:{pictureMode?:boolean}={}): string[] {
   const out:string[]=[];
-  if(type!=='grammardetective'&&(!Number.isInteger(c.count)||c.count<1||c.count>MAX_ADVENTURE_QUESTIONS))out.push(`문제 개수는 1~${MAX_ADVENTURE_QUESTIONS}개로 입력해 주세요.`);
+  const roundLimit = type === 'wordclaw' ? Math.max(MAX_ADVENTURE_QUESTIONS, c.words.length) : MAX_ADVENTURE_QUESTIONS;
+  const count = c.count ?? defaultAdventureQuestionCount(type,c.words.length);
+  if(type!=='grammardetective'&&(!Number.isInteger(count)||count<1||count>roundLimit))out.push(`문제 개수는 1~${roundLimit}개로 입력해 주세요.`);
   if(![0,20,30,45,60,90].includes(c.seconds))out.push('제한 시간을 다시 선택해 주세요.');
   if(type==='balloonpop'||type==='wordfishing'||type==='wordclaw'){
     const unique=new Set(c.words.map(w=>wordKey(w.word)));
@@ -208,7 +210,9 @@ export function sentenceOrderCorrect(sentence: AdventureSentence,ids:string[]):b
 export function adventureSource(type: AdventureType,cards:FullCardItem[]):AdventureConfig|null {
   const c=sampleAdventure(type);
   if(type==='balloonpop'||type==='wordfishing'||type==='wordclaw'){
-    c.words=importedAdventureWords(cards);c.choices=Math.min(4,new Set(c.words.map(w=>wordKey(w.word))).size) as AdventureConfig['choices'];
+    c.words=importedAdventureWords(cards);
+    if (type==='wordclaw') c.count=c.words.length;
+    c.choices=Math.min(4,new Set(c.words.map(w=>wordKey(w.word))).size) as AdventureConfig['choices'];
   }else if(type==='wordtrain'||type==='sentencerocket')c.sentences=cards.filter(w=>wordTokens(w.word).length>1).map(w=>({id:adventureId(),text:w.word,tokens:wordTokens(w.word)}));
   else return null; // Grammar, chunks, map relations and tags always require teacher confirmation.
   return adventureErrors(type,c).length?null:c;
