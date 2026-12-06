@@ -24,10 +24,10 @@ function dayDiff(a: string, b: string): number {
   return Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
 }
 
-export function trialInfo(academy: Pick<Academy, 'plan' | 'trial_ends_at'> | null | undefined): TrialInfo {
+export function trialInfo(academy: Pick<Academy, 'plan' | 'trial_ends_at'> | null | undefined, today=todayKst()): TrialInfo {
   const none: TrialInfo = { active: false, expired: false, daysLeft: null, daysSinceEnd: null, endsAt: null };
   if (!academy || academy.plan !== 'free' || !academy.trial_ends_at) return none;
-  const diff = dayDiff(academy.trial_ends_at, todayKst());
+  const diff = dayDiff(academy.trial_ends_at, today);
   if (diff >= 0) return { active: true, expired: false, daysLeft: diff, daysSinceEnd: null, endsAt: academy.trial_ends_at };
   return { active: false, expired: true, daysLeft: null, daysSinceEnd: -diff, endsAt: academy.trial_ends_at };
 }

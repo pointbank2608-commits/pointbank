@@ -1,4 +1,6 @@
 import { useAuth } from '../context/AuthContext';
+import { trialInfo } from './trial';
+import type { Academy } from './types';
 
 /**
  * 학원별 기능 열기·닫기(2026-10-14, 서버 `academies.features`, 관리자 화면에서 바꾼다).
@@ -10,11 +12,12 @@ export type FeatureKey = 'group' | 'solo' | 'homework';
 export const FEATURE_KEYS: FeatureKey[] = ['group', 'solo', 'homework'];
 export const FEATURE_DEFAULT: Record<FeatureKey, boolean> = { group: true, solo: false, homework: false };
 
-type FeatureSource = { features?: Partial<Record<FeatureKey, boolean>> | null } | null | undefined;
+type FeatureSource = Pick<Academy,'features'|'plan'|'trial_ends_at'> | null | undefined;
 
 /** 학원 정보를 아직 못 읽었으면(null) 닫지 않는다 — 읽기 전에 화면이 닫히며 튀지 않게 */
 export function featureOpen(academy: FeatureSource, key: FeatureKey): boolean {
   if (!academy) return true;
+  if (key === 'homework' && trialInfo(academy).active) return true;
   const v = academy.features?.[key];
   return typeof v === 'boolean' ? v : FEATURE_DEFAULT[key];
 }

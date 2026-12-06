@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AdminBillingHistory from '../components/admin/AdminBillingHistory';
 import AdminSeatOrders from '../components/admin/AdminSeatOrders';
+import AdminMaterialUsage from '../components/admin/AdminMaterialUsage';
 import { Badge, DataState, PageHead, StatCard } from '../components/admin/AdminUi';
 import { adminBillingOverview, adminBillingReconcile, adminOverview, fmtKst, useAdminQuery } from '../lib/adminOps';
 
@@ -25,6 +26,7 @@ export default function AdminBillingPage() {
     <div className="space-y-8">
       <PageHead title={t('adminV2.billing.title')} desc={t('adminV2.billing.desc')} />
       <AdminSeatOrders />
+      <AdminMaterialUsage />
 
       <section aria-labelledby="bill-sum" className="space-y-3">
         <h2 id="bill-sum" className="font-display-lg text-[20px] font-black text-deep-navy">{t('adminV2.billing.sumTitle')}</h2>

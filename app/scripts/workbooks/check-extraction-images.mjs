@@ -6,19 +6,25 @@ const transpile = source => ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText;
 const moduleUrl = source => 'data:text/javascript;base64,' + Buffer.from(transpile(source)).toString('base64');
-const shared = moduleUrl(readFileSync(new URL('../../../supabase/functions/extract-textbook/source-materials.ts', import.meta.url), 'utf8'));
-const source = readFileSync(new URL('../../../supabase/functions/extract-textbook/index.ts', import.meta.url), 'utf8')
-  .replace("'./source-materials.ts'", JSON.stringify(shared));
+function loadModule(path) {
+  return moduleUrl(readFileSync(path,'utf8').replace(/from '([.][^']+\.ts)'/g,
+    (_,dep)=>'from '+JSON.stringify(loadModule(new URL(dep,path)))));
+}
 const originalFetch = globalThis.fetch;
 const originalDeno = globalThis.Deno;
-const config = { OPENAI_API_KEY: 'test-key', SUPABASE_URL: 'https://extraction.invalid', SUPABASE_ANON_KEY: 'test-anon' };
+const config = { OPENAI_API_KEY: 'test-key', SUPABASE_URL: 'https://extraction.invalid', SUPABASE_ANON_KEY: 'test-anon', SUPABASE_SERVICE_ROLE_KEY:'test-service' };
 let handler;
 let reservations = 0;
 const providerRequests = [];
+const meter=[];
 try {
   globalThis.Deno = { env: { get: key => config[key] }, serve: callback => { handler = callback; } };
   globalThis.fetch = async (url, options) => {
-    if (url === 'https://extraction.invalid/rest/v1/rpc/reserve_textbook_extraction') {
+    if (url.includes('/academy_material_ai_jobs?')) {
+      assert.equal(options.headers.apikey,'test-service');
+      meter.push(JSON.parse(options.body));return new Response(null,{status:204});
+    }
+    if (url === 'https://extraction.invalid/rest/v1/rpc/reserve_enabled_scan') {
       reservations++;
       return Response.json(true);
     }
@@ -26,11 +32,11 @@ try {
     const body = JSON.parse(options.body);
     providerRequests.push(body);
     assert.ok(body.input[0].content.every(part => ['input_text', 'input_image'].includes(part.type)));
-    return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text',
+    return Response.json({ model:'gpt-4.1-mini-2025-04-14',usage:{input_tokens:1000,input_tokens_details:{cached_tokens:200},output_tokens:100},status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text',
       text: JSON.stringify({ words: [{ text: 'river', meaning: '강', page: 1, meaningSuggested: true }], sentences: [], unclearPages: [] }),
     }] }] });
   };
-  await import(moduleUrl(source));
+  await import(loadModule(new URL('../../../supabase/functions/extract-textbook/index.ts',import.meta.url)));
   const request = files => {
     const form = new FormData();
     form.set('academy', '10000000-0000-4000-8000-000000000001');
@@ -49,6 +55,10 @@ try {
   assert.equal(reservations, 1);
   assert.equal(providerRequests[0].input[0].content.filter(part => part.type === 'input_image').length, 3);
   assert.equal(providerRequests[0].store, false);
+  const last=meter.at(-1);
+  assert.deepEqual([last.state,last.pages,last.delivered_pages,last.kind],['completed',3,1,'scan']);
+  assert.equal(last.attempts[0].usd,0.0005);
+  assert.equal(new Set(meter.map(j=>j.id)).size,1);
   console.log('PASS image-only provider requests, PDF rejection before quota reservation, signature validation, and file count limits');
 } finally {
   globalThis.fetch = originalFetch;

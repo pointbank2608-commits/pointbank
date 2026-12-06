@@ -306,6 +306,7 @@ export default function AdminAcademyDetailPage() {
         <section className={box}>
           <h2 className="font-title-md text-title-md">{t('adminOps.featuresTitle')}</h2>
           {features && <p className="font-body-sm text-body-sm text-on-surface-variant">{t('adminOps.featuresHint')}</p>}
+          {academyStatus?.entitlement==='trial' && <p className="text-sm">{t('trial.aiHomeworkAccess')}</p>}
           <ul className="space-y-2 pt-1">
             {features && (['group', 'solo', 'homework'] as const).map((k) => (
               <li key={k}>

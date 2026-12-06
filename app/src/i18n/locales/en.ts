@@ -3947,6 +3947,7 @@ const en: Ko = {
     home: 'Back to start',
   },
   trial: {
+    aiHomeworkAccess: "AI and student homework are included during the 14-day trial. The switches below show this academy’s separate grants.",
     badge: 'Trial: {{n}} days left',
     bannerSoon: 'Your free trial ends in {{n}} days.',
     bannerToday: 'Your free trial ends today.',

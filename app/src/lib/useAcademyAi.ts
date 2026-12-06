@@ -5,7 +5,7 @@ import { fetchScanAccess } from './api';
 /** Teacher-facing model calls share the existing per-academy admin switch.
  * The Edge Function checks it again before contacting a model. */
 export function useAcademyAi() {
-  const { academy, profile } = useAuth();
+  const { academy, profile, trial } = useAuth();
   const id = academy?.id;
   const scope = id && profile?.id ? id + '/' + profile.id : '';
   const [allowed, setAllowed] = useState('');
@@ -20,5 +20,5 @@ export function useAcademyAi() {
     window.addEventListener('focus', check);
     return () => { sequence++; window.removeEventListener('focus', check); };
   }, [id, scope]);
-  return !!scope && allowed === scope;
+  return !!scope && (trial.active || allowed === scope);
 }

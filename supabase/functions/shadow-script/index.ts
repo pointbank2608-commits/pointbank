@@ -12,6 +12,7 @@
 // 같은 일을 로컬에서 하는 스크립트: app/scripts/shadow/make-shadow-script.mjs(Vertex, gcloud 로그인).
 
 import { reserveAcademyAi } from '../_shared/academyAi.ts';
+import { MaterialUsage } from '../_shared/materialUsage.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -29,9 +30,11 @@ const PROMPT =
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return Response.json({ error: 'invalidRequest' }, { status: 405, headers: CORS_HEADERS });
-  const status = await reserveAcademyAi(req);
+  const {status,academy} = await reserveAcademyAi(req);
   if (status !== 200) return Response.json({ error: status === 429 ? 'rateLimited' : 'accessDenied' }, { status, headers: CORS_HEADERS });
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS_HEADERS, 'content-type': 'application/json' } });
+  const meter=new MaterialUsage(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,academy!,'shadow',0);
+  let completed=false;
   try {
     const apiKey = Deno.env.get('GEMINI_API_KEY');
     if (!apiKey) return json({ error: 'GEMINI_API_KEY 가 등록되지 않았어요.' }, 500);
@@ -46,6 +49,7 @@ The teacher pasted this auto-generated transcript (times are reliable, but sente
 ${transcript.slice(0, 30000)}`
       : '';
 
+    const attempt=await meter.start('shadow','gemini-2.5-flash');
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -64,6 +68,7 @@ ${transcript.slice(0, 30000)}`
     });
     if (!res.ok) return json({ error: `Gemini 호출 실패: ${res.status}` }, 502);
     const data = await res.json();
+    meter.shadow(attempt,data.modelVersion || 'gemini-2.5-flash',data.usageMetadata);
     const text: string = (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('');
     const script = text
       .split('\n')
@@ -71,8 +76,9 @@ ${transcript.slice(0, 30000)}`
       .filter((l) => /^\[\d{1,2}:\d{2}/.test(l))
       .join('\n');
     if (!script) return json({ error: '대사를 찾지 못했어요.' }, 422);
+    completed=true;
     return json({ script });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);
-  }
+  } finally { await meter.finish(completed,0); }
 });

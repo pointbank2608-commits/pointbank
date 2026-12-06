@@ -25,6 +25,7 @@ interface ExtractedWord {
 }
 
 import { reserveAcademyAi } from '../_shared/academyAi.ts';
+import { MaterialUsage } from '../_shared/materialUsage.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -46,7 +47,8 @@ async function fetchTranscript(videoId: string): Promise<string> {
   return lines.join(' ');
 }
 
-async function extractWords(transcript: string, apiKey: string): Promise<ExtractedWord[]> {
+async function extractWords(transcript: string, apiKey: string,meter:MaterialUsage): Promise<ExtractedWord[]> {
+  const attempt=await meter.start('video_words','claude-sonnet-5');
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -70,6 +72,7 @@ async function extractWords(transcript: string, apiKey: string): Promise<Extract
   });
   if (!res.ok) throw new Error(`LLM 호출 실패: ${res.status}`);
   const data = await res.json();
+  meter.videoWords(attempt,data.model || 'claude-sonnet-5',data.usage);
   const text = data.content?.[0]?.text ?? '[]';
   const match = text.match(/\[[\s\S]*\]/);
   if (!match) throw new Error('LLM 응답에서 단어 목록을 찾지 못했어요.');
@@ -79,8 +82,10 @@ async function extractWords(transcript: string, apiKey: string): Promise<Extract
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (req.method !== 'POST') return Response.json({ error: 'invalidRequest' }, { status: 405, headers: CORS_HEADERS });
-  const status = await reserveAcademyAi(req);
+  const {status,academy} = await reserveAcademyAi(req);
   if (status !== 200) return Response.json({ error: status === 429 ? 'rateLimited' : 'accessDenied' }, { status, headers: CORS_HEADERS });
+  const meter=new MaterialUsage(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,academy!,'video_words',0);
+  let completed=false;
   try {
     const { videoId } = (await req.json()) as ExtractRequest;
     if (!videoId) throw new Error('videoId가 필요해요.');
@@ -88,7 +93,8 @@ Deno.serve(async (req: Request) => {
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY 시크릿이 설정되지 않았어요.');
 
     const transcript = await fetchTranscript(videoId);
-    const words = await extractWords(transcript, apiKey);
+    const words = await extractWords(transcript, apiKey,meter);
+    completed=Array.isArray(words) && words.length>0;
 
     return new Response(JSON.stringify({ items: words }), {
       headers: { ...CORS_HEADERS, 'content-type': 'application/json' },
@@ -98,5 +104,5 @@ Deno.serve(async (req: Request) => {
       status: 400,
       headers: { ...CORS_HEADERS, 'content-type': 'application/json' },
     });
-  }
+  } finally { await meter.finish(completed,0); }
 });

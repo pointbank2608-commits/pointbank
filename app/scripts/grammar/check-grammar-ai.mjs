@@ -28,6 +28,7 @@ const badQuestion={prompt:bare,options:['want','decided'],correct:1,reason:'ê³¼ê
 let rejectRepair=false,repairs=0;
 const modelResponse=result=>Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]});
 globalThis.fetch=async (url,init)=>{
+  if (url.includes('/academy_material_ai_jobs?')) return new Response(null,{status:204});
   if (url.endsWith('/rpc/reserve_enabled_scan')) {
     assert.equal(JSON.parse(init.body).p_academy_id,academy);
     return Response.json(access===200,{status:access===429?200:access});

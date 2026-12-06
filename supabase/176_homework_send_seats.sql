@@ -58,6 +58,8 @@ declare d public.homework_seat_dispatches; p public.homework_seat_plans; aid uui
 begin
   if p_action='prepare' then
     aid:=public.hw_block_academy(p_class);
+    if exists(select from public.academies where id=aid and plan='free'
+        and trial_ends_at >= (now() at time zone 'Asia/Seoul')::date) then return null; end if;
   else
     select * into strict d from public.homework_seat_dispatches where id=p_id and academy_id=public.my_academy_id()
       and (author=uid or (owner and (state='requested' or (p_action='finish_paid' and state='ready'))));
@@ -133,6 +135,8 @@ returns public.homework_seat_orders language plpgsql security definer set search
 declare p public.homework_seat_plans; d public.homework_seat_dispatches; o public.homework_seat_orders; q jsonb;
 begin
   select * into strict p from public.homework_seat_plans where academy_id=p_academy for update;
+  if exists(select from public.academies where id=p_academy and plan='free'
+      and trial_ends_at >= (now() at time zone 'Asia/Seoul')::date) then raise exception 'included_in_trial'; end if;
   if exists(select from public.homework_seat_orders where academy_id=p_academy and status='pending'
        and dispatch_id is distinct from p_dispatch) then raise exception 'pending_checkout'; end if;
   if p_dispatch is not null then

@@ -11,7 +11,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabase';
 import type { Academy, Profile } from '../lib/types';
-import { trialInfo, type TrialInfo } from '../lib/trial';
+import { todayKst, trialInfo, type TrialInfo } from '../lib/trial';
 
 interface AuthValue {
   /** 세션/프로필을 처음 확인하는 중인지 */
@@ -151,6 +151,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAcademy(null);
   }, []);
 
+  const [today,setToday]=useState(todayKst);
+  useEffect(()=>{
+    const refreshDay=()=>setToday(todayKst());
+    refreshDay();
+    const nextMidnight=Date.parse(todayKst()+'T00:00:00+09:00')+86_400_000;
+    const timer=window.setTimeout(refreshDay,Math.max(1,nextMidnight-Date.now()+1));
+    window.addEventListener('focus',refreshDay);
+    return ()=>{window.clearTimeout(timer);window.removeEventListener('focus',refreshDay);};
+  },[today]);
   const value = useMemo<AuthValue>(
     () => ({
       loading: !sessionReady || !profileReady,
@@ -161,13 +170,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isStaff: profile?.role === 'owner' || profile?.role === 'teacher',
       isAdmin: profile?.role === 'admin',
       isPaid: academy?.plan === 'paid',
-      trial: trialInfo(academy),
-      hasFullAccess: academy?.plan === 'paid' || trialInfo(academy).active,
+      trial: trialInfo(academy,today),
+      hasFullAccess: academy?.plan === 'paid' || trialInfo(academy,today).active,
       pointUnit: academy?.point_unit ?? t('common.pointsFallback'),
       refresh: loadProfile,
       signOut,
     }),
-    [sessionReady, profileReady, session, sessionReplaced, profile, academy, loadProfile, signOut, t],
+    [sessionReady, profileReady, session, sessionReplaced, profile, academy, loadProfile, signOut, t,today],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

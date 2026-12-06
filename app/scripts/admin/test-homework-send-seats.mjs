@@ -18,7 +18,7 @@ try {
     create table profiles(id uuid primary key,academy_id uuid,role text,display_name text);
     create function is_owner() returns boolean language sql stable as $$ select exists(select from public.profiles where id=auth.uid() and role='owner') $$;
     create function is_platform_admin() returns boolean language sql as $$select false$$;
-    alter table academies add column plan text,add column plan_status text,add column next_billing_at date;
+    alter table academies add column plan text,add column plan_status text,add column next_billing_at date,add column trial_ends_at date;
     create table subscription_period_prices(academy_id uuid,due_date date,student_count int,amount_krw int);
     create table billing_history(academy_id uuid,period_start date,period_end date,amount_krw int,status text);
     insert into profiles values('${owner}','${a}','owner','Owner');

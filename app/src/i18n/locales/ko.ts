@@ -3944,6 +3944,7 @@ const ko = {
     home: '처음 화면으로',
   },
   trial: {
+    aiHomeworkAccess: "14일 체험 중에는 AI와 학생 숙제를 이용할 수 있습니다. 아래 스위치에는 학원에 별도로 부여한 권한이 표시됩니다.",
     badge: '체험 {{n}}일 남음',
     bannerSoon: '무료 체험이 {{n}}일 뒤 끝나요.',
     bannerToday: '무료 체험이 오늘 끝나요.',

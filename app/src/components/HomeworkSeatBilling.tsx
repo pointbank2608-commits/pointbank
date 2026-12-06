@@ -3,9 +3,12 @@ import { Link } from 'react-router-dom';
 import { checkout, purchaseSeats, seatPaymentStatuses as statuses, seatPurchaseQuote, useSeatPaymentReturn } from '../lib/seatCheckout';
 import { supabase } from '../lib/supabase';
 import HomeworkSeatGuide from './HomeworkSeatGuide';
+import { useAuth } from '../context/AuthContext';
 
 export interface SeatPlan { academy_id:string; seats:number; renewal_seats:number; period_start:string; period_end:string; reviewer:boolean }
 export function useSeatPlan(academyId?:string) {
+  const { trial } = useAuth();
+  if (trial.active) academyId = undefined;
   const [plan,setPlan]=useState<SeatPlan|null>(null);
   const [error,setError]=useState(false);
   const [loaded,setLoaded]=useState('');
