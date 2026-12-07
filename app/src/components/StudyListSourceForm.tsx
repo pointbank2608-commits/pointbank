@@ -85,7 +85,7 @@ export default function StudyListSourceForm({ academy, busy, onBusy, onDraft, on
         title: files[0].name.replace(/\.[^.]+$/, '') || files[0].name, options,
         original: { files, first: isPdf ? start : 1, unclearPages: items.unclearPages } });
     } catch (err) {
-      setError(err instanceof Error && [...extractionErrors, 'noStudyItems','noGrammarSource','incompleteGrammar','ambiguousGrammar'].includes(err.message)
+      setError(err instanceof Error && [...extractionErrors, 'noStudyItems','noGrammarSource','incompleteGrammar','ambiguousGrammar','grammarStopped','grammarTimeout'].includes(err.message)
         ? err.message : 'extractionFailed');
     } finally {
       onBusy(false);
@@ -145,7 +145,7 @@ export default function StudyListSourceForm({ academy, busy, onBusy, onDraft, on
     <button type="submit" className={button + ' textbook-primary'}
       disabled={busy || !outputs.length || !files.length}>
       <span className="material-symbols-outlined" aria-hidden="true">auto_awesome</span>
-      {t(busy ? onGrammar ? 'aiMaterials.readingGrammar' : 'aiMaterials.readingSource' : onGrammar ? 'myGrammar.generateAndSave' : 'textbook.extract')}
+      {t(onGrammar ? 'myGrammar.generateAndSave' : busy ? 'aiMaterials.readingSource' : 'textbook.extract')}
     </button>
   </form>;
 }
