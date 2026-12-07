@@ -98,7 +98,7 @@ const learnBlocks: BlockDef[] = [
   { id: 'learn.drill', role: 'main', category: 'learn', icon: 'repeat', uses: ['group'], status: 'ready', name: { ko: '바꿔 말하기', en: 'Substitution drill' }, slide: { kind: 'drill' } },
   { id: 'learn.rainbow.speak', role: 'main', category: 'learn', icon: 'palette', uses: ['group'], status: 'planned', name: { ko: '무지개 문법: 그림 보고 말하기', en: 'Rainbow grammar: speak from a picture' }, slide: { kind: 'rainbow', mode: 'speak' }, concept: 'rainbowSpeak' },
   { id: 'learn.rainbow.structure', role: 'main', category: 'learn', icon: 'account_tree', uses: ['group'], status: 'planned', name: { ko: '무지개 문법: 구조 보기', en: 'Rainbow grammar: structure' }, slide: { kind: 'rainbow', mode: 'structure' }, concept: 'rainbowStructure' },
-  { id: 'learn.attendance', role: 'main', category: 'learn', icon: 'how_to_reg', uses: ['group'], status: 'ready', name: { ko: '출석 체크', en: 'Attendance' }, slide: { kind: 'attendance' } },
+  { id: 'learn.attendance', role: 'main', category: 'learn', icon: 'how_to_reg', uses: ['group'], status: 'ready', name: { ko: '출석부', en: 'Attendance' }, slide: { kind: 'attendance' } },
 ];
 
 const mediaBlocks: BlockDef[] = [

@@ -30,10 +30,11 @@ import SightWordWorksheets from './worksheets/SightWordWorksheets';
 import type { BlockDef } from '../lib/blocks/types';
 import '../styles/lesson-activity-picker.css';
 
-const CATEGORIES:ActivityCategory[]=['recent','learn','grammar','games','media','print','free'];
-const ICONS=['history','menu_book','rule','sports_esports','perm_media','description','edit_square'];
+const CATEGORIES:ActivityCategory[]=['recent','attendance','learn','grammar','games','media','print','free'];
+const ICONS=['history','how_to_reg','menu_book','rule','sports_esports','perm_media','description','edit_square'];
 const INFO:Record<string,string>={'helper.textbox':'infoTextbox','helper.picture':'infoPicture','helper.annotation':'infoAnnotation','helper.points':'infoPoints'};
 const ALIASES:Record<string,string>={
+ 'learn.attendance':'출석 체크 출석체크 출결 roll call register',
  'learn.shadow':'따라 말하기 쉐도잉 shadowing speak repeat', 'media.video':'유튜브 링크 youtube video 영상',
  'media.image':'이미지 업로드 그림 사진 image upload', 'media.web':'웹페이지 캔바 이북 e-book ebook canva web',
  'media.pdf':'외부 문서 워크시트 읽기 자료 document pdf upload',
@@ -165,7 +166,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onVideo,onPdf
  const filtered=q?activities.filter(b=>`${name(b)} ${b.name?.ko??''} ${b.name?.en??''} ${ALIASES[b.id]??''} ${t('lessonUx.'+activityCategory(b))}`.toLocaleLowerCase().includes(q)):
   cat==='recent'?ids.map(id=>activities.find(b=>b.id===id)).filter((b):b is BlockDef=>!!b):
   cat==='games'?gameCards.filter(block=>gameGroup==='all'||belongsToGameGroup(block,gameGroup)):
-  cat==='print'?printSections.flatMap(section=>section.blocks):activities.filter(b=>activityCategory(b)===cat);
+  cat==='print'?printSections.flatMap(section=>section.blocks):activities.filter(b=>cat==='attendance' ? b.slide?.kind==='attendance' : activityCategory(b)===cat);
  const bundleShown=!q||`${t('lessonUx.bundle')} 단어장으로 단어 수업 word lesson set bundle`.toLocaleLowerCase().includes(q);
  function choosePowerPoint() {
    const input = pptInput.current;
