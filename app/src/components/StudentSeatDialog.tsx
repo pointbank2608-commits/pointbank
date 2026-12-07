@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AccessibleDialog from './AccessibleDialog';
 import type { SeatPlan } from './HomeworkSeatBilling';
-import { purchaseSeats, seatPurchaseQuote } from '../lib/seatCheckout';
+import { purchaseSeats, seatMonthlyTotal, seatPurchaseQuote } from '../lib/seatCheckout';
 import { supabase } from '../lib/supabase';
 
 export type SeatSelection = { mode: 'withdraw' | 'assign'; id: string } | { mode: 'reduce' };
@@ -117,7 +117,7 @@ export default function StudentSeatDialog({ academyId, academyName, classId, sel
         {selection.mode==='reduce' && !canReduce && <p>{t('seatRoster.noEmptyRenewal')}</p>}
         {willReduce && (canReduce || selection.mode==='withdraw') && <p>{t('seatRoster.untilRenewal',{date:plan.period_end})}</p>}
         <p className="rounded-lg bg-surface-container-low p-3">{t('seatRoster.quote',{
-          date:plan.period_end, count:nextCount, amount:(9900+4900*nextCount).toLocaleString(),
+          date:plan.period_end, count:nextCount, amount:seatMonthlyTotal(plan,nextCount).toLocaleString(),
         })}</p>
       </>}
       {error && <p role="alert">{error} <button className="underline" onClick={()=>{

@@ -1,23 +1,27 @@
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 const TABS = [
+  { to: '/student-management', key: 'management' },
+  { to: '/teacher-students', key: 'teacherRoster' },
   { to: '/attendance', key: 'attendance' },
   { to: '/board', key: 'board' },
   { to: '/results', key: 'results' },
 ] as const;
 
-/** 우리 반 공통 머리글(2026-10-17, 시안 05_classroom_selected) — 제목·설명과 출석부/칭찬 통장/기록 탭. 세 화면이 같이 쓴다. 주소·뒤로가기는 그대로다. */
 export default function ClassroomHeader() {
   const { t } = useTranslation();
+  const { profile } = useAuth();
+  const owner = profile?.role === 'owner';
   return (
     <div className="space-y-4">
       <div>
         <h1 className="font-display-lg text-[clamp(1.9rem,3.4vw,2.6rem)] font-black leading-tight tracking-[-0.02em] text-deep-navy">{t('classroomHeader.title')}</h1>
         <p className="mt-1 font-body-lg text-[clamp(1rem,1.4vw,1.2rem)] text-on-surface-variant">{t('classroomHeader.subtitle')}</p>
       </div>
-      <nav aria-label={t('classroomHeader.title')} className="grid grid-cols-3 gap-3">
-        {TABS.map((tab) => (
+      <nav aria-label={t('classroomHeader.title')} className={'grid grid-cols-2 gap-2 ' + (owner ? 'sm:grid-cols-5' : 'sm:grid-cols-4')}>
+        {TABS.filter(tab => owner || tab.key !== 'teacherRoster').map((tab) => (
           <NavLink
             key={tab.to}
             to={tab.to}

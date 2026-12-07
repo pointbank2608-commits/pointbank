@@ -30,8 +30,8 @@ export const FAQ: FaqItem[] = [
     category: 'start',
     q: { ko: '메뉴 이름이 바뀐 것 같아요. 예전 메뉴는 어디 있나요?', en: 'The menu names look different. Where did the old menus go?' },
     a: {
-      ko: '대시보드 → 오늘 / 게임 센터 → 자료 안의 게임 / 수업 자료실 → 자료 안의 활동지(인쇄) / 내 단어장 → 자료 안의 단어장 / 단어 사전 → 자료 안의 그림 사전 / 영상 라이브러리 → 자료 안의 수업 영상 / 학생관리 → 우리 반 안의 학생·출석 / 포인트 뱅크 → 우리 반 안의 칭찬 통장 / 리포트 → 우리 반 안의 기록 / 설정·도움말·요금제 → 더보기',
-      en: 'Dashboard → Today / Game Center → Games (under Library) / Classroom Materials → Worksheets (under Library) / My Word Lists → Word Lists (under Library) / Word Dictionary → Picture Dictionary (under Library) / Video library → Lesson Videos (under Library) / Student Management → Students & Attendance (under My Class) / Point Bank → Praise Passbook (under My Class) / Reports → Records (under My Class) / Settings, Help, Plan → More',
+      ko: '대시보드 → 오늘 / 게임 센터 → 자료 안의 게임 / 수업 자료실 → 자료 안의 활동지(인쇄) / 내 단어장 → 자료 안의 단어장 / 단어 사전 → 자료 안의 그림 사전 / 영상 라이브러리 → 자료 안의 수업 영상 / 우리 반 → 학생관리 (관리·학생·출석) / 포인트 뱅크 → 학생관리 안의 칭찬 통장 / 리포트 → 학생관리 안의 기록 / 설정·도움말·요금제 → 더보기',
+      en: 'Dashboard → Today / Game Center → Games (under Library) / Classroom Materials → Worksheets (under Library) / My Word Lists → Word Lists (under Library) / Word Dictionary → Picture Dictionary (under Library) / Video library → Lesson Videos (under Library) / Student Management → Students & Attendance (under Student Management) / Point Bank → Praise Passbook (under Student Management) / Reports → Records (under Student Management) / Settings, Help, Plan → More',
     },
     link: '/dashboard',
   },

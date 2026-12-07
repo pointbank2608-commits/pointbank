@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { confirmStudentLimit, cancelBilling, changeSubscriptionCard, fetchBillingHistory, fetchStudentsOfAcademy, fetchSubscriptionQuote, startMonthlySubscription, type SubscriptionQuote } from '../lib/api';
+import { confirmStudentLimit, cancelBilling, changeSubscriptionCard, fetchBillingHistory, fetchStudentsOfAcademy, fetchSubscriptionQuote, startMonthlySubscription, type SubscriptionQuote, type SubscriptionTier } from '../lib/api';
+import {teacherPrice,teacherPages} from '../lib/seatCheckout';
 import { monthlyFee } from '../lib/planLimits';
 import '../styles/billing-plans.css';
 import { issueBillingKey } from '../lib/portone';
@@ -30,11 +31,12 @@ export default function BillingPage() {
   const [quoteFailed, setQuoteFailed] = useState(false);
   const [quoteVersion, setQuoteVersion] = useState(0);
 
+  const [tier,setTier]=useState<SubscriptionTier>('standard');
   const [limitInput, setLimitInput] = useState('');
   const isOwner = profile?.role === 'owner';
   const seatBilling = useSeatPlan(isOwner ? academy?.id : undefined);
   const hasSubscription = isPaid && !!academy?.next_billing_at;
-  const currentQuote = quote?.academyId === academy?.id ? quote : null;
+  const currentQuote = quote?.academyId === academy?.id && (hasSubscription || quote?.tier===tier) ? quote : null;
 
   const load = useCallback(async () => {
     if (!academy?.id || !isOwner) return;
@@ -60,12 +62,12 @@ export default function BillingPage() {
     let current = true;
     setQuote(null);
     setQuoteFailed(false);
-    void fetchSubscriptionQuote().then(
+    void fetchSubscriptionQuote(hasSubscription?undefined:tier).then(
       (result) => { if (current) setQuote({ ...result, academyId }); },
       () => { if (current) setQuoteFailed(true); },
     );
     return () => { current = false; };
-  }, [academy?.id, hasSubscription, isOwner, quoteVersion]);
+  }, [academy?.id, hasSubscription, isOwner, quoteVersion,tier]);
 
   async function handleBillingAction() {
     if (!academy || busy || (!hasSubscription && !currentQuote)) return;
@@ -81,6 +83,7 @@ export default function BillingPage() {
       notify(scheduledAt ? t('billing.trialScheduledToast', { date: formatDate(scheduledAt) }) :
         t(hasSubscription ? 'billing.cardChangedToast' : 'billing.subscriptionStartedToast'));
       await refresh();
+      seatBilling.reload();
       await load();
     } else if (!hasSubscription) {
       setQuoteVersion((version) => version + 1);
@@ -141,10 +144,13 @@ export default function BillingPage() {
             return <article key={plan} className="billing-plan" aria-labelledby={`plan-${plan}`}>
               <div className="billing-plan-price">
                 <h3 id={`plan-${plan}`}>{paid && <span className="material-symbols-outlined text-primary" aria-hidden="true">auto_awesome</span>}{t(`landing.pricing${plan}Name`)}</h3>
-                <p className="billing-plan-rate">{t(paid ? 'landing.pricingPaidPrice' : 'billing.compare.freeRate')}</p>
-                {paid && <p className="billing-plan-note">{t('landing.pricingPaidVat')}</p>}
+                {paid && !hasSubscription && <label>월 요금제 <select value={tier} disabled={busy} onChange={e=>setTier(e.target.value as SubscriptionTier)}>
+                  <option value="standard">스탠다드</option><option value="pro">프로</option>
+                </select></label>}
+                <p className="billing-plan-rate">{paid && !hasSubscription ? t('landing.tierRate',{amount:teacherPrice(tier).toLocaleString()}) : t(paid ? 'landing.pricingPaidPrice' : 'billing.compare.freeRate')}</p>
+                {paid && <p className="billing-plan-note">{hasSubscription ? t('landing.pricingPaidVat') : <>{t('landing.tierSeats',{amount:teacherPrice(tier).toLocaleString()})}<br/>{t('landing.tierPages',{count:teacherPages(tier)})}</>}</p>}
                 {paid && isOwner && !hasSubscription && (currentQuote
-                  ? <p className="billing-plan-first">{t('billing.compare.first', { count: currentQuote.studentCount, date: formatDate(currentQuote.firstChargeOn), amount: formatKrw(currentQuote.amountKrw) })}</p>
+                  ? <p className="billing-plan-first">원장 포함 선생님 {currentQuote.teacherCount}명 · {t('billing.compare.first', { count: currentQuote.studentCount, date: formatDate(currentQuote.firstChargeOn), amount: formatKrw(currentQuote.amountKrw) })}</p>
                   : quoteStatus)}
               </div>
               <div className="billing-plan-action">
@@ -212,7 +218,7 @@ export default function BillingPage() {
           </div>
         ) : (
           <div className="space-y-2 font-body-md text-body-md text-on-surface-variant">
-            <p>{t('billing.freePlanPitch')}</p>
+            <p>학생 0명부터 시작할 수 있어요. 이용 기간 중 자리를 추가하면 남은 일수만큼 금액을 확인하고 카드로 결제합니다.</p>
           </div>
         )}
 

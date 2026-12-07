@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { fetchSubscriptionQuote, type SubscriptionQuote } from '../lib/api';
 import { monthlyFee } from '../lib/planLimits';
+import type { SeatPlan } from './HomeworkSeatBilling';
+import { purchaseSeats, seatPurchaseQuote, seatPaymentStatuses } from '../lib/seatCheckout';
+import { supabase } from '../lib/supabase';
+import { Link } from 'react-router-dom';
 import SavedPhone from './SavedPhone';
 import { formatPhone, revealGuardianPhone } from '../lib/studentPortal';
 import type { ParentAccount } from '../lib/parentPortal';
@@ -11,13 +15,14 @@ import type { Student } from '../lib/types';
 
 /** Shared student registration and editing form, including parent portal access. */
 export default function AddStudentModal({
-  academyId, classId, existingNames, student, onClose, onAdded, seatBilling = false,
+  academyId, classId, existingNames, student, onClose, onAdded, seatBilling = false, tierPlan,
 }: {
   academyId: string;
   classId: string;
   existingNames: string[];
   student?: Student;
   seatBilling?: boolean;
+  tierPlan?: SeatPlan;
   onClose: () => void;
   onAdded: (name: string, phoneProblem: string | null) => void;
 }) {
@@ -33,6 +38,22 @@ export default function AddStudentModal({
     if (pricedOwner) void fetchSubscriptionQuote().then(value => { if (current) setQuote(value); }).catch(() => { if (current) setPriceError(true); });
     return () => { current = false; };
   }, [pricedOwner, academyId, quoteAttempt]);
+  const [capacity,setCapacity]=useState<{plan:SeatPlan;free:number}|null>(null);
+  const [capacityError,setCapacityError]=useState(false);
+  useEffect(()=>{
+    if (!tierPlan) return;
+    let current=true;
+    setCapacity(null);setCapacityError(false);
+    void supabase.rpc('homework_seat_roster').then(({data,error})=>{
+      if (!current) return;
+      if (error || data?.plan?.academy_id!==academyId) {setCapacityError(true);return;}
+      const plan:SeatPlan=data.plan;
+      const used=data.students.filter((s:{slot:number|null})=>s.slot!==null && s.slot<=plan.renewal_seats).length;
+      setCapacity({plan,free:plan.renewal_seats-used});
+    });
+    return ()=>{current=false;};
+  },[tierPlan,academyId,quoteAttempt]);
+  const seatQuote = capacity && capacity.free===0 ? seatPurchaseQuote(capacity.plan,1) : null;
   const addition = pricedOwner && quote && quote.limit != null
     ? { due: quote.firstChargeOn, total: monthlyFee(quote.studentCount + 1) } : undefined;
   const [name, setName] = useState(student?.name ?? '');
@@ -77,7 +98,7 @@ export default function AddStudentModal({
   const wantsParent = parentEditing && (parentName.trim().length > 0 || parentPhone.trim().length > 0 || !!parent);
   const phoneOk = !wantsPhone || (digits.length >= 10 && digits.length <= 11 && consent);
   const parentOk = !wantsParent || (!!parentName.trim() && parentDigits.length >= 10 && parentDigits.length <= 11 && parentConsent);
-  const ready = (!pricedOwner || !!quote) && !!name.trim() && phoneOk && parentOk && !loading && !loadFailed;
+  const ready = (!tierPlan || (capacity!==null && (!seatQuote || seatQuote.available))) && (!pricedOwner || !!quote) && !!name.trim() && phoneOk && parentOk && !loading && !loadFailed;
   const normalize = (value: string) => value.replace(/\s+/g, '').toLowerCase();
   const sameName = normalize(name) !== normalize(student?.name ?? '')
     && existingNames.some((existing) => normalize(existing) === normalize(name));
@@ -95,12 +116,16 @@ export default function AddStudentModal({
     setBusy(true);
     setError('');
     try {
+      if (seatQuote && capacity) {
+        const status=await purchaseSeats(capacity.plan,1,seatQuote,academy?.name??'',location.origin+'/settings/billing',undefined,undefined,true);
+        if (status!=='applied') { setError(seatPaymentStatuses[status]??'결제 결과를 확인해 주세요.'); setBusy(false); return; }
+      }
       await saveStudentInfo({ ...input, request: request.current.id });
       onAdded(name.trim(), null);
     } catch (failure) {
       const message = failure instanceof Error ? failure.message : '';
-      if (message.includes('student_price')) setQuoteAttempt(v => v + 1);
-      setError(message.includes('student_price_changed') ? t('billing.priceChanged') : message.includes('student_price_limit') ? t('billing.limitReached')
+      if (tierPlan || message.includes('student_price')) setQuoteAttempt(v => v + 1);
+      setError(seatQuote && !message.includes('student_') && message ? message : message.includes('paid_student_seat_required') ? 'paid_student_seat_required' : message.includes('student_price_changed') ? t('billing.priceChanged') : message.includes('student_price_limit') ? t('billing.limitReached')
         : message.includes('duplicate_student') ? t('studentLogin.err_duplicate')
         : message.includes('not_owner') ? t('studentLogin.ownerOnly')
           : t('parentPortal.studentSaveFailed'));
@@ -127,6 +152,9 @@ export default function AddStudentModal({
         </label>
         {pricedOwner && !quote && <p role="status">{t(priceError ? 'billing.quoteFailed' : 'billing.quoteLoading')}
           {priceError && <button type="button" className="ml-2 underline" onClick={() => setQuoteAttempt(v => v+1)}>{t('billing.retryQuote')}</button>}</p>}
+        {tierPlan && !capacity && <p role="status">{capacityError?'학생 자리 수를 확인할 수 없어요.':'학생 자리 확인 중…'} {capacityError && <button type="button" onClick={()=>setQuoteAttempt(v=>v+1)}>다시 확인</button>}</p>}
+        {capacity && (seatQuote ? <p>학생 자리 1개를 추가합니다. 오늘 {seatQuote.remaining}일분 {seatQuote.total.toLocaleString()}원 · {capacity.plan.period_end}부터 월 {seatQuote.nextTotal.toLocaleString()}원입니다.
+          {!seatQuote.available && ' 첫 정기결제 완료 후 결제 기간 내에 추가할 수 있어요.'}</p> : <p>결제한 빈자리에 등록합니다. 오늘 추가 결제는 0원입니다.</p>)}
         {addition && <p className="rounded-lg bg-surface-container-low p-3 text-sm">{t('billing.studentAddConsent', {
           date: addition.due, amount: addition.total.toLocaleString(),
         })}</p>}
@@ -188,10 +216,10 @@ export default function AddStudentModal({
             </>
           )}
         </section>
-        {error && <p role="alert" className="text-sm text-error">{error}</p>}
+        {error && <p role="alert" className="text-sm text-error">{error==='paid_student_seat_required'?<>등록할 학생 자리가 필요해요. 원장님이 <Link className="underline" to="/settings/billing">플랜 및 결제에서 학생 자리와 일할 금액을 확인</Link>해 주세요.</>:error}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="submit" disabled={!ready || busy} className="min-h-11 rounded-full bg-primary px-5 py-2 font-bold text-white disabled:opacity-40">
-            {t(student ? 'common.save' : 'addStudent.add')}
+            {seatQuote?'일할 금액에 동의하고 카드 결제 후 등록':t(student ? 'common.save' : 'addStudent.add')}
           </button>
           <button type="button" disabled={busy} onClick={onClose} className="min-h-11 rounded-full px-4 py-2">{t('common.cancel')}</button>
         </div>

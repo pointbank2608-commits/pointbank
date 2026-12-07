@@ -1445,7 +1445,10 @@ export async function fetchBillingHistory(academyId: string): Promise<BillingHis
   );
 }
 
+export type SubscriptionTier = 'standard' | 'pro';
 export interface SubscriptionQuote {
+  tier?: SubscriptionTier;
+  teacherCount?: number;
   studentCount: number;
   limit: number | null;
   firstChargeOn: string;
@@ -1476,15 +1479,15 @@ export async function fetchScanAccess(academyId: string): Promise<boolean> {
   return data?.enabled === true;
 }
 
-export async function fetchSubscriptionQuote(): Promise<SubscriptionQuote> {
-  const result = await requestBilling<SubscriptionQuote>({ action: 'quote' });
+export async function fetchSubscriptionQuote(tier?: SubscriptionTier): Promise<SubscriptionQuote> {
+  const result = await requestBilling<SubscriptionQuote>({ action: 'quote', tier });
   if (!Number.isInteger(result.studentCount) || result.limit === undefined) throw new Error('학생별 요금을 확인할 수 없어요.');
   return result;
 }
 
 export async function startMonthlySubscription(billingKey: string, quote: SubscriptionQuote): Promise<string | null> {
   const { scheduled } = await requestBilling<{ scheduled: string | null }>({
-    action: 'start-subscription', pricingVersion: 'per_student_v1', billingKey, firstChargeOn: quote.firstChargeOn, amountKrw: quote.amountKrw,
+    action: 'start-subscription', pricingVersion: quote.tier ? 'tier_seats_v1' : 'per_student_v1', tier: quote.tier, teacherCount: quote.teacherCount, studentCount: quote.studentCount, billingKey, firstChargeOn: quote.firstChargeOn, amountKrw: quote.amountKrw,
   });
   return scheduled;
 }

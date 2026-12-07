@@ -2,6 +2,7 @@
 export type NavFeature = 'group' | 'homework';
 
 export interface NavChild {
+  ownerOnly?: boolean;
   to: string;
   labelKey: string; // i18n 키
   icon: string; // Material Symbols 이름
@@ -44,6 +45,8 @@ export const STAFF_NAV_GROUPS: NavGroup[] = [
     labelKey: 'nav.group_class',
     icon: 'groups',
     children: [
+      { to: '/student-management', labelKey: 'classroomHeader.tab_management', icon: 'space_dashboard' },
+      { to: '/teacher-students', labelKey: 'classroomHeader.tab_teacherRoster', icon: 'supervisor_account', ownerOnly: true },
       { to: '/attendance', labelKey: 'nav.attendance', icon: 'calendar_today' },
       { to: '/board', labelKey: 'nav.board', icon: 'payments' },
       { to: '/homework', labelKey: 'nav.homework', icon: 'assignment', feature: 'homework' },
@@ -80,9 +83,9 @@ export function pathMatches(pathname: string, to: string): boolean {
 }
 
 /** 기능 스위치가 닫힌 항목을 빼고, 항목이 하나도 안 남은 묶음은 뺀다 */
-export function visibleGroups(groups: NavGroup[], open: Record<NavFeature, boolean>): NavGroup[] {
+export function visibleGroups(groups: NavGroup[], open: Record<NavFeature, boolean>, owner = false): NavGroup[] {
   return groups
-    .map((g) => ({ ...g, children: g.children.filter((c) => !c.feature || open[c.feature]) }))
+    .map((g) => ({ ...g, children: g.children.filter((c) => (!c.ownerOnly || owner) && (!c.feature || open[c.feature])) }))
     .filter((g) => g.children.length > 0);
 }
 

@@ -17,6 +17,8 @@ let handler;
 let reservations = 0;
 const providerRequests = [];
 const meter=[];
+const settlements=[];
+let pagesAvailable=true;
 try {
   globalThis.Deno = { env: { get: key => config[key] }, serve: callback => { handler = callback; } };
   globalThis.fetch = async (url, options) => {
@@ -24,7 +26,16 @@ try {
       assert.equal(options.headers.apikey,'test-service');
       meter.push(JSON.parse(options.body));return new Response(null,{status:204});
     }
-    if (url === 'https://extraction.invalid/rest/v1/rpc/reserve_enabled_scan') {
+    if (url.endsWith('/rpc/tier_vocab_scan_available')) return Response.json(true);
+    if (url.endsWith('/rpc/reserve_vocab_pages')) {
+      assert.equal(options.headers.apikey,'test-service');
+      return Response.json(pagesAvailable);
+    }
+    if (url.endsWith('/rpc/finish_vocab_scan')) {
+      settlements.push(JSON.parse(options.body));
+      return new Response(null,{status:204});
+    }
+    if (url.endsWith('/rpc/reserve_textbook_extraction')) {
       reservations++;
       return Response.json(true);
     }
@@ -59,6 +70,12 @@ try {
   assert.deepEqual([last.state,last.pages,last.delivered_pages,last.kind],['completed',3,1,'scan']);
   assert.equal(last.attempts[0].usd,0.0005);
   assert.equal(new Set(meter.map(j=>j.id)).size,1);
+  assert.deepEqual(settlements.map(s=>s.p_delivered),[1]);
+  pagesAvailable=false;
+  const blocked=await handler(request([image()]));
+  assert.equal(blocked.status,429);
+  assert.equal((await blocked.json()).error,'pageAllowanceExceeded');
+  assert.equal(providerRequests.length,1);
   console.log('PASS image-only provider requests, PDF rejection before quota reservation, signature validation, and file count limits');
 } finally {
   globalThis.fetch = originalFetch;

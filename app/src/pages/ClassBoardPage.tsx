@@ -572,7 +572,7 @@ export default function ClassBoardPage() {
         }}/>}
       {addingStudent && academy?.id && selectedId && (
         <AddStudentModal
-          seatBilling={!!seat.plan}
+          seatBilling={!!seat.plan} tierPlan={seat.plan?.tier ? seat.plan : undefined}
           academyId={academy.id}
           classId={selectedId}
           existingNames={students.map((x) => x.name)}
