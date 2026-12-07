@@ -1,4 +1,5 @@
 import { hwSpellingHint } from '../lib/homework/studentApi';
+import '../i18n/materialHomeworkLocales';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -16,6 +17,7 @@ import {
   forgetToken,
   HwError,
   hwFinish,
+  hwDailyRoll,
   hwShortResume,
   saveToken,
   hwOpenPersonal,
@@ -57,9 +59,14 @@ export default function HomeworkStudentPage() {
   const [screen, setScreen] = useState<Screen>({ k: 'loading' });
 
   const enter = useCallback(async (tok: string) => {
-    const s = await hwState(tok);
+    let s = await hwState(tok);
+    if (s.daily?.renew) {
+      tok = await hwDailyRoll(tok);
+      saveToken(code,tok);
+      s = await hwState(tok);
+    }
     setScreen({ k: 'play', token: tok, state: s });
-  }, []);
+  }, [code]);
 
   const start = useCallback(async () => {
     setScreen({ k: 'loading' });
@@ -130,9 +137,26 @@ export default function HomeworkStudentPage() {
     void start();
   }, [start]);
 
+  const practiceDay = screen.k==='play' ? screen.state.daily?.day : undefined;
+  useEffect(() => {
+    if (!practiceDay) return;
+    const refresh = () => {
+      if (new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}) !== practiceDay) void start();
+    };
+    const midnight = Date.parse(practiceDay+'T00:00:00+09:00')+86400000;
+    const timer=window.setTimeout(refresh,Math.max(0,midnight-Date.now()+100));
+    window.addEventListener('focus',refresh);
+    return () => {window.clearTimeout(timer);window.removeEventListener('focus',refresh);};
+  },[practiceDay,start]);
+
   if (screen.k === 'loading') return <div className={`${shell} items-center justify-center text-lg text-[#5b6580]`}>{t('studentHw.loading')}</div>;
   if (screen.k === 'error') return <ErrorScreen kind={screen.kind} onRetry={screen.retry} onHome={() => navigate('/hw')} />;
   if (screen.state.finished) return <div className={shell}><CompletedHomework token={screen.token} state={screen.state} onHome={() => fromCompleted ? navigate(-1) : navigate('/s?tab=history', {replace:true})} /></div>;
+  if (screen.state.daily?.done) return <div className={shell+' items-center justify-center gap-4 p-6 text-center'}>
+    <h1 className="text-3xl font-bold">{t('materialHomework:todayComplete',{defaultValue:'오늘 완료'})}</h1>
+    <p>{t('materialHomework:tomorrow',{defaultValue:'오늘 분량을 마쳤어요. 내일 이 숙제에서 이어서 연습해요.'})}</p>
+    <button type="button" className="min-h-12 rounded-full bg-primary px-6 font-bold text-white" onClick={()=>navigate('/s',{replace:true})}>{t('materialHomework:portalHome',{defaultValue:'학생 홈으로'})}</button>
+  </div>;
   return (
     <PlayScreen
       key={screen.token}
@@ -273,6 +297,10 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
         setSaveState('saving');
         try {
           const r = await hwFinish(token, !!state.shortRepeat);
+          if ('today_done' in r) {
+            await onNextRound(token);
+            return {nextRound:true};
+          }
           if ('next_token' in r) {
             await onNextRound(r.next_token);
             return { nextRound: true };

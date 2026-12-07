@@ -73,6 +73,7 @@ export interface HomeworkBlock {
   };
 }
 export interface HomeworkDraft {
+  dailySchedule?: 'deadline' | 'mastery';
   shortRepeat?: { minimum: number; threshold: number | null };
   assignment?: { students: string[] | null; due: string };
   id: string;
