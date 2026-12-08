@@ -14,6 +14,7 @@ export async function checkClassPosts(db, { academy, classId, otherClass, teache
   await db.exec(await readFile(new URL('../../../supabase/174_parent_class_posts.sql', import.meta.url), 'utf8'));
   await db.exec("alter table classes add column name text not null default '테스트 반'");
   await db.exec(await readFile(new URL('../../../supabase/175_parent_lesson_feed.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../../../supabase/186_selected_lesson_post_recipients.sql', import.meta.url), 'utf8'));
   const val = async (query, args = []) => (await db.query(query, args)).rows[0]?.value;
   assert.equal(await val("select public value from storage.buckets where id='class-post-media'"), false);
   const [child, sibling] = family.sessions;
@@ -141,6 +142,63 @@ export async function checkClassPosts(db, { academy, classId, otherClass, teache
     assert.ok(!(await list(peerToken)).some(row=>row.id===id));
   }
   await db.exec('reset role');
+  const extra = [crypto.randomUUID(),crypto.randomUUID()];
+  await db.query("insert into students(id,academy_id,class_id,name) values ($1,$3,$4,'테스트 가'),($2,$3,$4,'테스트 나')",
+    [...extra,academy,classId]);
+  await staff();
+  const tokens=[child.token,peerToken,await connect(extra[0],'검수 가','01011112222'),await connect(extra[1],'검수 나','01011113333')];
+  const recipients=[child.student_id,peer,...extra];
+  const selectedEndpoints=tokens.map((_,i)=>'https://fcm.googleapis.com/test/selected-'+i);
+  const subscriptions=[...selectedEndpoints,'https://fcm.googleapis.com/test/excluded'];
+  for (const [i,token] of [...tokens,sibling.token].entries()) {
+    const subscription=await val('select parent_set_push($1,$2,true,$3,$4) value',
+      [token,subscriptions[i],'a'.repeat(87),'b'.repeat(22)]);
+    assert.equal(subscription.enabled,true);
+  }
+  const groupId=crypto.randomUUID();
+  const groupPhoto=teacher+'/'+groupId+'/group.png';
+  await upload(groupPhoto,'image/png');
+  const pictures=JSON.stringify([{kind:'image',path:groupPhoto}]);
+  const notes='첫 문단\n\n다음 문단';
+  const sendSelected=(ids,id=groupId,photos=pictures)=>val(
+    'select teacher_publish_selected_lesson_post($1,$2::uuid[],$3,$4,$5::jsonb,true,$6) value',
+    [classId,ids,id,notes,photos,'수신 대상 확인']);
+  await assert.rejects(sendSelected([]),/invalid_recipients/);
+  await assert.rejects(sendSelected(null),/invalid_recipients/);
+  await assert.rejects(sendSelected([child.student_id,outsideChild]),/invalid_recipients/);
+  assert.equal(await sendSelected(recipients),groupId);
+  assert.equal(await sendSelected([...recipients].reverse()),groupId);
+  await assert.rejects(sendSelected([peer]),/request_conflict/);
+  await assert.rejects(val('select teacher_publish_lesson_post($1,null,$2,$3,$4::jsonb,true,$5,$6) value',
+    [classId,groupId,notes,pictures,'수신 대상 확인','lesson']),/request_conflict/);
+  const singleId=crypto.randomUUID();
+  assert.equal(await sendSelected([peer],singleId,'[]'),singleId);
+  assert.equal((await val('select teacher_class_posts($1) value',[classId])).filter(p=>p.id===groupId).length,1);
+  await db.exec('set role anon');
+  for (const token of tokens) {
+    const rows=(await list(token)).filter(p=>p.id===groupId);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].body,notes);
+    assert.equal(rows[0].recipient_count,4);
+    assert.equal('recipient_students' in rows[0],false);
+    assert.equal(await media(token,groupId,groupPhoto),groupPhoto);
+  }
+  for (const token of [sibling.token,outsideToken]) {
+    assert.ok(!(await list(token)).some(p=>p.id===groupId));
+    await assert.rejects(media(token,groupId,groupPhoto),/not_found/);
+    await assert.rejects(comment(token,groupId,crypto.randomUUID(),'테스트'),/not_found/);
+  }
+  assert.ok((await list(peerToken)).some(p=>p.id===singleId));
+  assert.ok(!(await list(child.token)).some(p=>p.id===singleId));
+  await db.exec('reset role');
+  const queued=await db.query(`select distinct ps.student_id from parent_push_queue q
+    join parent_push_devices d on d.id=q.device_id join parent_sessions ps on ps.id=d.session_id
+    where q.source='class_post' and q.assignment_id=$1 and q.event='feedback'`,[groupId]);
+  assert.deepEqual(queued.rows.map(r=>r.student_id).sort(),[...recipients].sort());
+  const claimed=await db.query(`select j.endpoint from parent_claim_push() j join parent_push_queue q on q.id=j.id
+    where q.source='class_post' and q.assignment_id=$1`,[groupId]);
+  assert.deepEqual(claimed.rows.map(r=>r.endpoint).filter(e=>subscriptions.includes(e)).sort(),selectedEndpoints);
+  console.log('PASS: four selected children, excluded sibling, single recipient, empty selection, photos, comments and retry.');
   console.log('PASS: photo limits, saved order, optional title, announcements, failed publication and retry.');
   console.log('PASS: mixed media, child-specific media and comments, source audience, publication/comment retries, comment settings after close and reopen.');
 }

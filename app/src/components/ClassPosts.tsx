@@ -72,7 +72,7 @@ function PostCard({post,token,onRefresh}: {post:ClassPost;token?:string;onRefres
   }
   return <article className={card}>
     <header><b>{post.author_name}</b><div className="text-sm text-on-surface-variant">
-      {post.student_id ? label('개별 피드백','Individual feedback') : post.class_name} · <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleDateString(label('ko-KR','en'),{month:'short',day:'numeric',timeZone:'Asia/Seoul'})}</time>
+      {post.student_id || post.recipient_count === 1 ? label('개별 피드백','Individual feedback') : post.class_name} · <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleDateString(label('ko-KR','en'),{month:'short',day:'numeric',timeZone:'Asia/Seoul'})}</time>
     </div></header>
     {post.title && <h3 className="text-xl font-bold">{post.title}</h3>}
     {editing ? <div className="space-y-2">
@@ -89,7 +89,7 @@ function PostCard({post,token,onRefresh}: {post:ClassPost;token?:string;onRefres
       {post.comments.map(c=><p key={c.id} className="whitespace-pre-wrap break-words py-1"><strong>{c.author_name}</strong> {c.body}</p>)}
     </div>}
     {token && post.comments_open && !closed && <form onSubmit={e=>{e.preventDefault();void save()}}>
-      <label className="block text-sm">{post.student_id ? label('선생님께 댓글 남기기','Comment to the teacher') : label('우리 반에 댓글 남기기','Comment to the class')}
+      <label className="block text-sm">{post.recipient_count ? label('댓글 남기기','Leave a comment') : post.student_id ? label('선생님께 댓글 남기기','Comment to the teacher') : label('우리 반에 댓글 남기기','Comment to the class')}
         <textarea className={field} placeholder={label('댓글을 남겨주세요','Write a comment')} value={comment} disabled={busy} onChange={e=>setComment(e.target.value)}/>
       </label><button className={primary} disabled={busy||!comment.trim()}>{label('등록','Post comment')}</button>
     </form>}
@@ -118,6 +118,7 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
   const form=useRef<HTMLFormElement>(null);
   const [individual,setIndividual]=useState(false);
   const [student,setStudent]=useState('');
+  const [selected,setSelected]=useState<string[]>([]);
   const [body,setBody]=useState('');
   const [open,setOpen]=useState(true);
   const [files,setFiles]=useState<FileDraft[]>([]);
@@ -126,6 +127,10 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
   const lock=useRef(false);
   const [request]=useState(()=>crypto.randomUUID());
   const students=roster?.classId===target ? roster.students : [];
+  const selectedIds=students.filter(s=>selected.includes(s.id)).map(s=>s.id);
+  const count=selectedIds.length;
+  const allSelected=count>0 && count===students.length;
+  const chooseStudents=kind==='lesson' && individual;
   const className=classes.find(c=>c.id===target)?.name;
   useEffect(()=>{
     const viewport=window.visualViewport;
@@ -194,12 +199,19 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
         catch {status(f.path,'failed');failed=true}
       }
       if(failed) {setError(label('첨부를 다시 시도하거나 제거한 뒤 게시해 주세요.','Retry or remove failed attachments.'));return}
-      const id=await postRpc<string>('teacher_publish_lesson_post',{p_title:title,p_kind:kind,p_request:request,p_class:target,p_student:individual?student:null,p_body:body,p_attachments:files.map(({path,kind})=>({path,kind})),p_comments_open:open});
+      const draft={p_title:title,p_request:request,p_class:target,p_body:body,p_attachments:files.map(({path,kind})=>({path,kind})),p_comments_open:open};
+      const id=chooseStudents
+        ? await postRpc<string>('teacher_publish_selected_lesson_post',{...draft,p_students:selectedIds})
+        : await postRpc<string>('teacher_publish_lesson_post',{...draft,p_kind:kind,p_student:individual?student:null});
       done({classId:target,id,kind});
     } catch {setError(label('게시하지 못했어요. 다시 시도해 주세요.','Could not publish. Please retry.'))}
     finally {lock.current=false;setBusy(false)}
   }
-  const recipient=individual ? students.find(s=>s.id===student)?.name : className;
+  const recipient=chooseStudents ? count>0 : individual ? students.find(s=>s.id===student)?.name : className;
+  const audienceText=kind==='lesson'
+    ? (chooseStudents && count===0 ? label('받을 학생을 선택해 주세요.','Select at least one student.')
+      : [className,chooseStudents ? label(`선택한 학생 ${count}명의 학부모`,`Guardians of ${count} selected`) : label('반 전체 학부모','All class guardians'),label('알림함','Inbox')].join(' · '))
+    : (recipient ? recipient+label(' 학부모',' guardians') : label('학생을 선택해 주세요','Choose a student'))+' · '+label('공지','Announcements');
   const heading=kind==='lesson'?label('수업 글 작성','Write lesson post'):label('공지 작성','Write announcement');
   const close=()=>void discard(files,true);
   return <AccessibleDialog label={heading} className="class-post-composer" onClose={close}>
@@ -209,18 +221,31 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
     <div className="font-bold">{label('받는 대상','Recipients')}</div>
     <div className="grid grid-cols-2 gap-2">{[false,true].map(value=><label key={String(value)}
       className={button+' flex cursor-pointer items-center gap-2 '+(value===individual?'bg-primary text-white':'bg-white')}>
-      <input type="radio" name="class-post-recipient" checked={individual===value} onChange={()=>{setIndividual(value);setStudent('')}}/>
-      {value?label('개별 학생','Individual student'):label('반 전체','Whole class')}
+      <input type="radio" name="class-post-recipient" checked={individual===value} onChange={()=>{setIndividual(value);setStudent('');setSelected([])}}/>
+      {value?(kind==='lesson'?label('학생 선택','Select students'):label('개별 학생','Individual student')):label('반 전체','Whole class')}
     </label>)}</div>
     <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr] sm:items-center">{label('반 선택','Choose class')}<select className={field} value={target}
-      onChange={e=>{setTarget(e.target.value);setStudent('');setRoster(undefined);}}>
+      onChange={e=>{setTarget(e.target.value);setStudent('');setSelected([]);setRoster(undefined);}}>
       {classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-    {individual && <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr] sm:items-center">{label('학생 선택','Choose student')}<select className={field} value={student}
+    {chooseStudents && <div role="group" aria-label={label('수신 학생','Student recipients')} className="rounded-lg border border-outline-variant px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 font-bold">
+          <input type="checkbox" ref={el=>{if(el) el.indeterminate=count>0 && !allSelected}} checked={allSelected} disabled={!students.length}
+            onChange={e=>setSelected(e.target.checked ? students.map(s=>s.id) : [])}/>
+          {label('전체 선택','Select all')}
+        </label>
+        <span aria-live="polite">{label(`선택 ${count}명 / 전체 ${students.length}명`,`${count} selected / ${students.length} total`)}</span>
+      </div>
+      <div className="flex flex-wrap gap-2">{students.map(s=><label key={s.id} className={button+' inline-flex cursor-pointer items-center gap-2'}>
+        <input type="checkbox" checked={selected.includes(s.id)} onChange={e=>{const checked=e.target.checked;setSelected(prev=>checked?[...prev,s.id]:prev.filter(id=>id!==s.id))}}/>{s.name}
+      </label>)}</div>
+    </div>}
+    {individual && kind==='announcement' && <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr] sm:items-center">{label('학생 선택','Choose student')}<select className={field} value={student}
       onChange={e=>setStudent(e.target.value)}><option value="">{label('학생 선택','Choose student')}</option>
       {students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
     {individual && rosterError && <button type="button" className={button} onClick={()=>setAttempt(n=>n+1)}>{label('학생 목록 다시 불러오기','Retry student list')}</button>}
     <label className="grid gap-2 font-bold sm:grid-cols-[7rem_1fr] sm:items-center">{label('제목 (선택)','Title (optional)')}<input className={field} value={title} onChange={e=>setTitle(e.target.value)}/></label>
-    <label className="grid gap-2 font-bold">{kind==='lesson'?label('수업 내용','Lesson notes'):label('공지 내용','Announcement text')}<textarea className={field} rows={4} value={body} onChange={e=>setBody(e.target.value)}/></label>
+    <label className="grid gap-2 font-bold">{kind==='lesson'?label('수업 내용','Lesson notes'):label('공지 내용','Announcement text')}<textarea className={field+(kind==='lesson'?' lesson-post-body':'')} rows={kind==='lesson'?6:4} value={body} onChange={e=>setBody(e.target.value)}/></label>
     <div><b>{label('사진 첨부','Photos')}</b> <span>{files.length}/20{label('장','')}</span></div>
     <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">{files.map((f,i)=><li key={f.path} draggable={!busy}
       className="relative min-w-0 rounded-lg border p-1" onDragStart={()=>{drag.current=f.path}} onDragEnd={()=>{drag.current=null}}
@@ -236,7 +261,7 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
     <label className="block"><input type="checkbox" role="switch" checked={open} onChange={e=>setOpen(e.target.checked)}/> {label('학부모 댓글 허용','Allow parent comments')}</label>
     {error && <p role="alert" className="text-error">{error}</p>}
     </fieldset><footer className="flex flex-wrap items-center justify-between gap-2 border-t">
-      <span aria-live="polite">{recipient?recipient+label(' 학부모',' guardians'):label('학생을 선택해 주세요','Choose a student')} · {kind==='lesson'?label('알림함','Inbox'):label('공지','Announcements')}</span>
+      <span aria-live="polite">{audienceText}</span>
       <div className="flex gap-2"><button type="button" disabled={busy} className={button} onClick={close}>{label('취소','Cancel')}</button>
       <button type="submit" className={primary} disabled={busy||(!body.trim()&&!files.length)||!recipient}>{busy?label('게시 중…','Publishing…'):label('게시하기','Publish')}</button></div>
     </footer>

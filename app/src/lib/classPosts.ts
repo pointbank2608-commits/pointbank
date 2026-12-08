@@ -7,6 +7,7 @@ export interface ClassPost extends PostComment {
   kind?: 'lesson' | 'announcement';
   class_name?: string;
   student_id: string | null;
+  recipient_count?: number | null;
   comments_open: boolean;
   attachments: PostMedia[];
   comments: PostComment[];
