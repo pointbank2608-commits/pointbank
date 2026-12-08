@@ -28,6 +28,8 @@ export default function AuthPage() {
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
+  const [marketingSms, setMarketingSms] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -44,10 +46,23 @@ export default function AuthPage() {
         if (error) throw error;
         // 로그인 성공 시 AuthContext 가 세션을 감지해 화면을 전환한다.
       } else {
-        const visit=signupTrafficVisit();
-        const { data, error } = await supabase.auth.signUp({ email, password,
-          ...(visit ? {options:{data:{traffic_visit:visit}}} : {}) });
+        const digits = phone.trim().replace(/[()\s-]/g, '');
+        const mobile = digits.startsWith('010') ? '+82' + digits.slice(1) : digits;
+        if (!/^\+[1-9]\d{7,14}$/.test(mobile) || (mobile.startsWith('+82') && !/^\+8210\d{8}$/.test(mobile))) {
+          setError(t('auth.invalidMobile'));
+          return;
+        }
+        const visit = signupTrafficVisit();
+        const { data, error } = await supabase.auth.signUp({
+          email, password,
+          options: { data: {
+            teacher_contact_v1: { mobile, marketing_sms: marketingSms },
+            ...(visit ? { traffic_visit: visit } : {}),
+          } },
+        });
         if (error) throw error;
+        setPhone('');
+        setMarketingSms(false);
         if (!data.session) {
           setInfo(t('auth.signupSentInfo'));
           setMode('login');
@@ -61,6 +76,10 @@ export default function AuthPage() {
   }
 
   function switchMode(next: Mode) {
+    if (next !== mode) {
+      setPhone('');
+      setMarketingSms(false);
+    }
     setMode(next);
     setError(null);
     setInfo(null);
@@ -183,6 +202,26 @@ export default function AuthPage() {
                     className={INPUT}
                   />
                 </div>
+                {mode === 'signup' && <>
+                  <div>
+                    <label htmlFor="teacher-phone" className="mb-2 block font-label-md text-[16px] font-bold text-deep-navy">
+                      {t('auth.mobile')}
+                    </label>
+                    <input id="teacher-phone" type="tel" autoComplete="tel" required maxLength={32}
+                      value={phone} onChange={e => setPhone(e.target.value)} placeholder="010-1234-5678"
+                      aria-describedby="mobile-purpose" className={INPUT} />
+                    <p id="mobile-purpose" className="mt-2 text-sm text-on-surface-variant">{t('auth.mobilePurpose')}</p>
+                  </div>
+                  <div className="rounded-xl border border-outline-variant bg-surface-container-low p-4">
+                    <label className="flex cursor-pointer items-start gap-3 font-bold text-deep-navy">
+                      <input type="checkbox" checked={marketingSms} onChange={e => setMarketingSms(e.target.checked)}
+                        aria-describedby="marketing-terms" className="mt-1 h-4 w-4 shrink-0 accent-primary" />
+                      {t('auth.smsLabel')}
+                    </label>
+                    <p id="marketing-terms" className="mt-2 text-sm leading-relaxed text-on-surface-variant">{t('auth.smsTerms')}</p>
+                    <Link to="/privacy" target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-primary underline">{t('auth.privacyLink')}</Link>
+                  </div>
+                </>}
                 <button
                   type="submit"
                   disabled={busy}
@@ -194,8 +233,6 @@ export default function AuthPage() {
 
               <p className="mt-8 max-w-[30rem] font-body-md text-[16px] leading-relaxed text-deep-navy [word-break:keep-all]">
                 {t('auth.footnote')}
-                <br />
-                <span className="text-on-surface-variant">{t('auth.footnoteBeta')}</span>
               </p>
 
               <Link to="/" className="mt-9 block text-center font-body-md text-[16px] text-on-surface-variant transition-colors hover:text-primary">

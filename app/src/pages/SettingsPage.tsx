@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import ClassScheduleEditor from '../components/ClassScheduleEditor';
 import TeacherSeatInvites from '../components/TeacherSeatInvites';
+import TeacherSmsPreferences from '../components/TeacherSmsPreferences';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import AccountDataSection from '../components/AccountDataSection';
@@ -206,6 +207,8 @@ export default function SettingsPage() {
           {isPaid ? t('settings.planPaidBadge') : t('settings.planFreeBadge')}
         </span>
       </Link>
+
+      {profile && <TeacherSmsPreferences key={profile.id} userId={profile.id} />}
 
       <div className="bg-surface-container-lowest rounded-xl p-5 shadow-card space-y-4">
         <h4 className="font-title-md text-title-md text-on-surface">{t('settings.myNameTitle')}</h4>

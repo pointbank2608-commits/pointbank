@@ -5,25 +5,47 @@ import { publicPostUrl, type SocialChannel } from '../../lib/postLinks';
 import { supabase } from '../../lib/supabase';
 import { DataState } from './AdminUi';
 import PostLinkManager from './PostTraffic';
+import PostPublication from './PostPublication';
 
 type Counts = { visitors: number; signups: number; games: number };
 type Metric = keyof Counts;
-type Post = Counts & { channel: SocialChannel; post_key: string | null; title: string | null; profile_visitors: number };
+type Post = Counts & { channel: SocialChannel; post_key: string | null; title: string | null; published_at: string | null; profile_visitors: number };
 type Report = { sources: Record<string, Counts>; posts: Post[] };
 type Row = Counts & { id: string; name: ReactNode };
 const channels: SocialChannel[] = ['instagram', 'youtube', 'tiktok'];
 const channelColors = { instagram: '#a03876', youtube: '#b84034', tiktok: '#147b80' };
 const emptyCounts: Counts = { visitors: 0, signups: 0, games: 0 };
+const postColumns = ['title', 'visitors', 'share', 'signups', 'games'] as const;
+type PostSort = { key: typeof postColumns[number]; direction: 'ascending' | 'descending' };
 const section = 'space-y-3 rounded-2xl border border-outline-variant bg-white p-5 shadow-card';
 
 function percent(n: number, total: number) {
   return total ? (100 * n / total).toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%' : '—';
 }
 
-function TrafficTable({ rows, total, headers, caption }: { rows: Row[]; total: number; headers: string[]; caption: string }) {
+function TrafficTable({ rows, total, headers, caption, sorting }: {
+  rows: Row[]; total: number; headers: string[]; caption: string;
+  sorting?: { value: PostSort; change: (next: PostSort) => void; en: boolean };
+}) {
   return <div className="overflow-x-auto"><table className="w-full text-right text-sm tabular-nums">
     <caption className="sr-only">{caption}</caption>
-    <thead><tr>{headers.map((h, i) => <th key={h} scope="col" className={'whitespace-nowrap p-2 ' + (i === 0 ? 'text-left' : '')}>{h}</th>)}</tr></thead>
+    <thead><tr>{headers.map((h, i) => {
+      const key = postColumns[i];
+      const active = sorting?.value.key === key ? sorting.value.direction : undefined;
+      return <th key={h} scope="col" aria-sort={active} className={'whitespace-nowrap p-2 ' + (i === 0 ? 'text-left' : '')}>
+        {h}{sorting && <span className="ml-1 inline-flex align-middle">
+          {(['ascending','descending'] as const).map(direction => {
+            const label = h + ' ' + (sorting.en ? direction : direction === 'ascending' ? '오름차순' : '내림차순');
+            return <button key={direction} type="button" onClick={()=>sorting.change({ key, direction })}
+              aria-label={label} title={label} aria-pressed={active===direction}
+              className={'h-7 w-6 rounded hover:bg-primary-fixed focus-visible:outline-primary ' +
+                (active===direction ? 'bg-primary-fixed font-bold text-primary' : 'text-on-surface-variant')}>
+              {direction==='ascending' ? '↑' : '↓'}
+            </button>;
+          })}
+        </span>}
+      </th>;
+    })}</tr></thead>
     <tbody>{rows.map(r => <tr key={r.id} className="border-t">
       <th scope="row" className="p-2 text-left font-medium">{r.name}</th>
       <td className="p-2">{r.visitors.toLocaleString()}</td><td className="p-2">{percent(r.visitors, total)}</td>
@@ -40,6 +62,8 @@ export default function AcquisitionTraffic({ days, asOf, children }: { days: num
   const tr = (ko: string, eng: string) => en ? eng : ko;
   const [selected, setSelected] = useState<SocialChannel | null>(null);
   const [metric, setMetric] = useState<Metric>('visitors');
+  const [postSort, setPostSort] = useState<PostSort | null>(null);
+  const sort = postSort ?? { key: metric, direction: 'descending' };
   const report = useAdminQuery(async () => {
     const { data, error } = await supabase.rpc('admin_acquisition_traffic', { p_days: days });
     if (error) throw error;
@@ -134,9 +158,20 @@ export default function AcquisitionTraffic({ days, asOf, children }: { days: num
           className="rounded px-1 py-1 font-bold text-primary underline underline-offset-4"
           onClick={() => setSelected(selected === id ? null : id)}>{names[id]} <span aria-hidden="true">{selected === id ? '▴' : '▾'}</span></button>,
       }));
-      const detailRows: Row[] = selected ? posts.filter(p => p.channel === selected).sort((a,b)=>b[metric]-a[metric]).map(p => ({
+      const collator = new Intl.Collator(en ? 'en' : 'ko', { numeric: true, sensitivity: 'base' });
+      const detailRows: Row[] = selected ? posts.filter(p => p.channel === selected).sort((a,b) => {
+        const byTitle = collator.compare(a.title ?? '', b.title ?? '');
+        // All posts in this table share the same channel denominator.
+        const key = sort.key === 'share' ? 'visitors' : sort.key;
+        if (key === 'title' && Boolean(a.title) !== Boolean(b.title)) return a.title ? -1 : 1;
+        const comparison = key === 'title' ? byTitle : a[key] - b[key];
+        return (sort.direction === 'ascending' ? comparison : -comparison) || byTitle ||
+          (a.post_key ?? '').localeCompare(b.post_key ?? '');
+      }).map(p => ({
         ...p, id: p.post_key ?? 'unattributed:', name: p.post_key ? <>
-          <strong>{p.title}</strong><div className="break-all text-xs font-normal text-on-surface-variant select-all">{publicPostUrl(selected,p.post_key)}</div>
+          <div className="flex flex-wrap items-baseline gap-x-3"><strong>{p.title}</strong>
+            <PostPublication channel={selected} postKey={p.post_key} publishedAt={p.published_at} asOf={asOf} en={en} onSaved={report.reload}/>
+          </div><div className="break-all text-xs font-normal text-on-surface-variant select-all">{publicPostUrl(selected,p.post_key)}</div>
           {p.profile_visitors > 0 && <span className="text-xs">{tr('프로필에서 선택','Via profile')} · {p.profile_visitors}</span>}
         </> : tr('게시물 미확인','Post unknown'),
       })) : [];
@@ -150,7 +185,7 @@ export default function AcquisitionTraffic({ days, asOf, children }: { days: num
             'Each browser is assigned to its first source in the period. Conversion rates use the landing visitors in that row. Signup and first game are linked within 30 days, including signups without a demo.')}</p>
           <div id="social-post-detail">{selected && <section className="mt-3 space-y-2 border-t pt-4">
             <h3 className="text-lg font-bold">{names[selected]} · {tr('게시물별 유입·전환','Post performance')}</h3>
-            {detailRows.length ? <TrafficTable rows={detailRows} total={counts(selected).visitors}
+            {detailRows.length ? <TrafficTable key={selected} rows={detailRows} total={counts(selected).visitors} sorting={{ value:sort, change:setPostSort, en }}
               caption={names[selected]} headers={headers(tr('게시물','Post'),tr('채널 내 비중','Share of channel'))}/> :
               <p>{tr('이 채널에 등록된 게시물이나 방문이 없습니다.','No registered posts or visits for this channel.')}</p>}
             <p className="text-xs text-on-surface-variant">{tr('첫 방문의 전용 링크 또는 프로필에서 바로 선택한 게시물에 연결합니다. 게시물을 특정할 수 없는 방문은 ‘게시물 미확인’에 포함합니다.',

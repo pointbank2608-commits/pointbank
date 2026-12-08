@@ -82,7 +82,15 @@ try {
   assert.deepEqual([postRow.visitors,postRow.profile_visitors,postRow.players,postRow.signups,postRow.games],[1,1,1,1,1]);
   assert.equal(await value('select source from traffic_visits where id=$1',[postVisit]),'instagram');
   await db.exec(readFileSync(new URL('../../../supabase/185_acquisition_traffic.sql',import.meta.url),'utf8'));
+  await db.exec(readFileSync(new URL('../../../supabase/187_social_post_publication.sql',import.meta.url),'utf8'));
   const acquisition=(days=7)=>value('select admin_acquisition_traffic($1)',[days]);
+  const setPublication=(time)=>value("select admin_set_post_publication('instagram','sample-1',$1)",[time]);
+  assert.equal((await acquisition()).posts.find(p=>p.post_key==='sample-1').published_at,null);
+  const published='2026-01-01T05:10:00Z';
+  await setPublication(published);
+  await savePost(true);
+  assert.equal(Date.parse((await acquisition()).posts.find(p=>p.post_key==='sample-1').published_at),Date.parse(published));
+  await assert.rejects(setPublication('infinity'),/invalid_publication_time/);
   const enter=async(browser,source,link=null,profile=false)=>{
     const id=randomUUID();
     await value("select record_post_visit($1,$2,'landing',0,false,$3,$4,$5)",[id,browser,source,link,profile]);
@@ -115,6 +123,7 @@ try {
   assert.equal((await acquisition(30)).sources.tiktok.visitors,1);
   await assert.rejects(acquisition(2),/invalid_period/);
   await db.exec("set test.admin='no'; set role authenticated");
+  await assert.rejects(setPublication(published),/privilege|permission/);
   await assert.rejects(acquisition(),/privilege|permission/);
   await db.exec('reset role; set role anon');
   await assert.rejects(acquisition(),/permission/);
