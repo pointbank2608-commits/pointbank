@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { recordLandingGame } from '../../lib/traffic';
 
 /**
  * 랜딩 "직접 눌러보세요" 체험(2026-10-17) — 로그인·서버·실제 학원 데이터 없이 이 화면 안에서만 도는 작은 게임 셋(돌림판·매치업·퀴즈).
@@ -67,6 +68,7 @@ function Wheel() {
 
   const spin = () => {
     if (spinning) return;
+    recordLandingGame();
     const idx = Math.floor(Math.random() * 4);
     const jitter = (Math.random() - 0.5) * 50;
     const landing = (360 - (idx * 90 + 45 + jitter) + 360) % 360;
@@ -201,6 +203,7 @@ function Matchup() {
                 aria-label={t('landing2.demo.pictureOf', { word: x.w })}
                 onClick={() => {
                   setPickedImg(x.w);
+                  recordLandingGame();
                   setMsg('idle');
                 }}
                 className={`${tile} ${done ? 'border-emerald-400 bg-emerald-50 opacity-70' : on ? 'border-[var(--lp-blue)] bg-[var(--lp-sky)] ring-4 ring-[var(--lp-blue)]/20' : 'border-[var(--lp-sky2)] hover:border-[var(--lp-blue)]'}`}
@@ -258,6 +261,7 @@ function Quiz() {
 
   const choose = (w: string) => {
     if (chosen) return;
+    recordLandingGame();
     setChosen(w);
     if (w === answer) setScore((s) => s + 1);
   };

@@ -21,6 +21,7 @@ const AdminTodayPage = lazyPage(() => import('./pages/AdminTodayPage'));
 const AdminAcademyDetailPage = lazyPage(() => import('./pages/AdminAcademyDetailPage'));
 const AdminSupportPage = lazyPage(() => import('./pages/AdminSupportPage'));
 const AdminBillingPage = lazyPage(() => import('./pages/AdminBillingPage'));
+const AdminTrafficPage = lazyPage(() => import('./pages/AdminTrafficPage'));
 const AdminLearningPage = lazyPage(() => import('./pages/AdminLearningPage'));
 const AdminSystemPage = lazyPage(() => import('./pages/AdminSystemPage'));
 const AdminSettingsPage = lazyPage(() => import('./pages/AdminSettingsPage'));
@@ -283,6 +284,7 @@ function AppRoutes() {
           <Route path="/admin/academies/:id" element={<AdminAcademyDetailPage />} />
           <Route path="/admin/inbox" element={<Navigate to="/admin/support?view=review" replace />} />
           <Route path="/admin/billing" element={<AdminBillingPage />} />
+          <Route path="/admin/traffic" element={<AdminTrafficPage />} />
           <Route path="/admin/system" element={<AdminSystemPage />} />
           <Route path="/admin/learning" element={<AdminLearningPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />

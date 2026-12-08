@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { useTrafficVisit } from '../lib/traffic';
 import FreeUpgradePrompt from '../components/FreeUpgradePrompt';
 import PageLoading from '../components/PageLoading';
 import { useState, useEffect } from 'react';
@@ -42,6 +43,7 @@ export default function AppLayout() {
 }
 
 function AppLayoutInner() {
+  useTrafficVisit('member');
   const { academy, profile, pointUnit, isStaff, isPaid, trial, hasFullAccess, signOut } = useAuth();
   const { t } = useTranslation();
   const { pathname } = useLocation();

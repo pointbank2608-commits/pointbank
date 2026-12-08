@@ -150,7 +150,7 @@ export default function WheelPage() {
       // sessionStorage 접근이 막혀 있어도(프라이빗 모드 등) 자동 생성 자체는 계속 진행한다.
     }
     autoCreatingRef.current = true;
-    void handleCreate(t('gameWheel.defaultTemplateName')).finally(() => {
+    void handleCreate(t('gameWheel.defaultTemplateName'), true).finally(() => {
       autoCreatingRef.current = false;
     });
   }, [isStaff, loading, classId, templates.length, handleCreate, t]);

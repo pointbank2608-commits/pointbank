@@ -5732,6 +5732,7 @@ const en: Ko = {
     nav: {
       learning: "Learning research",
       today: "Today",
+      traffic: "Traffic and usage",
       academies: "Academies",
       support: "Support",
       billing: "Billing",

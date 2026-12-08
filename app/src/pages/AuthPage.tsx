@@ -6,6 +6,7 @@ import BrandMark from '../components/BrandMark';
 import LanguageToggle from '../components/LanguageToggle';
 import { useAuth } from '../context/AuthContext';
 import { friendlyError, supabase } from '../lib/supabase';
+import { signupTrafficVisit } from '../lib/traffic';
 
 type Mode = 'login' | 'signup';
 
@@ -43,7 +44,9 @@ export default function AuthPage() {
         if (error) throw error;
         // 로그인 성공 시 AuthContext 가 세션을 감지해 화면을 전환한다.
       } else {
-        const { data, error } = await supabase.auth.signUp({ email, password });
+        const visit=signupTrafficVisit();
+        const { data, error } = await supabase.auth.signUp({ email, password,
+          ...(visit ? {options:{data:{traffic_visit:visit}}} : {}) });
         if (error) throw error;
         if (!data.session) {
           setInfo(t('auth.signupSentInfo'));

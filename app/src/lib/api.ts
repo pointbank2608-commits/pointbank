@@ -512,6 +512,7 @@ export async function fetchGameTemplates(
 }
 
 export async function createGameTemplate(params: {
+  automaticStarter?: boolean;
   academyId: string;
   classId: string | null;
   gameType: string;
@@ -525,6 +526,7 @@ export async function createGameTemplate(params: {
     await supabase
       .from('game_templates')
       .insert({
+        ...(params.automaticStarter ? {automatic_starter:true} : {}),
         academy_id: params.academyId,
         class_id: params.classId,
         game_type: params.gameType,

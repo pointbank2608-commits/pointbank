@@ -7,6 +7,7 @@ import GamesDiagram from '../components/landing/GamesDiagram';
 import LandingDemo from '../components/landing/LandingDemo';
 import WorksheetCollage from '../components/landing/WorksheetCollage';
 import { GAME_CATALOG } from '../lib/gameCatalog';
+import { useTrafficVisit } from '../lib/traffic';
 
 /**
  * 공개 랜딩(2026-10-17) — 외부 디자인 시안(docs/landing-pack)을 따라 다시 만들었다.
@@ -75,6 +76,7 @@ const typeIcons = [
 ];
 
 export default function LandingPage() {
+  useTrafficVisit('landing');
   const { t } = useTranslation();
   const gameCount = GAME_CATALOG.length;
   const list = <T,>(key: string): T => t(key, { returnObjects: true }) as T;

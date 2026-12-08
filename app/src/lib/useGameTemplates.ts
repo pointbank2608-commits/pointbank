@@ -478,7 +478,7 @@ export function useGameTemplates(params: {
 
   /** explicitName을 주면(이름 입력 없이 바로 만들기 등) newName 상태와 무관하게 그 이름으로 만든다. */
   const createLock = useRef(false);
-  async function handleCreate(explicitName?: string) {
+  async function handleCreate(explicitName?: string, automaticStarter = false) {
     if (!academy?.id || !profile || createLock.current) return false;
     createLock.current = true;
     const name = activityName(explicitName ?? newName, t(GAME_CATALOG.find(game => game.type === gameType)?.nameKey || 'flow.defaultActivity'), templates.filter(row=>!isActivityDraft(row.id)).map(row=>row.name));
@@ -487,6 +487,7 @@ export function useGameTemplates(params: {
       const tpl = await createGameTemplate({
         academyId: academy.id,
         classId: newScope === 'class' ? classId : null,
+        automaticStarter,
         gameType,
         name,
         items: selected && isActivityDraft(selected.id) ? structuredClone(selected.items) : defaultItems(),
