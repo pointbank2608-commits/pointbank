@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
 
 type Surface = 'landing' | 'member';
 type Visit = { id:string; day:string; lastInput:number; ms:number; demo:boolean; source:string };
@@ -49,10 +48,7 @@ export function signupTrafficVisit() {
 let markDemo:(()=>void)|undefined;
 export const recordLandingGame=()=>markDemo?.();
 
-export function useTrafficVisit(surface:Surface) {
-  const {session,profile,isStaff}=useAuth();
-  const member=surface==='member'&&isStaff?profile?.id:null;
-  const token=surface==='member'?session?.access_token:undefined;
+export function useTrafficVisit(surface:Surface, member?:string, token?:string) {
   useEffect(()=>{
     if(surface==='member' && (!member || !token))return;
     const key=surface==='landing'?landingKey:'cb.traffic.member.'+member;

@@ -43,8 +43,8 @@ export default function AppLayout() {
 }
 
 function AppLayoutInner() {
-  useTrafficVisit('member');
-  const { academy, profile, pointUnit, isStaff, isPaid, trial, hasFullAccess, signOut } = useAuth();
+  const { academy, profile, session, pointUnit, isStaff, isPaid, trial, hasFullAccess, signOut } = useAuth();
+  useTrafficVisit('member', isStaff ? profile?.id : undefined, session?.access_token);
   const { t } = useTranslation();
   const { pathname } = useLocation();
   // 도움말·문의를 열기 전 마지막 페이지(문의에 자동으로 붙는다)
