@@ -6,6 +6,7 @@ import './i18n';
 import App from './App';
 import InstallBanner from './components/InstallBanner';
 import WebAppIdentity from './components/WebAppIdentity';
+import SearchMetadata from './components/SearchMetadata';
 import { AuthProvider } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import AppErrorBoundary from './components/AppErrorBoundary';
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <WebAppIdentity />
+      <SearchMetadata />
       <ToastProvider>
         <AuthProvider>
           <InstallBanner />

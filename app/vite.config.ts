@@ -1,7 +1,10 @@
 import { defineConfig, type Plugin } from 'vite'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { webAppForPath, webApps } from './src/lib/webAppIdentity.ts'
+import { isSearchHome, privateSearchHtml } from './src/lib/searchMetadata.ts'
 
 const portalEntries = {
   student: 'student-entry.html',
@@ -10,7 +13,7 @@ const portalEntries = {
 
 function withPortalIdentity(html: string, portal: keyof typeof portalEntries) {
   const app = webApps[portal]
-  return html
+  return privateSearchHtml(html)
     .replace('<title>' + webApps.teacher.title + '</title>', '<title>' + app.title + '</title>')
     .replace('href="' + webApps.teacher.manifest + '"', 'href="' + app.manifest + '"')
     .replace('href="' + webApps.teacher.touchIcon + '"', 'href="' + app.touchIcon + '"')
@@ -25,7 +28,8 @@ function portalHtml(): Plugin {
     transformIndexHtml(html, context) {
       if (!context.server) return html
       const portal = webAppForPath(new URL(context.originalUrl ?? context.path, 'http://localhost').pathname)
-      return portal === 'teacher' ? html : withPortalIdentity(html, portal)
+      if (portal !== 'teacher') return withPortalIdentity(html, portal)
+      return isSearchHome(new URL(context.originalUrl ?? context.path, 'http://localhost').pathname) ? html : privateSearchHtml(html)
     },
     generateBundle: {
       order: 'post',
@@ -34,6 +38,7 @@ function portalHtml(): Plugin {
         if (index?.type !== 'asset' || typeof index.source !== 'string') this.error('Missing built HTML for the portal entry pages.')
         // Share Vite's compiled scripts and styles, while exposing the correct
         // manifest in each portal's initial HTML before any script runs.
+        this.emitFile({ type: 'asset', fileName: 'app-entry.html', source: privateSearchHtml(index.source) })
         for (const portal of ['student', 'parent'] as const) {
           this.emitFile({ type: 'asset', fileName: portalEntries[portal], source: withPortalIdentity(index.source, portal) })
         }
@@ -42,8 +47,10 @@ function portalHtml(): Plugin {
     configurePreviewServer(server) {
       server.middlewares.use((req, _res, next) => {
         if (req.url && (req.method === 'GET' || req.method === 'HEAD')) {
-          const portal = webAppForPath(new URL(req.url, 'http://localhost').pathname)
+          const pathname = new URL(req.url, 'http://localhost').pathname
+          const portal = webAppForPath(pathname)
           if (portal !== 'teacher') req.url = '/' + portalEntries[portal]
+          else if (!isSearchHome(pathname) && !existsSync(resolve(server.config.root, server.config.build.outDir, '.' + pathname))) req.url = '/app-entry.html'
         }
         next()
       })
