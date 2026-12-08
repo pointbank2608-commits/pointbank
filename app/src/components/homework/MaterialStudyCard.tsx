@@ -36,6 +36,9 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [guideRequest, setGuideRequest] = useState(0);
+  const guide = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (guideRequest) guide.current?.focus(); }, [guideRequest]);
   const locked = useRef(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const recordedAudio = useRef<HTMLAudioElement | null>(null);
@@ -113,10 +116,23 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
   const watched = Boolean(progress.watched);
   const canRecord = method === 'repeat' ? heard : method === 'hide' ? !!progress.hidden && !hint
     : method === 'echo' ? watched : continuous ? ready : true;
-  const canSubmit = !recordingBusy && !playing && (!flip || progress.meaningSeen)
-    && (!requiresRecording || Boolean(rec.take))
-    && (method !== 'listen' || heard)
-    && (!video || watched);
+  const remaining: string[] = [];
+  if (flip && !progress.meaningSeen) remaining.push('단어 카드를 눌러 한글 뜻을 확인해 주세요.');
+  if (playing) remaining.push('지금 나오는 소리를 끝까지 들어 주세요.');
+  else if (!heard && (method === 'listen' || (method === 'repeat' && !rec.take))) {
+    remaining.push('‘문장 다시 듣기’를 눌러 끝까지 들어 주세요.');
+  }
+  if (video && !watched && !continuous) remaining.push('영상을 재생해서 장면을 끝까지 봐 주세요.');
+  if (rec.phase === 'permission') remaining.push('마이크 사용을 허용하고 녹음이 시작될 때까지 기다려 주세요.');
+  else if (rec.phase === 'stopping') remaining.push('녹음 파일을 준비하고 있어요. 잠시 기다려 주세요.');
+  else if (rec.phase === 'recording') remaining.push(continuous ? '장면이 끝날 때까지 녹음을 이어가 주세요. 끝나면 자동으로 멈춰요.' : '다 말했으면 ‘녹음 끝내기’를 눌러 주세요.');
+  else if (continuous && !watched) remaining.push(ready
+    ? '녹음 버튼을 누르고 장면이 끝날 때까지 따라 말해 주세요.'
+    : '영상이 준비되면 ‘녹음하기’를 누르고 장면 끝까지 따라 말해 주세요.');
+  else if (requiresRecording && !rec.take) {
+    if (method === 'hide' && (!progress.hidden || hint)) remaining.push(hint ? '‘힌트 가리기’를 눌러 주세요.' : '‘가리기’를 눌러 영어 단어를 가려 주세요.');
+    remaining.push('‘녹음하기’를 눌러 영어로 말한 뒤 ‘녹음 끝내기’를 눌러 주세요.');
+  }
   const beginRecording = () => {
     if (!canRecord || locked.current) return;
     setError('');
@@ -158,7 +174,11 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
     setHint(!hint);
   }
   async function submit() {
-    if (!canSubmit || locked.current) return;
+    if (locked.current) return;
+    if (remaining.length) {
+      setGuideRequest(n => n + 1);
+      return;
+    }
     locked.current = true;
     setSubmitting(true);
     setError('');
@@ -232,7 +252,7 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
           }
           rec.stop();
         }} />
-      {rec.take && !recordingBusy && <><strong className={'ml-3 ' + (rec.take.check === 'matched' ? 'text-emerald-700' : rec.take.check === 'different' ? 'text-red-700' : 'text-slate-600')} role="status">{rec.take.check === 'matched' ? 'Correct' : rec.take.check === 'different' ? 'Incorrect' : '자동 인식 결과 없음'}</strong>
+      {rec.take && !recordingBusy && <><strong className={'ml-3 ' + (rec.take.check === 'matched' ? 'text-emerald-700' : rec.take.check === 'different' ? 'text-red-700' : 'text-slate-600')} role="status">{rec.take.check === 'matched' ? 'Correct' : rec.take.check === 'different' ? 'Incorrect' : '녹음 완료 · 자동 인식 결과 없음'}</strong>
         {rec.url && <audio ref={recordedAudio} className="w-full" controls src={rec.url} aria-label="내 녹음 듣기" onPlay={() => {
           stopAudio();
           setPlaying(false);
@@ -240,7 +260,13 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
         }} />}</>}
     </section>}
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-900">{error}</p>}
-    <button type="button" className={primary} disabled={!canSubmit || submitting} onClick={() => void submit()}>
+    {guideRequest > 0 && !submitting && <div ref={guide} tabIndex={-1} aria-live="polite" aria-atomic="true"
+      className="rounded-2xl bg-sky-50 px-4 py-3 text-deep-navy">
+      {remaining.length ? <><p className="font-bold">{requiresRecording ? '제출하려면 이렇게 해 주세요' : '다음으로 가려면 이렇게 해 주세요'}</p>
+        <ol className="mt-1 list-decimal space-y-1 pl-5">{remaining.map(step => <li key={step}>{step}</li>)}</ol>
+      </> : <p className="font-bold">{requiresRecording ? '준비됐어요. ‘제출하기’를 눌러 주세요.' : '준비됐어요. ‘다음’을 눌러 주세요.'}</p>}
+    </div>}
+    <button type="button" className={primary} disabled={submitting} onClick={() => void submit()}>
       {submitting ? '저장 중…' : requiresRecording ? '제출하기' : '다음'}</button>
   </article>;
 }
