@@ -602,6 +602,7 @@ function TeachingMaterialsPage() {
   const linkedList = params.get('list');
   const [materialFilter, setMaterialFilter] = useState<'all' | 'word' | 'sentence'>('all');
   const aiEnabled = useAcademyAi();
+  const scanEnabled = useAcademyAi(true);
   const [aiDialog, setAiDialog] = useState<{ scope: string; mode: 'source' | 'topic' } | null>(null);
   const [appendDialog, setAppendDialog] = useState<{ scope: string; list: WordList; action: WordListAction } | null>(null);
   const [savedTeaching, setSavedTeaching] = useState<(SavedAiMaterials & { scope: string }) | null>(null);
@@ -820,14 +821,14 @@ function TeachingMaterialsPage() {
         {t('textbook.materials')}
       </h2>
             <div className="flex flex-wrap gap-2">
-              {!textbooks && !myGrammar && academy?.id && profile?.id && aiEnabled && <>
+              {!textbooks && !myGrammar && academy?.id && profile?.id && scanEnabled && <>
                 <button type="button" onClick={() => setAiDialog({ scope: accountScope.current, mode: 'source' })}
                   className="flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 font-label-md text-label-md text-on-primary transition-colors hover:brightness-95">
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
                   {t('aiMaterials.sourceTitle')}
                 </button>
-                <button type="button" className="textbook-button"
-                  onClick={() => setAiDialog({ scope: accountScope.current, mode: 'topic' })}>{t('aiMaterials.title')}</button>
+                {aiEnabled && <button type="button" className="textbook-button"
+                  onClick={() => setAiDialog({ scope: accountScope.current, mode: 'topic' })}>{t('aiMaterials.title')}</button>}
               </>}
               {!textbooks && !myGrammar && (['word', 'sentence'] as const).map((kind) => (
                 <button
@@ -847,7 +848,7 @@ function TeachingMaterialsPage() {
               ))}
             </div>
       </div>
-      {academy?.id && profile?.id && aiDialog?.scope === accountScope.current && aiEnabled &&
+      {academy?.id && profile?.id && aiDialog?.scope === accountScope.current && (aiDialog.mode==='source'?scanEnabled:aiEnabled) &&
         <AiMaterialsDialog key={aiDialog.scope + aiDialog.mode} academy={academy.id} owner={profile.id} mode={aiDialog.mode}
           preferredKind={materialFilter === 'all' ? undefined : materialFilter} onClose={() => setAiDialog(null)}
           onSaved={result => {

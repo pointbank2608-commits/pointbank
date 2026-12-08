@@ -97,7 +97,7 @@ export const hwSpellingHint = (token:string,itemId:string,index:number,level:imp
 export async function hwState(token: string): Promise<HwStudentState> {
   const state = await rpc<HwStudentState>('hw_state', { p_token: token });
   // Reopening a submitted assignment must not register a new learning run.
-  if (state.finished) return state;
+  if (state.finished || state.daily?.done || state.daily?.renew) return state;
   return openDelivery('homework', token, null, () => Promise.resolve(state)).catch(e => { throw toError(e); });
 }
 
@@ -204,9 +204,10 @@ export const pendingCount = (token: string) => readQueue(token).length;
 export const pendingOps = (token: string) => readQueue(token);
 
 export const hwShortResume = (token: string) => rpc<string | null>('hw_short_resume', { p_token: token });
+export const hwDailyRoll = (token: string) => rpc<string>('hw_daily_roll', {p_token:token});
 
 export async function hwFinish(token: string, shortRepeat = false) {
   const f = await flush(token);
   if (!f.ok) throw f.error ?? new HwError('network');
-  return rpc<{ score: number; total: number } | { next_token: string }>(shortRepeat ? 'hw_short_finish' : 'hw_finish', { p_token: token });
+  return rpc<{ score: number; total: number } | { next_token: string } | {today_done:true}>(shortRepeat ? 'hw_short_finish' : 'hw_finish', { p_token: token });
 }

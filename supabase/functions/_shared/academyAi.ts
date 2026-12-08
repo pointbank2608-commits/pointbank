@@ -1,6 +1,6 @@
 /** Shared entry gate for interactive academy AI. Pass the caller's JWT, never a service key.
  * reserve_enabled_scan checks the admin flag, staff membership and the academy's quota. */
-export async function reserveAcademyAi(req: Request, academyId?: string): Promise<{status:number; academy?:string}> {
+export async function reserveAcademyAi(req: Request, academyId?: string, vocabOnly=false): Promise<{status:number; academy?:string}> {
   const authorization = req.headers.get('authorization');
   if (!authorization?.startsWith('Bearer ')) return {status:401};
   const url = Deno.env.get('SUPABASE_URL');
@@ -19,7 +19,13 @@ export async function reserveAcademyAi(req: Request, academyId?: string): Promis
       academyId = await own.json();
       if (!academyId) return {status:403};
     }
-    const access = await rpc('reserve_enabled_scan', { p_academy_id: academyId });
+    let accessRpc = 'reserve_enabled_scan';
+    if (vocabOnly) {
+      const eligible = await rpc('tier_vocab_scan_available',{p_academy_id:academyId});
+      if (!eligible.ok) return {status:503};
+      if (await eligible.json() === true) accessRpc='reserve_textbook_extraction';
+    }
+    const access = await rpc(accessRpc, { p_academy_id: academyId });
     if (!access.ok) return {status:[401, 403, 409].includes(access.status) ? access.status : 503};
     return await access.json() === true ? {status:200,academy:academyId} : {status:429};
   } catch { return {status:503}; }

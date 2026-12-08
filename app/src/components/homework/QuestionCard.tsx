@@ -58,7 +58,8 @@ export default function QuestionCard({ q, onAnswer, disabled, eliminated, onSens
   }, [q.id, listen, q.speak]);
 
   const memo = q.style === 'flash' || q.style === 'fade' || q.style === 'sfade';
-  const guide = guideText ?? t(`studentHw.guide_${q.gen === 'vocab-spelling-train-v1' ? 'letters' : q.style ?? (q.qtype === 'text' ? 'spell' : q.qtype === 'order' ? 'letters' : 'any')}`);
+  const guide = guideText ?? (q.gen === 'daily-word-check-v1' ? t('materialHomework:wordRecallGuide') :
+    t(`studentHw.guide_${q.gen === 'vocab-spelling-train-v1' ? 'letters' : q.style ?? (q.qtype === 'text' ? 'spell' : q.qtype === 'order' ? 'letters' : 'any')}`));
   const speakBtn = (big: boolean) =>
     q.speak ? (
       <button

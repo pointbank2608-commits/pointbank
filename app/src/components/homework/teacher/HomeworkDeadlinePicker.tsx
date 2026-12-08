@@ -8,7 +8,7 @@ function todayInKorea() {
   return ['year','month','day'].map(type => fields.find(field => field.type === type)?.value).join('-');
 }
 
-export default function HomeworkDeadlinePicker({ value, onChange, en }: { value:string; onChange:(value:string)=>void; en:boolean }) {
+export default function HomeworkDeadlinePicker({ value, onChange, en, required=false }: { value:string; onChange:(value:string)=>void; en:boolean; required?:boolean }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [month, setMonth] = useState('');
   const today = todayInKorea();
@@ -24,7 +24,7 @@ export default function HomeworkDeadlinePicker({ value, onChange, en }: { value:
     setMonth(next.toISOString().slice(0,7));
   };
   const days = new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
-  const label = en?'Deadline · optional':'마감일 · 선택';
+  const label = required ? (en?'Deadline · required':'마감일 · 필수') : (en?'Deadline · optional':'마감일 · 선택');
   return <div className="hw-compose-label">
     <span>{label}</span>
     <div className="flex flex-wrap gap-2">

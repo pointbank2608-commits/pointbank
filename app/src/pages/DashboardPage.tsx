@@ -75,7 +75,7 @@ export default function DashboardPage() {
         {classesToday(classes).map(cls => <p key={cls.id} className="home-schedule">{cls.name} · {shortTime(cls.schedule?.time || '')} <Link to="/curriculum" state={{focusClassId:cls.id}} className="home-text-link">{t('quick.lessons')} →</Link></p>)}
       </section>}
     </div>
-    <section className="home-management"><h2>{t('quick.manage')}</h2><div className="home-actions">{[['/attendance','nav.attendance'],['/board','nav.board'],['/results','nav.reports'],['/settings','nav.settings']].map(([to,label]) => <Link key={to} to={to} className={button}>{t(label)}</Link>)}</div></section>
+    <section className="home-management"><h2>{t('quick.manage')}</h2><div className="home-actions">{[['/student-management','classroomHeader.tab_management'],['/attendance','nav.attendance'],['/board','nav.board'],['/results','nav.reports'],['/settings','nav.settings']].map(([to,label]) => <Link key={to} to={to} className={button}>{t(label)}</Link>)}</div></section>
     {addList && <AddActivityToLesson source={{cards:wordListToCards(addList),kind:addList.kind || 'word',name:addList.name}} onClose={() => setAddList(null)} />}
   </div>;
 }

@@ -10,7 +10,7 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid
 const origin='http://127.0.0.1:'+port;
 const {db,students}=await materialDatabase();
 await installMaterialProjects(db);
-for (const file of ['093b_watch_report.sql','164a_homework_watch_daily_limit.sql','164b_homework_watch_completion.sql','164c_homework_watch_today.sql','168b_youtube_watch_targets.sql']) {
+for (const file of ['093b_watch_report.sql','164a_homework_watch_daily_limit.sql','164b_homework_watch_completion.sql','164c_homework_watch_today.sql','168b_youtube_watch_targets.sql','182_daily_homework.sql','182b_daily_homework_rounds.sql','182c_daily_homework_portal.sql']) {
   await db.exec(readFileSync(new URL('../../../supabase/'+file,import.meta.url),'utf8'));
 }
 const bank=await curriculumFixture(db);
@@ -81,7 +81,7 @@ const signatures={
   student_login_by_phone:['p_name','p_phone','p_device'],student_login_for_homework:['p_homework_code','p_name','p_phone','p_device'],
   student_logout:['p_token'],student_home:['p_token'],hw_open_personal:['p_access'],
   student_open_homework_target:['p_token','p_access'],student_open_homework:['p_token','p_code'],
-  hw_state:['p_token'],hw_finish:['p_token'],hw_progress:['p_token','p_item_id','p_event','p_meta','p_client_id'],
+  hw_state:['p_token'],hw_finish:['p_token'],hw_daily_roll:['p_token'],hw_progress:['p_token','p_item_id','p_event','p_meta','p_client_id'],
   hw_submit:['p_token','p_item_id','p_q_index','p_response','p_client_id','p_ms'],
 };
 const client=`${audioModule?.syntheticAudioSetup || ''}export const supabase={${audioModule?.audioInvoke || ''}
@@ -117,7 +117,7 @@ const server=await createGuidedServer(port,{
         data=(await db.query('select * from public.hw_recording_originals($1)',[args.p_assignment])).rows;
       }else if(name==='learning_homework_summary')data={plans:[],limit:200};
       else if(name==='academy_homework_usage')data={active_students:0};
-      else if(name!=='my_deletion_request')data=[];
+      else if(name!=='my_deletion_request' && name!=='hw_send_with_seats')data=[];
       res.end(JSON.stringify({data,error:null}));
     }catch(error){console.error(error.message);res.end(JSON.stringify({data:null,error:{message:error.message}}));}
   },

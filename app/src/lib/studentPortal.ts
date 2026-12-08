@@ -17,6 +17,7 @@ export class PortalError extends Error {
 }
 
 export interface PortalHomework {
+  daily?: {mode:'deadline'|'mastery'; day:string; done:boolean; expired:boolean; words:number; activities:number; unconfirmed:number|null};
   activity_count?: number;
   started?: boolean;
   finished_at?: string | null;

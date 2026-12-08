@@ -3,8 +3,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.109.0';
 import { chargeAcademy, studentMonthlyAmount, requireIssuedBillingKey } from '../_shared/portoneCharge.ts';
 
 type SubscriptionRequest =
-  | { action: 'quote' }
-  | { action: 'start-subscription'; billingKey: string; firstChargeOn: string; amountKrw: number; pricingVersion: string }
+  | { action: 'quote'; tier?: string }
+  | { action: 'start-subscription'; billingKey: string; firstChargeOn: string; amountKrw: number; pricingVersion: string; tier?: string; teacherCount?: number; studentCount?: number }
   | { action: 'change-card'; billingKey: string };
 
 const CORS_HEADERS = {
@@ -58,13 +58,14 @@ Deno.serve(async (req: Request) => {
     // 수동 부여된 유료 권한에는 다음 청구일이 없다. 기존 구독은 플랜 출처가 없는 오래된 기록도 지원한다.
     const subscribed = academy.plan === 'paid' && !!academy.next_billing_at;
     const {data: seats, error: seatsError} = await admin.from('homework_seat_plans')
-      .select('reviewer, renewal_seats, period_end').eq('academy_id', academyId).maybeSingle();
+      .select('reviewer, renewal_seats, period_end, tier, teacher_seats').eq('academy_id', academyId).maybeSingle();
     if (seatsError) throw new Error('구독 요금제를 확인할 수 없습니다.');
-    if (seats && request.action === 'quote') {
-      return json({ok:true,firstChargeOn:seats.period_end,amountKrw:studentMonthlyAmount(seats.renewal_seats),
+    const currentSeats = seats && (subscribed || seats.reviewer || !seats.tier);
+    if (currentSeats && request.action === 'quote') {
+      return json({ok:true,firstChargeOn:seats.period_end,tier:seats.tier,teacherCount:1+(seats.teacher_seats??0),amountKrw:(seats.tier==='pro'?14900:9900)*(1+(seats.teacher_seats??0))+4900*seats.renewal_seats,
         studentCount:seats.renewal_seats,limit:null,chargeNow:false});
     }
-    if (seats && (seats.reviewer || request.action !== 'change-card')) {
+    if (currentSeats && (seats.reviewer || request.action !== 'change-card')) {
       throw new Error('이 학원은 숙제 자리 관리 화면을 이용해 주세요.');
     }
     if (request.action === 'change-card') {
@@ -89,7 +90,16 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, firstChargeOn: academy.next_billing_at, amountKrw: studentMonthlyAmount(Math.min(count, limit ?? 0)),
         studentCount: count, limit, chargeNow: false });
     }
-    const amountKrw = studentMonthlyAmount(count);
+    const tier = request.tier;
+    if (request.action==='start-subscription' && !tier) return json({error:'새 요금제를 선택하고 결제 날짜와 금액을 확인해 주세요.'},409);
+    if (tier !== undefined && tier !== 'standard' && tier !== 'pro') throw new Error('요금제를 다시 선택해 주세요.');
+    let teacherCount = 1;
+    if (tier) {
+      const teachers = await admin.from('profiles').select('id',{count:'exact',head:true}).eq('academy_id',academyId).eq('role','teacher');
+      if (teachers.error || teachers.count == null || teachers.count>10000 || count>10000) throw new Error('구독 인원을 확인할 수 없어요.');
+      teacherCount += teachers.count;
+    }
+    const amountKrw = tier ? (tier==='pro'?14900:9900)*teacherCount + 4900*count : studentMonthlyAmount(count);
 
     const today = new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10);
     let firstChargeOn = today;
@@ -99,9 +109,9 @@ Deno.serve(async (req: Request) => {
       firstChargeOn = end.toISOString().slice(0, 10);
     }
     const chargeNow = firstChargeOn === today;
-    if (request.action === 'quote') return json({ ok: true, firstChargeOn, amountKrw, studentCount: count, limit: count, chargeNow });
+    if (request.action === 'quote') return json({ ok: true, firstChargeOn, amountKrw, studentCount: count, ...(tier ? {tier,teacherCount} : {}), limit: count, chargeNow });
 
-    if (request.pricingVersion !== 'per_student_v1' || request.firstChargeOn !== firstChargeOn || request.amountKrw !== amountKrw) {
+    if (request.pricingVersion !== (tier?'tier_seats_v1':'per_student_v1') || (tier && (request.studentCount!==count || request.teacherCount!==teacherCount)) || request.firstChargeOn !== firstChargeOn || request.amountKrw !== amountKrw) {
       return json({ error: '첫 결제 조건이 바뀌었어요. 금액과 날짜를 다시 확인해 주세요.' }, 409);
     }
     const { billingKey } = request;
@@ -124,7 +134,8 @@ Deno.serve(async (req: Request) => {
       throw new Error(result.failureReason || '결제에 실패했어요.');
     }
 
-    const { data: activated, error } = await admin.rpc('activate_student_subscription', {
+    const { data: activated, error } = await admin.rpc(tier?'activate_tier_subscription':'activate_student_subscription', {
+      ...(tier ? {p_tier:tier,p_teacher_count:teacherCount,p_owner:user.id} : {}),
       p_academy_id: academyId,
       p_billing_key: billingKey,
       p_first_charge_on: firstChargeOn,

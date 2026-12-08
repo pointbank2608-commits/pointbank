@@ -45,6 +45,8 @@ const AdminAcademiesPage = lazyPage(() => import('./pages/AdminAcademiesPage'));
 const AirplanePage = lazyPage(() => import('./pages/AirplanePage'));
 const AnagramPage = lazyPage(() => import('./pages/AnagramPage'));
 const AttendancePage = lazyPage(() => import('./pages/AttendancePage'));
+const StudentManagementPage = lazyPage(() => import('./pages/StudentManagementPage'));
+const TeacherStudentsPage = lazyPage(() => import('./pages/TeacherStudentsPage'));
 const Baskin31Page = lazyPage(() => import('./pages/Baskin31Page'));
 const BillingPage = lazyPage(() => import('./pages/BillingPage'));
 const BingoPage = lazyPage(() => import('./pages/BingoPage'));
@@ -321,6 +323,10 @@ function AppRoutes() {
             <Route path="/curriculum/:id/slide/:slideId" element={<LessonSlideViewerPage />} />
             <Route path="/board" element={<ClassBoardPage />} />
             <Route path="/attendance" element={<AttendancePage />} />
+            <Route path="/student-management" element={<StudentManagementPage />} />
+            <Route path="/teacher-students" element={profile?.role === 'owner' && hasFullAccess
+              ? <TeacherStudentsPage key={profile.id + '/' + profile.academy_id} />
+              : <Navigate to="/dashboard" replace />} />
             <Route path="/results" element={<ResultsPage />} />
             <Route path="/results/homework/:studentId" element={<HomeworkCalendarPage />} />
             <Route path="/results/history/:studentId" element={<StudentHistoryPage />} />

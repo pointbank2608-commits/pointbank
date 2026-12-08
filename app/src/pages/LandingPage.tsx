@@ -101,13 +101,13 @@ export default function LandingPage() {
       paid: false,
       features: [t('landing.pricingFreeF1'), t('landing.pricingFreeF2'), t('landing.pricingFreeF3')],
     },
-    {
-      name: t('landing.pricingPaidName'),
-      price: t('landing.pricingPaidPrice'),
-      sub: t('landing.pricingPaidVat'),
+    ...(['standard','pro'] as const).map(tier => ({
+      name: t('landing.'+tier),
+      price: t('landing.tierRate',{amount:tier==='pro'?'14,900':'9,900'}),
+      sub: t('landing.tierSeats',{amount:tier==='pro'?'14,900':'9,900'}),
       paid: true,
-      features: [t('landing.pricingPaidF1'), t('landing.pricingPaidF2'), t('landing.pricingPaidF3')],
-    },
+      features: [t('landing.tierPages',{count:tier==='pro'?200:20}),t('landing.pricingPaidF1'),t('landing.pricingPaidF2'),t('landing.pricingPaidF3')],
+    })),
   ];
 
   const focus = 'focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-navy)]';
@@ -449,7 +449,7 @@ export default function LandingPage() {
             <p className="text-center text-[clamp(18px,1.9vw,22px)] font-extrabold text-[var(--lp-blue)]">{t('landing.pricingEyebrow')}</p>
             <h2 className="lp-h mx-auto mt-3 max-w-[900px] text-center text-[clamp(32px,4.2vw,54px)]">{t('landing.pricingTitle')}</h2>
             <p className="lp-p mx-auto mt-5 max-w-[760px] text-center text-[clamp(17px,1.7vw,21px)] text-[var(--lp-muted)]">{t('landing.pricingDesc')}</p>
-            <div className="mx-auto mt-12 grid max-w-[980px] gap-6 md:grid-cols-2">
+            <div className="mx-auto mt-12 grid max-w-[1200px] gap-6 lg:grid-cols-3">
               {plans.map((p) => (
                 <div key={p.name} className={`rounded-[32px] p-8 md:p-10 ${p.paid ? 'bg-[var(--lp-navy)] text-white shadow-[0_30px_60px_-30px_rgba(11,31,77,.8)]' : 'lp-card text-[var(--lp-ink)]'}`}>
                   <div className={`text-[20px] font-extrabold ${p.paid ? 'text-[#ffd54f]' : 'text-[var(--lp-blue)]'}`}>{p.name}</div>

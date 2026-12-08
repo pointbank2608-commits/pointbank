@@ -10,8 +10,12 @@
       "destination": "/parent-entry.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/app-entry.html"
     }
   ],
   "buildCommand": "npm run build:vercel"

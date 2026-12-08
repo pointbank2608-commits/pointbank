@@ -12,10 +12,11 @@ export async function listMyGrammar(academy: string, owner: string): Promise<Sav
   return data ?? [];
 }
 
-export async function insertGrammarDraft(academy: string, owner: string, id: string, block: GrammarPreset) {
-  const { error } = await supabase.from('teacher_grammar_blocks').upsert({
+export async function insertGrammarDraft(academy: string, owner: string, id: string, block: GrammarPreset, signal?: AbortSignal) {
+  const query = supabase.from('teacher_grammar_blocks').upsert({
     id, academy_id: academy, owner_id: owner, block,
   }, { onConflict: 'id', ignoreDuplicates: true });
+  const { error } = await (signal ? query.abortSignal(signal) : query);
   if (error) throw error;
 }
 

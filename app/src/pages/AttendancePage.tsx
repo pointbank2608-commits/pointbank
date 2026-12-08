@@ -316,9 +316,9 @@ export default function AttendancePage() {
       </div>
 
       {!showNews && selectedId && profile && ['owner','teacher'].includes(profile.role) &&
-        <ClassCommunication key={selectedId + profile.id} classId={selectedId} userId={profile.id} owner={profile.role === 'owner'} />}
+        <ClassCommunication key={`communication/${selectedId}/${profile.id}`} classId={selectedId} userId={profile.id} owner={profile.role === 'owner'} />}
       {selectedId && profile && ['owner','teacher'].includes(profile.role) &&
-        <TeacherClassPosts key={selectedId+profile.id} classId={selectedId} userId={profile.id}
+        <TeacherClassPosts key={`posts/${selectedId}/${profile.id}`} classId={selectedId} userId={profile.id}
           classes={classes} showFeed={showNews} onShowFeed={setShowNews} />}
       {(!showNews || !canPublish) && <>
       {selectedId && students.length > 0 && (
@@ -602,7 +602,7 @@ export default function AttendancePage() {
         }}/>}
       {addingStudent && academy?.id && selectedId && (
         <AddStudentModal
-          seatBilling={!!seat.plan}
+          seatBilling={!!seat.plan} tierPlan={seat.plan?.tier ? seat.plan : undefined}
           academyId={academy.id}
           classId={selectedId}
           existingNames={academyStudentNames}

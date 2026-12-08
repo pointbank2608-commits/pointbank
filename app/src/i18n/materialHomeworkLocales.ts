@@ -1,6 +1,10 @@
 import i18n from './index';
 
 const copy = {
+  wordRecallGuide: ['뜻을 보고 영어 단어를 써 보세요.','Write the English word for this meaning.'],
+  todayComplete: ['오늘 완료','Done today'],
+  tomorrow: ['오늘 분량을 마쳤어요. 내일 이 숙제에서 이어서 연습해요.','You finished today’s practice. Come back to this homework tomorrow.'],
+  portalHome: ['학생 홈으로','Student home'],
   decrease: ['{{activity}} 수량 줄이기', 'Decrease {{activity}} quantity'],
   increase: ['{{activity}} 수량 늘리기', 'Increase {{activity}} quantity'],
   noEligible: ['이 활동에 사용할 항목이 없어요.', 'No selected entries support this activity.'],

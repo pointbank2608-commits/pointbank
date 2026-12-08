@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import {useTranslation} from 'react-i18next';
+import {Link} from 'react-router-dom';
 import {supabase} from '../lib/supabase';
 
 type Invite={id:string;email:string;expires:string};
@@ -18,6 +19,7 @@ export default function TeacherSeatInvites(){
   return <section className="space-y-3 rounded-xl bg-white p-5 shadow-card">
     <h3 className="font-bold">{en?'Invite a teacher':'선생님 초대'}</h3>
     <p>{en?'Invited teachers share this academy’s homework seats. Only the owner manages payments.':'초대 선생님은 별도 계정으로 학원의 숙제 자리를 함께 씁니다. 결제는 원장만 할 수 있습니다.'}</p>
+    <Link className="underline" to="/settings/billing">{en?'Manage teacher seats and billing':'선생님 자리 및 결제 관리'}</Link>
     <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void manage('invite');}}>
       <label>{en?'Teacher email':'초대할 이메일'} <input type="email" required value={email} onChange={e=>setEmail(e.target.value)} className="rounded border p-2"/></label>
       <button disabled={busy} className="rounded border px-3">{en?'Create invitation code':'초대 코드 발급'}</button></form>
