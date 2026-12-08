@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import TrafficTrend, { type TrafficDay } from '../components/admin/TrafficTrend';
 import AcquisitionTraffic from '../components/admin/AcquisitionTraffic';
+import TrafficAdvisor from '../components/admin/TrafficAdvisor';
 import { useTranslation } from 'react-i18next';
 import { DataState, PageHead } from '../components/admin/AdminUi';
 import { useAdminQuery } from '../lib/adminOps';
@@ -46,6 +47,7 @@ export default function AdminTrafficPage() {
               {n===1?label('오늘','Today'):label('최근 '+n+'일','Last '+n+' days')}</button>)}
           </div>
           <AcquisitionTraffic days={period} asOf={r.asOf}>
+          <TrafficAdvisor key={period+'-'+en} days={period} en={en}/>
           <TrafficTrend rows={r.trend} en={en}/>
           <section aria-labelledby="today-traffic"><div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="today-traffic" className="text-xl font-bold">{label('오늘','Today')}</h2>
