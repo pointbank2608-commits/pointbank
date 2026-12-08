@@ -24,6 +24,8 @@ export default function TrafficAdvisor({days,en}:{days:number;en:boolean}) {
   const [question,setQuestion] = useState('');
   const [pending,setPending] = useState(false);
   const [error,setError] = useState('');
+  const suggestedQuestion = tr('가입으로 이어지지 않는 이유를 확인하려면 무엇부터 볼까요?',
+    'What should I check first to understand why visitors are not signing up?');
   const heading: Record<string,string> = {
     strength:tr('강점','Strength'), weakness:tr('약점','Weakness'), bottleneck:tr('우선 확인할 병목','Priority bottleneck'),
     experiment:tr('먼저 해볼 실험','First experiment'),
@@ -74,9 +76,19 @@ export default function TrafficAdvisor({days,en}:{days:number;en:boolean}) {
       </div>
     </article>)}
     <form onSubmit={submit} className="space-y-2">
-      <label htmlFor="traffic-advisor-question" className="block font-semibold">{tr('데이터에 대해 질문하기','Ask about these results')}</label>
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <label htmlFor="traffic-advisor-question" className="font-semibold">{tr('데이터에 대해 질문하기','Ask about these results')}</label>
+        {!question && !pending && <span id="traffic-advisor-tab-hint" className="text-xs text-on-surface-variant">
+          {tr('Tab으로 예상 질문 입력','Press Tab to use the suggested question')}
+        </span>}
+      </div>
       <textarea id="traffic-advisor-question" rows={2} maxLength={1000} value={question} onChange={e=>setQuestion(e.target.value)}
-        placeholder={tr('가입으로 이어지지 않는 이유를 확인하려면 무엇부터 볼까요?','What should I check first to understand why visitors are not signing up?')}
+        placeholder={suggestedQuestion} aria-describedby={!question && !pending ? 'traffic-advisor-tab-hint' : undefined}
+        onKeyDown={e=>{
+          if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.nativeEvent.isComposing || e.currentTarget.value) return;
+          e.preventDefault();
+          setQuestion(suggestedQuestion);
+        }}
         className="w-full rounded-lg border border-outline-variant p-3 text-sm" disabled={pending}/>
       <button type="submit" disabled={pending || !question.trim()} className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">{tr('질문 보내기','Send question')}</button>
       {pending && <span role="status" className="ml-2 text-sm">{tr('집계 데이터를 분석하고 있어요…','Analyzing the metrics…')}</span>}
