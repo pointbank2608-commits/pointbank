@@ -1,14 +1,16 @@
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { DataState } from '../components/admin/AdminUi';
 import { useAdminQuery } from '../lib/adminOps';
-import { channelPaths, postPath, type SocialChannel, type PostLink } from '../lib/postLinks';
+import { channelPaths, postPath, roleplayTargets, type SocialChannel, type PostLink } from '../lib/postLinks';
+import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useTrafficVisit } from '../lib/traffic';
 import LandingPage from './LandingPage';
 
 function Directory({channel,posts}: {channel:SocialChannel;posts:PostLink[]}) {
-  useTrafficVisit('landing',undefined,undefined,{channel});
+  const {session}=useAuth();
+  useTrafficVisit('landing',undefined,undefined,{channel},!session);
   const {i18n}=useTranslation();
   const en=i18n.language.startsWith('en');
   return <main className="mx-auto max-w-xl space-y-5 px-5 py-12">
@@ -22,6 +24,7 @@ function Directory({channel,posts}: {channel:SocialChannel;posts:PostLink[]}) {
 export default function PostLandingPage() {
   const {platform,code}=useParams();
   const {search}=useLocation();
+  const {session,isAdmin}=useAuth();
   const channel=(Object.keys(channelPaths) as SocialChannel[]).find(k=>channelPaths[k]===platform);
   const query=useAdminQuery(async()=>{
     if(!channel || (code && !/^[A-Za-z0-9_-]{1,96}$/.test(code)))return [];
@@ -33,7 +36,9 @@ export default function PostLandingPage() {
     if(channel && !code)return <Directory channel={channel} posts={posts}/>;
     const post=posts[0];
     if(!channel || !post)return <div className="p-8">등록된 게시물 링크가 없습니다. <Link className="underline" to="/">수업뚝딱 홈</Link></div>;
-    return <LandingPage game={post.demo==='home'?undefined:post.demo}
+    if(session)return <Navigate replace to={post.demo in roleplayTargets?post.demo:isAdmin?'/admin':'/dashboard'}/>;
+    const game=post.demo==='wheel'||post.demo==='quiz'||post.demo==='matchup'?post.demo:undefined;
+    return <LandingPage game={game}
       entry={{channel,post:post.id,profile:new URLSearchParams(search).get('via')==='profile'}}/>;
   }}</DataState>;
 }

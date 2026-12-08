@@ -256,7 +256,6 @@ function AppRoutes() {
 
   // 1) 로그인 전 — 첫 화면은 서비스 소개(랜딩), 로그인/가입은 /login
   if (/^\/go\//.test(pathname)) {
-    if (session) return <Navigate to={isAdmin?'/admin':'/dashboard'} replace />;
     return <Routes><Route path="/go/:platform/:code?" element={<PostLandingPage key={pathname+search}/>} /></Routes>;
   }
   if (!session) {

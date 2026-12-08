@@ -50,10 +50,10 @@ export function signupTrafficVisit() {
 let markDemo:(()=>void)|undefined;
 export const recordLandingGame=()=>markDemo?.();
 
-export function useTrafficVisit(surface:Surface, member?:string, token?:string, entry?:LandingEntry) {
+export function useTrafficVisit(surface:Surface, member?:string, token?:string, entry?:LandingEntry, enabled=true) {
   const channel=entry?.channel, post=entry?.post, profile=entry?.profile;
   useEffect(()=>{
-    if(surface==='member' && (!member || !token))return;
+    if(!enabled || (surface==='member' && (!member || !token)))return;
     const key=surface==='landing'?landingKey:'cb.traffic.member.'+member;
     const visitor=surface==='landing'?visitorId():member!;
     let visit=savedVisit(key);
@@ -129,5 +129,5 @@ export function useTrafficVisit(surface:Surface, member?:string, token?:string, 
       document.removeEventListener('visibilitychange',visibility);
       if(markDemo===demo)markDemo=undefined;
     };
-  },[surface,member,token,channel,post,profile]);
+  },[surface,member,token,channel,post,profile,enabled]);
 }

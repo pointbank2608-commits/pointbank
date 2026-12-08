@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminQuery } from '../../lib/adminOps';
-import { publicPostUrl, type SocialChannel, type PostStats, type DemoTarget } from '../../lib/postLinks';
+import { publicPostUrl, roleplayTargets, type SocialChannel, type PostStats, type DemoTarget } from '../../lib/postLinks';
 import { supabase } from '../../lib/supabase';
 import { DataState } from './AdminUi';
 
@@ -36,7 +36,8 @@ export default function PostTraffic({days}: {days:number}) {
           <option value="instagram">Instagram</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option></select></label>
         <label>{en?'Destination':'연결 화면'} <select className={input} value={demo} onChange={e=>setDemo(e.target.value as DemoTarget)}>
           <option value="home">{en?'Landing page':'랜딩 첫 화면'}</option><option value="wheel">{en?'Wheel':'돌림판 체험'}</option>
-          <option value="matchup">{en?'Matchup':'매치업 체험'}</option><option value="quiz">{en?'Quiz':'퀴즈 체험'}</option></select></label>
+          <option value="matchup">{en?'Matchup':'매치업 체험'}</option><option value="quiz">{en?'Quiz':'퀴즈 체험'}</option>
+          {Object.entries(roleplayTargets).map(([path,name])=><option key={path} value={path}>{en?path:name}</option>)}</select></label>
         <label className="grid gap-1">{en?'Post title':'게시물 제목'}<input className={input} required maxLength={150} value={title} onChange={e=>setTitle(e.target.value)}/></label>
         <label className="grid gap-1">{en?'Shared post ID':'공통 게시물 ID'}<input className={input} required pattern="[A-Za-z0-9_\-]{1,96}" maxLength={96} value={key} onChange={e=>setKey(e.target.value)}/></label>
         <label><input type="checkbox" checked={listed} onChange={e=>setListed(e.target.checked)}/> {en?'Show on channel profile page':'채널 프로필 목록에 표시'}</label>
