@@ -122,9 +122,28 @@ try {
   assert.equal((await acquisition(7)).sources.tiktok,undefined);
   assert.equal((await acquisition(30)).sources.tiktok.visitors,1);
   await assert.rejects(acquisition(2),/invalid_period/);
+  await db.exec('create role service_role');
+  await db.exec(readFileSync(new URL('../../../supabase/188_social_channel_views.sql',import.meta.url),'utf8'));
+  const viewReport=async()=> (await value('select admin_acquisition_with_views(7)')).social_views;
+  assert.equal((await viewReport()).youtube.views,null);
+  await db.exec("insert into social_channel_view_days values ('youtube',current_date-2,1000),('tiktok',current_date-2,0)");
+  assert.equal((await viewReport()).youtube.paired_views,null);
+  await db.exec("update traffic_collection set started_at=now()-interval '10 days'");
+  const ytViewer=randomUUID();
+  const nativeNoon="((current_date-2)+time '12:00') at time zone 'America/Los_Angeles'";
+  for (let i=0;i<2;i++) await db.query(`insert into traffic_visits (id,visitor,source,started_at) values ($1,$2,'youtube',${nativeNoon})`,[randomUUID(),ytViewer]);
+  // Another browser arrived from Google first, then returned from YouTube that day.
+  const returned=randomUUID();
+  await db.query(`insert into traffic_visits(id,visitor,source,started_at) values ($1,$2,'google',(${nativeNoon})-interval '1 hour'),($3,$2,'youtube',${nativeNoon})`,[randomUUID(),returned,randomUUID()]);
+  const metrics=await viewReport();
+  assert.deepEqual([metrics.youtube.paired_visitors,metrics.youtube.paired_views,metrics.youtube.days],[1,1000,1]);
+  assert.equal(metrics.tiktok.paired_views,0);
+  assert.equal(metrics.instagram.views,null);
+  assert.equal((await value('select admin_acquisition_with_views(1)')).social_views.youtube.views,null);
   await db.exec("set test.admin='no'; set role authenticated");
   await assert.rejects(setPublication(published),/privilege|permission/);
   await assert.rejects(acquisition(),/privilege|permission/);
+  await assert.rejects(viewReport(),/privilege|permission/);
   await db.exec('reset role; set role anon');
   await assert.rejects(acquisition(),/permission/);
   console.log('PASS acquisition first source, post drilldown, direct signup without demo, portal classification, periods and access.');

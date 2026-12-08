@@ -12,7 +12,10 @@ const handler = compile('index.ts').replace('./analysis.ts',moduleUrl(compile('a
   .replace('https://esm.sh/@supabase/supabase-js@2.109.0',import.meta.resolve('@supabase/supabase-js'));
 const overview = {asOf:'2026-12-08T05:00Z',since:'2026-12-07T05:00Z',visitors:7,signups:3,logins:2,active:1,
   landingSeconds:0,memberSeconds:null,funnel:[10,3,0,0],trend:[{day:'2026-12-01',visitors:null,signups:2}]};
-const acquisition = {sources:{instagram:{visitors:10,signups:2,games:1}},posts:[
+const acquisition = {sources:{instagram:{visitors:10,signups:2,games:1}},social_views:{instagram:{
+  views:1500,paired_views:1000,paired_visitors:5,days:2,paired_days:1,zone:'America/Los_Angeles',
+  first_day:'2026-12-05',last_day:'2026-12-06',status:'ok',
+}},posts:[
   {channel:'instagram',title:'Game preview',visitors:5,signups:1,games:0,profile_visitors:2,published_at:null},
 ]};
 let serve, allowed=true, modelCalls=0, modelInput, badEvidence=false;
@@ -47,6 +50,7 @@ assert.match(advice.items[0].evidence[0],/10 → 2/);
 assert.match(modelInput.facts.find(f=>f.id==='demo_2').text,/3 → 0/);
 assert.match(modelInput.facts.find(f=>f.id==='time').text,/0 \/ 측정값 없음/);
 assert.match(modelInput.facts.find(f=>f.id==='post_0').text,/Game preview/);
+assert.match(modelInput.facts.find(f=>f.id==='views_instagram').text,/5 \/ 1000 \(0.5%\)/);
 const history=[{role:'user',content:'첫 질문'},{role:'assistant',content:'첫 답변'}];
 response=await call('다음에는 무엇을 바꿀까?',history);
 assert.deepEqual((await response.json()).items.map(i=>i.key),['reply']);

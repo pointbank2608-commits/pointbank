@@ -10,7 +10,9 @@ import PostPublication from './PostPublication';
 type Counts = { visitors: number; signups: number; games: number };
 type Metric = keyof Counts;
 type Post = Counts & { channel: SocialChannel; post_key: string | null; title: string | null; published_at: string | null; profile_visitors: number };
-type Report = { sources: Record<string, Counts>; posts: Post[] };
+type ViewStats = {views:number|null; days:number; first_day:string|null; last_day:string|null; zone:string;
+  paired_views:number|null; paired_visitors:number; paired_days:number; status:'ok'|'error'|'not_connected'|null};
+type Report = { sources: Record<string, Counts>; posts: Post[]; social_views:Record<string,ViewStats> };
 type Row = Counts & { id: string; name: ReactNode };
 const channels: SocialChannel[] = ['instagram', 'youtube', 'tiktok'];
 const channelColors = { instagram: '#a03876', youtube: '#b84034', tiktok: '#147b80' };
@@ -23,15 +25,18 @@ function percent(n: number, total: number) {
   return total ? (100 * n / total).toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%' : '—';
 }
 
-function TrafficTable({ rows, total, headers, caption, sorting }: {
+function TrafficTable({ rows, total, headers, caption, sorting, social }: {
   rows: Row[]; total: number; headers: string[]; caption: string;
   sorting?: { value: PostSort; change: (next: PostSort) => void; en: boolean };
+  social?: { stats:Report['social_views']; en:boolean };
 }) {
+  const labels = social ? [...headers.slice(0,2), social.en?'SNS views':'SNS 조회수',
+    social.en?'Visits per view':'조회 대비 방문률', ...headers.slice(2)] : headers;
   return <div className="overflow-x-auto"><table className="w-full text-right text-sm tabular-nums">
     <caption className="sr-only">{caption}</caption>
-    <thead><tr>{headers.map((h, i) => {
+    <thead><tr>{labels.map((h, i) => {
       const key = postColumns[i];
-      const active = sorting?.value.key === key ? sorting.value.direction : undefined;
+      const active = sorting && sorting.value.key === key ? sorting.value.direction : undefined;
       return <th key={h} scope="col" aria-sort={active} className={'whitespace-nowrap p-2 ' + (i === 0 ? 'text-left' : '')}>
         {h}{sorting && <span className="ml-1 inline-flex align-middle">
           {(['ascending','descending'] as const).map(direction => {
@@ -48,12 +53,33 @@ function TrafficTable({ rows, total, headers, caption, sorting }: {
     })}</tr></thead>
     <tbody>{rows.map(r => <tr key={r.id} className="border-t">
       <th scope="row" className="p-2 text-left font-medium">{r.name}</th>
-      <td className="p-2">{r.visitors.toLocaleString()}</td><td className="p-2">{percent(r.visitors, total)}</td>
+      <td className="p-2">{r.visitors.toLocaleString()}</td>
+      {social && <SocialViewCells stats={social.stats[r.id]} en={social.en}/>}
+      <td className="p-2">{percent(r.visitors, total)}</td>
       {[r.signups, r.games].map((n, i) => <td className="whitespace-nowrap p-2" key={i}>
         {n.toLocaleString()} <span className="text-xs text-on-surface-variant">({percent(n, r.visitors)})</span>
       </td>)}
     </tr>)}</tbody>
   </table></div>;
+}
+
+function SocialViewCells({stats:s,en}:{stats:ViewStats;en:boolean}) {
+  const tr=(ko:string,eng:string)=>en?eng:ko;
+  const state=s.status==='error'?tr('동기화 오류','Sync failed'):s.status==='not_connected'?tr('계정 연결 필요','Account connection required'):null;
+  const rate=s.paired_views ? 100*s.paired_visitors/s.paired_views : null;
+  return <>
+    <td className="p-2">
+      <strong>{s.views===null?'—':s.views.toLocaleString()}</strong>
+      {s.days>0 && <small className="block whitespace-nowrap text-on-surface-variant">{s.first_day} ~ {s.last_day}<br/>
+        {s.days}{tr('일 집계',' reported days')} · {s.zone==='UTC'?'UTC':tr('미국 태평양시간','Pacific time')}</small>}
+      {(state || s.views===null) && <small className="block text-on-surface-variant">{state ?? tr('확정 자료 대기','Awaiting reported days')}</small>}
+    </td>
+    <td className="p-2">
+      <strong>{rate===null ? '—' : rate>0 && rate<0.01 ? '<0.01%' : rate.toLocaleString(en?'en':'ko',{maximumFractionDigits:2})+'%'}</strong>
+      {s.paired_views!==null && <small className="block whitespace-nowrap text-on-surface-variant">
+        {s.paired_visitors.toLocaleString()} / {s.paired_views.toLocaleString()} · {s.paired_days}{tr('일','d')}</small>}
+    </td>
+  </>;
 }
 
 export default function AcquisitionTraffic({ days, asOf, children }: { days: number; asOf: string; children: ReactNode }) {
@@ -65,7 +91,7 @@ export default function AcquisitionTraffic({ days, asOf, children }: { days: num
   const [postSort, setPostSort] = useState<PostSort | null>(null);
   const sort = postSort ?? { key: metric, direction: 'descending' };
   const report = useAdminQuery(async () => {
-    const { data, error } = await supabase.rpc('admin_acquisition_traffic', { p_days: days });
+    const { data, error } = await supabase.rpc('admin_acquisition_with_views', { p_days: days });
     if (error) throw error;
     return { ...(data as Report), period: days };
   }, [days, asOf]);
@@ -147,7 +173,7 @@ export default function AcquisitionTraffic({ days, asOf, children }: { days: num
       </section>;
     }}</DataState>
     {children}
-    <DataState state={report} empty="">{({ sources, posts }) => {
+    <DataState state={report} empty="">{({ sources, posts, social_views }) => {
       const counts = (id: string) => sources[id] ?? emptyCounts;
       const total = Object.values(sources).reduce((sum, r) => sum + r.visitors, 0);
       const socialTotal = channels.reduce((sum, key) => sum + counts(key).visitors, 0);
@@ -179,8 +205,10 @@ export default function AcquisitionTraffic({ days, asOf, children }: { days: num
       return <div className="space-y-4">
         <section className={section}><h2 className="text-xl font-bold">{tr('SNS별 유입','Social traffic')}</h2>
           <p className="font-semibold">{summary(socialTotal)}</p>
-          <TrafficTable rows={socialRows} total={socialTotal} caption={tr('SNS별 유입과 전환','Social acquisition and conversion')}
+          <TrafficTable rows={socialRows} total={socialTotal} social={{stats:social_views,en}} caption={tr('SNS별 유입과 전환','Social acquisition and conversion')}
             headers={headers(tr('SNS','Channel'), tr('SNS 내 비중','Share of social'))}/>
+          <p className="text-sm text-on-surface-variant">{tr('조회 대비 방문률은 같은 기간의 첫 유입 브라우저 수 ÷ 채널 콘텐츠 조회수입니다. 반복 조회가 포함됩니다. 선택 기간에 들어가는 플랫폼 일별 자료 중 방문 기록도 온전히 있는 날만 비율에 씁니다. 오늘처럼 아직 확정된 일계가 없는 기간은 —로 표시합니다.',
+            'Visits per view divides first-arrival browsers by content views over matching days. Views include repeats. Only fully covered platform days within the selection count towards the rate. A dash means the rate is unavailable.')}</p>
           <p className="text-sm text-on-surface-variant">{tr('기간 내 브라우저의 첫 유입을 기준으로 집계합니다. 가입·첫 게임 옆 비율은 각 행의 랜딩 방문 대비이며, 게임 체험 없이 가입한 경우도 포함합니다. 가입과 첫 게임은 첫 방문 후 30일 이내 기록을 연결합니다.',
             'Each browser is assigned to its first source in the period. Conversion rates use the landing visitors in that row. Signup and first game are linked within 30 days, including signups without a demo.')}</p>
           <div id="social-post-detail">{selected && <section className="mt-3 space-y-2 border-t pt-4">

@@ -29,7 +29,7 @@ Deno.serve(async request => {
     const db = createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_ANON_KEY')!,{
       global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false},
     });
-    const [overview, acquisition] = await Promise.all(['admin_traffic_overview','admin_acquisition_traffic']
+    const [overview, acquisition] = await Promise.all(['admin_traffic_overview','admin_acquisition_with_views']
       .map(name=>db.rpc(name,{p_days:body.days})));
     const dbError = overview.error ?? acquisition.error;
     if (dbError) return json({error:'metrics_unavailable'},dbError.code==='42501' ? 403 : 503);
