@@ -30,12 +30,19 @@ function visitorId() {
 }
 function source() {
   try {
-    const campaign=new URL(location.href).searchParams.get('utm_source')?.toLowerCase();
+    const params=new URL(location.href).searchParams;
+    const campaign=params.get('utm_source')?.toLowerCase();
+    const medium=params.get('utm_medium')?.toLowerCase();
+    const paid=params.has('gclid') || params.has('n_ad') || ['cpc','ppc','paid','paidsearch','display'].includes(medium??'');
     if(campaign==='ig') return 'instagram';
+    if((campaign==='google' || campaign==='naver') && medium==='organic' && !paid)return campaign+'_search';
     if(campaign) return ['naver','instagram','google','youtube','tiktok'].includes(campaign)?campaign:'other';
     if(!document.referrer)return 'direct';
     const url=new URL(document.referrer);
     if(url.origin===location.origin)return 'direct';
+    const host=url.hostname;
+    if(!paid && /^((m|s)\.)?search\.naver\.com$/.test(host))return 'naver_search';
+    if(!paid && /^(www\.)?google\.(com|co\.kr)$/.test(host) && ['/', '/search','/webhp'].includes(url.pathname))return 'google_search';
     for(const [name,domains] of Object.entries({naver:['naver.com','naver.me'],instagram:['instagram.com'],google:['google.com','google.co.kr'],youtube:['youtube.com','youtu.be'],tiktok:['tiktok.com']})) {
       if(domains.some(domain=>url.hostname===domain || url.hostname.endsWith('.'+domain)))return name;
     }
@@ -61,7 +68,7 @@ export function useTrafficVisit(surface:Surface, member?:string, token?:string, 
     const visible=()=>!document.hidden && document.hasFocus();
     function send() {
       if(!visit)return;
-      const tagged=!!visit.entry || ['youtube','tiktok'].includes(visit.source);
+      const tagged=!!visit.entry || ['youtube','tiktok','google_search','naver_search'].includes(visit.source);
       const snapshot=JSON.stringify({p_visit:visit.id,p_visitor:visitor,p_surface:surface,
         ...(tagged?{p_post:visit.entry?.post??null,p_profile:visit.entry?.profile??false}:{}),
         p_seconds:Math.min(86400,Math.floor(visit.ms/1000)),p_demo:visit.demo,p_source:visit.source});

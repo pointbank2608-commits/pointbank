@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import PostTraffic from '../components/admin/PostTraffic';
+import AcquisitionTraffic from '../components/admin/AcquisitionTraffic';
 import { useTranslation } from 'react-i18next';
 import { DataState, PageHead } from '../components/admin/AdminUi';
 import { useAdminQuery } from '../lib/adminOps';
@@ -8,7 +8,7 @@ import { supabase } from '../lib/supabase';
 type Report = {
   asOf:string; since:string; visitors:number; signups:number; logins:number; active:number;
   landingSeconds:number|null; memberSeconds:number|null; funnel:number[];
-  trend:{day:string;visitors:number|null;signups:number}[]; sources:Record<string,number>;
+  trend:{day:string;visitors:number|null;signups:number}[];
 };
 const section='rounded-2xl border border-outline-variant bg-white p-5 shadow-card';
 
@@ -54,6 +54,7 @@ export default function AdminTrafficPage() {
               className={'rounded-full border px-4 py-1.5 text-sm '+(days===n?'bg-deep-navy text-white':'bg-white')}>
               {n===1?label('오늘','Today'):label('최근 '+n+'일','Last '+n+' days')}</button>)}
           </div>
+          <AcquisitionTraffic days={period} asOf={r.asOf}/>
           <section className={section}><h2 className="text-xl font-bold">{label('랜딩 방문부터 첫 게임까지','From landing to first game')}</h2>
             <p className="my-2 text-sm text-on-surface-variant">{label(
               `최근 ${period}일 방문자 중 같은 방문에서 체험하고 가입을 시작한 뒤, 방문 후 30일 안에 인증과 게임 저장까지 이어진 브라우저 수입니다.`,
@@ -67,7 +68,6 @@ export default function AdminTrafficPage() {
                   style={{width:(r.funnel[0]?100*count/r.funnel[0]:0)+'%'}}/></div></li>;
             })}</ol>
           </section>
-          <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
             <section className={section}><h2 className="mb-3 text-lg font-bold">{label('일별 방문·가입','Daily visits and signups')}</h2>
               <div className="max-h-80 overflow-y-auto"><table className="w-full text-left text-sm tabular-nums"><thead className="sticky top-0 bg-white"><tr>
                 <th>{label('날짜','Date')}</th><th>{label('방문자','Visitors')}</th><th>{label('가입자','Signups')}</th></tr></thead>
@@ -75,13 +75,6 @@ export default function AdminTrafficPage() {
                   <th className="py-2 font-normal">{d.day.slice(5)}</th>{[d.visitors,d.signups].map((n,i)=><td key={i} className="pr-4">
                     {n===null?'—':n.toLocaleString()}<div aria-hidden="true" className={'h-1 rounded '+(i?'bg-secondary':'bg-primary')} style={{width:100*(n??0)/max+'%'}}/></td>)}
                 </tr>)}</tbody></table></div></section>
-            <section className={section}><h2 className="mb-3 text-lg font-bold">{label('첫 유입 경로','First source in period')}</h2>
-              {Object.keys(r.sources).length===0?<p>{label('기록된 방문이 없습니다.','No recorded visits.')}</p>:
-                <dl>{Object.entries(r.sources).sort((a,b)=>b[1]-a[1]).map(([k,n])=><div key={k} className="flex justify-between border-t py-2">
-                  <dt>{({naver:'Naver',instagram:'Instagram',google:'Google',youtube:'YouTube',tiktok:'TikTok',direct:label('직접·경로 없음','Direct / unavailable'),other:label('기타','Other')})[k]}</dt><dd>{n.toLocaleString()}</dd></div>)}</dl>}
-            </section>
-          </div>
-          <PostTraffic key={r.asOf} days={period}/>
           <p className="text-sm text-on-surface-variant">{label('방문 기록 시작','Visit tracking since')} {dateTime(r.since)} KST. {label(
             '학생·학부모 화면과 내부 테스트 학원의 회원 활동은 제외합니다. 여러 기기나 저장소 차단으로 방문자 수가 달라질 수 있습니다.',
             'Student and parent screens and test-academy member activity are excluded. Multiple devices or blocked storage can affect visitor counts.')}</p>

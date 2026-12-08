@@ -6,7 +6,6 @@ export const roleplayTargets = {
 } as const;
 export type DemoTarget = 'home'|'wheel'|'matchup'|'quiz'|keyof typeof roleplayTargets;
 export type PostLink = {post_key:string; title:string; demo:DemoTarget};
-export type PostStats = PostLink & {channel:SocialChannel; listed:boolean; visitors:number; profile_visitors:number; players:number; signups:number; games:number};
 
 export function postPath(channel:SocialChannel,key?:string) {
   return '/go/'+channelPaths[channel]+(key?'/'+encodeURIComponent(key):'');
