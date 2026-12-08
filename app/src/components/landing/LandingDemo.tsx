@@ -330,9 +330,9 @@ function Quiz() {
 }
 
 /* ───────────── 체험 영역 ───────────── */
-export default function LandingDemo() {
+export default function LandingDemo({ initialTab='wheel' }: {initialTab?:Tab}) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('wheel');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const stage = useMemo(() => {
     if (tab === 'wheel') return <Wheel />;

@@ -7868,6 +7868,7 @@ const en: Ko = {
       again: 'Play again',
       result: 'Result',
       wheelHint: 'Press “Spin”.',
+      createOwn: 'Make a game with my words',
       wheelAlt: 'A wheel with apple, banana, cat and dog',
       matchHint: 'Tap a picture, then tap the matching word.',
       pictureOf: 'Picture of {{word}}',

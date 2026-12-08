@@ -73,6 +73,7 @@ const ImageQuizPage = lazyPage(() => import('./pages/ImageQuizPage'));
 const LabeledDiagramPage = lazyPage(() => import('./pages/LabeledDiagramPage'));
 const LadderPage = lazyPage(() => import('./pages/LadderPage'));
 const LandingPage = lazyPage(() => import('./pages/LandingPage'));
+const PostLandingPage = lazyPage(() => import('./pages/PostLandingPage'));
 const MatchupPage = lazyPage(() => import('./pages/MatchupPage'));
 const MathGeneratorPage = lazyPage(() => import('./pages/MathGeneratorPage'));
 const Elementary800WorkbookPage = lazyPage(() => import('./pages/Elementary800WorkbookPage'));
@@ -254,6 +255,10 @@ function AppRoutes() {
   }
 
   // 1) 로그인 전 — 첫 화면은 서비스 소개(랜딩), 로그인/가입은 /login
+  if (/^\/go\//.test(pathname)) {
+    if (session) return <Navigate to={isAdmin?'/admin':'/dashboard'} replace />;
+    return <Routes><Route path="/go/:platform/:code?" element={<PostLandingPage key={pathname+search}/>} /></Routes>;
+  }
   if (!session) {
     return (
       <Routes>

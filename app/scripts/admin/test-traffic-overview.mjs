@@ -60,5 +60,26 @@ try {
   r=await report();assert.deepEqual(r.funnel,[2,2,1,1]);
   await db.query("update auth.users set last_sign_in_at=now()-interval '2 days' where id<>$1",[owner]);
   assert.equal((await report()).logins,1);
+  await db.exec(readFileSync(new URL('../../../supabase/184_social_post_links.sql',import.meta.url),'utf8'));
+  const savePost=(listed)=>value("select admin_save_post_link('instagram','sample-1','Example','wheel',$1)",[listed]);
+  const post=await savePost(false);
+  assert.equal(await savePost(false),post);
+  assert.equal(await value("select count(*) from public_post_links('instagram')"),0);
+  await savePost(true);
+  assert.equal(await value("select count(*) from public_post_links('instagram')"),1);
+  await assert.rejects(value("select admin_save_post_link('instagram','sample-1','Different','home',true)"),/다른/);
+  const postVisit=randomUUID(),postOwner=randomUUID();
+  await db.exec('set role anon');
+  const pingPost=()=>value("select record_post_visit($1,$2,'landing',4,true,'other',$3,true)",[postVisit,visitor,post]);
+  await pingPost();await pingPost();
+  await assert.rejects(savePost(false),/permission/);
+  await assert.rejects(value('select count(*) from admin_post_traffic(7)'),/permission/);
+  await db.exec('reset role');
+  await signup(postOwner,postVisit,a);
+  await db.query("select set_config('test.uid',$1,false)",[postOwner]);
+  await db.query('insert into game_templates(created_by) values($1)',[postOwner]);
+  const postRow=(await db.query('select * from admin_post_traffic(7)')).rows[0];
+  assert.deepEqual([postRow.visitors,postRow.profile_visitors,postRow.players,postRow.signups,postRow.games],[1,1,1,1,1]);
+  assert.equal(await value('select source from traffic_visits where id=$1',[postVisit]),'instagram');
   console.log('PASS browser deduplication, foreground time snapshots, ordered conversion, signup/login separation, first save persistence, source counts and admin permissions.');
 } finally { await db.close(); }

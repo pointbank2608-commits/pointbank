@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
@@ -7,7 +7,7 @@ import GamesDiagram from '../components/landing/GamesDiagram';
 import LandingDemo from '../components/landing/LandingDemo';
 import WorksheetCollage from '../components/landing/WorksheetCollage';
 import { GAME_CATALOG } from '../lib/gameCatalog';
-import { useTrafficVisit } from '../lib/traffic';
+import { useTrafficVisit, type LandingEntry } from '../lib/traffic';
 
 /**
  * 공개 랜딩(2026-10-17) — 외부 디자인 시안(docs/landing-pack)을 따라 다시 만들었다.
@@ -75,8 +75,9 @@ const typeIcons = [
   <svg key="d" viewBox="0 0 32 32" className="h-9 w-9" fill="currentColor" aria-hidden="true"><path d="M18 2L6 18h8l-2 12 14-18h-8z" /></svg>,
 ];
 
-export default function LandingPage() {
-  useTrafficVisit('landing');
+export default function LandingPage({entry, game}: {entry?:LandingEntry; game?:'wheel'|'matchup'|'quiz'} = {}) {
+  useTrafficVisit('landing',undefined,undefined,entry);
+  useEffect(()=>{ if(game) document.getElementById('try')?.scrollIntoView(); },[game]);
   const { t } = useTranslation();
   const gameCount = GAME_CATALOG.length;
   const list = <T,>(key: string): T => t(key, { returnObjects: true }) as T;
@@ -331,7 +332,8 @@ export default function LandingPage() {
                 <Lines lines={list<string[]>('landing2.demo.desc')} />
               </p>
             </div>
-            <LandingDemo />
+            <LandingDemo initialTab={game} />
+            {game && <div className="mt-6 text-center"><Link to="/login" className={primaryBtn}>{t('landing2.demo.createOwn')}</Link></div>}
           </div>
         </section>
 

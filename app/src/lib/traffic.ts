@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 
 type Surface = 'landing' | 'member';
-type Visit = { id:string; day:string; lastInput:number; ms:number; demo:boolean; source:string };
+export type LandingEntry = { channel:string; post?:string; profile?:boolean };
+type Visit = { id:string; day:string; lastInput:number; ms:number; demo:boolean; source:string; entry?:LandingEntry };
 const idleMs=60_000, sessionGap=30*60_000;
 const memory=new Map<string,string>();
 function read(key:string,shared=false) {
@@ -30,11 +31,12 @@ function visitorId() {
 function source() {
   try {
     const campaign=new URL(location.href).searchParams.get('utm_source')?.toLowerCase();
-    if(campaign) return ['naver','instagram','google'].includes(campaign)?campaign:'other';
+    if(campaign==='ig') return 'instagram';
+    if(campaign) return ['naver','instagram','google','youtube','tiktok'].includes(campaign)?campaign:'other';
     if(!document.referrer)return 'direct';
     const url=new URL(document.referrer);
     if(url.origin===location.origin)return 'direct';
-    for(const [name,domains] of Object.entries({naver:['naver.com','naver.me'],instagram:['instagram.com'],google:['google.com','google.co.kr']})) {
+    for(const [name,domains] of Object.entries({naver:['naver.com','naver.me'],instagram:['instagram.com'],google:['google.com','google.co.kr'],youtube:['youtube.com','youtu.be'],tiktok:['tiktok.com']})) {
       if(domains.some(domain=>url.hostname===domain || url.hostname.endsWith('.'+domain)))return name;
     }
   } catch { /* Unrecognized referrer. */ }
@@ -48,7 +50,8 @@ export function signupTrafficVisit() {
 let markDemo:(()=>void)|undefined;
 export const recordLandingGame=()=>markDemo?.();
 
-export function useTrafficVisit(surface:Surface, member?:string, token?:string) {
+export function useTrafficVisit(surface:Surface, member?:string, token?:string, entry?:LandingEntry) {
+  const channel=entry?.channel, post=entry?.post, profile=entry?.profile;
   useEffect(()=>{
     if(surface==='member' && (!member || !token))return;
     const key=surface==='landing'?landingKey:'cb.traffic.member.'+member;
@@ -58,14 +61,17 @@ export function useTrafficVisit(surface:Surface, member?:string, token?:string) 
     const visible=()=>!document.hidden && document.hasFocus();
     function send() {
       if(!visit)return;
+      const tagged=!!visit.entry || ['youtube','tiktok'].includes(visit.source);
       const snapshot=JSON.stringify({p_visit:visit.id,p_visitor:visitor,p_surface:surface,
+        ...(tagged?{p_post:visit.entry?.post??null,p_profile:visit.entry?.profile??false}:{}),
         p_seconds:Math.min(86400,Math.floor(visit.ms/1000)),p_demo:visit.demo,p_source:visit.source});
       write(key,JSON.stringify(visit));
       if(snapshot===lastSnapshot)return;
       lastSnapshot=snapshot;
       const headers:Record<string,string>={apikey:import.meta.env.VITE_SUPABASE_ANON_KEY,'Content-Type':'application/json'};
       if(token)headers.Authorization='Bearer '+token;
-      void fetch(import.meta.env.VITE_SUPABASE_URL+'/rest/v1/rpc/record_traffic_visit',{
+      const rpc=tagged?'record_post_visit':'record_traffic_visit';
+      void fetch(import.meta.env.VITE_SUPABASE_URL+'/rest/v1/rpc/'+rpc,{
         method:'POST',headers,body:snapshot,keepalive:true,
       }).then(r=>{if(!r.ok && lastSnapshot===snapshot)lastSnapshot='';})
         .catch(()=>{if(lastSnapshot===snapshot)lastSnapshot='';});
@@ -82,10 +88,12 @@ export function useTrafficVisit(surface:Surface, member?:string, token?:string) 
       const now=Date.now();
       if(foreground && visit && now-visit.lastInput<1000 && visit.day===day(now))return;
       accrue(now);
-      const fresh=!visit || visit.day!==day(now) || now-visit.lastInput>=sessionGap;
+      const entryChanged=channel && (visit?.entry?.channel!==channel || visit?.entry?.post!==post || visit?.entry?.profile!==profile);
+      const fresh=!visit || entryChanged || visit.day!==day(now) || now-visit.lastInput>=sessionGap;
       if(fresh) {
         if(foreground && visit)send();
-        visit={id:crypto.randomUUID(),day:day(now),lastInput:now,ms:0,demo:false,source:surface==='landing'?source():'direct'};
+        visit={id:crypto.randomUUID(),day:day(now),lastInput:now,ms:0,demo:false,source:channel??(surface==='landing'?source():'direct'),
+          entry:channel?{channel,post,profile}:undefined};
       }
       visit!.lastInput=now;
       foreground=true;
@@ -121,5 +129,5 @@ export function useTrafficVisit(surface:Surface, member?:string, token?:string) 
       document.removeEventListener('visibilitychange',visibility);
       if(markDemo===demo)markDemo=undefined;
     };
-  },[surface,member,token]);
+  },[surface,member,token,channel,post,profile]);
 }

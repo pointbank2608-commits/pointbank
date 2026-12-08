@@ -7863,6 +7863,7 @@ const ko = {
       again: '다시하기',
       result: '결과',
       wheelHint: '‘돌리기’를 눌러 보세요.',
+      createOwn: '내 단어로 게임 만들기',
       wheelAlt: 'apple, banana, cat, dog가 적힌 돌림판',
       matchHint: '그림을 누른 뒤, 알맞은 단어를 눌러 연결해 보세요.',
       pictureOf: '{{word}} 그림',

@@ -554,3 +554,5 @@ npx vercel --prod --scope pointbank2608-1458s-projects
 | 반 선택 칩(선택+드래그 순서변경) | `ClassChipRow.tsx` — 모든 페이지(게임 34종 포함)가 이 컴포넌트 하나를 공유. 새 페이지에 반 칩이 필요하면 `classes.map(...)`으로 새로 만들지 말고 이걸 재사용(`onReorder`는 `useClasses`/`useGameTemplates`의 `reorder`/`reorderClasses`) |
 | 단어 사전/파닉스 데이터 추가 | `word_bank`/`phonics_bank` 테이블에 SQL Editor로 직접 insert. 앱에 쓰기 UI 없음(의도적) |
 | 새 게임에 단어장 불러오기 추가 | `WordListPicker.tsx` — `useGameTemplates`가 주는 `wordLists`/`wordListsLoading`을 그대로 넘기고 `variant`(`label`/`pairs`/`image`)만 게임 콘텐츠 모양에 맞게 고르면 끝 |
+
+수업뚝딱 SNS 콘텐츠 업로드 시 [게시물별 링크 발급과 배치](docs/social-post-links.md)를 따른다.

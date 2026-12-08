@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PostTraffic from '../components/admin/PostTraffic';
 import { useTranslation } from 'react-i18next';
 import { DataState, PageHead } from '../components/admin/AdminUi';
 import { useAdminQuery } from '../lib/adminOps';
@@ -77,9 +78,10 @@ export default function AdminTrafficPage() {
             <section className={section}><h2 className="mb-3 text-lg font-bold">{label('첫 유입 경로','First source in period')}</h2>
               {Object.keys(r.sources).length===0?<p>{label('기록된 방문이 없습니다.','No recorded visits.')}</p>:
                 <dl>{Object.entries(r.sources).sort((a,b)=>b[1]-a[1]).map(([k,n])=><div key={k} className="flex justify-between border-t py-2">
-                  <dt>{({naver:'Naver',instagram:'Instagram',google:'Google',direct:label('직접·경로 없음','Direct / unavailable'),other:label('기타','Other')})[k]}</dt><dd>{n.toLocaleString()}</dd></div>)}</dl>}
+                  <dt>{({naver:'Naver',instagram:'Instagram',google:'Google',youtube:'YouTube',tiktok:'TikTok',direct:label('직접·경로 없음','Direct / unavailable'),other:label('기타','Other')})[k]}</dt><dd>{n.toLocaleString()}</dd></div>)}</dl>}
             </section>
           </div>
+          <PostTraffic key={r.asOf} days={period}/>
           <p className="text-sm text-on-surface-variant">{label('방문 기록 시작','Visit tracking since')} {dateTime(r.since)} KST. {label(
             '학생·학부모 화면과 내부 테스트 학원의 회원 활동은 제외합니다. 여러 기기나 저장소 차단으로 방문자 수가 달라질 수 있습니다.',
             'Student and parent screens and test-academy member activity are excluded. Multiple devices or blocked storage can affect visitor counts.')}</p>
