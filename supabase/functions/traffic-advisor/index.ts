@@ -34,6 +34,7 @@ Deno.serve(async request => {
     const dbError = overview.error ?? acquisition.error;
     if (dbError) return json({error:'metrics_unavailable'},dbError.code==='42501' ? 403 : 503);
     const facts = buildFacts(overview.data,acquisition.data,body.language==='en');
+    const attributionNote = facts.find(f=>f.id==='attribution_note')?.text;
     const input = JSON.stringify({ days:body.days, asOf:overview.data.asOf, trackingSince:overview.data.since,
       facts, conversation:body.history, question });
     // Do not silently drop posts or generate partial advice if this report outgrows one request.
@@ -46,6 +47,7 @@ Deno.serve(async request => {
       body:JSON.stringify({
         model:Deno.env.get('ADMIN_AI_MODEL') || 'gpt-4.1-mini',store:false,max_output_tokens:2600,
         instructions:method+' Output in '+(body.language==='en'?'English.':'Korean.')+
+          (attributionNote ? ' An attribution_note is present. Treat incomplete attribution as the first diagnostic priority. In the briefing cite attribution_note under bottleneck. Never say every visitor abandoned, that signup is broken, or that confirmed accounts belong to the arriving browsers. In the experiment specify a trace from a tagged arrival through email confirmation before changing the UI. In follow-ups apply these distinctions when relevant.' : '')+
           ' Be concise. Each field needs 1–3 exact fact IDs. For bottleneck give count lost, denominator, possible reason and how to distinguish tracking loss. For experiment specify one action and how to judge the result.',
         input, text:{format:{type:'json_schema',name:'traffic_advice',strict:true,schema:{
           type:'object',additionalProperties:false,required:keys,properties:Object.fromEntries(keys.map(k=>[k,finding])),
@@ -66,7 +68,7 @@ Deno.serve(async request => {
       const ids = [...new Set<string>(item.evidence)].slice(0,3);
       return {key,text:item.text,evidence:ids.map(id=>(lookup.get(id) as Fact).text)};
     });
-    return json({asOf:overview.data.asOf,days:body.days,items});
+    return json({asOf:overview.data.asOf,days:body.days,attributionNote,items});
   } catch {
     return json({error:'analysis_failed'},502);
   }

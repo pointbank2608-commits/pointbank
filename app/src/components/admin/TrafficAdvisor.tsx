@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { supabase } from '../../lib/supabase';
 
 type Item = { key: string; text: string; evidence: string[] };
-type Answer = { days: number; asOf: string; items: Item[] };
+type Answer = { days: number; asOf: string; attributionNote?: string; items: Item[] };
 type Exchange = { question: string; answer: Answer };
 
 const sources = [
@@ -63,6 +63,7 @@ export default function TrafficAdvisor({days,en}:{days:number;en:boolean}) {
     {exchanges.map(({question:q,answer},i)=><article key={i} className="space-y-2 border-t pt-3">
       <p className="font-semibold">{q}</p>
       <p className="text-xs text-on-surface-variant">{tr('집계 기준','Metrics as of')} {new Date(answer.asOf).toLocaleString(en?'en-GB':'ko-KR',{timeZone:'Asia/Seoul'})} KST</p>
+      {answer.attributionNote && i===0 && <p className="rounded-lg border border-outline-variant p-3 text-sm">{answer.attributionNote}</p>}
       <div className={answer.items.length>1?'grid gap-3 md:grid-cols-2':'space-y-2'}>
         {answer.items.map(item=><div key={item.key} className="space-y-2 rounded-lg bg-surface-container-low p-3 text-sm">
           {heading[item.key] && <h3 className="font-bold">{heading[item.key]}</h3>}

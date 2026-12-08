@@ -33,6 +33,11 @@ export function buildFacts(o: Overview, a: Acquisition, en: boolean): Fact[] {
     { id:'today', text:tr('오늘 랜딩 방문·인증 가입·로그인 회원·활동 회원', 'Today: landing visitors / confirmed accounts / signed-in members / active members')+' · '+[o.visitors,o.signups,o.logins,o.active].join(' / ') },
     { id:'time', text:tr('오늘 체류 중앙값(초), 랜딩 / 회원', 'Today’s median engaged seconds, landing / member')+' · '+number(o.landingSeconds)+' / '+number(o.memberSeconds) },
   ];
+  if (o.signups > 0 && totals.signups === 0) {
+    facts.push({id:'attribution_note', text:en
+      ? `Of ${totals.visitors} landing browsers in the selected period, 0 have a linked signup so far. Separately, ${o.signups} accounts were confirmed today. Overlap is unknown. A visitor can still convert within 30 days.`
+      : `선택 기간 랜딩 방문 브라우저 ${totals.visitors}개에 현재 연결된 가입은 0건입니다. 별도로 오늘 인증된 계정은 ${o.signups}개입니다. 두 집단이 겹치는지는 확인되지 않았고, 첫 방문 후 30일까지 전환이 추가될 수 있습니다.`});
+  }
   const stages = en ? ['landing','demo','signup','first save'] : ['랜딩','게임 체험','가입','첫 게임 저장'];
   function stage(id: string, label: string, before: number, after: number) {
     facts.push({id,text:label+' · '+before+' → '+after+' ('+rate(after,before)+') · '+tr('미전환','not converted')+' '+(before-after)});
