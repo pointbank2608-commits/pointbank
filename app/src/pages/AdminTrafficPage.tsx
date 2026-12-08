@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import TrafficTrend, { type TrafficDay } from '../components/admin/TrafficTrend';
 import AcquisitionTraffic from '../components/admin/AcquisitionTraffic';
 import { useTranslation } from 'react-i18next';
 import { DataState, PageHead } from '../components/admin/AdminUi';
@@ -8,7 +9,7 @@ import { supabase } from '../lib/supabase';
 type Report = {
   asOf:string; since:string; visitors:number; signups:number; logins:number; active:number;
   landingSeconds:number|null; memberSeconds:number|null; funnel:number[];
-  trend:{day:string;visitors:number|null;signups:number}[];
+  trend:TrafficDay[];
 };
 const section='rounded-2xl border border-outline-variant bg-white p-5 shadow-card';
 
@@ -38,8 +39,14 @@ export default function AdminTrafficPage() {
           [label('회원 서비스 체류 시간','Time in member service'),time(r.memberSeconds),label('방문당 중앙값','Median per visit')],
         ];
         const stages=[label('랜딩 방문','Visited landing page'),label('게임 체험','Played a demo'),label('가입 완료','Completed signup'),label('첫 게임 저장','Saved first game')];
-        const max=Math.max(1,...r.trend.flatMap(d=>[d.visitors??0,d.signups]));
         return <>
+          <div className="flex flex-wrap justify-end gap-1" role="group" aria-label={label('분석 기간','Analysis period')}>
+            {[1,7,30].map(n=><button key={n} type="button" aria-pressed={days===n} onClick={()=>setDays(n)}
+              className={'rounded-full border px-4 py-1.5 text-sm '+(days===n?'bg-deep-navy text-white':'bg-white')}>
+              {n===1?label('오늘','Today'):label('최근 '+n+'일','Last '+n+' days')}</button>)}
+          </div>
+          <AcquisitionTraffic days={period} asOf={r.asOf}>
+          <TrafficTrend rows={r.trend} en={en}/>
           <section aria-labelledby="today-traffic"><div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="today-traffic" className="text-xl font-bold">{label('오늘','Today')}</h2>
             <span className="text-sm text-on-surface-variant">{dateTime(r.asOf)} KST</span></div>
@@ -49,13 +56,8 @@ export default function AdminTrafficPage() {
                 <p className="text-xs text-on-surface-variant">{hint}</p></div>)}</div>
             <p className="mt-2 text-sm text-on-surface-variant">{label('체류 시간은 화면을 보고 있는 동안 집계하며, 마지막 조작 후 1분이 지나면 일시 정지합니다.','Time counts in the focused tab and pauses after a minute of inactivity.')}</p>
           </section>
-          <div className="flex flex-wrap justify-end gap-1" role="group" aria-label={label('분석 기간','Analysis period')}>
-            {[1,7,30].map(n=><button key={n} type="button" aria-pressed={days===n} onClick={()=>setDays(n)}
-              className={'rounded-full border px-4 py-1.5 text-sm '+(days===n?'bg-deep-navy text-white':'bg-white')}>
-              {n===1?label('오늘','Today'):label('최근 '+n+'일','Last '+n+' days')}</button>)}
-          </div>
-          <AcquisitionTraffic days={period} asOf={r.asOf}/>
-          <section className={section}><h2 className="text-xl font-bold">{label('랜딩 방문부터 첫 게임까지','From landing to first game')}</h2>
+          </AcquisitionTraffic>
+          <section className={section}><h2 className="text-xl font-bold">{label('게임 체험을 거친 전환','Conversions through a game demo')}</h2>
             <p className="my-2 text-sm text-on-surface-variant">{label(
               `최근 ${period}일 방문자 중 같은 방문에서 체험하고 가입을 시작한 뒤, 방문 후 30일 안에 인증과 게임 저장까지 이어진 브라우저 수입니다.`,
               `Visitors from the last ${period} days who played and started signup in the same visit, then confirmed and saved a game within 30 days.`)}</p>
@@ -68,13 +70,6 @@ export default function AdminTrafficPage() {
                   style={{width:(r.funnel[0]?100*count/r.funnel[0]:0)+'%'}}/></div></li>;
             })}</ol>
           </section>
-            <section className={section}><h2 className="mb-3 text-lg font-bold">{label('일별 방문·가입','Daily visits and signups')}</h2>
-              <div className="max-h-80 overflow-y-auto"><table className="w-full text-left text-sm tabular-nums"><thead className="sticky top-0 bg-white"><tr>
-                <th>{label('날짜','Date')}</th><th>{label('방문자','Visitors')}</th><th>{label('가입자','Signups')}</th></tr></thead>
-                <tbody>{[...r.trend].reverse().map(d=><tr key={d.day} className="border-t">
-                  <th className="py-2 font-normal">{d.day.slice(5)}</th>{[d.visitors,d.signups].map((n,i)=><td key={i} className="pr-4">
-                    {n===null?'—':n.toLocaleString()}<div aria-hidden="true" className={'h-1 rounded '+(i?'bg-secondary':'bg-primary')} style={{width:100*(n??0)/max+'%'}}/></td>)}
-                </tr>)}</tbody></table></div></section>
           <p className="text-sm text-on-surface-variant">{label('방문 기록 시작','Visit tracking since')} {dateTime(r.since)} KST. {label(
             '학생·학부모 화면과 내부 테스트 학원의 회원 활동은 제외합니다. 여러 기기나 저장소 차단으로 방문자 수가 달라질 수 있습니다.',
             'Student and parent screens and test-academy member activity are excluded. Multiple devices or blocked storage can affect visitor counts.')}</p>

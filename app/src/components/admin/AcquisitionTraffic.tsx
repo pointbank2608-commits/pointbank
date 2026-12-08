@@ -7,10 +7,12 @@ import { DataState } from './AdminUi';
 import PostLinkManager from './PostTraffic';
 
 type Counts = { visitors: number; signups: number; games: number };
+type Metric = keyof Counts;
 type Post = Counts & { channel: SocialChannel; post_key: string | null; title: string | null; profile_visitors: number };
 type Report = { sources: Record<string, Counts>; posts: Post[] };
 type Row = Counts & { id: string; name: ReactNode };
 const channels: SocialChannel[] = ['instagram', 'youtube', 'tiktok'];
+const channelColors = { instagram: '#a03876', youtube: '#b84034', tiktok: '#147b80' };
 const emptyCounts: Counts = { visitors: 0, signups: 0, games: 0 };
 const section = 'space-y-3 rounded-2xl border border-outline-variant bg-white p-5 shadow-card';
 
@@ -32,20 +34,95 @@ function TrafficTable({ rows, total, headers, caption }: { rows: Row[]; total: n
   </table></div>;
 }
 
-export default function AcquisitionTraffic({ days, asOf }: { days: number; asOf: string }) {
+export default function AcquisitionTraffic({ days, asOf, children }: { days: number; asOf: string; children: ReactNode }) {
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
   const tr = (ko: string, eng: string) => en ? eng : ko;
   const [selected, setSelected] = useState<SocialChannel | null>(null);
+  const [metric, setMetric] = useState<Metric>('visitors');
   const report = useAdminQuery(async () => {
     const { data, error } = await supabase.rpc('admin_acquisition_traffic', { p_days: days });
     if (error) throw error;
-    return data as Report;
+    return { ...(data as Report), period: days };
   }, [days, asOf]);
   const names = { instagram: tr('인스타그램','Instagram'), youtube: tr('유튜브','YouTube'), tiktok: tr('틱톡','TikTok') };
   const headers = (name: string, share: string) => [name, tr('랜딩 방문','Landing visitors'), share, tr('가입 완료','Signups'), tr('첫 게임 저장','First game saved')];
 
   return <div className="space-y-4">
+    <DataState state={report} empty="">{({ sources, period }) => {
+      const metrics: { key: Metric; label: string }[] = [
+        { key: 'visitors', label: tr('랜딩 방문','Landing visitors') },
+        { key: 'signups', label: tr('가입 완료','Signups') },
+        { key: 'games', label: tr('첫 게임 저장','First game saved') },
+      ];
+      const totals = { ...emptyCounts };
+      const other = { ...emptyCounts };
+      const named = [...channels, 'google_search', 'naver_search'] as string[];
+      for (const [source, row] of Object.entries(sources)) {
+        for (const { key } of metrics) {
+          totals[key] += row[key];
+          if (!named.includes(source)) other[key] += row[key];
+        }
+      }
+      const ranked = [
+        ...channels.map(id => ({ name: names[id], data: sources[id], channel: id, target: 'social-post-detail', color:channelColors[id] })),
+        { name: tr('구글 검색','Google Search'), data: sources.google_search, channel: null, target: 'portal-traffic', color:'#276cbb' },
+        { name: tr('네이버 검색','Naver Search'), data: sources.naver_search, channel: null, target: 'portal-traffic', color:'#3d8043' },
+        { name: tr('직접·기타','Direct and other'), data: other, channel: null, target: 'other-traffic', color:'#65738a' },
+      ].map(row => ({ ...row, count: row.data?.[metric] ?? 0 })).filter(row => row.count > 0).sort((a,b) => b.count-a.count);
+      let cumulative = 0;
+      const slices = ranked.map(row => {
+        const start = cumulative;
+        cumulative += row.count;
+        return row.color+' '+(start*100/totals[metric])+'% '+(cumulative*100/totals[metric])+'%';
+      });
+      return <section aria-labelledby="acquisition-summary" className={section}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="acquisition-summary" className="text-xl font-bold">{tr('유입·전환 요약','Acquisition overview')}</h2>
+          <span className="text-sm text-on-surface-variant">{period === 1 ? tr('오늘 방문 기준','Today’s arrivals') :
+            tr('최근 '+period+'일 방문 기준','Arrivals in the last '+period+' days')}</span>
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div><h3 className="mb-3 font-bold">{tr('방문에서 첫 게임까지','From visit to first game')}</h3>
+            <ol className="space-y-3">{metrics.map(({ key, label }, index) => {
+              const previous = metrics[index-1];
+              return <li key={key}><div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span>{label}</span><span className="tabular-nums"><strong>{totals[key].toLocaleString()}</strong>
+                  {previous && <small className="ml-2 text-on-surface-variant">{previous.label} {tr('대비','→')} {percent(totals[key],totals[previous.key])}</small>}
+                </span></div>
+                <div aria-hidden="true" className="mt-1 h-2 overflow-hidden rounded bg-surface-container-low">
+                  <div className="h-full rounded bg-primary" style={{ width: (totals.visitors ? 100*totals[key]/totals.visitors : 0)+'%' }}/>
+                </div></li>;
+            })}</ol>
+            <p className="mt-3 text-xs text-on-surface-variant">{tr('첫 유입 후 30일 이내 전환을 집계합니다. 최근 방문자의 결과는 더 늘어날 수 있습니다.',
+              'Conversions are recorded within 30 days of arrival. Recent cohorts can still convert.')}</p>
+          </div>
+          <div><h3 className="mb-2 font-bold">{tr('유입 경로 순위','Traffic sources ranked')}</h3>
+            <div role="group" aria-label={tr('순위 기준','Rank sources by')} className="mb-3 flex flex-wrap gap-1">
+              {metrics.map(m => <button key={m.key} type="button" aria-pressed={metric===m.key} onClick={() => setMetric(m.key)}
+                className={'rounded-full border px-3 py-1 text-sm '+(metric===m.key?'bg-deep-navy text-white':'bg-white')}>{m.label}</button>)}
+            </div>
+            {ranked.length ? <div className="flex flex-wrap items-center gap-4"><div aria-hidden="true" className="grid h-28 w-28 shrink-0 place-items-center rounded-full" style={{background:'conic-gradient('+slices.join(',')+')'}}>
+              <div className="grid h-20 w-20 content-center rounded-full bg-white text-center"><strong className="text-lg tabular-nums">{totals[metric].toLocaleString()}</strong>
+                <span className="text-xs text-on-surface-variant">{tr('합계','Total')}</span></div></div>
+              <ol className="min-w-40 flex-1 space-y-2">{ranked.map(row =>
+              <li key={row.name} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 text-sm">
+                <a className="font-semibold text-primary underline underline-offset-4" href={'#'+row.target} onClick={() => {
+                  if (row.channel) setSelected(row.channel);
+                  if (row.target==='other-traffic') document.querySelector('details#other-traffic')?.setAttribute('open','');
+                }}><span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full" style={{backgroundColor:row.color}}/>{row.name}</a>
+                <span className="tabular-nums">{row.count.toLocaleString()} · {percent(row.count,totals[metric])}</span>
+                <div className="col-span-2 mt-0.5 h-1 rounded bg-surface-container-low" aria-hidden="true">
+                  <div className="h-full rounded" style={{width:(100*row.count/totals[metric])+'%',backgroundColor:row.color}}/>
+                </div></li>)}</ol></div> : <p className="text-sm text-on-surface-variant">
+                  {tr('선택한 기간의 집계 결과는 0건입니다.', 'No results for this metric in the selected period.')}</p>}
+            {ranked.length > 0 && <p className="mt-2 text-xs text-on-surface-variant">
+              {tr('비중은 선택한 지표의 전체 건수를 기준으로 합니다.','Shares use the total for the selected metric.')}</p>}
+          </div>
+        </div>
+      </section>;
+    }}</DataState>
+    {children}
     <DataState state={report} empty="">{({ sources, posts }) => {
       const counts = (id: string) => sources[id] ?? emptyCounts;
       const total = Object.values(sources).reduce((sum, r) => sum + r.visitors, 0);
@@ -57,7 +134,7 @@ export default function AcquisitionTraffic({ days, asOf }: { days: number; asOf:
           className="rounded px-1 py-1 font-bold text-primary underline underline-offset-4"
           onClick={() => setSelected(selected === id ? null : id)}>{names[id]} <span aria-hidden="true">{selected === id ? '▴' : '▾'}</span></button>,
       }));
-      const detailRows: Row[] = selected ? posts.filter(p => p.channel === selected).map(p => ({
+      const detailRows: Row[] = selected ? posts.filter(p => p.channel === selected).sort((a,b)=>b[metric]-a[metric]).map(p => ({
         ...p, id: p.post_key ?? 'unattributed:', name: p.post_key ? <>
           <strong>{p.title}</strong><div className="break-all text-xs font-normal text-on-surface-variant select-all">{publicPostUrl(selected,p.post_key)}</div>
           {p.profile_visitors > 0 && <span className="text-xs">{tr('프로필에서 선택','Via profile')} · {p.profile_visitors}</span>}
@@ -80,7 +157,7 @@ export default function AcquisitionTraffic({ days, asOf }: { days: number; asOf:
               'Credit goes to the initial post link or the post selected on arrival via a profile. Other arrivals are grouped under Post unknown.')}</p>
           </section>}</div>
         </section>
-        <section className={section}><h2 className="text-xl font-bold">{tr('포털 검색 유입','Search traffic')}</h2>
+        <section id="portal-traffic" className={section}><h2 className="text-xl font-bold">{tr('포털 검색 유입','Search traffic')}</h2>
           <p className="font-semibold">{summary(searchTotal)}</p>
           <TrafficTable caption={tr('검색 엔진별 전환','Search engine conversion')} total={searchTotal}
             headers={headers(tr('검색 엔진','Search engine'), tr('검색 내 비중','Share of search'))}
@@ -88,7 +165,7 @@ export default function AcquisitionTraffic({ days, asOf }: { days: number; asOf:
           <p className="text-sm text-on-surface-variant">{tr('검색 출처 또는 자연검색 태그가 확인된 방문을 집계합니다. 과거 구글·네이버 기록처럼 검색 여부를 알 수 없는 방문은 기타 유입에서 확인할 수 있습니다.',
             'Includes identified search referrals and organic campaign tags. Older Google and Naver records with unknown search status appear in other traffic.')}</p>
         </section>
-        <details className={section}><summary className="cursor-pointer font-bold">{tr('직접·기타 유입','Direct and other traffic')}</summary>
+        <details id="other-traffic" className={section}><summary className="cursor-pointer font-bold">{tr('직접·기타 유입','Direct and other traffic')}</summary>
           <TrafficTable caption={tr('직접·기타 유입','Direct and other traffic')} total={total}
             headers={headers(tr('유입 경로','Source'), tr('전체 내 비중','Share of all'))}
             rows={sourceRows([['direct',tr('직접·경로 없음','Direct / unavailable')],['google',tr('구글 · 검색 미확인','Google · search unconfirmed')],
