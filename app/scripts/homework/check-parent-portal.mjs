@@ -506,6 +506,25 @@ try {
   console.log('PASS: masked contact summaries and owner-only, academy-scoped parent phone reveal.');
   console.log('PASS: seven class switches, assigned-teacher and child isolation, idempotent inquiries/replies, restricted starts and bidirectional push routing.');
   console.log('PASS: existing-account login migration, parent credentials/siblings/lockout, academy isolation, homework/attendance/feedback/daily push, retries and revocation.');
+  // This portal fixture builds only the homework tables used by the calendar.
+  // Install the same ledger schema used in the independent watch-report test.
+  const ledger=readFileSync(new URL('../../../supabase/189_homework_watch_stamps.sql',import.meta.url),'utf8');
+  await db.exec(ledger.slice(0,ledger.indexOf('-- Both the audit'))+'commit;');
+  await db.exec(readFileSync(new URL('../../../supabase/189b_watch_stamp_calendars.sql',import.meta.url),'utf8'));
+  await channel('completed',true);
+  await db.query(`insert into homework_watch_stamps values(gen_random_uuid(),$1,gen_random_uuid(),$2,$3,
+    clock_timestamp(),'반복 영상 숙제','영상 A',2,8)`,[startId,student,academy]);
+  const viewing=rows=>rows.filter(row=>row.kind==='watch');
+  const stamps=viewing(await childMonth());
+  assert.equal(stamps.length,1);
+  assert.equal(stamps[0].views,2); assert.equal(stamps[0].target,8);
+  assert.deepEqual(viewing(await month(token)),stamps);
+  assert.deepEqual(viewing(await month(token)),viewing(await childMonth()));
+  assert.deepEqual(viewing(await month(family.sessions[1].token)),[]);
+  await channel('completed',false);
+  assert.deepEqual(viewing(await month(token)),[]);
+  assert.deepEqual(viewing(await childMonth()),stamps);
+  console.log('PASS: saved viewing stamps match student and parent calendars after reopening, with child and channel isolation.');
   await checkClassPosts(db, { academy, classId, otherClass, teacher, family });
 } finally {
   await db.close();

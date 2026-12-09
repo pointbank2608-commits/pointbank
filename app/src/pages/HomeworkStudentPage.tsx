@@ -6,6 +6,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import HomeworkRunner from '../components/homework/HomeworkRunner';
 import CompletedHomework from '../components/homework/CompletedHomework';
 import ClassNoticeBanner from '../components/solo/ClassNoticeBanner';
+import { useToast } from '../context/ToastContext';
 import { hwNotice } from '../lib/soloChat';
 import { answerKey, type AnswerResult, type RunnerApi, type SaveState } from '../components/homework/runnerTypes';
 import { forgetStudentToken, PortalError, savedToken } from '../lib/studentPortal';
@@ -205,7 +206,9 @@ function ErrorScreen({ kind, onRetry, onHome }: { kind: HwErrorKind; onRetry?: (
 /* ---------- 푸는 화면 ---------- */
 
 function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: string; state: HwStudentState; onFatal: (k: HwErrorKind) => void; onHome?: () => void; onNextRound: (token: string) => Promise<void> }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { notify } = useToast();
+  const shownReceipts = useRef(new Set<string>());
   const [saveState, setSaveState] = useState<SaveState>(() => (pendingCount(token) ? 'offline' : 'saved'));
   const finishedRef = useRef(state.finished);
 
@@ -290,7 +293,16 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
       },
       // 시청 기록은 5초마다 가는 작은 호출이라 저장 상태 표시(run)에 올리지 않는다
       watch: {
-        report: (itemId, viewKey, durationSec, watchedSec) => hwWatchReport(token, itemId, viewKey, durationSec, watchedSec),
+        report: async (itemId, viewKey, durationSec, watchedSec) => {
+          const receipt = await hwWatchReport(token, itemId, viewKey, durationSec, watchedSec);
+          if (receipt.stamped && !shownReceipts.current.has(viewKey)) {
+            shownReceipts.current.add(viewKey);
+            const title = state.items.find(item=>item.id===itemId)?.title ?? '';
+            const stamp = i18n.language.startsWith('en') ? '1 viewing stamp earned' : '시청 스탬프 1개 적립';
+            notify(`${title} · ${receipt.views}/${receipt.target} · ${stamp}`);
+          }
+          return receipt;
+        },
         state: () => hwWatchState(token),
       },
       finish: async () => {
@@ -318,7 +330,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
         }
       },
     }),
-    [token, run, onFatal, onNextRound, state.shortRepeat, state.sensor_runs],
+    [token, run, onFatal, onNextRound, state.shortRepeat, state.sensor_runs, state.items, notify, i18n],
   );
 
   return (

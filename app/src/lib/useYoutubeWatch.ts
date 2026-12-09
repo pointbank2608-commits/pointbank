@@ -89,7 +89,12 @@ export function useYoutubeWatch(
             onStateChange: (e: { data: number }) => {
               const YT = window.YT;
               if (!YT || cancelled) return;
-              if (e.data === YT.PlayerState.PLAYING) captions.current?.sync(true);
+              if (e.data === YT.PlayerState.PLAYING) {
+                captions.current?.sync(true);
+                const duration = playerRef.current?.getDuration?.() ?? 0;
+                // Start the server's elapsed-time clock before the first five-second report.
+                if (duration > 0) tickRef.current?.(secondsRef.current.size, duration);
+              }
               setPlaying(e.data === YT.PlayerState.PLAYING);
               if (e.data !== YT.PlayerState.PLAYING) lastRef.current = null;
               if (e.data === YT.PlayerState.ENDED && !firedRef.current) {

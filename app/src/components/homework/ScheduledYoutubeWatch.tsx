@@ -73,7 +73,7 @@ export default function ScheduledYoutubeWatch({ items, index, doneItems, watchAp
 
   if (!error && row && !limited) return <div className="flex flex-1 flex-col">
     <p className="p-2 text-center font-bold" role="status">{en ? 'Views today' : '이 영상 오늘 시청'} · {todayCount(row)} / {item.config.watchDailyMax}{en ? '' : '회'}</p>
-    <KidsWatch item={item} index={index} total={items.length} watchApi={watchApi} initialDays={row.days}
+    <KidsWatch item={item} index={index} total={items.length} watchApi={watchApi} initialDays={row.days} initialStamps={row.stampTotal}
       onRefresh={credited=>{
         continuePlaylist.current = credited;
         if (credited) refresh();
@@ -88,6 +88,7 @@ export default function ScheduledYoutubeWatch({ items, index, doneItems, watchAp
     </> : row ? <>
       <h2 className="text-2xl font-bold">{en ? 'You reached today’s viewing goal!' : '오늘 볼 분량을 다 봤어요!'}</h2>
       <p>{en ? `Watched ${row.days.length} of ${row.target} times. Come back tomorrow.` : `총 ${row.target}회 중 ${row.days.length}회 봤어요. 내일 이어서 봐요.`}</p>
+      {row.stampTotal !== undefined && <p>{en ? 'Viewing stamps' : '시청 스탬프'} · {row.stampTotal}</p>}
       {onHome && <button type="button" onClick={onHome}>{en ? 'Home' : '홈으로'}</button>}
     </> : <p>{en ? 'Checking viewing progress…' : '시청 기록을 확인하고 있어요…'}</p>}
   </section></KidsFrame>;

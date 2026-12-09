@@ -103,6 +103,9 @@ export async function hwState(token: string): Promise<HwStudentState> {
 
 /** 영상 시청 기록(093) — 본 초를 서버에 알리고, 한 번 다 봤으면 completed */
 export interface WatchReport {
+  stampTotal?: number;
+  stamped?: boolean;
+  stampAwarded?: boolean;
   completed: boolean;
   views: number;
   target: number;
@@ -111,6 +114,7 @@ export const hwWatchReport = (token: string, itemId: string, viewKey: string, du
   rpc<WatchReport>('hw_watch_report', { p_token: token, p_item_id: itemId, p_view: viewKey, p_duration: Math.round(durationSec), p_watched: Math.round(watchedSec) });
 /** 영상마다 목표 횟수와 본 날짜(한국 시간 YYYY-MM-DD) */
 export interface WatchItemState {
+  stampTotal?: number;
   today?: string;
   item_id: string;
   target: number;

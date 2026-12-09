@@ -326,6 +326,86 @@ try {
     const filled = slots.expandSlots(tpl, recOf(["apple", "banana", "cat", "dog"]));
     await db.query(`select hw_validate_items(${json(filled.items)})`);
   });
+  await db.exec(read('189_homework_watch_stamps.sql'));
+  async function stampAssignment(goals, dailyMax, mixed=false) {
+    const videos=goals.map(goal=>{
+      const video=watch(1);
+      video.config.youtubePlaylist=true;
+      video.config.watchDailyMax=dailyMax;
+      video.config.block.views=goal;
+      return blocks.syncWatchItem(video);
+    });
+    if (mixed) videos.push(blocks.blocksFromCards([{id:'word',word:'cat',meaning:'고양이'}],'study')[0]);
+    const draft={...blocks.newDraft(),title:'시청 도장 검수',items:videos};
+    const {id}=await value(`select hw_assign_draft('${c}',${json(draft)},null,now()+interval '2 days','${crypto.randomUUID()}') v`);
+    const token=await value(`insert into homework_attempts(assignment_id,student_id) values('${id}','${s1}') returning token v`);
+    const itemIds=(await db.query('select id from homework_items where assignment_id=$1 order by position',[id])).rows.map(r=>r.id);
+    const tick=async(index,key)=>value(`select hw_watch_report('${token}','${itemIds[index]}','${key}',100,100) v`);
+    const view=async(index,key=crypto.randomUUID())=>{await tick(index,key);await age(key);return tick(index,key);};
+    const stamps=async()=>Number(await value(`select count(*) v from homework_watch_stamps where assignment_id='${id}'`));
+    const done=()=>value(`select finished_at is not null v from homework_attempts where token='${token}'`);
+    return {id,token,itemIds,tick,view,stamps,done};
+  }
+  await test('한 영상 1/2 즉시 적립, 2/2 즉시 완료, 같은 시청 재전송과 목표 초과',async()=>{
+    const hw=await stampAssignment([2],2), key=crypto.randomUUID();
+    assert.equal((await hw.view(0,key)).stampAwarded,true);
+    assert.equal(await hw.stamps(),1); assert.equal(await hw.done(),false);
+    const duplicate=await hw.tick(0,key);
+    assert.equal(duplicate.stamped,true); assert.equal(duplicate.stampAwarded,false);
+    assert.equal((await hw.view(0)).views,2);
+    assert.equal(await hw.stamps(),2); assert.equal(await hw.done(),true);
+    const [state]=await value(`select hw_watch_state('${hw.token}') v`);
+    assert.equal(state.stampTotal,2); assert.equal(state.days.length,2);
+    assert.equal((await hw.tick(0,crypto.randomUUID())).completed,false);
+    assert.equal(await hw.stamps(),2);
+    assert.equal(Number(await value(`select count(*) v from learning_events where assignment_id='${hw.id}' and event_type='assignment_complete'`)),1);
+  });
+  await test('일일 한도는 영상별, 다른 필수 활동이 남으면 진행 중',async()=>{
+    const hw=await stampAssignment([2,1],1,true);
+    await hw.view(0); assert.equal((await hw.view(0)).completed,false);
+    await hw.view(1); assert.equal(await hw.stamps(),2); assert.equal(await hw.done(),false);
+    const mixed=await stampAssignment([1],1,true);
+    await mixed.view(0); assert.equal(await mixed.stamps(),1); assert.equal(await mixed.done(),false);
+    await rejects(`select hw_finish('${mixed.token}')`,/incomplete/);
+    await db.query("select hw_progress($1,$2,'item_complete',$3,gen_random_uuid())",[mixed.token,mixed.itemIds[1],{confirmed:true}]);
+    assert.equal(await mixed.done(),true);
+    await db.query('select hw_finish($1)',[mixed.token]);
+    assert.equal(await mixed.done(),true); assert.equal(await mixed.stamps(),1);
+  });
+  await test('8/8·7/8은 진행 중, 마지막 인정 즉시 완료와 도장 복구의 멱등성',async()=>{
+    const hw=await stampAssignment([8,8],8);
+    for(let i=0;i<8;i++) await hw.view(0);
+    for(let i=0;i<7;i++) await hw.view(1);
+    assert.equal(await hw.done(),false); assert.equal(await hw.stamps(),15);
+    await hw.view(1); assert.equal(await hw.done(),true); assert.equal(await hw.stamps(),16);
+    await db.query('delete from homework_watch_stamps where view_id=(select view_id from homework_watch_stamps where assignment_id=$1 limit 1)',[hw.id]);
+    const repair=async apply=>(await db.query('select * from hw_reconcile_watch_stamps($1,$2)',[hw.id,apply])).rows[0];
+    assert.equal(Number((await repair(false)).missing),1); assert.equal(await hw.stamps(),15);
+    assert.equal(Number((await repair(true)).inserted),1); assert.equal(Number((await repair(true)).inserted),0);
+    assert.equal(await hw.stamps(),16);
+  });
+  await test('마감 이후 보고는 거부하고 기록이나 스탬프를 만들지 않음',async()=>{
+    const hw=await stampAssignment([2],2);
+    const key=crypto.randomUUID(); await hw.tick(0,key); await age(key);
+    await db.query("update homework_assignments set due_at=now()-interval '1 second' where id=$1",[hw.id]);
+    await assert.rejects(hw.tick(0,key),/past_due/);
+    assert.equal(await hw.stamps(),0); assert.equal(await hw.done(),false);
+  });
+  await test('적립 저장 실패는 시청 확정까지 롤백하고 같은 완료 요청으로 한 번만 복구',async()=>{
+    const hw=await stampAssignment([1],1), key=crypto.randomUUID();
+    await hw.tick(0,key); await age(key);
+    await db.exec(`create function qa_award_failure() returns trigger language plpgsql as
+      $$begin raise exception 'test_write_failure'; end$$;
+      create trigger qa_award_failure before insert on homework_watch_stamps
+      for each row execute function qa_award_failure()`);
+    await assert.rejects(hw.tick(0,key),/test_write_failure/);
+    const [before]=await value(`select hw_watch_state('${hw.token}') v`);
+    assert.equal(before.days.length,0); assert.equal(before.stampTotal,0); assert.equal(await hw.done(),false);
+    await db.exec('drop trigger qa_award_failure on homework_watch_stamps; drop function qa_award_failure()');
+    assert.equal((await hw.tick(0,key)).stampAwarded,true);
+    assert.equal((await hw.tick(0,key)).stampAwarded,false);
+    assert.equal(await hw.done(),true); assert.equal(await hw.stamps(),1);
+  });
   console.log(`\n${passed} passed`);
 } finally {
   await vite.close();

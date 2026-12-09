@@ -259,10 +259,12 @@ export default function KidsShadowing({
  * 건너뛰기 막대는 없다(유튜브 컨트롤을 껐다). 끝(ENDED)이 와야 이 활동이 끝난다.
  */
 type WatchProps = { item: HwItem; index: number; total: number; watchApi?: RunnerApi['watch']; onDone: () => void | Promise<void> };
-export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, onRefresh }: WatchProps & {
-  initialDays?: string[]; onRefresh?: (credited: boolean) => void;
+export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, initialStamps, onRefresh }: WatchProps & {
+  initialDays?: string[]; initialStamps?: number; onRefresh?: (credited: boolean) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [reportFailed,setReportFailed] = useState(false);
+  const [stamps,setStamps] = useState(initialStamps);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [started, setStarted] = useState(false);
   const [full, setFull] = useState(false);
@@ -295,6 +297,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, o
         if (!alive || !mine) return;
         setTarget(mine.target);
         setDays(mine.days);
+        setStamps(mine.stampTotal);
         setViews(mine.days.length);
       },
       () => undefined,
@@ -308,7 +311,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, o
   const w = useYoutubeWatch(
     item.content.videoId,
     () => void handleEnded(),
-    (watchedSec, durationSec) => void watchRef.current?.report(item.id, viewKey.current, durationSec, watchedSec).catch(() => undefined),
+    (watchedSec, durationSec) => void reportView(watchedSec, durationSec).catch(() => undefined),
   );
   const wRef = useRef(w);
   wRef.current = w;
@@ -328,24 +331,36 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, o
     finally { setSaving(false); }
   }
 
+  async function reportView(watched: number, duration: number, ended = false) {
+    const key = viewKey.current;
+    const receipt = await watchRef.current?.report(item.id, key, duration, watched, ended);
+    if (receipt && viewKey.current === key) {
+      setViews(previous => Math.max(previous, receipt.views));
+      setTarget(receipt.target);
+      if (receipt.stampTotal !== undefined) {
+        const count = receipt.stampTotal;
+        setStamps(previous => Math.max(previous ?? 0, count));
+      }
+    }
+    return receipt;
+  }
+
   /** 영상이 끝났다 — 서버가 본 구간을 확인해 "한 번 봤다"로 인정하면 횟수가 오른다 */
   async function handleEnded() {
     const { watchedSec, durationSec } = wRef.current.snapshot();
     let count: number | null = null;
     let ok = true;
     try {
-      const r = watchRef.current ? await watchRef.current.report(item.id, viewKey.current, durationSec, watchedSec, true) : null;
+      const r = await reportView(watchedSec, durationSec, true);
+      setReportFailed(false);
       if (r) {
         ok = r.completed;
         count = r.views;
         setTarget(r.target);
       }
     } catch {
-      if (item.config.youtubePlaylist) {
-        setBetween('redo');
-        return;
-      }
-      /* 인터넷이 끊겼다 — 이 기기에서 센다(이전처럼 끝까지 보면 인정) */
+      setReportFailed(true);
+      return;
     }
     if (!ok) {
       setBetween('redo');
@@ -420,6 +435,8 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, o
           ))}
         </div>
         <div className="text-center text-2xl font-bold">{item.title}</div>
+        {stamps !== undefined && <p className="text-center" role="status">{i18n.language.startsWith('en') ? 'Viewing stamps' : '시청 스탬프'} · {stamps}</p>}
+        {reportFailed && <p role="alert">{t('studentHw.videoSaveFailed')} <button type="button" className="underline" onClick={()=>void handleEnded()}>{t('studentHw.videoSaveRetry')}</button></p>}
         {saveError && <div role="alert" className="rounded-xl bg-white p-4 text-deep-navy">
           <p>{t('studentHw.videoSaveFailed', { defaultValue:'시청 완료를 저장하지 못했어요. 연결을 확인하고 다시 저장해 주세요.' })}</p>
           <button type="button" disabled={saving} onClick={()=>void saveCompletedVideo()} className="min-h-12 rounded-xl bg-primary px-5 text-white">{t('studentHw.videoSaveRetry', { defaultValue:'다시 저장' })}</button>

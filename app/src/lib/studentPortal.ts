@@ -143,7 +143,10 @@ export interface PortalStamp {
   retainedId?: string;
   revision?: number;
   followups?: HomeworkFollowup[];
-  kind?: 'done' | 'missing' | 'attendance';
+  kind?: 'done' | 'missing' | 'attendance' | 'watch';
+  video?: string;
+  views?: number;
+  target?: number;
   day: string;
   title: string;
 }
