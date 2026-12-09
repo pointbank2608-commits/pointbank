@@ -206,7 +206,7 @@ export interface AdminAcademyDetail {
     card_last4: string | null;
     point_unit: string;
   };
-  members: { id: string; display_name: string; role: string; created_at: string; email: string; last_sign_in_at: string | null }[];
+  members: { id: string; display_name: string; role: string; created_at: string; email: string; mobile: string | null; last_sign_in_at: string | null }[];
   usage: Record<string, number>;
   note: string | null;
   tickets: { id: string; subject: string; category: TicketCategory; status: TicketStatus; updated_at: string }[];

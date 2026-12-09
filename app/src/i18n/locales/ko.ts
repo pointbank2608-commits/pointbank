@@ -6184,6 +6184,8 @@ const ko = {
     neverActive: "접속 기록 없음",
     academies: "학원 목록",
     accountContact: "선생님 계정",
+    memberMobile: "휴대폰",
+    mobileNotRegistered: "미등록",
     owner: "원장",
     teacher: "선생님",
     joined: "가입 {{date}}",

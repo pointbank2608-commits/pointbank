@@ -6187,6 +6187,8 @@ const en: Ko = {
     neverActive: "Never signed in",
     academies: "Academies",
     accountContact: "Teacher account",
+    memberMobile: "Mobile",
+    mobileNotRegistered: "Not registered",
     owner: "Owner",
     teacher: "Teacher",
     joined: "Joined {{date}}",

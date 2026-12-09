@@ -244,7 +244,6 @@ export default function AdminAcademyDetailPage() {
 
   if (!d) return <p className="text-on-surface-variant">{msg ?? t('common.loading')}</p>;
   const a = d.academy;
-  const teacher = d.members.find(member => member.role === 'owner');
   const box = 'rounded-xl bg-surface-container-lowest p-4 shadow-sm space-y-2';
 
   return (
@@ -275,17 +274,25 @@ export default function AdminAcademyDetailPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <section className={box}>
           <h2 className="font-title-md text-title-md">{t('adminOps.accountContact')}</h2>
-          {teacher && (
-            <div className="flex flex-wrap items-center gap-2 font-body-sm text-body-sm">
+          {d.members.map(teacher => (
+            <div key={teacher.id} className="flex flex-wrap items-center gap-2 font-body-sm text-body-sm">
               <span className="font-bold">{teacher.display_name}</span>
+              <span>{t(teacher.role === 'owner' ? 'adminOps.owner' : 'adminOps.teacher')}</span>
               <a href={`mailto:${teacher.email}`} className="text-primary hover:underline">
                 {teacher.email}
               </a>
+              <span>{t('adminOps.memberMobile')}{' '}
+                {teacher.mobile
+                  ? <a href={`tel:${teacher.mobile}`} className="whitespace-nowrap text-primary hover:underline">
+                      {teacher.mobile.replace(/^\+8210(\d{4})(\d{4})$/, '010-$1-$2')}
+                    </a>
+                  : t('adminOps.mobileNotRegistered')}
+              </span>
               <span className="text-on-surface-variant">
                 {teacher.last_sign_in_at ? t('adminOps.lastActive', { date: new Date(teacher.last_sign_in_at).toLocaleDateString() }) : t('adminOps.neverActive')}
               </span>
             </div>
-          )}
+          ))}
           <div className="font-caption text-caption text-on-surface-variant">
             {t('adminOps.joined', { date: new Date(a.created_at).toLocaleDateString() })}
           </div>
