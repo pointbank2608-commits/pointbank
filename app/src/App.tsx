@@ -44,6 +44,7 @@ const SharedLessonPage = lazyPage(() => import('./pages/SharedLessonPage'));
 const AdminAcademiesPage = lazyPage(() => import('./pages/AdminAcademiesPage'));
 const AirplanePage = lazyPage(() => import('./pages/AirplanePage'));
 const AnagramPage = lazyPage(() => import('./pages/AnagramPage'));
+const ClassJournalPage = lazyPage(() => import('./pages/ClassJournalPage'));
 const AttendancePage = lazyPage(() => import('./pages/AttendancePage'));
 const StudentManagementPage = lazyPage(() => import('./pages/StudentManagementPage'));
 const TeacherStudentsPage = lazyPage(() => import('./pages/TeacherStudentsPage'));
@@ -327,6 +328,7 @@ function AppRoutes() {
             <Route path="/curriculum/:id/slide/:slideId" element={<LessonSlideViewerPage />} />
             <Route path="/board" element={<ClassBoardPage />} />
             <Route path="/attendance" element={<AttendancePage />} />
+            <Route path="/class-journal" element={<ClassJournalPage />} />
             <Route path="/student-management" element={<StudentManagementPage />} />
             <Route path="/teacher-students" element={profile?.role === 'owner' && hasFullAccess
               ? <TeacherStudentsPage key={profile.id + '/' + profile.academy_id} />

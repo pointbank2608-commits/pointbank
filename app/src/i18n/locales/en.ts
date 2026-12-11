@@ -7673,6 +7673,7 @@ const en: Ko = {
     title: 'Student management',
     tab_management: 'Overview',
     subtitle: 'Manage attendance, praise and records in one place.',
+    tab_journal: 'Class journal',
     tab_attendance: 'Students & attendance',
     tab_board: 'Praise bank',
     tab_results: 'Records',

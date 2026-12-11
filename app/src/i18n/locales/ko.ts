@@ -7668,6 +7668,7 @@ const ko = {
     title: '학생관리',
     tab_management: '관리',
     subtitle: '출석부터 칭찬과 기록까지, 한곳에서 관리하세요.',
+    tab_journal: '알림장',
     tab_attendance: '학생·출석',
     tab_board: '칭찬 통장',
     tab_results: '기록',

@@ -3,9 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import i18n from '../i18n';
-import { TeacherClassPosts } from '../components/ClassPosts';
 import ClassCommunication from '../components/ClassCommunication';
-import ClassChipRow from '../components/ClassChipRow';
+import AttendanceClassPicker from '../components/AttendanceClassPicker';
 import ClassroomHeader from '../components/ClassroomHeader';
 import StudentOverviewDialog from '../components/StudentOverviewDialog';
 import LearningCardModal from '../components/homework/teacher/LearningCardModal';
@@ -20,7 +19,6 @@ import { useToast } from '../context/ToastContext';
 import {
   clearCheckIn,
   clearCheckOut,
-  createClass,
   deleteAttendance,
   deleteStudent,
   fetchAttendance,
@@ -56,8 +54,6 @@ export default function AttendancePage() {
   const { notify, run } = useToast();
   const { t } = useTranslation();
   const { classes, selectedId, select, reload: reloadClasses, reorder } = useClasses(academy?.id);
-  const [showNews,setShowNews]=useState(false);
-  const canPublish=Boolean(selectedId && profile && ['owner','teacher'].includes(profile.role));
   useEffect(() => {
     const target = new URLSearchParams(location.search).get('classId');
     if (target && classes.some(c => c.id === target)) select(target);
@@ -141,16 +137,6 @@ export default function AttendancePage() {
     setDetail(null);
     setOverviewStudent(null);
   }, [selectedId, year, month]);
-
-  async function handleAddClass() {
-    if (!academy?.id) return;
-    const name = prompt(t('attendance.addClassPrompt'));
-    if (!name?.trim()) return;
-    const ok = await run(async () => {
-      await createClass(academy.id, name.trim(), classes.length);
-    }, t('settings.classAddedToast'));
-    if (ok) await reloadClasses();
-  }
 
   async function handleAddStudent() {
     if (!academy?.id || !selectedId) return;
@@ -304,23 +290,10 @@ export default function AttendancePage() {
         <Link className="font-bold text-primary underline" to="/settings/billing">{t('seatRoster.billing')}</Link>
         <button className="rounded-lg border px-3 py-2" onClick={()=>setSeatSelection({mode:'reduce'})}>{t('seatRoster.reduceTitle')}</button>
       </div>}
-      <div className="flex flex-wrap items-center gap-2">
-        <ClassChipRow classes={classes} selectedId={selectedId} onSelect={select} onReorder={reorder} />
-        <button
-          onClick={() => void handleAddClass()}
-          className="flex min-h-11 items-center gap-1 rounded-full border border-dashed border-primary/60 bg-white px-5 font-label-md text-[15px] font-bold text-primary transition-colors hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-        >
-          <span className="material-symbols-outlined text-[18px]">add</span>
-          {t('settings.addClass')}
-        </button>
-      </div>
+      <AttendanceClassPicker academyId={academy?.id} classes={classes} selectedId={selectedId} select={select} reload={reloadClasses} reorder={reorder} />
 
-      {!showNews && selectedId && profile && ['owner','teacher'].includes(profile.role) &&
-        <ClassCommunication key={`communication/${selectedId}/${profile.id}`} classId={selectedId} userId={profile.id} owner={profile.role === 'owner'} />}
       {selectedId && profile && ['owner','teacher'].includes(profile.role) &&
-        <TeacherClassPosts key={`posts/${selectedId}/${profile.id}`} classId={selectedId} userId={profile.id}
-          classes={classes} showFeed={showNews} onShowFeed={setShowNews} />}
-      {(!showNews || !canPublish) && <>
+        <ClassCommunication key={`communication/${selectedId}/${profile.id}`} classId={selectedId} userId={profile.id} owner={profile.role === 'owner'} />}
       {selectedId && students.length > 0 && (
         <div className="rounded-[20px] bg-deep-navy px-2 py-5 shadow-card sm:px-4">
           <div className="grid grid-cols-1 gap-y-4 sm:grid-cols-3 sm:divide-x sm:divide-white/20">
@@ -619,7 +592,6 @@ export default function AttendancePage() {
           academyId={academy.id} classId={selectedId} existingNames={academyStudentNames}
           onClose={() => setEditingStudent(null)} onAdded={() => void handleStudentUpdated()} />
       )}
-      </>}
     </div>
   );
 }

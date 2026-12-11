@@ -48,6 +48,7 @@ export const STAFF_NAV_GROUPS: NavGroup[] = [
       { to: '/student-management', labelKey: 'classroomHeader.tab_management', icon: 'space_dashboard' },
       { to: '/teacher-students', labelKey: 'classroomHeader.tab_teacherRoster', icon: 'supervisor_account', ownerOnly: true },
       { to: '/attendance', labelKey: 'nav.attendance', icon: 'calendar_today' },
+      { to: '/class-journal', labelKey: 'classroomHeader.tab_journal', icon: 'feed' },
       { to: '/board', labelKey: 'nav.board', icon: 'payments' },
       { to: '/homework', labelKey: 'nav.homework', icon: 'assignment', feature: 'homework' },
       { to: '/results', labelKey: 'nav.reports', icon: 'assessment' },
