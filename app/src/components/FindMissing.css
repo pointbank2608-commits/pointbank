@@ -20,3 +20,47 @@
   font-size: 21cqw;
   color: #0c2144;
 }
+
+.find-missing-back {
+  filter: sepia(.45) saturate(1.35);
+  animation: find-missing-flip .32s ease-out both;
+}
+
+@keyframes find-missing-flip {
+  50% { transform: perspective(40em) rotateY(85deg); }
+}
+
+.find-missing-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+}
+
+.find-missing-panel {
+  display: grid;
+  justify-items: center;
+  padding: 2.3cqw 4.5cqw;
+  border: max(1px, .25cqw) solid #dc962b;
+  border-radius: 3cqw;
+  background: #fff4db;
+  box-shadow: 0 .5cqw 1.3cqw #69461745;
+  color: #096b5c;
+  font-size: clamp(18px, 5cqw, 5rem);
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.find-missing-panel strong {
+  color: #f8b92e;
+  text-shadow: 0 .14cqw #a76b16;
+  font-size: 12cqw;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .find-missing-back { animation: none; }
+}

@@ -18,6 +18,7 @@ interface Props {
   items: GameItem[];
   revealCount: number;
   shuffleCards: boolean;
+  countdownTransition?: boolean;
   /** 카드를 외우는 시간(초). null이면 시간제한 없이 선생님이 "섞기" 버튼을 눌러야 다음으로
    * 넘어간다(수동 진행). */
   memorizeSeconds: number | null;
@@ -30,7 +31,7 @@ interface Props {
   onRemoveItem?: (itemId?: string) => void;
 }
 
-type Phase = 'idle' | 'showing' | 'shuffling' | 'hidden' | 'done';
+type Phase = 'idle' | 'showing' | 'countdown' | 'shuffling' | 'hidden' | 'done';
 
 interface CardOffset {
   dx: number;
@@ -77,13 +78,13 @@ function hideCountFor(boardLen: number, revealCount: number): number {
 
 /**
  * 사라진 항목 찾기. 카드를 잠깐 보여 준 뒤 몇 칸을 물음표로 숨기고, 무엇이 빠졌는지 맞힌다.
- * 난이도에서 카드 섞기를 켜면, 숨긴 뒤에 나무 카드(물음표 포함)가 자리를 바꾼다.
  */
 export default function FindMissing({
   cardImages,
   items,
   revealCount,
   shuffleCards,
+  countdownTransition = false,
   memorizeSeconds,
   editable,
   onEditItem,
@@ -94,7 +95,7 @@ export default function FindMissing({
 }: Props) {
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
- useGameHistorySnapshot('src/components/FindMissing.tsx:FindMissing',()=>({state:{phase,board,missingIds,foundIds,offsets,instant,countdown,bigCard},refs:{timerRef:captureGameRef(timerRef.current),tickIntervalRef:captureGameRef(tickIntervalRef.current),stopTickRef:captureGameRef(stopTickRef.current),runIdRef:captureGameRef(runIdRef.current),cardEls:captureGameRef(cardEls.current),firstRectsRef:captureGameRef(firstRectsRef.current),shuffleRef:captureGameRef(shuffleRef.current)}}),(snapshot,elapsed)=>{setPhase(()=>snapshot.state.phase);setBoard(()=>snapshot.state.board);setMissingIds(()=>snapshot.state.missingIds);setFoundIds(()=>snapshot.state.foundIds);setOffsets(()=>snapshot.state.offsets);setInstant(()=>snapshot.state.instant);setCountdown(()=>snapshot.state.countdown);setBigCard(()=>snapshot.state.bigCard);restoreGameRef(timerRef,snapshot.refs.timerRef,elapsed,false);restoreGameRef(tickIntervalRef,snapshot.refs.tickIntervalRef,elapsed,false);stopTickRef.current?.();restoreGameRef(stopTickRef,snapshot.refs.stopTickRef,elapsed,false);restoreGameRef(runIdRef,snapshot.refs.runIdRef,elapsed,false);restoreGameRef(cardEls,snapshot.refs.cardEls,elapsed,false);restoreGameRef(firstRectsRef,snapshot.refs.firstRectsRef,elapsed,false);restoreGameRef(shuffleRef,snapshot.refs.shuffleRef,elapsed,false);});
+ useGameHistorySnapshot('src/components/FindMissing.tsx:FindMissing',()=>({state:{phase,board,missingIds,foundIds,offsets,instant,countdown,bigCard},refs:{timerRef:captureGameRef(timerRef.current),memorizeTimerRef:captureGameRef(memorizeTimerRef.current),stopTickRef:captureGameRef(stopTickRef.current),runIdRef:captureGameRef(runIdRef.current),cardEls:captureGameRef(cardEls.current),firstRectsRef:captureGameRef(firstRectsRef.current),shuffleRef:captureGameRef(shuffleRef.current)}}),(snapshot,elapsed)=>{setPhase(()=>snapshot.state.phase);setBoard(()=>snapshot.state.board);setMissingIds(()=>snapshot.state.missingIds);setFoundIds(()=>snapshot.state.foundIds);setOffsets(()=>snapshot.state.offsets);setInstant(()=>snapshot.state.instant);setCountdown(()=>snapshot.state.countdown);setBigCard(()=>snapshot.state.bigCard);restoreGameRef(timerRef,snapshot.refs.timerRef,elapsed,false);restoreGameRef(memorizeTimerRef,snapshot.refs.memorizeTimerRef,elapsed,false);stopTickRef.current?.();restoreGameRef(stopTickRef,snapshot.refs.stopTickRef,elapsed,false);restoreGameRef(runIdRef,snapshot.refs.runIdRef,elapsed,false);restoreGameRef(cardEls,snapshot.refs.cardEls,elapsed,false);restoreGameRef(firstRectsRef,snapshot.refs.firstRectsRef,elapsed,false);restoreGameRef(shuffleRef,snapshot.refs.shuffleRef,elapsed,false);});
 
   const pictureTurn = usePictureWordTurn();
   const { t } = useTranslation();
@@ -110,7 +111,7 @@ export default function FindMissing({
   const [editingTemplateName, setEditingTemplateName] = useGameHistoryState("app/src/components/FindMissing.tsx:FindMissing:editingTemplateName",false);
   const [templateNameDraft, setTemplateNameDraft] = useGameHistoryState("app/src/components/FindMissing.tsx:FindMissing:templateNameDraft",'');
   const timerRef = useGameHistoryRef<ReturnType<typeof historyClock.setTimeout> | null>("app/src/components/FindMissing.tsx:FindMissing:timerRef",null);
-  const tickIntervalRef = useGameHistoryRef<ReturnType<typeof historyClock.setInterval> | null>("app/src/components/FindMissing.tsx:FindMissing:tickIntervalRef",null);
+  const memorizeTimerRef = useGameHistoryRef<ReturnType<typeof historyClock.setTimeout> | null>("app/src/components/FindMissing.tsx:FindMissing:memorizeTimerRef",null);
   const stopTickRef = useGameHistoryRef<(() => void) | null>("app/src/components/FindMissing.tsx:FindMissing:stopTickRef",null);
   const runIdRef = useGameHistoryRef("app/src/components/FindMissing.tsx:FindMissing:runIdRef",0);
   const cardEls = useGameHistoryRef("app/src/components/FindMissing.tsx:FindMissing:cardEls",new Map<string, HTMLElement>());
@@ -119,9 +120,9 @@ export default function FindMissing({
   shuffleRef.current = shuffleCards;
 
   function stopTicking() {
-    if (tickIntervalRef.current) {
-      historyClock.clearInterval(tickIntervalRef.current);
-      tickIntervalRef.current = null;
+    if (memorizeTimerRef.current) {
+      historyClock.clearTimeout(memorizeTimerRef.current);
+      memorizeTimerRef.current = null;
     }
     if (stopTickRef.current) {
       stopTickRef.current();
@@ -180,7 +181,7 @@ export default function FindMissing({
 
   useLayoutEffect(() => {
     const first = firstRectsRef.current;
-    if (!first || phase !== 'shuffling') return;
+    if (!first || (phase !== 'shuffling' && phase !== 'countdown')) return;
 
     const next: Record<string, CardOffset> = {};
     for (const [id, rect] of first) {
@@ -247,6 +248,28 @@ export default function FindMissing({
   function afterShow(nextBoard: GameItem[], runId: number) {
     if (runId !== runIdRef.current) return;
     hideSome(nextBoard);
+    if (countdownTransition) {
+      setPhase('countdown');
+      const shuffledBoard = shuffleRef.current && nextBoard.length > 1 ? shuffleDistinct(nextBoard) : null;
+      function countDown(remaining: number) {
+        if (runId !== runIdRef.current) return;
+        if (remaining === 0) {
+          timerRef.current = null;
+          setPhase('hidden');
+          return;
+        }
+        setCountdown(remaining);
+        // Move face-down cards after the flip, with two seconds left to settle.
+        if (shuffledBoard && remaining === 2) {
+          captureRects();
+          setBoard(shuffledBoard);
+          playShuffleSwish();
+        }
+        timerRef.current = historyClock.setTimeout(() => countDown(remaining - 1), 1000);
+      }
+      countDown(3);
+      return;
+    }
     if (shuffleRef.current && nextBoard.length >= 2) {
       setPhase('shuffling');
       timerRef.current = historyClock.setTimeout(() => {
@@ -280,24 +303,25 @@ export default function FindMissing({
     setCountdown(memorizeSeconds);
     stopTickRef.current = playBuiltin('clock', { loop: true });
 
-    // 카운트 로직은 순수 로컬 변수(secondsLeft)로 하고, countdown state는 화면 표시 전용으로만
-    // 쓴다 — setState updater 안에서 다음 로직을 이어가면 React 배치 타이밍에 따라 ref/state가
-    // 아직 안 갱신된 값을 참조하는 버그가 생길 수 있어서(과거에 겪은 패턴), 아예 분리해둔다.
-    let secondsLeft = memorizeSeconds;
-    tickIntervalRef.current = historyClock.setInterval(() => {
-      if (runId !== runIdRef.current) return;
-      secondsLeft -= 1;
-      setCountdown(Math.max(secondsLeft, 0));
-      if (secondsLeft <= 0) {
-        stopTicking();
-        afterShow(nextBoard, runId);
-      }
-    }, 1000);
+    // History restores a pending callback, so each tick captures its own remaining time.
+    function scheduleTick(remaining: number) {
+      memorizeTimerRef.current = historyClock.setTimeout(() => {
+        if (runId !== runIdRef.current) return;
+        if (remaining === 0) {
+          stopTicking();
+          afterShow(nextBoard, runId);
+          return;
+        }
+        setCountdown(remaining);
+        scheduleTick(remaining - 1);
+      }, 1000);
+    }
+    scheduleTick(memorizeSeconds - 1);
   }
 
   /** 시간제한 없음(수동) 모드에서 "섞기" 버튼을 누르면 바로 다음 단계로 넘어간다. */
   function proceedManually() {
-    if (phase !== 'showing') return;
+    if (phase !== 'showing' || timerRef.current !== null) return;
     stopTicking();
     afterShow(board, runIdRef.current);
   }
@@ -428,17 +452,22 @@ export default function FindMissing({
     </div>
   ) : (
     <div className="find-missing-round flex w-full max-w-[520px] flex-col items-center pt-1.5 pb-2" data-shuffle={shuffleCards ? 'on' : 'off'}>
-      {phase === 'showing' && (
-        <div className="mb-4 flex flex-col items-center gap-3">
-          <div className="find-missing-prompt flex items-center gap-3 rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
-            <span>{t('gameFindMissing.memorizeHint')}</span>
-            {memorizeSeconds != null && <span className="find-missing-countdown tabular-nums">{countdown}</span>}
+      {(phase === 'showing' || (countdownTransition && (phase === 'countdown' || phase === 'hidden'))) && (
+        <div className="relative mb-4 grid justify-items-center">
+          <div className={`flex flex-col items-center gap-3 ${phase !== 'showing' ? 'invisible' : ''}`} inert={phase !== 'showing'}>
+            <div className="find-missing-prompt flex items-center gap-3 rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
+              <span>{t('gameFindMissing.memorizeHint')}</span>
+              {memorizeSeconds != null && <span className="find-missing-countdown tabular-nums">{countdown}</span>}
+            </div>
+            {memorizeSeconds == null && (
+              <button onClick={proceedManually} className={pill}>
+                {t('gameFindMissing.shuffleNowButton')}
+              </button>
+            )}
           </div>
-          {memorizeSeconds == null && (
-            <button onClick={proceedManually} className={pill}>
-              {t('gameFindMissing.shuffleNowButton')}
-            </button>
-          )}
+          {phase === 'hidden' && <div className="find-missing-prompt absolute top-0 whitespace-nowrap rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
+            {t('gameFindMissing.missingPrompt')}
+          </div>}
         </div>
       )}
       {phase === 'shuffling' && (
@@ -446,7 +475,7 @@ export default function FindMissing({
           {t('gameFindMissing.shuffleHint')}
         </div>
       )}
-      {phase === 'hidden' && (
+      {phase === 'hidden' && !countdownTransition && (
         <div className="find-missing-prompt mb-4 rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
           {t('gameFindMissing.missingPrompt')}
         </div>
@@ -466,12 +495,13 @@ export default function FindMissing({
 
       <div
         data-skin-stage="board"
-        className="grid w-full max-w-[520px] grid-cols-2 gap-3 overflow-visible sm:grid-cols-4"
+        className="relative grid w-full max-w-[520px] grid-cols-2 gap-3 overflow-visible sm:grid-cols-4"
       >
         {board.map((item) => {
           const isMissing = missingIds.has(item.id);
           const isFound = foundIds.has(item.id);
-          const showQuestion = phase !== 'showing' && isMissing && !isFound;
+          const covered = phase === 'countdown';
+          const showQuestion = phase !== 'showing' && !covered && isMissing && !isFound;
           const clickable = phase === 'hidden' && isMissing && !isFound;
           const off = offsets[item.id];
           const transform = off
@@ -491,18 +521,19 @@ export default function FindMissing({
               className={`miss-card-fly relative bg-transparent p-0 ${instant ? 'is-instant' : ''} ${
                 clickable ? 'cursor-pointer hover:scale-[1.03]' : 'cursor-default'
               }`}
-              aria-label={showQuestion ? '?' : item.label}
+              aria-hidden={covered || undefined}
+              aria-label={covered ? undefined : showQuestion ? '?' : item.label}
               style={{
                 ...(off ? { transform, zIndex: 5 } : {}),
                 filter: 'drop-shadow(0 6px 8px rgba(90, 50, 18, 0.18))',
               }}
             >
-              <img src={CARD_SRC} alt="" draggable={false} className="pointer-events-none w-full select-none" />
+              <img src={CARD_SRC} alt="" draggable={false} className={`pointer-events-none w-full select-none ${covered ? 'find-missing-back' : ''}`} />
               <div
                 className="absolute flex items-center justify-center px-1"
                 style={{ left: '10%', top: '13%', width: '81%', height: '75%' }}
               >
-                {showQuestion ? (
+                {covered ? null : showQuestion ? (
                   <img src={Q_SRC} alt="" draggable={false} className="pointer-events-none h-[78%] w-auto select-none object-contain" />
                 ) : (
                   <span className="block h-full w-full min-h-0">
@@ -515,10 +546,16 @@ export default function FindMissing({
             </button>
           );
         })}
+        {phase === 'countdown' && <div className="find-missing-cover" role="status" aria-live="polite" aria-atomic="true">
+          <div className="find-missing-panel">
+            <span>What is missing?</span>
+            <strong>{countdown}</strong>
+          </div>
+        </div>}
       </div>
 
-      {phase === 'hidden' && (
-        <div className="mt-4 font-caption text-caption text-on-surface-variant">{t('gameFindMissing.tapToRevealHint')}</div>
+      {(phase === 'hidden' || (countdownTransition && (phase === 'showing' || phase === 'countdown'))) && (
+        <div className={`mt-4 font-caption text-caption text-on-surface-variant ${phase !== 'hidden' ? 'invisible' : ''}`}>{t('gameFindMissing.tapToRevealHint')}</div>
       )}
 
       {bigCard && <BigFlipCard label={bigCard.label} onClose={closeBig} />}

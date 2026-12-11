@@ -246,7 +246,7 @@ export default function FindMissingPage() {
           <EditOnly>{classPicker}</EditOnly>
           <div>
             <GameThemeFrame bg="findmissing" roster={roster} className="bg-[#fffdf8] rounded-[28px] p-6 md:p-8 shadow-[0_8px_28px_rgba(0,107,93,0.08)]">
-              <FindMissing items={demoItems} revealCount={revealCount} shuffleCards={shuffleCards} memorizeSeconds={memorizeSeconds} />
+              <FindMissing items={demoItems} revealCount={revealCount} shuffleCards={shuffleCards} memorizeSeconds={memorizeSeconds} countdownTransition />
             </GameThemeFrame>
             <div className="mt-3 text-center font-body-md text-body-md text-on-surface-variant">
               {isStaff ? t('gameFindMissing.emptyStaff') : t('gameFindMissing.emptyStudent')}
@@ -273,6 +273,7 @@ export default function FindMissingPage() {
               items={selected.items}
               revealCount={revealCount}
               shuffleCards={shuffleCards}
+              countdownTransition={!selected.config.pictureWordMode}
               memorizeSeconds={memorizeSeconds}
               editable={false}
               onEditItem={(id, label) => void renameItemLabel(id, label)}
