@@ -1,3 +1,4 @@
+import { asPracticeGame } from './materialReviewGames';
 import { supabase } from '../supabase';
 import { assignDraft } from './blockApi';
 import type { HomeworkDraft } from './blocks';
@@ -27,7 +28,7 @@ export async function dispatchMaterials(input: MaterialDispatch): Promise<Dispat
   }
   const { data, error } = await supabase.rpc('hw_assign_materials', {
     p_class: classId, p_students: studentIds, p_due: due || null,
-    p_request: request, p_draft: draft, p_project: project,
+    p_request: request, p_draft: draft && {...draft,items:draft.items.map(asPracticeGame)}, p_project: project,
   });
   if (error) throw error;
   return data as DispatchResult;

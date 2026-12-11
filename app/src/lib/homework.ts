@@ -1,3 +1,4 @@
+import { asPracticeGame } from './homework/materialReviewGames';
 /**
  * Classbank Student 숙제 — 선생님 쪽 서버 호출(2026-10-05 2단계, `supabase/041_homework_v2.sql`).
  * 학생 쪽은 `lib/homework/studentApi.ts`, 문제 만들기는 `lib/homework/build.ts`, 추천은 `lib/homework/recommend.ts`.
@@ -110,7 +111,7 @@ export async function createHomework(a: CreateHomeworkArgs): Promise<{ id: strin
     p_request: a.requestId ?? crypto.randomUUID(),
     p_class_id: a.classId,
     p_title: a.title,
-    p_items: a.items,
+    p_items: a.items.map(asPracticeGame),
     p_student_ids: a.studentIds,
     p_due_at: a.dueAt,
     p_kind: a.kind,

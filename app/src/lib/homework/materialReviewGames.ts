@@ -1,4 +1,5 @@
 import type { FullCardItem } from '../types';
+import { HOOPS_DEFAULTS } from '../wordHoops';
 import { gameItemFromCards, newBlock, SOLO_GAME_NAMES, type SoloGame } from './blocks';
 import { detectiveSwapIndex, lettersQ, matchupQs, reverseQ, shuffleWith } from './build';
 import { flipDeckItem } from './memory';
@@ -13,6 +14,7 @@ export const reviewGameNames = {
   flip: ['카드 뒤집기', 'Flip cards'],
   guess: ['단어 맞추기', 'Word scramble'],
   shoot: ['단어 슈팅', 'Word targets'],
+  hoops: ['혼자 하는 단어 농구', 'Solo Word Hoops'],
   ...otherSoloGames,
 } as const;
 export type ReviewGame = keyof typeof reviewGameNames;
@@ -40,11 +42,13 @@ export function isReviewGameGroup(item: HwItemDraft) {
   if (item.kind!=='game') return false;
   const b=item.config.block;
   if (!b?.groupKey) return false;
+  if (item.config.reviewPlay) return b.groupKey===reviewGameKey(item.config.reviewPlay.game);
   if (b.type==='study') return b.groupKey===reviewGameKey('flip') && b.method==='flip';
   return b.type==='recall' && (
     (b.groupKey===reviewGameKey('memory') && item.config.game==='matchup') ||
     (b.groupKey===reviewGameKey('guess') && item.config.game==='anagram') ||
     (b.groupKey===reviewGameKey('shoot') && b.method==='review:shoot') ||
+    (b.groupKey===reviewGameKey('hoops') && b.method==='review:hoops') ||
     (!!item.config.game && Object.hasOwn(otherSoloGames,item.config.game) && b.groupKey==='review-game:'+item.config.game)
   );
 }
@@ -95,7 +99,8 @@ export function reviewGameSource(materials: Material[], game: ReviewGame, en: bo
     other.word.trim().toLowerCase() !== card.word.trim().toLowerCase() &&
     other.meaning.trim().toLowerCase() !== card.meaning.trim().toLowerCase());
   if (needsWordOptions && cards.length > 1) cards = cards.filter(hasDistractor);
-  const min = game === 'memory' || game === 'shoot' || choiceGames.has(game) ? 2 : 1;
+  const targetGame = game === 'shoot' || game === 'hoops';
+  const min = game === 'memory' || targetGame || choiceGames.has(game) ? 2 : 1;
   let reason = '';
   if (game==='group' && new Set(cards.map(card=>card.category?.trim())).size<2) {
     reason = en ? 'Choose words from at least two topics.' : '서로 다른 주제가 있는 단어를 선택해 주세요.';
@@ -115,10 +120,10 @@ export function reviewGameSource(materials: Material[], game: ReviewGame, en: bo
     if (words.size !== cards.length || meanings.size !== cards.length) {
       reason = en ? 'Choose distinct words with different meanings.' : '단어와 뜻이 각각 겹치지 않게 선택해 주세요.';
     }
-  } else if (game==='shoot' && !cards.every(hasDistractor)) {
+  } else if (targetGame && !cards.every(hasDistractor)) {
     reason=en?'Choose distinct words and meanings for the answer options.':'오답 보기로 쓸 서로 다른 단어와 뜻이 필요해요.';
   }
-  const questionCount = reason ? 0 : isCatalogGame(game) ? Math.min(cards.length, choiceGames.has(game) ? 8 : 6) : cards.length;
+  const questionCount = reason ? 0 : game==='hoops' ? Math.min(cards.length,HOOPS_DEFAULTS.shots) : isCatalogGame(game) ? Math.min(cards.length, choiceGames.has(game) ? 8 : 6) : cards.length;
   return {cards,hasSentences,reason,questionCount};
 }
 
@@ -158,7 +163,8 @@ function gameItems(game: ReviewGame, cards: FullCardItem[], en: boolean): HwItem
       start+=size;
     }
   } else {
-    const questions = game==='memory' ? memoryQuestions(cards)
+    const questions = game==='hoops' ? shuffleWith(cards,Math.random).slice(0,HOOPS_DEFAULTS.shots).map(card=>reverseQ(card,cards,Math.random,2))
+      : game==='memory' ? memoryQuestions(cards)
       : cards.map(card=>game==='guess' ? lettersQ(card,Math.random) : reverseQ(card,cards,Math.random));
     if (questions.some(q=>!q)) return [];
     const usable = questions.filter((q):q is HwQuestion=>!!q);
@@ -173,6 +179,7 @@ function gameItems(game: ReviewGame, cards: FullCardItem[], en: boolean): HwItem
       if (game==='memory') item.config.game='matchup';
       if (game==='guess') item.config.game='anagram';
       if (game==='shoot') item.config.block!.method='review:shoot';
+      if (game==='hoops') item.config.block!.method='review:hoops';
       item.content.questions=usable.slice(start,end);
       items.push(item);
       start=end;
@@ -183,7 +190,22 @@ function gameItems(game: ReviewGame, cards: FullCardItem[], en: boolean): HwItem
     item.kind='game';
     item.config.block!.groupKey=reviewGameKey(game);
   }
-  return items;
+  return items.map(asPracticeGame);
+}
+
+/** Convert older teacher drafts at publication. Never rewrite submitted answers or active attempts. */
+export function asPracticeGame(item:HwItemDraft):HwItemDraft {
+  if (item.kind!=='game' || item.config.reviewPlay) return item;
+  const fromGroup=item.config.block?.groupKey?.replace(/^review-game:/,'');
+  const catalog=item.config.game;
+  const game=reviewGames.find(key=>key===fromGroup) ??
+    (catalog==='matchup'?'memory':catalog==='anagram'?'guess':catalog);
+  if (!game || !Object.hasOwn(reviewGameNames,game)) return item;
+  const rounds=item.content.questions;
+  if (game!=='flip' && (!rounds.length || rounds.some(q=>q.correct===undefined))) return item;
+  const block=game==='flip' ? item.config.block : {...newBlock('study').config.block!,
+    method:'review:play',groupKey:item.config.block?.groupKey ?? reviewGameKey(game),text:item.title,count:rounds.length};
+  return {...item,config:{...item.config,block,reviewPlay:{version:1,game,rounds}},content:{...item.content,questions:[]}};
 }
 
 export function buildReviewGames(materials: Material[], games: ReviewGame[], en: boolean): {items:HwItemDraft[];issues:string[]} {

@@ -35,7 +35,7 @@ export default function FlipDeck({ text = '', entries, initial, onProgress, busy
       <progress value={index+1} max={cards.length} className="h-2 min-w-0 flex-1 overflow-hidden rounded-full accent-blue-400" aria-label={en?'Card progress':'카드 진행률'}/>
       <span>{index+1} / {cards.length}</span>
     </div>
-    <button type="button" onClick={flip} aria-label={flipped?t('studentHw.flipBack'):t('studentHw.flipFront')}
+    <button type="button" onClick={flip} data-flip-face={flipped ? "back" : "front"} data-seen={seen.has(index)} aria-label={flipped?t('studentHw.flipBack'):t('studentHw.flipFront')}
       className="flex min-h-56 flex-1 flex-col items-center justify-center gap-4 rounded-3xl bg-white p-6 text-center text-deep-navy shadow-xl">
       <span lang="en" className="max-w-full break-words text-4xl font-extrabold">{word}</span>
       {flipped?<><span className="text-2xl font-bold">{meaning}</span>{example&&<span lang="en" className="border-t pt-3 text-lg">{example}</span>}</>:<span>{t('studentHw.flipTap')}</span>}

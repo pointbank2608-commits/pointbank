@@ -12,6 +12,7 @@ import {wordCards} from './material-fixture.mjs';
 const lib=resolve(process.env.HOMEWORK_AUDIO_TOOLS || resolve(app,'node_modules/homework-test-tools'));
 const {Window}=await import(pathToFileURL(resolve(lib,'node_modules/happy-dom/lib/index.js')));
 const window=new Window();
+globalThis.Audio=window.Audio;
 for (const [key,value] of Object.entries({window,document:window.document,navigator:window.navigator,localStorage:window.localStorage,IS_REACT_ACT_ENVIRONMENT:true}))
   Object.defineProperty(globalThis,key,{value,configurable:true});
 const {createRoot}=await import('react-dom/client');
@@ -32,8 +33,8 @@ try{
   const {items}=buildReviewGames([{id:'test',kind:'word',name:'Trip',cards:wordCards}],['memory','flip','guess','shoot'],false);
   const match=(await server.ssrLoadModule('/src/components/homework/MatchupGame.tsx')).default;
   let done=0,attempts=0;
-  const qs=items[0].content.questions;
-  await render(match,{item:items[0],faceDown:true,answered:new Map(),onDone:()=>done++,onSubmit:async(i,r)=>{
+  const qs=items[0].config.reviewPlay.rounds;
+  await render(match,{item:{...items[0],content:{questions:qs}},faceDown:true,answered:new Map(),onDone:()=>done++,onSubmit:async(i,r)=>{
     attempts++;return {correct:gradeLocal(qs[i],r),answer:answerTextLocal(qs[i])};
   }});
   const pick=(type,i)=>host.querySelector(`[aria-label="${type} 카드 ${i+1}"]`);
@@ -58,14 +59,14 @@ try{
   }
   assert.equal(done,1);
   const question=(await server.ssrLoadModule('/src/components/homework/QuestionCard.tsx')).default;
-  const scramble=items[2].content.questions[0];let answer;
+  const scramble=items[2].config.reviewPlay.rounds[0];let answer;
   await render(question,{q:scramble,disabled:false,onAnswer:r=>{answer=r;}});
   for(const letter of scramble.correct)await click([...host.querySelectorAll('button[data-tile]')].find(el=>el.textContent===letter));
   await click(host.querySelector('button[data-order-submit]'));assert.ok(gradeLocal(scramble,answer));
-  const targets=(await server.ssrLoadModule('/src/components/homework/ReviewWordTargets.tsx')).default;
-  const target=items[3].content.questions[0];
-  await render(targets,{question:target,disabled:false,onAnswer:r=>{answer=r;}});
-  await click(host.querySelectorAll('button')[target.correct]);assert.ok(gradeLocal(target,answer));
+  const targets=(await server.ssrLoadModule('/src/components/homework/WordTargetRange.tsx')).default;
+  const target=items[3].config.reviewPlay.rounds[0];
+  let gamePoints;await render(targets,{rounds:[target],onFinish:score=>{gamePoints=score;}});
+  await click(host.querySelectorAll('.hw-range-lane button')[target.correct]);await click(host.querySelector('footer button'));assert.equal(gamePoints,1);
   console.log('PASS actual game controls: face-down pairs and mismatch reset, 10 matches in 2 rounds, flip all 10, assemble letters, hit a word target');
   const meaning={id:'meaning-test',qtype:'choice',style:'meaning',prompt:'cover',choices:['가리거나 덮어서 보이지 않게 하다','읽다','쓰다','접다'],correct:0};
   const questionProps={homework:true,disabled:false,onAnswer:r=>{answer=r;}};

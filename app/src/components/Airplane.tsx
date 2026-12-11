@@ -12,6 +12,7 @@ import { COMMON_SFX, GAME_SFX, playSfx, useStepSounds } from '../lib/gameSfx';
 export type AirplaneStyle = 'wood' | 'clay';
 
 interface Props {
+  onHomeworkFinish?: (score: number) => void;
   items: GameItem[];
   boardStyle?: AirplaneStyle;
   /** true면 상단 이름 수정 + 오른쪽에 항목 개수 조절/이름 수정 목록 패널을 보여준다(선생님용 실제 플레이 화면). */
@@ -234,7 +235,7 @@ function isEditorTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
-export default function Airplane({
+export default function Airplane({ onHomeworkFinish,
   items: sourceItems,
   boardStyle = 'wood',
   editable: allowEditing,
@@ -553,8 +554,8 @@ export default function Airplane({
             </div>
           </div>
         </div>
-        <button onClick={restart} className={pill}>
-          {t('gameAirplane.restartButton')}
+        <button onClick={onHomeworkFinish ? () => onHomeworkFinish(score) : restart} className={pill}>
+          {onHomeworkFinish ? t('solo.next') : t('gameAirplane.restartButton')}
         </button>
       </div>
     );
@@ -681,7 +682,7 @@ export default function Airplane({
             {burstsRef.current.map((b) => (
               <div
                 key={b.id}
-                className="ap-burst"
+                data-impact={b.id[0]==='g'?'cloud':b.id[0]==='h'?'collision':'puff'} className="ap-burst"
                 style={{
                   left: `${b.x - 8}%`,
                   top: `${b.y - 8}%`,

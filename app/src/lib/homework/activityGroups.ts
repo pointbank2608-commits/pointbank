@@ -14,6 +14,7 @@ export function activityCardCount(item: HwItem): number {
   const block = item.config.block;
   if (item.config.watch) return 1;
   if (block?.method === 'flip') return block.text.split('\n').filter(line => line.split('|')[0].trim()).length;
+  if (item.config.reviewPlay) return item.config.reviewPlay.rounds.length;
   if (block && block.completion !== 'answers') return 1;
   return questions + (item.kind === 'shadowing' ? item.content?.lines?.length ?? 0 : 0);
 }

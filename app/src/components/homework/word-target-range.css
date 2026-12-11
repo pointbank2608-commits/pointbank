@@ -1,0 +1,79 @@
+.hw-range {
+  --ink: #193942;
+  --cream: #fff3cc;
+  --red: #c44334;
+  container-type: inline-size;
+  width: 100%;
+  overflow: hidden;
+  color: var(--ink);
+  background: #f9e5b9;
+  border: 3px solid #254b51;
+  border-radius: 20px;
+  box-shadow: 0 5px #16373d;
+}
+.hw-range::before {
+  content: ""; display: block; height: 17px;
+  background: repeating-linear-gradient(100deg, #b73d32 0 22px, #f9e5bf 22px 44px);
+  border-bottom: 3px solid #67352b;
+}
+.hw-range header, .hw-range footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px; color: #fff6d9; background: #20464a;
+}
+.hw-range header b {font-size: 20px}
+.hw-range header span {font-variant-numeric: tabular-nums; font-weight: 700}
+.hw-range-prompt {padding: 16px 12px 14px; text-align: center; background: #fff6df}
+.hw-range-prompt h2 {margin: 0; color: var(--ink); font-weight: 850; line-height: 1.2; font-size: clamp(24px, 8cqw, 38px); overflow-wrap: anywhere}
+.hw-range-prompt p {color: #495e59; margin: 5px 0 0; font-size: 15px}
+.hw-range-lanes {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0;
+  padding: 2px 10px 12px;
+  border: solid #bb8759; border-width: 4px 5px 0;
+  background: repeating-linear-gradient(90deg, transparent 0 23px, #95b6a866 24px 25px), linear-gradient(#adc7b8, #e2e6c8);
+}
+.hw-range-lane {
+  position: relative; min-width: 0; display: flex; justify-content: center; align-items: flex-end;
+  padding: 14px 0 13px; border-bottom: 9px solid #af6948;
+  box-shadow: 0 4px #694a3b, inset 0 -3px #f8cb8f;
+}
+.hw-range-lane button {
+  position: relative; width: 82%; min-height: 48px; padding: 0; border: 0; background: none;
+  display: grid; justify-items: center; gap: 0; color: var(--ink);
+  cursor: crosshair; touch-action: manipulation;
+  animation: hw-target-travel 3.4s ease-in-out infinite alternate;
+}
+.hw-range-lane:nth-child(even) button {animation-direction: alternate-reverse; animation-duration: 3.9s}
+.hw-range-lane:nth-child(n+3) button {animation-delay: -1.5s}
+.hw-range-disc {
+  position: relative; display: grid; place-items: center; width: min(96%, 25cqw, 136px); aspect-ratio: 1;
+  border: 3px solid #732e28; border-radius: 50%;
+  background: radial-gradient(circle closest-side, #a83129 0 14%, #ffecc0 15% 31%, #c64536 32% 48%, #ffefd0 49% 66%, #c64536 67% 83%, #ffebc4 84% 97%, #b34234 98%);
+  box-shadow: inset 2px 3px 0 #ffffff90, inset -3px -4px 0 #7433234d, 0 3px 0 #87503e, 1px 6px 5px #34473c36;
+}
+.hw-range-disc::after {content: ""; position: absolute; top: 101%; height: 12px; width: 10px; background: #7a503b; border-inline: 2px solid #a47754}
+.hw-range-name {
+  z-index: 1; min-width: 64%; max-width: 100%; padding: 2px 10px; margin-top: 8px;
+  border: 2px solid #29484a; border-radius: 6px; background: #fff6df;
+  box-shadow: 0 2px #81654b; font-size: clamp(15px, 4.7cqw, 23px); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere;
+}
+.hw-range-lanes.stopped button, .hw-range-lane button:focus-visible {animation-play-state: paused}
+.hw-range-lane button:focus-visible {outline: 3px solid #163e7a; outline-offset: 2px; border-radius: 8px}
+.hw-range-lane button:disabled {opacity: 1; cursor: default}
+.hw-range-disc i {
+  display: grid; place-items: center; width: 46%; aspect-ratio: 1; border-radius: 50%; z-index: 1;
+  font: 900 clamp(20px, 7cqw, 38px)/1 system-ui; background: #ffe580; color: #633517;
+  border: 2px solid #61391e; box-shadow: 0 2px 0 #774427; animation: hw-target-mark .32s ease-out;
+}
+.hw-range-lane .hit .hw-range-disc::before {
+  content: ""; position: absolute; inset: -7%; border: 3px dashed #fff5ab; border-radius: 50%;
+  animation: hw-target-ripple .45s ease-out both;
+}
+.hw-range-lane .miss .hw-range-disc i {background: #e9eef0; color: #334c56}
+.hw-range footer strong {overflow-wrap: anywhere}
+.hw-range footer button {min-height: 46px; flex-shrink: 0; background: #ffedaf; color: var(--ink); border-radius: 10px; padding: 0 20px; font-weight: 800}
+@keyframes hw-target-travel {from {transform: translateX(-10%)} to {transform: translateX(10%)}}
+@keyframes hw-target-mark {from {transform: scale(1.35) rotate(-14deg)} to {transform: scale(1)}}
+@keyframes hw-target-ripple {from {transform: scale(.72); opacity: 1} to {transform: scale(1.1); opacity: 0}}
+@media (prefers-reduced-motion: reduce) {
+  .hw-range-lane button, .hw-range-disc i, .hw-range-lane .hit .hw-range-disc::before {animation: none}
+}

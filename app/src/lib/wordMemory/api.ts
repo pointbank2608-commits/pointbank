@@ -1,3 +1,4 @@
+import { asPracticeGame } from '../homework/materialReviewGames';
 /**
  * 단어암기숙제 서버 호출. 학생 쪽은 로그인 없이 개인 링크 열쇠(access) 하나로 부른다 — 학생 이름·id 는 주소·저장소에 남기지 않는다.
  * 답은 보낼 때마다 새 요청 번호(client_id)를 붙이고, 인터넷이 끊겨 다시 보낼 때는 같은 번호를 쓴다 — 서버가 한 번만 남긴다.
@@ -49,7 +50,7 @@ export const wmAssign = (input: WmAssignInput) =>
     p_daily_mode: input.mode,
     p_study_days: input.studyDays,
     p_review_days: input.reviewDays,
-    ...(input.gameItems?.length ? { p_games: input.gameItems } : {}),
+    ...(input.gameItems?.length ? { p_games: input.gameItems.map(asPracticeGame) } : {}),
     ...(input.newWordLimit === undefined ? {} : { p_new_word_limit: input.newWordLimit }),
   });
 export const wmPlanList = (classId: string | null) => rpc<WmPlanSummary[]>('wm_plan_list', { p_class_id: classId });

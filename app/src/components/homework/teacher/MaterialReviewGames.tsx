@@ -11,6 +11,7 @@ import './material-review-games.css';
 
 function gameEntry(game: ReviewGame) {
   if (game === 'shoot') return undefined;
+  if (game === 'hoops') return getGameCatalogEntry('wordhoops');
   const id = game === 'memory' ? 'matchup' : game === 'guess' ? 'anagram' : game === 'flip' ? 'flashcards' : soloGameCatalogId(game);
   return id && getGameCatalogEntry(id);
 }

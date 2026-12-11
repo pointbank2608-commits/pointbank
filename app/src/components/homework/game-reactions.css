@@ -1,0 +1,110 @@
+.hw-native-board {position:relative}
+.hw-reaction-word,.hw-reaction-line {position:absolute;pointer-events:none;z-index:12}
+.hw-reaction-word,.hw-native-balloon .hw-balloon-word,.hw-native-whack .hw-mole-sign {
+  padding:.22em .7em;border-radius:.65em;background:#fff5cb;color:#24334a;font-weight:800;
+  border:2px solid #9a693b;box-shadow:0 3px 0 #79513444;line-height:1.3;
+}
+.hw-reaction-line {height:3px;background:#379c88;transform-origin:left center;border-radius:4px}
+.hw-reaction-line.broken {background:repeating-linear-gradient(90deg,#c47a61 0 5px,transparent 5px 8px)}
+.hw-native-memory .is-ok .matchup-clay__mark {animation:hwr-stamp .32s ease-out}
+.hw-native-memory .matchup-clay__tile.is-no,.hw-native-cross .cw-slot.is-no {animation:hwr-shake .32s ease}
+.hw-native-flip [data-flip-face] {position:relative}
+.hw-native-flip [data-seen=true]::after {content:'✓';position:absolute;right:14px;top:12px;color:#267a61;background:#def7e9;border-radius:50%;padding:1px 8px}
+.hw-native-flip [data-flip-face=back] {animation:hwr-turn .32s ease-out}
+.hw-native-flip [data-seen=true][data-flip-face=front] {animation:hwr-return .32s ease-out}
+.hw-native-guess [data-verdict=hit] [data-arranged-tiles] {background:#fff1b8;border:2px solid #b3771f;gap:1px;animation:hwr-stamp .32s ease-out}
+.hw-native-guess [data-verdict=miss] [data-arranged-tiles],.hw-native-spelling [data-verdict=miss] :is(input,[aria-live=polite]) {animation:hwr-shake .32s ease-out}
+.hw-native-shoot .hit .hw-range-disc {animation:hwr-knock .43s ease-out;transform-origin:50% 100%}
+.hw-native-shoot .miss .hw-range-disc {animation:hwr-turn .32s ease-out}
+.hw-native-spelling [data-verdict=hit] :is(input,[aria-live=polite]) {
+  background-image:linear-gradient(#2a946d,#2a946d);background-position:50% 90%;background-repeat:no-repeat;
+  animation:hwr-underline .38s ease-out both;
+}
+.hw-native-spelling [data-verdict=hit] [aria-live=polite]::after {content:'✓';color:#197652;margin-inline-start:.4em}
+.hw-native-whack [data-verdict=hit] [data-picked] .hw-mole-sign {
+  display:block;position:absolute;left:50%;bottom:25%;transform:translateX(-50%);z-index:2;pointer-events:none;animation:hwr-rise .4s ease-out;
+}
+.hw-native-whack [data-verdict=miss] [data-picked] .hwmole {animation:hwr-tilt .45s ease-out both!important}
+.hw-native-fish [data-verdict=hit] .hwfish[data-picked]::before {content:'';position:absolute;width:2px;height:110px;bottom:93%;background:#edf8ff;transform:rotate(7deg);transform-origin:bottom}
+.hw-native-fish [data-verdict=miss] .hwfish[data-picked]>span {animation:hwr-escape .48s ease-out both!important}
+.hw-native-fish [data-verdict=miss] .hwfish[data-picked]::after,.hw-native-splash .splash-filled::after {
+  content:'';position:absolute;inset:50% 10% 0;border:2px solid #76d8ff;border-radius:50%;pointer-events:none;animation:hwr-ripple .45s both;
+}
+.hw-native-balloon .hw-balloon-word {display:block;position:absolute;top:46%;left:50%;transform:translateX(-50%);pointer-events:none;animation:hwr-rise .3s ease-out}
+.hw-native-hangman [data-revealed=true] {animation:hwr-letter .3s ease-out}
+.hw-native-hangman [data-lost=true] {animation:hwr-heart .32s ease-out}
+.hw-native-monster .sb-monster.is-happy .is-active {transform-origin:center 80%;animation:hwr-chew .42s ease-in-out 2}
+.hw-native-claw .claw-cabinet[data-pick=catch] .claw-chute {animation:hwr-dock .38s .6s both}
+.hw-native-claw .claw-cabinet[data-pick=miss] .claw-carried {rotate:-8deg}
+.hw-native-maze [data-skin-object=bubble][data-reaction=hit] {animation:hwr-collect .4s ease-in both}
+.hw-native-maze [data-reaction=hit]::after {content:'★';position:absolute;inset:0;color:#e7a000;text-align:center;background:#fff6c9;border-radius:50%}
+.hw-native-maze [data-skin-object=bubble][data-reaction=miss],.hw-native-group .gs-crate.is-no {animation:hwr-shake .25s}
+.hw-native-maze .is-caught .mz-marble:not(.is-foe) {animation:hwr-stamp .3s}
+.hw-native-plane .ap-tray.is-wrong .ap-plane-svg {animation:hwr-tilt .35s}
+.hw-native-plane [data-impact=cloud]::before,.hw-native-plane [data-impact=cloud]::after,.hw-native-plane [data-impact=puff]::after {
+ content:'';position:absolute;inset:15% 40% 30% 0;background:#e6fbff;box-shadow:3px -3px #fff;border-radius:60%;animation:hwr-cloud .35s ease-out both;
+}
+.hw-native-plane [data-impact=cloud]::after {inset-inline:40% 0;animation-name:hwr-puff}
+.hw-native-plane [data-impact=puff]::after {animation-name:hwr-puff}
+.hw-native-group :is(.gs-chip,.gs-placed-tag):last-child {animation:hwr-dock .38s ease-out}
+.hw-native-cross .cw-cell.is-ok>span:last-child {display:inline-block;animation:hwr-letter .24s backwards}
+.hw-native-train [data-reaction=correct] .ad-wheels {animation:hwr-wheel .46s ease-in}
+.hw-native-train [data-reaction=correct] .ad-piece {animation:hwr-couple .32s ease-out}
+.hw-native-train [data-reaction=correct] .ad-piece:nth-child(even) {animation-delay:80ms}
+.hw-native-rocket [data-reaction=correct] .ad-fuel {animation:hwr-ignite .48s ease-out}
+.hw-native-rocket [data-reaction=wrong] .ad-fuel>span {display:inline-block;animation:hwr-puff .32s ease-out}
+.hw-native-tower .sb-floor-fall i {animation:hwr-light .42s ease-out both}
+.hw-native-tower [data-reaction=wrong] .sb-card.is-wrong {animation:hwr-tilt .32s}
+.hw-native-bridge .sb-stone-lit,.hw-native-bridge .sb-stone-missed {transform-box:fill-box;transform-origin:center;animation:hwr-step .38s ease-out}
+.hw-native-bridge .sb-stone-missed {animation-direction:reverse}
+.hw-native-splash .splash-filled {position:relative}
+.hw-native-detective .ad-detective-token button.is-selected {outline:3px solid #ad7528;border-radius:50%;animation:hwr-stamp .28s}
+.hw-native-detective [data-reaction=wrong] .ad-case-file {animation:hwr-shake .3s}
+.hw-native-detective .ad-solved::after {animation:hwr-stamp .32s ease-out}
+@keyframes hwr-stamp {from {scale:1.27;opacity:.3} 70% {scale:.94} to {scale:1;opacity:1}}
+@keyframes hwr-shake {25% {translate:-5px} 65% {translate:5px}}
+@keyframes hwr-turn {from {transform:perspective(650px) rotateY(65deg)} to {transform:perspective(650px) rotateY(0)}}
+@keyframes hwr-return {from {transform:perspective(650px) rotateY(-65deg)} to {transform:perspective(650px) rotateY(0)}}
+@keyframes hwr-knock {40% {transform:perspective(320px) rotateX(-58deg)} 78% {transform:rotateX(12deg)}}
+@keyframes hwr-underline {from {background-size:0% 3px} to {background-size:68% 3px}}
+@keyframes hwr-rise {from {translate:0 12px;opacity:.3}}
+@keyframes hwr-tilt {30% {rotate:-12deg} 68% {rotate:8deg}}
+@keyframes hwr-escape {35% {rotate:-10deg} to {translate:30% -6px;opacity:.45}}
+@keyframes hwr-ripple {from {scale:.2;opacity:1} to {scale:1.25;opacity:0}}
+@keyframes hwr-letter {from {translate:0 -9px;opacity:.1} 75% {translate:0 2px}}
+@keyframes hwr-heart {45% {scale:.4}}
+@keyframes hwr-chew {40% {scale:1.08 .93} 80% {scale:.98 1.03}}
+@keyframes hwr-dock {from {translate:0 -12px} 65% {translate:0 3px}}
+@keyframes hwr-collect {70% {scale:.8} to {scale:.2;opacity:.4}}
+@keyframes hwr-cloud {to {translate:-20px -9px;opacity:0}}
+@keyframes hwr-puff {to {translate:12px -9px;opacity:.3}}
+@keyframes hwr-wheel {to {rotate:1turn}}
+@keyframes hwr-couple {45% {translate:-5px} 70% {translate:2px}}
+@keyframes hwr-ignite {45% {filter:drop-shadow(0 0 8px #ffba41);scale:1.04}}
+@keyframes hwr-light {from {background:#ffe397;box-shadow:0 0 10px #ffe292} to {background:#ffe186}}
+@keyframes hwr-step {from {translate:0 8px} 65% {translate:0 -4px}}
+
+.hw-native-train .ad-assembly.ad-depart {transform:none;animation:hwr-depart .85s .3s ease-in forwards}
+.hw-native-claw .claw-outlet {position:relative}
+.hw-native-claw .hw-claw-prize {
+  position:absolute;right:8px;bottom:4px;display:block;padding:3px 8px;color:#24334a;
+  background:#fff2bb;border-radius:8px;font-weight:bold;animation:hwr-prize .3s 1.8s both;
+}
+.hw-native-rocket [data-reaction=correct] .ad-fuel meter {filter:drop-shadow(0 0 4px #ffd761)}
+.hw-native-detective [data-reaction=wrong] .ad-case-file::before {content:'⌕';position:absolute;right:9%;top:1%;color:#86591d;font-size:28px;pointer-events:none;animation:hwr-scan .4s ease}
+@keyframes hwr-scan {from {translate:-16px 0} to {translate:0 0}}
+@keyframes hwr-prize {from {opacity:0;translate:0 -8px} to {opacity:1;translate:0 0}}
+@keyframes hwr-depart {to {translate:110% 0}}
+@media(prefers-reduced-motion:reduce) {
+ .hw-native-board :is(.matchup-clay__mark,.matchup-clay__tile.is-no,[data-flip-face],[data-arranged-tiles],.hw-range-disc,
+   .hw-mole-sign,.hw-balloon-word,[data-revealed],[data-lost],.sb-monster .is-active,.claw-chute,.hw-claw-prize,
+   [data-skin-object=bubble][data-reaction],.is-caught .mz-marble,.ap-plane-svg,.gs-crate.is-no,.gs-chip,.gs-placed-tag,
+   .cw-cell.is-ok>span,.cw-slot.is-no,.ad-assembly.ad-depart,.ad-piece,.ad-wheels,.ad-fuel,.ad-fuel>span,.sb-floor-fall i,
+   .sb-stone-lit,.sb-stone-missed,.sb-card.is-wrong,.ad-detective-token button,.ad-case-file),
+ .hw-native-spelling [data-verdict] :is(input,[aria-live=polite]),.hw-native-whack [data-picked] .hwmole,
+ .hw-native-fish .hwfish[data-picked]>span,.hw-native-board :is(.ap-burst,.splash-filled,.ad-solved,.ad-case-file)::after,
+ .hw-native-board :is(.ap-burst,.ad-case-file)::before {
+   animation-duration:.01ms!important;animation-iteration-count:1!important;animation-delay:0s!important;
+ }
+ .hw-native-train .ad-assembly.ad-depart {animation:none!important;transform:none}
+}

@@ -50,7 +50,7 @@ export function insertPhrase(previous: string, phrase: string, position: number)
   const after = previous.slice(position).trimStart();
   return normalizeStory(`${before}${before ? ' ' : ''}${phrase.trim()}${after && !/^[.,!?;:]/.test(after) ? ' ' : ''}${after}`);
 }
-export function storyErrors(type: StoryGame, c: StorybookConfig): string[] {
+export function storyErrors(type: StoryGame, c: StorybookConfig, homework = false): string[] {
   const errors: string[] = [];
   if (!Number.isInteger(c.count) || c.count < 1 || c.count > 50) errors.push('문제 개수는 1~50개로 입력하세요.');
   if (![0, 30, 60, 90].includes(c.seconds)) errors.push('제한 시간은 끄기, 30초, 60초, 90초 중 선택하세요.');
@@ -66,10 +66,10 @@ export function storyErrors(type: StoryGame, c: StorybookConfig): string[] {
     });
   } else {
     if (!c.questions.length) errors.push('문제를 입력해 주세요.');
-    if (type === 'sentencebridge' && (c.questions.length < 5 || c.questions.length > 10 || c.count < 5 || c.count > 10)) errors.push('다리 게임은 5~10문제로 구성해 주세요.');
+    if (type === 'sentencebridge' && !homework && (c.questions.length < 5 || c.questions.length > 10 || c.count < 5 || c.count > 10)) errors.push('다리 게임은 5~10문제로 구성해 주세요.');
     c.questions.forEach((q, i) => {
       const choices = [q.answer, ...q.wrong].map(normalizeStory);
-      if (!q.prompt.trim() || !q.answer.trim() || q.wrong.length < (type === 'feedmonster' ? 2 : 1) || choices.length > 5 || choices.some(v => !v) || new Set(choices.map(v => v.toLowerCase())).size !== choices.length) errors.push(`${i + 1}번: 문제·정답과 서로 다른 선택지 ${type === 'feedmonster' ? '3~5' : '2~5'}개가 필요해요.`);
+      if (!q.prompt.trim() || !q.answer.trim() || q.wrong.length < (type === 'feedmonster' && !homework ? 2 : 1) || choices.length > 5 || choices.some(v => !v) || new Set(choices.map(v => v.toLowerCase())).size !== choices.length) errors.push(`${i + 1}번: 문제·정답과 서로 다른 선택지 ${type === 'feedmonster' ? '3~5' : '2~5'}개가 필요해요.`);
       if (type === 'sentencebridge' && (q.prompt.match(/_{3,}/g) || []).length !== 1) errors.push(`${i + 1}번: 빈칸(___)을 정확히 한 곳에 표시하세요.`);
     });
   }

@@ -89,7 +89,7 @@ export default function QuestionCard({ q, onAnswer, disabled, eliminated, onSens
   }
   const stage = !finalCheck && q.style ? STAGE[q.style] : undefined;
   return wrapFinal(
-    <div data-homework-question={homework ? q.style : undefined} className="relative isolate flex flex-1 flex-col bg-cover bg-center text-(color:--hw-ink)" style={{ ...(stage ? { backgroundImage: `url(${stage.bg})` } : {}), ...(stage ? SCENE_INK : PAPER_INK) } as React.CSSProperties}>
+    <div data-verdict={result?.correct===true?"hit":result?.correct===false?"miss":undefined} data-homework-question={homework ? q.style : undefined} className="relative isolate flex flex-1 flex-col bg-cover bg-center text-(color:--hw-ink)" style={{ ...(stage ? { backgroundImage: `url(${stage.bg})` } : {}), ...(stage ? SCENE_INK : PAPER_INK) } as React.CSSProperties}>
       {stage && <div className={`pointer-events-none absolute inset-0 -z-10 ${stage.veil}`} aria-hidden="true" />}
       <div className="flex flex-col items-center gap-3 px-5 py-4 text-center">
         {q.style && !stage && SKIN_ICON[q.style] && <div className="text-4xl" aria-hidden="true">{SKIN_ICON[q.style]}</div>}
@@ -286,7 +286,7 @@ function FishPond({ choices, onAnswer, disabled, eliminated = [] }: { choices: s
               setPicked(i);
               onAnswer(String(i));
             }}
-            className="hwfish absolute flex w-[9.5rem] flex-col items-center active:scale-95 disabled:cursor-default"
+            data-picked={caught || undefined} className="hwfish absolute flex w-[9.5rem] flex-col items-center active:scale-95 disabled:cursor-default"
             style={{
               top: `${9 + i * lane}rem`,
               left: 0,
@@ -326,7 +326,7 @@ function MoleBoard({ choices, onAnswer, disabled, eliminated = [], compact }: { 
         const gone = eliminated.includes(i);
         const hit = picked === i;
         return (
-          <div key={i} className="hw-mole-hole relative h-48">
+          <div key={i} data-picked={hit || undefined} className="hw-mole-hole relative h-48">
             <div className="hw-mole-opening absolute inset-x-0 top-0 bottom-7 overflow-hidden">
               <button
                 type="button"
@@ -346,6 +346,7 @@ function MoleBoard({ choices, onAnswer, disabled, eliminated = [], compact }: { 
                 <img src={hit ? '/skins/wm-mole-hurt.png' : '/skins/wm-mole.png'} alt="" draggable={false} className="h-24 w-24 object-contain drop-shadow-lg" />
               </button>
             </div>
+            {hit && <span hidden aria-hidden="true" className="hw-mole-sign">{c}</span>}
             <div className="hw-mole-ground pointer-events-none absolute inset-x-1 bottom-0 h-12 rounded-[50%] bg-[#6b4a2b] shadow-[inset_0_8px_0_#4a2f17]" aria-hidden="true" />
           </div>
         );
@@ -409,7 +410,7 @@ function OrderBuilder({ q, onAnswer, disabled, finalCheck }: { q: HwQuestion; on
   const tile = `min-h-12 rounded-xl px-3 font-bold shadow-[0_3px_0_#9aa3b5] active:translate-y-0.5 active:shadow-none ${letters ? 'min-w-12 text-2xl' : 'text-lg'}`;
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div className={`flex min-h-16 flex-wrap items-center justify-center gap-2 rounded-2xl p-3 ${hasTrain ? 'border-b-4 border-double border-white/80 bg-[#102041]/85 pb-5 text-white' : 'border-2 border-dashed border-(color:--hw-line)'}`} aria-live="polite">
+      <div data-arranged-tiles className={`flex min-h-16 flex-wrap items-center justify-center gap-2 rounded-2xl p-3 ${hasTrain ? 'border-b-4 border-double border-white/80 bg-[#102041]/85 pb-5 text-white' : 'border-2 border-dashed border-(color:--hw-line)'}`} aria-live="polite">
         {hasTrain && <span className="text-3xl" aria-hidden="true">🚂</span>}
         {placed.length === 0 && <span className="text-base text-(color:--hw-mute)">{t('studentHw.orderHint')}</span>}
         {placed.map((ti, k) => (
@@ -550,12 +551,12 @@ function HangmanInput({ q, onAnswer, disabled }: { q: HwQuestion; onAnswer: (r: 
       <div className="text-lg text-(color:--hw-mute)" aria-live="polite">
         {t('studentHw.hangmanLives', { n: Math.max(MAX - wrong, 0) })}{' '}
         {Array.from({ length: MAX }, (_, i) => (
-          <img key={i} src={i < MAX - wrong ? '/skins/hangman-heart.png' : '/skins/hangman-heart-empty.png'} alt="" className="mx-0.5 inline-block h-7 w-7 align-middle" />
+          <img key={i} data-lost={i >= MAX-wrong || undefined} src={i < MAX - wrong ? '/skins/hangman-heart.png' : '/skins/hangman-heart-empty.png'} alt="" className="mx-0.5 inline-block h-7 w-7 align-middle" />
         ))}
       </div>
       <div className="flex flex-wrap justify-center gap-2 font-mono text-4xl font-bold tracking-widest" aria-label={t('studentHw.hangmanWord')}>
         {[...word].map((ch, i) => (
-          <span key={i} className="min-w-8 border-b-4 border-(color:--hw-line) text-center">
+          <span key={i} data-revealed={shown(ch) || undefined} className="min-w-8 border-b-4 border-(color:--hw-line) text-center">
             {shown(ch) || dead ? ch : ' '}
           </span>
         ))}

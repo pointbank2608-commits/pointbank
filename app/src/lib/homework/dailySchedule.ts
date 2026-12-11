@@ -11,7 +11,7 @@ export function masteryChecks(plans: {material: Material; items: HwItemDraft[]}[
   const pair = (word:string, meaning:string) => JSON.stringify([word.trim().toLowerCase(),meaning.trim()]);
   const gameWords = new Set<string>();
   for (const game of games) {
-    for (const q of game.content.questions) if (q.card) gameWords.add(pair(q.card.word,q.card.meaning));
+    for (const q of game.config.reviewPlay?.rounds ?? game.content.questions) if (q.card) gameWords.add(pair(q.card.word,q.card.meaning));
     const block = game.config.block;
     if (block?.method === 'flip') for (const line of block.text.split('\n')) {
       const [word,meaning] = line.split('|');

@@ -127,6 +127,7 @@ export default function ClawMachine({c,e,r}:{c:AdventureConfig;e:AdventureEngine
         <button type="button" className="claw-drop" disabled={e.busy||complete||collected.includes(words[selected]?.id)} onClick={()=>drop(selected)}>집게 내리기</button>
       </div>
       <div className="claw-outlet" aria-live="polite">
+        {active?.correct && <span hidden aria-hidden="true" className="hw-claw-prize">{words[active.index].word}</span>}
         <strong>획득함</strong>
         <span>{collectedNow.length ? words.filter(word=>collectedNow.includes(word.id)).map(word=>word.word).join(' · ') : r.picture?'그림에 맞는 단어를 뽑아요.':'뜻에 맞는 영어 단어를 뽑아요.'}</span>
       </div>

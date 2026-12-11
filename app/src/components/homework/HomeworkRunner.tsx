@@ -1,5 +1,5 @@
 import BrandLogo from '../BrandLogo';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playSfx } from '../../lib/gameSfx';
 import type { HwItem } from '../../lib/homework/types';
@@ -7,6 +7,7 @@ import FlipDeck from './FlipDeck';
 import { useLearningActivity } from '../../lib/learningSensors/useLearningActivity';
 import MatchupGame from './MatchupGame';
 import ReviewWordTargets from './ReviewWordTargets';
+import HomeworkWordHoops from './HomeworkWordHoops';
 import { reviewGameKey } from '../../lib/homework/materialReviewGames';
 import QuestionCard, { isStudioQuestion } from './QuestionCard';
 import { StudioCard, StudioShell, StudioTopBar } from '../studio/StudioKit';
@@ -20,6 +21,8 @@ import { StampCelebration } from './HomeworkStamp';
 import StudentStampCalendar from './StudentStampCalendar';
 import ScheduledYoutubeWatch from './ScheduledYoutubeWatch';
 import { savedToken } from '../../lib/studentPortal';
+
+const HomeworkReviewBoard=lazy(()=>import('./HomeworkReviewBoard'));
 
 const SFX_CORRECT = 4015;
 const SFX_WRONG = 4025;
@@ -108,7 +111,7 @@ export default function HomeworkRunner({
     : feedback ? Number(feedback.key.split(':')[1])
     : phase.k === 'item' && phase.sub === 'questions' && !sensorItem?.config.game ? sensorItem?.content?.questions?.findIndex((_, qi) => !answers.has(answerKey(sensorItem.id, qi))) : undefined;
   const sensorQuestion = rawQuestion !== undefined && Number.isInteger(rawQuestion) && rawQuestion >= 0 ? rawQuestion : null;
-  const sensor = useLearningActivity(!preview && api.sensor && sensorItem ? { ...api.sensor, resource: sensorItem.id, runId: api.sensor.runs?.[sensorItem.id] } : undefined, sensorItem ? 0 : null, sensorQuestion);
+  const sensor = useLearningActivity(!preview && api.sensor && sensorItem && sensorItem.kind!=='game' ? { ...api.sensor, resource: sensorItem.id, runId: api.sensor.runs?.[sensorItem.id] } : undefined, sensorItem ? 0 : null, sensorQuestion);
   // 유치원 친구용: 활동이 모두 쉐도잉이고 kids 표시가 있을 때
   const kids = items.length > 0 && items.every((it) => it.config.kids && it.kind === 'shadowing');
 
@@ -448,7 +451,10 @@ export default function HomeworkRunner({
     finalCheck = !!it.config.block?.method?.startsWith(GUIDED_FINAL);
     studioActive = finalCheck;
     // 영상 반복 보기 블록(watch)은 블록 화면이 아니라 시청 기록을 남기는 KidsWatch 가 맡는다
-    if (it.config.block?.type === 'study' && it.config.block.method === 'flip') {
+    if (it.config.reviewPlay?.version===1) {
+      return <Suspense fallback={<p role="status">{en?'Loading game…':'게임을 여는 중…'}</p>}><HomeworkReviewBoard key={it.id} item={it}
+        onDone={score=>completeItem(phase.i,{confirmed:true,response:'게임 점수 '+score+'점'},true)} /></Suspense>;
+    } else if (it.config.block?.type === 'study' && it.config.block.method === 'flip') {
       content = <FlipDeck key={it.id} text={it.config.block.text} onListen={()=>sensor('audio')} busy={busy} onDone={() => void completeItem(phase.i, { confirmed: true })} />;
     } else if (it.config.block && it.config.block.type !== 'watch' && it.config.block.completion !== 'answers') {
       content = <BlockActivity key={it.id} item={it} api={api} preview={preview} previewHidden={previewHidden&&phase.i===first} onSensor={sensor} onDone={(meta) => completeItem(phase.i, meta, true)} />;
@@ -507,7 +513,12 @@ export default function HomeworkRunner({
       } else {
         const cq = it.content.questions[showQi];
         studioActive = finalCheck || isStudioQuestion(cq);
-        if (it.config.block?.groupKey===reviewGameKey('shoot')) {
+        if (it.config.block?.groupKey===reviewGameKey('hoops')) {
+          studioActive=false;
+          const baskets=it.content.questions.filter((_,i)=>answers.get(answerKey(it.id,i))?.correct).length;
+          content=<HomeworkWordHoops key={cq.id} question={cq} round={showQi+1} total={it.content.questions.length}
+            baskets={baskets} en={en} disabled={busy || !!feedback} result={feedback} onAnswer={r=>void answer(it.id,showQi,r)} />;
+        } else if (it.config.block?.groupKey===reviewGameKey('shoot')) {
           studioActive=false;
           content=<ReviewWordTargets key={cq.id} question={cq} disabled={busy || !!feedback} onAnswer={r=>void answer(it.id,showQi,r)}/>;
         } else {
@@ -517,7 +528,7 @@ export default function HomeworkRunner({
     }
   }
 
-  autoNextMs.current = studioActive ? 0 : 900; // 스튜디오 문제는 자동으로 넘어가지 않고 "다음"을 누른다
+  autoNextMs.current = studioActive ? 0 : sensorItem?.config.block?.groupKey===reviewGameKey('hoops') ? 1600 : 900;
   if (studioActive) {
     const rp = phase.k === 'retry' ? phase : null;
     return (

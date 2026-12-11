@@ -1,3 +1,4 @@
+import { asPracticeGame } from '../../../lib/homework/materialReviewGames';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { answerTextLocal, gradeLocal } from '../../../lib/homework/grade';
@@ -16,7 +17,7 @@ export default function HomeworkPreview({ title, items, studentName, startImmedi
   const { t } = useTranslation();
   const [round, setRound] = useState(0);
   const [itemIndex, setItemIndex] = useState(Math.max(0, Math.min(startItem, items.length - 1)));
-  const withIds: HwItem[] = useMemo(() => items.map((it, i) => ({ ...it, id: `preview-${i}` })), [items]);
+  const withIds: HwItem[] = useMemo(() => items.map((it, i) => ({ ...asPracticeGame(it), id: `preview-${i}` })), [items]);
   const api = useMemo<RunnerApi>(() => {
     const byId = new Map(withIds.map((it) => [it.id, it]));
     const firsts = new Map<string, boolean>();

@@ -1,8 +1,9 @@
+import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef,useGameHistoryMemo} from '../context/GameHistoryContext';
 import { usePictureWordDeck } from './PictureWordTurn';
 import { gameKeyboardAllowed } from '../lib/gameKeyboard';
 
-import {useMemo, type PointerEvent} from 'react';
+import {useRef, useMemo, type PointerEvent} from 'react';
 import { useTranslation } from 'react-i18next';
 import { colorFor } from '../lib/wheel';
 import { useGamePlay } from './GameThemeFrame';
@@ -12,6 +13,7 @@ import { GAME_SFX, playSfx, useStepSounds } from '../lib/gameSfx';
 export type MazeChaseStyle = 'wood' | 'garden';
 
 interface Props {
+  onHomeworkFinish?: (score: number) => void;
   items: GameItem[];
   boardStyle?: MazeChaseStyle;
   /** true면 오른쪽에 항목 개수 조절 + 이름 수정 목록 패널을 보여준다(선생님용 실제 플레이 화면에서만). */
@@ -434,7 +436,7 @@ function escapeChip(pos: Vec, bubble: Bubble, wall: WallGrid) {
   }
 }
 
-export default function MazeChase({
+export default function MazeChase({ onHomeworkFinish,
   items: sourceItems,
   boardStyle = 'wood',
   editable: allowEditing,
@@ -459,6 +461,8 @@ export default function MazeChase({
   const [pos, setPos] = useGameHistoryState("app/src/components/MazeChase.tsx:MazeChase:pos",0);
   const [score, setScore] = useGameHistoryState("app/src/components/MazeChase.tsx:MazeChase:score",0);
   const [, setTick] = useGameHistoryState("app/src/components/MazeChase.tsx:MazeChase:undefined",0);
+  const floor=useRef<HTMLDivElement>(null);
+  const reactedChip=useRef<string | null>(null);
   const [caughtFlash, setCaughtFlash] = useGameHistoryState("app/src/components/MazeChase.tsx:MazeChase:caughtFlash",false);
   const [wrongFlash, setWrongFlash] = useGameHistoryState("app/src/components/MazeChase.tsx:MazeChase:wrongFlash",false);
   const moveSfxAt = useGameHistoryRef("app/src/components/MazeChase.tsx:MazeChase:moveSfxAt",0);
@@ -659,7 +663,9 @@ export default function MazeChase({
 
         for (const b of bubblesRef.current) {
           if (hitsChip(playerRef.current.x, playerRef.current.y, b)) {
+            reactedChip.current=b.id;
             if (b.correct) {
+              if(onHomeworkFinish) travelInHomework(floor.current?.querySelector('[data-chip-id="'+CSS.escape(b.id)+'"]') ?? null,floor.current?.querySelector('[data-skin-object="player"]') ?? null,'★');
               roundOverRef.current = true;
               playSfx(GAME_SFX.mazechase.goal);
               setScore((s) => s + 1);
@@ -694,7 +700,7 @@ export default function MazeChase({
       <div className="rounded-xl border-2 border-dashed border-outline-variant px-5 py-12 text-center text-on-surface-variant">
         <div className="mx-auto mb-3 flex justify-center">
           <div className="mz-tray pointer-events-none w-[140px] p-2">
-            <div className="mz-floor" style={{ aspectRatio: `${COLS} / ${ROWS}` }}>
+            <div ref={floor} className="mz-floor" style={{ aspectRatio: `${COLS} / ${ROWS}` }}>
               <div
                 className="mz-cells"
                 style={{ gridTemplateColumns: 'repeat(5, 1fr)', gridTemplateRows: 'repeat(4, 1fr)' }}
@@ -832,8 +838,8 @@ export default function MazeChase({
                   </div>
                 </div>
               </div>
-              <button onClick={restart} className={pill}>
-                {t('gameMazeChase.restartButton')}
+              <button onClick={onHomeworkFinish ? () => onHomeworkFinish(score) : restart} className={pill}>
+                {onHomeworkFinish ? t('solo.next') : t('gameMazeChase.restartButton')}
               </button>
             </div>
           </div>
@@ -892,7 +898,7 @@ export default function MazeChase({
           {layout.bubbles.map((b, i) => (
             <div
               key={b.id}
-              data-skin-object="bubble"
+              data-chip-id={b.id} data-skin-object="bubble" data-reaction={reactedChip.current===b.id ? (roundOverRef.current?'hit':wrongFlash?'miss':undefined) : undefined}
               className={garden ? `mz-balloon mz-clay-${i % 4}` : 'mz-chip'}
               style={{ ...pctChip(b.x, b.y), zIndex: 2 }}
             >

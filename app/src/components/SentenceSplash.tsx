@@ -1,3 +1,4 @@
+import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import {useLayoutEffect, useMemo, useRef, type CSSProperties} from "react";
 import { useTranslation } from "react-i18next";
@@ -47,9 +48,11 @@ export default function SentenceSplash({
   items,
   seconds = 45,
   onExit,
+  onHomeworkFinish,
 }: {
   items: GameItem[];
   seconds?: number;
+  onHomeworkFinish?: (score:number)=>void;
   onExit?: () => void;
 }) {
  /* game-history-adapter */
@@ -191,7 +194,7 @@ export default function SentenceSplash({
     roundRef.current = next;
     setRound(next);
   }
-  function claim(id: string) {
+  function claim(id: string, button: HTMLElement) {
     const current = roundRef.current;
     if (current.phase !== "playing") return;
     const progress = splashProgress(current.started, historyClock.now(), duration);
@@ -210,6 +213,7 @@ export default function SentenceSplash({
       setRound(next);
       return;
     }
+    travelInHomework(button,button.closest('.splash-game')?.querySelector('.splash-slots .splash-next') ?? null,brick.word);
     const picked = [...current.picked, id];
     const complete = picked.length === words.length;
     const next: Round = {
@@ -297,7 +301,7 @@ export default function SentenceSplash({
               data-brick-id={brick.id}
               aria-label={brick.word}
               disabled={overlay || round.picked.includes(brick.id)}
-              onClick={() => claim(brick.id)}
+              onClick={event => claim(brick.id,event.currentTarget)}
               onAnimationEnd={() => {
                 if (roundRef.current.wrong === brick.id) {
                   const next = { ...roundRef.current, wrong: null };
@@ -383,6 +387,7 @@ export default function SentenceSplash({
                   data-initial-game-start={round.phase === 'ready' ? true : undefined}
                   className={round.phase === 'ready' ? 'splash-primary min-h-20 !bg-primary !bg-none !text-2xl' : 'splash-primary'}
                   onClick={() => {
+                    if (round.phase === "finished" && onHomeworkFinish) return onHomeworkFinish(round.successes);
                     if (round.phase === "success") {
                       if (round.index + 1 < playable.length)
                         begin(round.index + 1);
@@ -408,7 +413,7 @@ export default function SentenceSplash({
                     : round.phase === "failed"
                       ? text("다시 도전하기", "Try again")
                       : round.phase === "finished"
-                        ? text("다시 플레이", "Play again")
+                        ? (onHomeworkFinish ? text("다음", "Continue") : text("다시 플레이", "Play again"))
                         : text("게임 시작", "Start game")}
                 </button>
                 {round.phase === "finished" && onExit && (

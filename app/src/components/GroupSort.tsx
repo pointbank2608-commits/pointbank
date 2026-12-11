@@ -1,3 +1,4 @@
+import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 
@@ -10,6 +11,7 @@ import { playSfx, useGameSfx, useStepSounds } from '../lib/gameSfx';
 export type GroupSortStyle = 'crates' | 'baskets';
 
 interface Props {
+  onHomeworkFinish?: (score: number) => void;
   groups: GroupSortGroup[];
   boardStyle?: GroupSortStyle;
 }
@@ -49,7 +51,7 @@ function emptyBuckets(groups: GroupSortGroup[]): Record<string, FlatItem[]> {
   return Object.fromEntries(groups.map((g) => [g.id, [] as FlatItem[]]));
 }
 
-export default function GroupSort({ groups, boardStyle = 'crates' }: Props) {
+export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crates' }: Props) {
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
  useGameHistorySnapshot('src/components/GroupSort.tsx:GroupSort',()=>({state:{pool,placed,selectedId,wrongGroupId,wrongCount,locked},refs:{flashTimer:captureGameRef(flashTimer.current)}}),(snapshot,elapsed)=>{setPool(()=>snapshot.state.pool);setPlaced(()=>snapshot.state.placed);setSelectedId(()=>snapshot.state.selectedId);setWrongGroupId(()=>snapshot.state.wrongGroupId);setWrongCount(()=>snapshot.state.wrongCount);setLocked(()=>snapshot.state.locked);restoreGameRef(flashTimer,snapshot.refs.flashTimer,elapsed,false);});
@@ -116,14 +118,15 @@ export default function GroupSort({ groups, boardStyle = 'crates' }: Props) {
     setSelectedId((prev) => (prev === itemId ? null : itemId));
   }
 
-  function dropOnGroup(groupId: string) {
+  function dropOnGroup(groupId: string, bucket: HTMLElement) {
     if (!selectedId || locked) return;
     const item = pool.find((it) => it.id === selectedId);
     if (!item) return;
-    pictureTurn(() => placeItem(groupId, item), item.text);
+    pictureTurn(() => placeItem(groupId, item, bucket), item.text);
   }
 
-  function placeItem(groupId: string, item: FlatItem) {
+  function placeItem(groupId: string, item: FlatItem, bucket: HTMLElement) {
+    travelInHomework(bucket.closest('.hw-native-group')?.querySelector('.is-sel') ?? null,bucket,item.text,item.groupId===groupId?'place':'return');
     if (item.groupId === groupId) {
       playSfx(sfx.drop, 0.7);
       historyClock.setTimeout(() => playSfx(sfx.correct), 120);
@@ -170,8 +173,8 @@ export default function GroupSort({ groups, boardStyle = 'crates' }: Props) {
             </div>
           </div>
         </div>
-        <button onClick={restart} className={pill}>
-          {t('gameGroupSort.restartButton')}
+        <button onClick={onHomeworkFinish ? () => onHomeworkFinish(Math.max(0, allItems.length - wrongCount)) : restart} className={pill}>
+          {onHomeworkFinish ? t('solo.next') : t('gameGroupSort.restartButton')}
         </button>
       </div>
     );
@@ -206,7 +209,7 @@ export default function GroupSort({ groups, boardStyle = 'crates' }: Props) {
               <button
                 key={g.id}
                 type="button"
-                onClick={() => dropOnGroup(g.id)}
+                onClick={e => dropOnGroup(g.id,e.currentTarget)}
                 disabled={!selectedId}
                 data-skin-object="bucket"
                 className={`gs-basket-wrap ${mark}`}
@@ -220,7 +223,7 @@ export default function GroupSort({ groups, boardStyle = 'crates' }: Props) {
             <button
               key={g.id}
               type="button"
-              onClick={() => dropOnGroup(g.id)}
+              onClick={e => dropOnGroup(g.id,e.currentTarget)}
               disabled={!selectedId}
               data-skin-object="bucket"
               className={`gs-crate ${mark}`}

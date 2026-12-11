@@ -1,7 +1,8 @@
+import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 
-import {forwardRef, useImperativeHandle} from 'react';
+import {useRef, forwardRef, useImperativeHandle} from 'react';
 import { useTranslation } from 'react-i18next';
 import './matchup-clay.css';
 import type { MatchPair, UndoHandle } from '../lib/types';
@@ -79,6 +80,7 @@ const Matchup = forwardRef<UndoHandle, Props>(function Matchup({ pairs, boardSty
     },
   }));
 
+  const boardRef=useRef<HTMLDivElement>(null);
   const doneRef = useGameHistoryRef("app/src/components/Matchup.tsx:Matchup:doneRef",false);
   useGameHistoryEffect(() => {
     if (!onComplete) return;
@@ -133,6 +135,8 @@ const Matchup = forwardRef<UndoHandle, Props>(function Matchup({ pairs, boardSty
   }
 
   function resolve(leftId: string, rightId: string) {
+    const board=boardRef.current;
+    if(board?.closest('.hw-native-memory')) travelInHomework(board.querySelector('[data-left="'+CSS.escape(leftId)+'"]'),board.querySelector('[data-right="'+CSS.escape(rightId)+'"]'),'',leftId===rightId?'link':'unlink');
     setPrevSnapshot({ matchedIds: new Set(matchedIds), wrongCount });
     playSfx(leftId === rightId ? sfx.match : sfx.miss);
     if (leftId === rightId) {
@@ -199,7 +203,7 @@ const Matchup = forwardRef<UndoHandle, Props>(function Matchup({ pairs, boardSty
     const selected = side === 'left' ? selectedLeft === pair.id : selectedRight === pair.id;
     const text = side === 'left' ? pair.left : pair.right;
     const color = (index + (side === 'right' ? 2 : 0)) % 4;
-    return <button key={pair.id} type="button" disabled={matchedIds.has(pair.id)} aria-pressed={selected}
+    return <button data-left={side==='left'?pair.id:undefined} data-right={side==='right'?pair.id:undefined} key={pair.id} type="button" disabled={matchedIds.has(pair.id)} aria-pressed={selected}
       aria-label={matchedIds.has(pair.id) ? t('classroomUx.matchedCard', { text }) : text}
       onClick={() => side === 'left' ? clickLeft(pair.id) : clickRight(pair.id)}
       className={`matchup-clay__tile matchup-clay__tile--${color} ${state}`} data-skin-object="chip">
@@ -227,7 +231,7 @@ const Matchup = forwardRef<UndoHandle, Props>(function Matchup({ pairs, boardSty
         <span>{t('gameMatchup.wrongCountLabel', { count: wrongCount })}</span>
       </div>
       <progress className="matchup-clay__progress" value={matchedIds.size} max={pairs.length} aria-label={t('classroomUx.matchProgress', { matched: matchedIds.size, total: pairs.length })} />
-      <div className="matchup-clay__board" data-skin-stage="board">
+      <div ref={boardRef} className="matchup-clay__board" data-skin-stage="board">
         <div className="matchup-clay__column">
           <h3 className="matchup-clay__column-title">{t('classroomUx.leftCards')}</h3>
           {visibleLeft.map((pair, index) => renderTile(pair, index, 'left'))}

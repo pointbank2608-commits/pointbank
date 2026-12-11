@@ -11,6 +11,7 @@ import { playSfx, useGameSfx, useStepSounds } from '../lib/gameSfx';
 export type CrosswordStyle = 'board' | 'blocks';
 
 interface Props {
+  onHomeworkFinish?: (score: number) => void;
   items: GameItem[];
   boardStyle?: CrosswordStyle;
   /** true면 상단 이름 수정 + 오른쪽 항목 개수 조절/이름 수정 목록 패널을 보여준다(선생님용 실제 플레이 화면에서만). */
@@ -161,7 +162,7 @@ function buildCrossword(items: GameItem[]): Puzzle {
   return { placements, grid, width, height };
 }
 
-export default function Crossword({
+export default function Crossword({ onHomeworkFinish,
   items,
   boardStyle = 'board',
   editable,
@@ -311,19 +312,19 @@ export default function Crossword({
             <div className="font-title-md text-title-md text-deep-navy">{t('gameCrossword.finishedTitle')}</div>
           </div>
         </div>
-        <button onClick={restart} className={pill}>
-          {t('gameCrossword.restartButton')}
+        <button onClick={onHomeworkFinish ? () => onHomeworkFinish(filledIds.size) : restart} className={pill}>
+          {onHomeworkFinish ? t('solo.next') : t('gameCrossword.restartButton')}
         </button>
       </>
     );
   } else {
-    const cellFilled = new Set<string>();
+    const cellFilled = new Map<string,number>();
     puzzle.placements.forEach((p) => {
       if (!filledIds.has(p.id)) return;
       for (let i = 0; i < p.clean.length; i++) {
         const r = p.dir === 'across' ? p.row : p.row + i;
         const c = p.dir === 'across' ? p.col + i : p.col;
-        cellFilled.add(`${r}-${c}`);
+        if(!cellFilled.has(`${r}-${c}`)) cellFilled.set(`${r}-${c}`,i);
       }
     });
 
@@ -356,7 +357,7 @@ export default function Crossword({
                     className={`cw-cell ${blocks && !revealed ? `cw-clay-${tone}` : ''} ${revealed ? 'is-ok' : ''}`}
                   >
                     {num !== undefined && <span className="cw-num">{num}</span>}
-                    <span>{revealed ? ch : ''}</span>
+                    <span style={onHomeworkFinish && revealed?{animationDelay:Math.min(220,(cellFilled.get(key)??0)*35)+'ms'}:undefined}>{revealed ? ch : ''}</span>
                   </div>
                 );
               }),

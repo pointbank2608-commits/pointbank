@@ -1,3 +1,4 @@
+import { asPracticeGame } from './materialReviewGames';
 import { supabase } from "../supabase";
 import type { HomeworkBlock, HomeworkDraft } from "./blocks";
 import { extractYoutubeId } from '../youtube';
@@ -25,10 +26,10 @@ export interface PublishedHomework {
 export const loadPublication = (id: string) => rpc<PublishedHomework>("hw_publication", { p_assignment: id });
 export const reissuePublication = (sourceId: string, draft: HomeworkDraft, students: string[], due: string, request: string, missingOnly = false) =>
   rpc<{ id: string; code: string }>(missingOnly ? 'hw_reissue_missing' : 'hw_reissue_publication', {
-    p_source: sourceId, p_draft: draft, p_students: students, p_due: due ? new Date(due).toISOString() : null, p_request: request,
+    p_source: sourceId, p_draft: {...draft,items:draft.items.map(asPracticeGame)}, p_students: students, p_due: due ? new Date(due).toISOString() : null, p_request: request,
   });
 export const revisePublication = (id: string, version: string, title: string, due: string | null, items: HomeworkDraft["items"], itemIds: (string | null)[]) =>
-  rpc<void>("hw_edit_activities", { p_assignment: id, p_version: version, p_title: title, p_due: due, p_items: items, p_item_ids: itemIds });
+  rpc<void>("hw_edit_activities", { p_assignment: id, p_version: version, p_title: title, p_due: due, p_items: items.map((item,index)=>itemIds[index] ? item : asPracticeGame(item)), p_item_ids: itemIds });
 export const saveDraft = (classId: string, draft: HomeworkDraft) =>
   rpc<HomeworkDraft>("hw_save_draft", { p_class: classId, p_draft: draft });
 export const assignDraft = (
@@ -40,7 +41,7 @@ export const assignDraft = (
 ) =>
   rpc<{ id: string; code: string }>(draft.shortRepeat ? "hw_assign_short" : "hw_assign_draft", {
     p_class: classId,
-    p_draft: draft,
+    p_draft: {...draft,items:draft.items.map(asPracticeGame)},
     p_students: studentIds,
     p_due: due ? new Date(due).toISOString() : null,
     p_request: request,
