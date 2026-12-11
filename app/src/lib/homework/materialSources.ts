@@ -6,6 +6,7 @@ import type { VideoClip } from '../videoClips';
 import type { Material } from './materialPlan';
 
 export interface CatalogueMaterial extends Material {
+  academyShared?: boolean;
   episode?: { id:string; name:string; start:number };
   chapter?: Pick<EpisodeChapter, 'title' | 'start' | 'end' | 'intent'>;
   school?: { id:string; name:string };
@@ -13,8 +14,10 @@ export interface CatalogueMaterial extends Material {
   topic?: string;
 }
 
-export function savedMaterials(lists: WordList[]): Material[] {
-  return lists.map(list => ({
+export function savedMaterials(lists: WordList[]): CatalogueMaterial[] {
+  const unique = new Map(lists.map(list => [list.id, list]));
+  return Array.from(unique.values(), list => ({
+    academyShared: list.class_id === null,
     id: list.id, name: list.name, kind: list.kind === 'sentence' ? 'sentence' : 'word',
     cards: wordListToCards(list).filter(card => card.word?.trim()).map(card => ({
       ...card, meaning: card.meaning ?? '',

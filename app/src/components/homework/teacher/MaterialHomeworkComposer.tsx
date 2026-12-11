@@ -103,11 +103,12 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     function failedKinds(...keys: Kind[]) {
       if (active) setFailed(previous => [...previous, ...keys]);
     }
-    void fetchWordLists(academyId, classId, 'all', 'classOnly').then(rows => {
-      if (!active) return;
-      const materials = savedMaterials(rows);
-      setCatalogue(old => ({ ...old, word: materials.filter(m => m.kind === 'word'), sentence: materials.filter(m => m.kind === 'sentence') }));
-    }).catch(() => failedKinds('word', 'sentence'));
+    setCatalogue({});
+    for (const kind of ['word', 'sentence'] as const) {
+      void fetchWordLists(academyId, classId, kind, kind === 'word' ? 'includeShared' : 'classOnly').then(rows => {
+        if (active) setCatalogue(old => ({ ...old, [kind]: savedMaterials(rows) }));
+      }).catch(() => failedKinds(kind));
+    }
     void fetchVideoClips().then(rows => {
       if (active) {
         const available = homeworkEpisodes(rows);
@@ -125,7 +126,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     setForm(old => ({ ...old, ...patch }));
   }
   const materials = useMemo<CatalogueMaterial[]>(() => [...kinds.flatMap(kind => catalogue[kind] ?? []), ...(form.youtubeSources ?? [])], [catalogue, form.youtubeSources]);
-  const selected = useMemo(() => materials.filter(m => form.categories.includes(m.kind) && form.selected[keyOf(m)]).map(m => selectHomeworkMaterial(m, form.selected[keyOf(m)])), [materials, form.categories, form.selected]);
+  const selected = useMemo(() => materials.filter(m => form.selected[keyOf(m)]).map(m => selectHomeworkMaterial(m, form.selected[keyOf(m)])), [materials, form.selected]);
   const selectedKeys = Object.keys(form.selected);
   const missing = selectedKeys.filter(key => !selected.some(m => keyOf(m) === key));
   const pool = useMemo(() => bank.map(bankCard), [bank]);
@@ -182,7 +183,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     const key = keyOf(m);
     const next = { ...form.selected };
     if (next[key]) delete next[key]; else next[key] = { ...defaults };
-    edit({ selected: next, categories: [...new Set([...form.categories, m.kind])] });
+    edit({ selected: next });
   }
   function addYoutube(material: Material) {
     const previous = form.youtubeSources ?? [];
@@ -190,11 +191,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       selected: { ...form.selected, [keyOf(material)]: { ...defaults, activities: material.scene?.lines.length ? ['watch','shadow'] : ['watch'] } } });
   }
   function category(kind: Kind) {
-    const enabled = form.categories.includes(kind);
-    if (enabled && kind==='scene') setEpisodeView({id:'',series:'',query:''});
-    const selected = { ...form.selected };
-    if (enabled) for (const key of Object.keys(selected)) { if (key.startsWith(kind + '/')) delete selected[key]; }
-    edit({ categories: toggle(form.categories, kind), selected });
+    edit({ categories: toggle(form.categories, kind) });
   }
   function changeYoutubeVideos(source: Material, videos: string[]) {
     const key = keyOf(source);
@@ -294,11 +291,8 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     section.rows.push({name:group.title, count:activityCountLabel(item,group.count,en)});
     summarySources.set(key,section);
   }
-  const nextInEpisode = step===0 && form.categories.includes('scene') && !!catalogue.scene && !failed.includes('scene')
-    && !selected.some(material => material.id.startsWith('youtube:'));
   const nextButton = <button type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
     onClick={()=>{setNotice('');edit({step:step+1});}}>{t(step===0 ? 'toConfigure' : 'toStudents')} <span aria-hidden>→</span></button>;
-  const nextInPanel = nextInEpisode || (step===0 && form.categories.includes('frequent'));
   return <section className="hw-studio" aria-label={heading}>
     <nav className="hw-breadcrumb" aria-label={t('path')}><span>{t('ourClass')}</span><span aria-hidden>›</span>
       <button type="button" onClick={dismissal} disabled={busy}>{t('homework')}</button><span aria-hidden>›</span><span>{t('newHomework')}</span></nav>
@@ -314,7 +308,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       {step === 0 && <>
         <HomeworkMaterialSelection catalogue={catalogue} categories={form.categories} selected={form.selected}
           youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube} onChangeVideos={changeYoutubeVideos}
-          episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView} next={nextInPanel ? nextButton : null}
+          episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView}
           frequentView={frequentView} onFrequentView={setFrequentView}
           failed={failed} onCategory={category} onChoose={choose} onConfigure={configure}
           onRetry={()=>setRevision(n=>n+1)}/>
@@ -370,9 +364,10 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       </>}
     </fieldset>
     {error && <p role="alert" className="hw-studio-issue">{error}</p>}
-    <footer className="hw-studio-footer">
+    <footer className={'hw-studio-footer' + (step === 0 ? ' hw-source-footer' : '')}>
       <button type="button" className="hw-back" disabled={busy || !!pending} onClick={()=>step ? edit({step:step-1}) : dismissal()}>{step ? t('back') : t('close')}</button>
-      {step < 2 ? (!nextInPanel && nextButton) :
+      {step === 0 && <strong aria-live="polite">{en ? `${selected.length} materials selected` : `자료 ${selected.length}개 선택`}</strong>}
+      {step < 2 ? nextButton :
         <button type="button" className="hw-forward" disabled={busy || (!pending&&!ready)} onClick={()=>void send()}><span className="material-symbols-outlined" aria-hidden>send</span>{t(busy?'sending':'sendButton')}</button>}
     </footer>
     {preview && <AccessibleDialog label={t('preview')} onClose={() => setPreview(null)}><div className="hw-preview-dialog"><header><h3>{t('preview')}</h3><button type="button" onClick={() => setPreview(null)}>{t('close')}</button></header>

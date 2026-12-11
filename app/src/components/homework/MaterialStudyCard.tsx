@@ -205,9 +205,9 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
     <h2 className="text-xl font-bold">{item.title}</h2>
     {preview && <p className="text-sm text-on-surface-variant">학생 화면 미리보기</p>}
     {video && <div className="min-w-0">
-      <div inert={recordingBusy || undefined}>
+      <div className={method === 'watch' ? 'hw-scene-watch' : undefined} inert={recordingBusy || undefined}>
         <PlainTeachingVideo videoUrl={block.videoUrl} start={block.start} end={block.end} title={item.title}
-          simple controlRef={control} rememberKey={'hw:' + item.id} onReady={() => setReady(true)} onTime={observe} />
+          simple centerPlay={method === 'watch'} controlRef={control} rememberKey={'hw:' + item.id} onReady={() => setReady(true)} onTime={observe} />
       </div>
       {method === 'dub' && <div className="mt-3 space-y-2"><strong>내 역할 · {block.role}</strong>
         <div className="flex flex-wrap gap-2">{speakers.map(speaker => <span key={speaker} className={'rounded-lg border px-3 py-2 font-bold ' + (line?.speaker === speaker ? 'border-sky-500 bg-sky-200' : 'bg-white')}>
