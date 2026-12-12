@@ -10,36 +10,64 @@ export function listenForSpeech(onResult:(value:Pick<SpeechEvidence,'state'|'hea
   const browser=window as Window & {SpeechRecognition?:new()=>Engine;webkitSpeechRecognition?:new()=>Engine};
   const Constructor=browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
   if (!Constructor) return null;
-  let active=true, received=false, speech:Engine|undefined;
+  let active=true, speech:Engine|undefined;
+  let latest:Pick<SpeechEvidence,'heard'|'confidence'>|undefined;
+  let timeout:number|undefined;
+  let resolve!:()=>void;
+  const finished = new Promise<void>(done=>{resolve=done;});
+  function finish() {
+    if (!active) return;
+    active=false;
+    window.clearTimeout(timeout);
+    if (speech) {
+      speech.onresult=null;
+      speech.onerror=null;
+      speech.onend=null;
+    }
+    resolve();
+  }
+  function abort() {
+    finish();
+    try {speech?.abort();} catch {/* Already ended. */}
+  }
   try {
     speech=new Constructor();
     speech.lang='en-US'; speech.continuous=true; speech.interimResults=false;
     speech.onresult=({results})=>{
+      if (!active) return;
+      // resultIndex marks the first change in a cumulative snapshot. Replace
+      // the transcript, preserving distinct final segments with the same words.
       const final=Array.from(results).filter(r=>r.isFinal!==false && r[0]?.transcript.trim());
-      if (!active || !final.length) return;
-      received=true;
-      const confidence=final.map(r=>r[0].confidence);
-      onResult({state:'result',heard:final.map(r=>r[0].transcript).join(' ').trim().slice(0,1000),
-        confidence:confidence.every(n=>typeof n==='number' && n>0 && n<=1)?Math.min(...confidence as number[]):null});
+      if (!final.length) return;
+      const heard=final.map(r=>r[0].transcript).join(' ').trim().slice(0,1000);
+      const scores=final.map(r=>r[0].confidence);
+      const confidence=scores.every(n=>typeof n==='number' && n>0 && n<=1)?Math.min(...scores as number[]):null;
+      if (latest?.heard===heard && latest.confidence===confidence) return;
+      latest={heard,confidence};
+      onResult({state:'result',...latest});
     };
-    speech.onerror=({error})=>{if(active){active=false;onResult({state:error==='no-speech'?'silent':'error',heard:'',confidence:null});}};
-    speech.onend=()=>{if(active && !received) onResult({state:'silent',heard:'',confidence:null}); active=false;};
+    speech.onerror=({error})=>{
+      if (!active) return;
+      finish();
+      onResult({state:error==='no-speech'?'silent':'error',heard:'',confidence:null});
+    };
+    speech.onend=()=>{
+      if (!active) return;
+      finish();
+      if (!latest) onResult({state:'silent',heard:'',confidence:null});
+    };
     speech.start();
     const engine=speech;
-    let timeout:number|undefined;
-    function abort() {
-      window.clearTimeout(timeout);
-      active=false;
-      try {engine.abort();} catch {/* Already ended. */}
-    }
     return {
+      finished,
       stop() {
         if (!active || timeout!==undefined) return;
-        // Bound late final events without delaying submission of a saved recording.
+        // The recording is playable immediately. Bound the wait for any last
+        // final result before the take is submitted, even if onend never fires.
         timeout=window.setTimeout(abort,1500);
         try {engine.stop();} catch {abort();}
       },
       abort
     };
-  } catch {active=false;try{speech?.abort();}catch{/* Unavailable. */}return null;}
+  } catch {abort();return null;}
 }

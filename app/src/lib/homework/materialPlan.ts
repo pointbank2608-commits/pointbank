@@ -50,81 +50,45 @@ function senses(meaning:string) {
   });
 }
 
-type ChoiceContext = {assigned:FullCardItem[];chapter?:FullCardItem[];previous?:FullCardItem[];use?:Map<string,number>;positions?:Map<number,number[]>};
+type ChoiceContext = {positions?:Map<number,number[]>};
 
-export function assignedVocabulary(material:Material, settings:Settings) {
-  if(material.kind==='sentence') return [];
-  return settings.activities.filter(a=>['choice','say','learn','sceneWords','spell'].includes(a)).flatMap(activity=>{
-    const cards=material.cards.filter(card=>usableCard(card,activity,settings,material.kind));
-    return cards.slice(0,activityQuantity(settings,activity,cards.length));
-  });
-}
-
-function quizChoices(quiz:FullCardItem[], bank:LevelCard[], source:FullCardItem[], context:ChoiceContext) {
-  const use=context.use ?? new Map<string,number>();
-  const byWord = new Map<string,LevelCard[]>();
-  const byLevel = new Map<number,LevelCard[]>();
-  for (const entry of [...bank,...source,...context.assigned,...(context.chapter??[]),...(context.previous??[])]) {
-    const word = headword(entry.word);
-    const entries = byWord.get(word);
-    if (entries) entries.push(entry); else byWord.set(word,[entry]);
-  }
-  for (const entry of bank) if (entry.level != null && isMeaning(entry.meaning)) {
-    const entries = byLevel.get(entry.level);
-    if (entries) entries.push(entry); else byLevel.set(entry.level,[entry]);
-  }
-  return (card:FullCardItem) => {
+// The selected source is the entire vocabulary boundary, even for a one-question quiz.
+function meaningPool(material: Material, settings: Settings) {
+  const byWord = new Map<string,Set<string>>();
+  const entries = material.cards.flatMap(card => {
+    if (!usableCard(card,'choice',settings,material.kind)) return [];
     const word = headword(card.word);
-    const entries = byWord.get(word) ?? [];
-    const excluded = new Set(entries.flatMap(entry=>senses(entry.meaning)));
-    const pos=(c:FullCardItem)=>c.partOfSpeech?.trim().toLowerCase();
-    const same=pos(card);
-    function eligible(candidates:FullCardItem[]) {
-      const seen = new Set<string>();
-      return shuffleWith(candidates,Math.random).flatMap(candidate => {
-        if (headword(candidate.word) === word || !isMeaning(candidate.meaning)) return [];
-        const keys = [...new Set(senses(candidate.meaning))].sort();
-        keys.push('en:'+headword(candidate.word));
-        const id = JSON.stringify(keys);
-        if (keys.length<2 || keys.some(key=>excluded.has(key)) || seen.has(id)) return [];
-        seen.add(id);
-        return [{card:candidate,keys}];
-      }).sort((a,b)=>Number(!!same && pos(b.card)===same)-Number(!!same && pos(a.card)===same)
-        || (use.get(headword(a.card.word))??0)-(use.get(headword(b.card.word))??0));
-    }
-    // A broad gloss can overlap two narrower ones. Try another combination before leaving the quiz.
-    const local = eligible([...quiz,...context.assigned]);
-    type Candidate = (typeof local)[number];
-    function choose(candidates:Candidate[], count:number, used:Set<string>, start=0,
-      finish:(used:Set<string>)=>Candidate[] | null = () => []):Candidate[] | null {
-      if (!count) return finish(used);
-      for (let i=start;i<=candidates.length-count;i++) {
-        const option = candidates[i];
-        if (option.keys.some(key=>used.has(key))) continue;
-        const rest = choose(candidates,count-1,new Set([...used,...option.keys]),i+1,finish);
-        if (rest) return [option,...rest];
+    const keys = [...new Set(senses(card.meaning))];
+    if (!keys.length) return [];
+    const known = byWord.get(word) ?? new Set<string>();
+    for (const key of keys) known.add(key);
+    byWord.set(word,known);
+    return [{card,word,keys}];
+  });
+  const alternatives = (entry:typeof entries[number]) => {
+    const excluded = byWord.get(entry.word)!;
+    return (other:typeof entry) => entry.word !== other.word && !other.keys.some(key=>excluded.has(key));
+  };
+  const questions = entries.filter(entry=>entries.some(alternatives(entry)));
+  function distractors(entry:typeof entries[number]) {
+    const pos = (card:FullCardItem)=>card.partOfSpeech?.trim().toLowerCase();
+    const same = pos(entry.card);
+    const options = shuffleWith(entries.filter(alternatives(entry)),Math.random)
+      .sort((a,b)=>Number(!!same && pos(b.card)===same)-Number(!!same && pos(a.card)===same));
+    // A broad gloss can overlap two narrower ones. Prefer a full, non-overlapping set.
+    function take(count:number, start=0, used=new Set<string>()):FullCardItem[] | null {
+      if (!count) return [];
+      for (let i=start;i<=options.length-count;i++) {
+        const {card,keys,word} = options[i];
+        if (used.has('en:'+word) || keys.some(key=>used.has(key))) continue;
+        const rest = take(count-1,i+1,new Set([...used,...keys,'en:'+word]));
+        if (rest) return [card,...rest];
       }
       return null;
     }
-    const take=(options:Candidate[])=>options.map(({card})=>{
-      const key=headword(card.word);
-      use.set(key,(use.get(key)??0)+1);
-      return card;
-    });
-    const localOnly = choose(local,3,excluded);
-    if (localOnly) return take(localOnly);
-    const own = senses(card.meaning);
-    const levels = new Set(entries.filter(entry=>entry.level != null && senses(entry.meaning).some(key=>own.includes(key))).map(entry=>entry.level!));
-    const extra = [...eligible(context.chapter??[]),...eligible(context.previous??[]),
-      ...eligible(levels.size===1 ? byLevel.get([...levels][0])??[] : [])];
-    for(let size=3;size>=1;size--) {
-      for (let count=Math.min(local.length,size); count>=0; count--) {
-        const options = choose(local,count,excluded,0, used => choose(extra,size-count,used));
-        if (options) return take(options);
-      }
-    }
-    return [];
-  };
+    return take(3) ?? take(2) ?? take(1) ?? [];
+  }
+  return {questions,distractors};
 }
 
 function gradedQuestion(card: FullCardItem, activity: Activity, settings: Settings, pool: FullCardItem[]): HwQuestion | null {
@@ -133,7 +97,7 @@ function gradedQuestion(card: FullCardItem, activity: Activity, settings: Settin
   if (!word.trim() || (needsMeaning && !meaning.trim()) || word.includes('/')) return null;
   if (activity === 'choice') {
     const q = meaningQ(card, pool, Math.random);
-    return q?.choices && q.choices.length >= 2 ? {...q, contentId:card.id, gen:materialVersion} : null;
+    return q?.choices && q.choices.length >= 2 ? {...q, contentId:card.id, gen:'homework-material-choice-v2'} : null;
   }
   const base = {id:crypto.randomUUID(), word, card:{word,meaning}, contentId:card.id, gen:materialVersion};
   const tokens = word.trim().split(/\s+/);
@@ -175,6 +139,7 @@ function usableCard(card: FullCardItem, activity: Activity, settings: Settings, 
 }
 
 export function activityCapacity(material: Material, activity: Activity, settings: Settings, _pool?: FullCardItem[]) {
+  if (activity === 'choice') return meaningPool(material,settings).questions.length;
   if (material.youtubeVideos) return activity === 'watch' ? material.youtubeVideos.length : 0;
   if (material.scene && ['watch','echo','shadow','dub'].includes(activity)) {
     if (!material.scene.videoUrl || material.scene.end <= material.scene.start) return 0;
@@ -192,7 +157,7 @@ export function activityQuantity(settings: Settings, activity: Activity, maximum
   return Number.isSafeInteger(requested) ? Math.min(maximum, Math.max(1, requested!)) : maximum;
 }
 
-export function buildMaterialPlan(material: Material, settings: Settings, pool: LevelCard[], context:ChoiceContext={assigned:assignedVocabulary(material,settings)}) {
+export function buildMaterialPlan(material: Material, settings: Settings, _pool: LevelCard[] = [], context:ChoiceContext={}) {
   const items: HwItemDraft[] = [], issues: string[] = [];
   if (material.youtubeVideos) {
     if (!settings.activities.includes('watch')) return { items, issues };
@@ -215,7 +180,13 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
   }
   for (const activity of activitiesByKind[material.kind].filter(a => settings.activities.includes(a))) {
     // New assignments use the same source order as the original portion selector.
-    const candidates = settings.quantities ? material.cards.filter(card => usableCard(card,activity,settings,material.kind)) : material.cards;
+    const quiz = activity === 'choice' ? meaningPool(material,settings) : undefined;
+    if (quiz && !quiz.questions.length) {
+      issues.push('뜻 고르기는 서로 다른 뜻이 2개 이상 필요해요.');
+      continue;
+    }
+    const candidates = quiz ? quiz.questions.map(entry=>entry.card)
+      : settings.quantities ? material.cards.filter(card => usableCard(card,activity,settings,material.kind)) : material.cards;
     const cards = settings.quantities ? candidates.slice(0,activityQuantity(settings, activity, candidates.length)) : candidates;
     const startCount = items.length;
     const issueCount = issues.length;
@@ -225,7 +196,7 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
       const item = newBlock(type==='speak' && (listening||settings.recordSpeech===false) ? 'study' : type);
       if(listening) item.config.block!.listenCount=settings.listenCount??2;
       if(item.config.block!.type==='speak') {
-        const autoSpeech=settings.autoSpeech!==false && !['shadow','dub'].includes(activity);
+        const autoSpeech=material.kind !== 'scene' && settings.autoSpeech!==false;
         Object.assign(item.config.block!, {autoSpeech,showSpeech:autoSpeech&&settings.showSpeech!==false});
       }
       item.title = labels[activity];
@@ -233,8 +204,7 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
       return item;
     };
     if (['choice','spell','order','write'].includes(activity)) {
-      const choicesFor = activity === 'choice' ? quizChoices(cards,pool,material.cards,context) : undefined;
-      const questions = cards.map(c=>gradedQuestion(c,activity,settings,choicesFor?.(c) ?? []));
+      const questions = cards.map((c,index)=>gradedQuestion(c,activity,settings,quiz?.distractors(quiz.questions[index]) ?? []));
       const invalid = cards.filter((_,index)=>!questions[index]);
       if (invalid.length && material.kind==='sentence') {
         const needsMeaning = activity==='order' || settings.writing==='full';
@@ -242,8 +212,6 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
         if (untranslated.length) issues.push('한글 뜻 입력이 필요한 문장 · '+untranslated.map(c=>c.word).join(' / '));
         const unusable = invalid.filter(c=>!untranslated.includes(c));
         if (unusable.length) issues.push(labels[activity]+'에 쓸 영어 문장을 확인해 주세요 · '+unusable.map(c=>c.word).join(' / '));
-      } else if (invalid.length && activity === 'choice') {
-        issues.push('뜻 고르기 · ' + invalid.map(c=>c.word).join(', ') + '의 겹치지 않는 오답 보기가 없어요. 같은 레벨의 보기가 부족하거나 레벨이 확인되지 않았어요. 이번 활동의 서로 다른 단어 수를 늘려 주세요. / Not enough distinct meanings in the quiz or its verified level.');
       } else if (invalid.length) issues.push(material.name+' · '+labels[activity]+'에 필요한 뜻, 보기 또는 영어 문장을 확인해 주세요.');
       const valid = questions.filter((q):q is HwQuestion=>!!q);
       const positions=context.positions??new Map<number,number[]>();

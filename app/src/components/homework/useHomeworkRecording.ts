@@ -82,7 +82,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     recorder.current.stop();
   }
 
-  async function start(onStarted?: () => void) {
+  async function start(onStarted?: () => void, allowSpeech: boolean | null = null) {
     if (busy.current) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       report.current('마이크 녹음이 지원되지 않아요. Safari나 Chrome에서 다시 열어 주세요.');
@@ -118,7 +118,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       const tries=(previous?.tries ?? 0)+1;
       const previousMisses=previous?.misses ?? 0;
       const ua=navigator.userAgent ?? '';
-      let evidence:SpeechEvidence={state:expected?'error':'off',heard:'',confidence:null,tries,misses:previousMisses,
+      let evidence:SpeechEvidence={state:expected && allowSpeech!==false?'error':'off',heard:'',confidence:null,tries,misses:previousMisses,
         device:/Android/.test(ua)?'android':/iPhone|iPad|iPod/.test(ua)?'ios':'other'};
       let captureFailed = false;
       instance.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
@@ -167,7 +167,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       // Once a new take actually starts, an empty/disconnected capture must not
       // leave the previous answer silently eligible for submission.
       if (current.current) persist(undefined);
-      recognition.current = expected.trim() ? listenForSpeech(value => {
+      recognition.current = allowSpeech && expected.trim() ? listenForSpeech(value => {
         if (attempt !== generation.current) return;
         evidence={...evidence,...value};
         const check=checkEvidence(expected,accepted,evidence);
@@ -190,16 +190,17 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
   }
 
   async function upload(api: RunnerApi, itemId: string, preview: boolean) {
+    const attempt = generation.current;
+    const takeId = current.current?.submission;
+    if (!takeId || busy.current) throw Error('recording_required');
+    await recognition.current?.finished;
     const recording = current.current;
-    if (!recording || busy.current) throw Error('recording_required');
+    if (attempt !== generation.current || !recording || recording.submission !== takeId || busy.current) throw Error('take_changed');
     if (preview) return { ...recording, uploadedPath: null };
     if (recording.uploadedPath) return recording;
     if (!api.uploadRecording) throw Error('upload_unavailable');
     const uploadedPath = await api.uploadRecording(itemId, recording.blob, recording.duration);
-    // Local recognition can finish while the same take is being uploaded.
-    const currentTake = current.current;
-    const latest = currentTake && currentTake.submission === recording.submission ? currentTake : recording;
-    const saved = { ...latest, uploadedPath };
+    const saved = { ...recording, uploadedPath };
     if (current.current?.submission !== recording.submission) throw Error('take_changed');
     persist(saved);
     return saved;

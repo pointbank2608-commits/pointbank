@@ -1,11 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchStudentsOfClass, fetchWordBank, fetchWordLists } from '../../../lib/api';
-import type { ClassRow, Student, WordBankEntry } from '../../../lib/types';
+import type { ClassRow, Student } from '../../../lib/types';
 import { fetchVideoClips } from '../../../lib/videoClips';
-import { supabase } from '../../../lib/supabase';
-import { assignedVocabulary, activitiesByKind, activityCapacity, activityQuantity, buildMaterialPlan, type Activity, type Material, type Settings } from '../../../lib/homework/materialPlan';
-import { bankCard, frequentMaterials, savedMaterials, homeworkEpisodes, type CatalogueMaterial, type HomeworkEpisode } from '../../../lib/homework/materialSources';
+import { activitiesByKind, activityCapacity, activityQuantity, buildMaterialPlan, type Activity, type Material, type Settings } from '../../../lib/homework/materialPlan';
+import { frequentMaterials, savedMaterials, homeworkEpisodes, type CatalogueMaterial, type HomeworkEpisode } from '../../../lib/homework/materialSources';
 import { dispatchMaterials, type DispatchResult, type MaterialDispatch } from '../../../lib/homework/materialDispatch';
 import { useHomeworkSeatSend } from './HomeworkSeatSend';
 import { activityCountLabel, activityGroups } from '../../../lib/homework/activityGroups';
@@ -77,7 +76,6 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const [episodes,setEpisodes] = useState<HomeworkEpisode[]>([]);
   const [episodeView,setEpisodeView] = useState({id:'',series:'',query:''});
   const [frequentView,setFrequentView] = useState<FrequentWordView>({school:'elementary',band:'lv1'});
-  const [bank, setBank] = useState<WordBankEntry[]>([]);
   const [failed, setFailed] = useState<Kind[]>([]);
   const [revision, setRevision] = useState(0);
   const [roster, setRoster] = useState<{classId:string;students:Student[];error?:boolean}|null>(null);
@@ -118,7 +116,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       }
     }).catch(() => failedKinds('scene'));
     void fetchWordBank().then(rows => {
-      if (active) { setBank(rows); setCatalogue(old => ({ ...old, frequent: frequentMaterials(rows) })); }
+      if (active) setCatalogue(old => ({ ...old, frequent: frequentMaterials(rows) }));
     }).catch(() => failedKinds('frequent'));
     return () => { active = false; };
   }, [academyId, classId, revision]);
@@ -130,36 +128,18 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const selected = useMemo(() => materials.filter(m => form.selected[keyOf(m)]).map(m => selectHomeworkMaterial(m, form.selected[keyOf(m)])), [materials, form.selected]);
   const selectedKeys = Object.keys(form.selected);
   const missing = selectedKeys.filter(key => !selected.some(m => keyOf(m) === key));
-  const pool = useMemo(() => bank.map(bankCard), [bank]);
-  const studentKey=classStudents.filter(s=>!form.students.length || form.students.includes(s.id)).map(s=>s.id).sort().join(',');
-  const historyKey=selected.some(m=>form.selected[keyOf(m)].activities.includes('choice')) && studentKey ? targetClass+'/'+studentKey : '';
-  const [history,setHistory]=useState<{key:string;cards:Material['cards']}>();
-  useEffect(()=>{
-    if(!historyKey) return;
-    let active=true;
-    void supabase.rpc('hw_practiced_words',{p_class:targetClass,p_students:studentKey.split(',')}).then(({data,error})=>{
-      if(active) setHistory({key:historyKey,cards:!error && Array.isArray(data)?data:[]});
-    },()=>{if(active) setHistory({key:historyKey,cards:[]});});
-    return ()=>{active=false;};
-  },[historyKey,targetClass,studentKey]);
-  const previous=history?.key===historyKey?history.cards:undefined;
   const gamePlan = useMemo(() => buildReviewGames(selected, form.gameEnabled ? form.games : [], en), [selected, form.games, form.gameEnabled, en]);
   const plans = useMemo(() => {
-    const assigned=selected.flatMap(m=>assignedVocabulary(m,form.selected[keyOf(m)]));
-    for(const item of gamePlan.items) {
-      const board=item.config.reviewPlay;
-      if(!board || ['train','rocket','tower','bridge','splash','detective'].includes(board.game)) continue;
-      for(const q of board.rounds) if(q.card?.meaning) assigned.push({...q.card,id:q.id,imageUrl:q.card.imageUrl??null});
-    }
-    const use=new Map<string,number>(),positions=new Map<number,number[]>();
+    const positions = new Map<number,number[]>();
     return selected.map(material => {
       const settings = form.selected[keyOf(material)];
       const capacities = Object.fromEntries(activitiesByKind[material.kind].map(activity =>
-        [activity, activityCapacity(material, activity, settings, pool)]));
-      const chapter=material.kind==='frequent'||material.kind==='scene'?materials.find(m=>keyOf(m)===keyOf(material))?.cards:undefined;
-      return { material, capacities, ...buildMaterialPlan(material, settings, pool,{assigned,chapter,previous,use,positions}) };
+        [activity, activityCapacity(material, activity, settings)]));
+      // Keep the teacher's choices intact when a temporarily smaller selection is ineligible.
+      const activities = settings.activities.filter(activity => capacities[activity] > 0);
+      return { material, capacities, activities, ...buildMaterialPlan(material, {...settings, activities}, [], {positions}) };
     });
-  }, [selected, form.selected, pool,materials,previous,gamePlan]);
+  }, [selected, form.selected]);
   const emptySources = selected.filter(m => m.kind !== 'scene' && !m.cards.length);
   const items = useMemo(() => [...plans.flatMap(plan => plan.items), ...gamePlan.items], [plans, gamePlan]);
   const checks = useMemo(() => masteryChecks(plans, gamePlan.items, en), [plans, gamePlan, en]);
@@ -168,7 +148,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const targets = classStudents.filter(s => form.students.includes(s.id)).map(s => s.id).sort();
   const issues: string[] = [...gamePlan.issues];
   if (emptySources.length) issues.push(t('emptySelection'));
-  const configured = plans.every(plan => form.selected[keyOf(plan.material)].activities.length > 0 ||
+  const configured = plans.every(plan => plan.activities.length > 0 ||
     (gamePlan.items.length > 0 && form.games.some(game => reviewGameSource([plan.material], game, en).cards.length > 0)));
   for (const plan of plans) if (plan.material.kind !== 'sentence') issues.push(...plan.issues);
   if (items.length) {
@@ -193,7 +173,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     : schedule === 'deadline' && studyDays > 1 ? (en?'Set the video goal within its daily limit.':'매일 끝낼 수 있도록 영상 총 시청 횟수와 하루 한도를 맞춰 주세요.')
     : schedule === 'mastery' && (new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 1000000 ||
         new Set(scheduledItems.map(i=>i.config.block?.groupKey)).size > 60) ? t('large') : '';
-  const ready = (!historyKey || !!previous) && configValid && !!assignmentTitle && !invalidDue && !tooFewDays && !scheduleIssue && targets.length > 0;
+  const ready = configValid && !!assignmentTitle && !invalidDue && !tooFewDays && !scheduleIssue && targets.length > 0;
   const step = pending ? 2 : form.step;
   const heading = t(step === 0 ? 'choose' : step === 1 ? 'configure' : 'sendHeading');
   const sourceValid = selected.some(m=>m.kind!=='scene' || m.youtubeVideos?.length || m.cards.length || m.scene?.lines.length || (!form.selected[keyOf(m)].cardIds && !form.selected[keyOf(m)].lineIds))
@@ -205,7 +185,11 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   function choose(m: Material) {
     const key = keyOf(m);
     const next = { ...form.selected };
-    if (next[key]) delete next[key]; else next[key] = { ...defaults };
+    if (next[key]) delete next[key];
+    else {
+      const activities = m.kind === 'word' || m.kind === 'sentence' ? activitiesByKind[m.kind] : [];
+      next[key] = { ...defaults, activities };
+    }
     edit({ selected: next });
   }
   function addYoutube(material: Material) {
@@ -249,10 +233,13 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     if (patch.cardIds || patch.lineIds || patch.meanings || patch.writing || patch.spelling || patch.role) {
       const filtered = selectHomeworkMaterial(m, next);
       const quantities = { ...next.quantities };
-      for (const activity of next.activities) {
-        quantities[activity] = activityQuantity(next, activity, activityCapacity(filtered, activity, next, pool));
+      // An unset quantity follows the full selection. Only clamp explicit counts, even if unchecked.
+      for (const activity of activitiesByKind[m.kind]) {
+        const count = quantities[activity];
+        if (count === undefined) continue;
+        const maximum = activityCapacity(filtered, activity, next);
+        if (maximum && count > maximum) quantities[activity] = maximum;
       }
-      next.activities = next.activities.filter(activity => quantities[activity]! > 0);
       next.quantities = quantities;
     }
     edit({ selected:{...form.selected,[key]:next} });
@@ -314,9 +301,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     section.rows.push({name:group.title, count:activityCountLabel(item,group.count,en)});
     summarySources.set(key,section);
   }
-  // A lone word may become a valid quiz once the recipients' common history is known.
-  const needsRecipients=configured && !missing.length && !!issues.length && issues.every(issue=>issue.startsWith('뜻 고르기 · '));
-  const nextButton = <button type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid && !needsRecipients}
+  const nextButton = <button type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
     onClick={()=>{setNotice('');edit({step:step+1});}}>{t(step===0 ? 'toConfigure' : 'toStudents')} <span aria-hidden>→</span></button>;
   return <section className="hw-studio" aria-label={heading}>
     <nav className="hw-breadcrumb" aria-label={t('path')}><span>{t('ourClass')}</span><span aria-hidden>›</span>
@@ -342,7 +327,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       </>}
       {step === 1 && <>
         {plans.map(plan => <div key={keyOf(plan.material)}><MaterialOptions material={plan.material} settings={form.selected[keyOf(plan.material)]}
-          items={plan.items} capacities={plan.capacities} onChange={patch => configure(plan.material,patch)}/>
+          activities={plan.activities} capacities={plan.capacities} onChange={patch => configure(plan.material,patch)}/>
           {plan.material.kind==='sentence' && !!plan.issues.length && <div role="status" className="hw-studio-issue">
             {plan.issues.map(issue=><p key={issue}>{issue}</p>)}
             <button type="button" onClick={()=>edit({step:0})}>{en?'Edit selected sentences':'선택한 문장 보완하기'}</button>
@@ -385,7 +370,6 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
           {[...summarySources].map(([key,source]) => <section key={key}><strong>{source.name}</strong>
             <ul>{source.rows.map(row => <li key={row.name}>{row.name} · {row.count}</li>)}</ul></section>)}
         </details>
-        {needsRecipients && <p role="status">선택한 학생들이 이전에 학습한 단어에서 보충 보기를 찾아요. 보기가 부족하면 숙제 구성에서 단어를 더 선택해 주세요.</p>}
         {(!assignmentTitle || invalidDue || !configValid) && <p role="alert">{!assignmentTitle ? t('emptyTitle') : invalidDue ? t('deadlineError') : t('reviewConfig')}</p>}
       </>}
     </fieldset>
@@ -443,18 +427,12 @@ function WatchCountInput({ label, value, max, en, onChange }: {
   </div>;
 }
 
-function MaterialOptions({ material, items, settings, capacities, onChange }: {
-  items: HwItemDraft[];
+function MaterialOptions({ material, activities, settings, capacities, onChange }: {
+  activities: Activity[];
   material: Material; settings: Settings; capacities: Partial<Record<Activity,number>>; onChange: (patch: Partial<Settings>) => void;
 }) {
   const { t, i18n } = useTranslation('materialHomework');
   const en = i18n.language.startsWith('en');
-  const activities = settings.activities;
-  const answerFields = new Map<string,string>();
-  for (const item of items) {
-    const block=item.config.block;
-    if (block?.type==='speak' && block.autoSpeech) answerFields.set(block.materialEntryId ?? `line:${block.start}:${block.end}`,block.text);
-  }
   const header = materialHeaders[material.kind];
   const roles = [...new Set(material.scene?.lines.flatMap(line => line.speaker ? [line.speaker] : []) ?? [])];
   return <section className="hw-plan-row hw-material-activities" aria-label={material.name}>
@@ -470,35 +448,20 @@ function MaterialOptions({ material, items, settings, capacities, onChange }: {
       const label = t(`activity.${activity}`);
       const setCount = (n:number) => onChange({ quantities:{...settings.quantities,[activity]:n} });
       return <div className="hw-activity-quantity" key={activity}>
-        <label><input type="checkbox" checked={checked} disabled={!maximum} onChange={() => onChange({
-          activities:toggle(activities,activity), quantities:{...settings.quantities,[activity]:checked ? undefined : maximum},
-        })}/>{label}</label>
+        <label><input type="checkbox" checked={checked} disabled={!maximum} onChange={() => onChange({activities:toggle(settings.activities,activity)})}/>{label}</label>
         <div role="group" aria-label={label}>
           <button type="button" disabled={!checked || quantity <= 1} aria-label={t('decrease',{activity:label})} onClick={()=>setCount(quantity-1)}>−</button>
           <output>{t('nItems',{n:quantity})}</output>
           <button type="button" disabled={!checked || quantity >= maximum} aria-label={t('increase',{activity:label})} onClick={()=>setCount(quantity+1)}>+</button>
         </div>
-        {!maximum && <small>{t(activity==='dub'?'noRoles':activity==='shadow'||activity==='echo'?'noTiming':activity==='sceneWords'?'noWords':'noEligible')}</small>}
+        {!maximum && <small>{activity==='choice' ? (en?'Choose at least two different meanings.':'뜻 고르기는 서로 다른 뜻이 2개 이상 필요해요.') : t(activity==='dub'?'noRoles':activity==='shadow'||activity==='echo'?'noTiming':activity==='sceneWords'?'noWords':'noEligible')}</small>}
       </div>;
     })}</div>
-    <div className="hw-activity-settings">
+    <div className={material.kind === 'word' || material.kind === 'frequent' ? 'hw-activity-settings hw-word-settings' : 'hw-activity-settings'}>
     {activities.some(a=>a==='learn'||a==='sceneWords') && <label>{en?'Word audio':'단어 음원 반복'}
       <select value={settings.listenCount??2} onChange={e=>onChange({listenCount:Number(e.target.value) as 1|2|3})}>
         {[1,2,3].map(n=><option key={n} value={n}>{n}{en?'×':'회'}</option>)}
       </select></label>}
-    {activities.some(a=>['say','repeat','hide','echo','shadow','dub'].includes(a)) && <fieldset>
-      <legend>말하기 숙제 설정</legend>
-      <label><input type="checkbox" checked={settings.recordSpeech!==false} onChange={e=>onChange({recordSpeech:e.target.checked})}/> 녹음 제출</label>
-      {activities.some(a=>['say','repeat','hide','echo'].includes(a)) && <>
-        <label><input type="checkbox" disabled={settings.recordSpeech===false} checked={settings.recordSpeech!==false && settings.autoSpeech!==false} onChange={e=>onChange({autoSpeech:e.target.checked})}/> 자동 채점</label>
-        <label><input type="checkbox" disabled={settings.recordSpeech===false || settings.autoSpeech===false} checked={settings.recordSpeech!==false && settings.autoSpeech!==false && settings.showSpeech!==false} onChange={e=>onChange({showSpeech:e.target.checked})}/> 학생에게 결과 표시</label>
-        {answerFields.size>0 && <details><summary>허용 답안 설정 (선택)</summary>
-          {[...answerFields].map(([key,word])=><label className="block" key={key}>{word} · 허용 답안 (한 줄에 하나)
-            <textarea value={settings.speechAnswers?.[key] ?? ''} onChange={e=>onChange({speechAnswers:{...settings.speechAnswers,[key]:e.target.value}})}/>
-          </label>)}
-        </details>}
-      </>}
-    </fieldset>}
     {material.youtubeVideos && activities.includes('watch') && <>
       <WatchCountInput label={en ? 'Views per video by the deadline' : '마감일까지 영상 한 편당 총 시청 횟수'}
         en={en} value={settings.watchTarget ?? 1} max={MAX_YOUTUBE_WATCH_VIEWS}

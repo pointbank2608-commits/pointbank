@@ -21,7 +21,7 @@ const home = token => val('student_home($1)', [token]);
 const open = (session, code) => val('student_open_homework($1,$2)', [session, code]);
 
 try {
-  const { activityCapacity, assignedVocabulary, buildMaterialPlan } = await vite.ssrLoadModule('/src/lib/homework/materialPlan.ts');
+  const { activityCapacity, buildMaterialPlan } = await vite.ssrLoadModule('/src/lib/homework/materialPlan.ts');
   const { activityGroups } = await vite.ssrLoadModule('/src/lib/homework/activityGroups.ts');
   const { gradeLocal } = await vite.ssrLoadModule('/src/lib/homework/grade.ts');
   const { sceneMaterials } = await vite.ssrLoadModule('/src/lib/homework/materialSources.ts');
@@ -80,7 +80,7 @@ try {
   await assertQuestion(sentences,{activities:['write'],writing:'blank'},'We need a ____.','map');
   await assertQuestion(sentences,{activities:['write'],writing:'full'},sentenceCards[0].meaning,'We need a map.');
   await assertQuestion(sentences,{activities:['order']},sentenceCards[0].meaning,JSON.stringify(['We','need','a','map.']));
-  const oneChoice = only(vocabulary,{activities:['choice']}).content.questions[0];
+  const oneChoice = only({...vocabulary,cards:wordCards},{activities:['choice']}).content.questions[0];
   assert.equal(new Set(oneChoice.choices).size,4);
   assert.equal(oneChoice.choices[oneChoice.correct],wordCards[0].meaning);
   const quizBank = ['apple|사과','bear|곰','cat|고양이','alligator|악어','balloon|풍선','bat|박쥐','apology|사과 (행동)','apple|능금','pippin|능금','apprentice|견습생'].map((entry,i) => {
@@ -90,18 +90,14 @@ try {
   function appleQuiz(cards,quantity,bank) {
     return buildMaterialPlan({...vocabulary,cards},{activities:['choice'],quantities:{choice:quantity}},bank);
   }
-  const meanings = quizBank.slice(0,5).map(c=>c.meaning);
   for (const [cards,n] of [[quizBank.slice(0,5),5],[quizBank.slice(0,5),3],[[...quizBank.slice(0,3),{...quizBank[1],id:'duplicate',meaning:' 곰 '}],4]]) {
     const planned = appleQuiz(cards,n,quizBank);
     assert.deepEqual(planned.issues,[]);
     const question = planned.items[0].content.questions[0];
     assert.equal(question.choices[question.correct],'사과');
-    assert.equal(new Set(question.choices).size,4);
-    if (n === 5) assert.ok(question.choices.every(choice=>meanings.includes(choice)));
-    else {
-      assert.ok(meanings.slice(0,3).every(choice=>question.choices.includes(choice)));
-      assert.ok(question.choices.every(choice=>[...meanings,'박쥐'].includes(choice)));
-    }
+    const allowed=cards.map(c=>c.meaning.trim());
+    assert.equal(new Set(question.choices).size,Math.min(4,new Set(allowed).size));
+    assert.ok(question.choices.every(choice=>allowed.includes(choice)));
   }
   // Unknown levels may use available choices but never borrow unrelated bank entries.
   for (const size of [1,2,3]) {
@@ -120,16 +116,20 @@ try {
       assert.equal(q.choices[q.correct],sample[i].meaning);
     });
   }
-  // A 1-question quiz can draw from other assigned activities, then chapter, history, level.
+  // The original selected source alone supplies alternatives, even for reduced quizzes.
   const single = {activities:['choice'],quantities:{choice:1}};
-  const assignedCards = assignedVocabulary({...vocabulary,cards:wordCards},{activities:['learn'],quantities:{learn:2}});
-  assert.deepEqual(assignedCards,wordCards.slice(0,2));
-  assert.deepEqual(assignedVocabulary(sentences,{activities:['listen']}),[]);
-  const priority = buildMaterialPlan(vocabulary,single,wordCards,{
-    assigned:assignedCards,chapter:[wordCards[2]],previous:[wordCards[3]],
-  });
+  const selected=quizBank.slice(0,3);
+  const outsider = {assigned:quizBank,chapter:wordCards,previous:wordCards};
+  const priority = buildMaterialPlan({...vocabulary,cards:selected},single,quizBank,outsider);
   assert.deepEqual(priority.issues,[]);
-  assert.deepEqual([...priority.items[0].content.questions[0].choices].sort(),wordCards.slice(0,4).map(c=>c.meaning).sort());
+  assert.deepEqual([...priority.items[0].content.questions[0].choices].sort(),['곰','고양이','사과'].sort());
+  for(const sample of [[selected[0]], [selected[0],{...selected[1],meaning:' 사 과 '}], [selected[0],{...selected[1],meaning:'  '}], [selected[0],quizBank[6]]]) {
+    const m={...vocabulary,cards:sample};
+    assert.equal(activityCapacity(m,'choice',single),0);
+    assert.equal(buildMaterialPlan(m,single,quizBank,outsider).items.length,0);
+  }
+  const variants=appleQuiz([selected[0],quizBank[7],quizBank[8],...selected.slice(1)],1,quizBank);
+  assert.deepEqual([...variants.items[0].content.questions[0].choices].sort(),['사과','곰','고양이'].sort());
   const tagged = wordCards.slice(0,4).map(c=>({...c,partOfSpeech:'noun'}));
   const verb = {id:'run',word:'run',meaning:'달리다',partOfSpeech:'verb'};
   const nouns = appleQuiz([tagged[0],verb,...tagged.slice(1)],5,[]);
@@ -155,13 +155,12 @@ try {
     assert.deepEqual(plan.issues,[]);
     const questions=plan.items[0].content.questions;
     assertBalanced(questions,cards);
-    const local=new Set(cards.map(c=>c.meaning));
-    for (const q of questions) assert.equal(q.choices.filter(c=>local.has(c)).length,Math.min(n,4));
+    for (const q of questions) assert.ok(q.choices.every(c=>allWords.some(entry=>entry.meaning===c)));
   }
-  const shared={assigned:allWords,use:new Map(),positions:new Map()};
-  const combined=allWords.flatMap(card=>buildMaterialPlan({...vocabulary,cards:[card]},single,[],shared).items[0].content.questions);
+  const shared={positions:new Map()};
+  const combined=allWords.flatMap(card=>buildMaterialPlan({...vocabulary,cards:[card,...allWords.filter(c=>c!==card)]},single,[],shared).items[0].content.questions);
   assertBalanced(combined,allWords);
-  console.log('PASS assigned quiz words first, same POS, chapter/history/verified level, fewer choices, alternate senses, balanced answers across sources');
+  console.log('PASS selected-source alternatives only, 2/3/4 choices, ambiguous/blank and single exclusions, balanced slots');
   const clip = {id:'caillou',youtube_id:'DhKIqYVB_Ws',title:'Caillou',start_sec:0,end_sec:336,pack:{},script:'',tags:[]};
   const chapters = sceneMaterials([clip]).filter(source=>source.episode.name==='아빠와 함께 출근해요');
   assert.deepEqual(chapters.map(source=>source.chapter.title), ['아빠와 함께 출근하기','복사기 사용법 배우기','회의 참석하기']);
@@ -300,6 +299,10 @@ try {
     assert.deepEqual(await submit(token,choice.id,i,response,req),actual);
   }
   await progress(token,choice.id,{});
+  const reviewAnswer = await submit(token,choice.id,0,String(answers[0].correct),id());
+  assert.equal(reviewAnswer.correct,true);
+  assert.equal(reviewAnswer.first,false);
+  assert.equal((await state()).answers.find(a=>a.item_id===choice.id && a.q_index===0).correct,false);
   assert.equal((await state()).answers.length,10);
   await assert.rejects(val('hw_finish($1)',[token]), /incomplete/);
   const paths = [];
@@ -367,6 +370,8 @@ try {
   assert.equal(results.filter(r=>r.requires_recording).length,8);
   console.log('PASS two activity groups, eight separate recordings and exact wrong choice/answer');
   assert.equal(results.find(row=>row.item_id===choice.id).first_correct,9);
+  assert.equal(results.find(row=>row.item_id===choice.id).final_correct,10);
+  console.log('PASS review recorded separately, first score 9/10, last score 10/10');
   assert.equal(await val('hw_recording_access($1)',[supersededPath]),false);
   for (const [i,path] of paths.entries()) {
     assert.equal(results.find(row=>row.item_id===speaking[i].id).meta.recording,path);

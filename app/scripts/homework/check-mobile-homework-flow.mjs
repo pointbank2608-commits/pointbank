@@ -65,7 +65,11 @@ try {
   assert.deepEqual(groups.map(group => group.count), [2,3,1,4]);
   assert.ok(items[0].content.questions.every(q => q.style === 'meaning' && q.speak && q.choices.length === 4));
   assert.ok(items[1].content.questions.every(q => q.style === 'sentence' && q.prompt && q.tokens.length));
-  assert.ok(items[3].content.questions.every(q => q.style === 'whack' && q.speak && q.choices.length === 4));
+  const game=items[3].config.reviewPlay;
+  assert.equal(game.game,'whack');
+  assert.equal(game.rounds.length,4);
+  assert.ok(game.rounds.every(q => q.speak && q.choices.length === 4));
+  assert.equal(items[3].content.questions.length,0); // Practice rounds are not scored quiz questions.
   const done = new Set();
   let recordingPath;
   const bytes = await readFile(resolve(process.env.HOMEWORK_AUDIO_TOOLS || resolve(app,'node_modules/homework-test-tools'),
@@ -81,6 +85,8 @@ try {
       recordingPath = uploaded.path;
       assert.ok(recordingPath);
       meta = {watched:true, recording:recordingPath, duration:1.1, recordingCheck:'unavailable'};
+    } else if (index===3) {
+      meta={confirmed:true,response:'게임 점수 4점'};
     } else {
       for (const [qi,q] of draft.items[index].content.questions.entries()) {
         assert.equal(item.content.questions[qi].id,q.id);
@@ -99,7 +105,7 @@ try {
     const next = nextActivityCard(items,groups,done,index);
     assert.deepEqual(next, index < items.length - 1 ? {index:index+1,transition:true} : null);
   }
-  assert.deepEqual(await rpc('hw_finish($1)',[token]),{score:9,total:9});
+  assert.deepEqual(await rpc('hw_finish($1)',[token]),{score:5,total:5});
   const finished = await state();
   const archived = (await home()).homework.find(hw => hw.access === assigned.access);
   assert.ok(finished.finished && archived.done && archived.finished_at === finished.finished_at);
@@ -114,7 +120,7 @@ try {
     const filePath = new URL(signed.url).pathname.slice('/test-rpc'.length);
     assert.deepEqual(await audioRequest(filePath,'GET'),bytes);
   }
-  console.log('PASS one mobile homework: dispatch, reopen after one answer, choice 2 → order 3 → echo 1 (synthetic WebM) → whack 4, 9/9 graded, completion date and full student/teacher recording bytes.');
+  console.log('PASS one mobile homework: dispatch, reopen after one answer, choice 2 → order 3 → echo 1 (synthetic WebM) → whack 4 practice rounds, 5/5 graded, completion date and full student/teacher recording bytes.');
 } finally {
   await db.close();
   await vite.close();

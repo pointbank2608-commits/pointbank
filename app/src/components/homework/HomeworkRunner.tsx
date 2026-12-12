@@ -3,6 +3,7 @@ import BrandLogo from '../BrandLogo';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playSfx } from '../../lib/gameSfx';
+import { meaningReview } from './meaningReview';
 import { WordReview, SubmissionCard, wordActivity, reviewedVocabulary, practiceItems, type StudyMeta, type ReviewWord } from './WordReview';
 import { gradeLocal, answerTextLocal } from '../../lib/homework/grade';
 import type { HwItem, HwServerItemAttempt } from '../../lib/homework/types';
@@ -31,7 +32,7 @@ const SFX_CORRECT = 4015;
 const SFX_WRONG = 4025;
 const SFX_FINISH = 5037;
 
-type Phase = { k:'review'; words:ReviewWord[]; following:number; offset:number } | { k:'summary' } | { k:'practice'; items:HwItem[] } | { k: 'intro' } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number } | { k: 'retry'; keys: string[]; pos: number };
+type Phase = { k:'review'; words:ReviewWord[]; following:number; offset:number } | { k:'summary' } | { k:'practice'; items:HwItem[] } | { k: 'intro' } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number } | { k: 'retry'; keys: string[]; pos: number; meaning?: {order:number[][]; offset:number; following:number} };
 
 /** Student attempts and isolated teacher previews share this activity sequence. */
 export default function HomeworkRunner({
@@ -85,13 +86,19 @@ export default function HomeworkRunner({
   const positionKey = !preview && api.cacheScope ? 'classbank.hw.position.' + api.cacheScope : '';
   const metadata=useRef<StudyMeta>(new Map(initialMeta.map(a=>[a.item_id,a.meta])));
   const reviewKey=positionKey && positionKey+'.practice.'+reviewRound;
+  const meaningKey=reviewKey && reviewKey+'.meaning';
+  const reviewedChoices=useRef(new Set<string>());
   const reviewLog=useRef<{sources:string[];right:boolean|null}[]>([]);
   const directFinish=practice || embeddedGame || items.every(it=>it.config.watch || (it.config.kids && it.kind==='shadowing'));
   function nextPhase(completed:Set<string>,following:number,results=answers):Phase|null {
     // Continue studying offline, but wait for the first-attempt grades before building the review.
     if(api.syncAnswers && [...results.values()].some(a=>a.correct===null)) return following<0?{k:'summary'}:null;
+    if (!directFinish) {
+      const review = meaningReview(items,completed,results,reviewedChoices.current);
+      if (review) return {k:'retry',keys:review.keys,pos:0,meaning:{order:review.order,offset:review.offset,following}};
+    }
     if(!directFinish && !items.some(item=>!completed.has(item.id)&&wordActivity(item))) {
-      const wrong=reviewedVocabulary(items,results,metadata.current).filter(w=>w.sources.length);
+      const wrong=reviewedVocabulary(items,results,metadata.current,true).filter(w=>w.sources.length);
       const offset=reviewLog.current.length;
       if(wrong.length>offset) return {k:'review',words:wrong.slice(offset),following,offset};
     }
@@ -101,6 +108,8 @@ export default function HomeworkRunner({
     if (alreadyFinished) return { k: 'done', score: [...initialAnswers.values()].filter(a => a.correct).length, total: initialAnswers.size };
     if(reviewKey && finishedItems.size) {
       try {
+        const keys:unknown=JSON.parse(localStorage.getItem(meaningKey)??'[]');
+        if(Array.isArray(keys)) reviewedChoices.current=new Set(keys.filter(key=>initialAnswers.get(key)?.correct===false));
         const saved=JSON.parse(localStorage.getItem(reviewKey)??'null');
         if(Array.isArray(saved)) reviewLog.current=saved;
       } catch { /* Optional review bookmark. */ }
@@ -208,7 +217,7 @@ export default function HomeworkRunner({
     setPhase({ k: 'finishing' });
     try {
       const r = await api.finish();
-      if (positionKey) { try { localStorage.removeItem(positionKey); if(reviewKey)localStorage.removeItem(reviewKey); } catch { /* Server completion takes precedence. */ } }
+      if (positionKey) { try { localStorage.removeItem(positionKey); if(reviewKey)localStorage.removeItem(reviewKey); if(meaningKey)localStorage.removeItem(meaningKey); } catch { /* Server completion takes precedence. */ } }
       if ('nextRound' in r) return;
       if (r.answers) setAnswers(r.answers);
       playSfx(SFX_FINISH);
@@ -230,6 +239,10 @@ export default function HomeworkRunner({
       const res = await api.submit(itemId, qi, response, ms);
       const key = answerKey(itemId, qi);
       if (phase.k !== 'retry') setAnswers((m) => new Map(m).set(key, m.get(key) ?? res));
+      if (phase.k==='retry' && phase.meaning) {
+        reviewedChoices.current.add(key);
+        if (meaningKey) try { localStorage.setItem(meaningKey,JSON.stringify([...reviewedChoices.current])); } catch { /* Device bookmarks are optional. */ }
+      }
       setFeedback({ ...res, key });
       if (!embeddedGame && sensorItem?.kind!=='game' && res.correct !== null) playSfx(res.correct ? SFX_CORRECT : SFX_WRONG);
       if (res.answer) sensor('revealed');
@@ -246,7 +259,12 @@ export default function HomeworkRunner({
     shownAt.current = performance.now();
     if (phase.k === 'retry') {
       if (phase.pos + 1 < phase.keys.length) setPhase({ ...phase, pos: phase.pos + 1 });
-      else void doFinish();
+      else if (phase.meaning) {
+        const {following}=phase.meaning;
+        const next=nextPhase(doneItems,following);
+        if (next) setPhase(next);
+        else openItem(following);
+      } else void doFinish();
       return;
     }
     // SaveActivity owns the single save when the last question disappears, including on resume.
@@ -307,7 +325,7 @@ export default function HomeworkRunner({
     }}/>;
   }
   if(phase.k==='summary') return <SubmissionCard answers={answers} words={reviewedVocabulary(items,answers,metadata.current).length}
-    count={groups.length} reviewed={reviewLog.current.length} onSubmit={()=>void doFinish()}
+    count={groups.length} reviewed={reviewLog.current.length + reviewedChoices.current.size} onSubmit={()=>void doFinish()}
     onRetry={()=>setPhase({k:'practice',items:practiceItems(items,answers)})}/>;
   if(phase.k==='practice') return <>
     <button className="min-h-11 text-blue-700" onClick={()=>setPhase({k:'summary'})}>다시하기 종료 · 제출 화면으로</button>
@@ -488,10 +506,12 @@ export default function HomeworkRunner({
     const [id, qiStr] = phase.keys[phase.pos].split(':');
     const it = items.find((x) => x.id === id)!;
     const qi = Number(qiStr);
-    const rq = it.content.questions[qi];
+    const original = it.content.questions[qi];
+    const order = phase.meaning?.order[phase.pos];
+    const rq = order ? {...original, choices:order.map(i=>original.choices![i])} : original;
     finalCheck = !!it.config.block?.method?.startsWith(GUIDED_FINAL);
     studioActive = finalCheck || isStudioQuestion(rq);
-    content = <QuestionCard homework key={`r-${phase.pos}`} q={rq} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, qi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} nextBusy={busy} />;
+    content = <QuestionCard homework key={`r-${phase.pos}`} q={rq} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, qi, order ? String(order[Number(r)]) : r)} studio={studioActive} finalCheck={finalCheck} result={feedback} nextBusy={busy} />;
   } else if (phase.k === 'item') {
     const it = items[phase.i];
     finalCheck = !!it.config.block?.method?.startsWith(GUIDED_FINAL);
@@ -573,12 +593,15 @@ export default function HomeworkRunner({
 
   if (studioActive) {
     const rp = phase.k === 'retry' ? phase : null;
+    const offset=rp?.meaning?.offset ?? 0;
+    const pos=rp ? offset+rp.pos+1 : displayCount;
+    const count=rp ? offset+rp.keys.length : displayTotal;
     return (
       <StudioShell className="bg-white! [&_[data-studio-top-bar]]:bg-sky-50! [&_[role=progressbar]]:bg-sky-100 [&_main>section]:border-sky-200">
         <StudioTopBar
-          title={rp ? t('studentHw.retryWrong') : phase.k === 'item' ? itemLabel(items[phase.i]) : title}
-          progressText={rp ? `${rp.pos + 1} / ${rp.keys.length}` : `${displayCount} / ${displayTotal}`}
-          progress={rp ? (rp.pos + 1) / rp.keys.length : displayTotal ? displayCount / displayTotal : 0}
+          title={rp?.meaning ? (en ? 'Review missed words' : '틀린 단어 복습') : rp ? t('studentHw.retryWrong') : phase.k === 'item' ? itemLabel(items[phase.i]) : title}
+          progressText={`${pos} / ${count}`}
+          progress={count ? pos / count : 0}
           right={practice ? <span>다시하기</span> : <SaveBadge state={preview ? 'saved' : saveState} preview={preview} light />}
         />
         {content}

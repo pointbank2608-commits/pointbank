@@ -69,6 +69,21 @@ try {
   assert.equal(autoVerdict({expected:'uncle',accepted:[],rule:1,...observed('ankle')}),'wrong');
   assert.equal(speechTotals(rows.slice(2,4).map(r=>r.meta.speech)).rate,'—');
   assert(!speechSummary([rows[3].meta.speech]).includes('정확'));
+  for (const [expected,heard,verdict] of [
+    ['apple','apple','correct'], ['apple','Apple.','correct'], ['apple','apple apple','correct'],
+    ['apple','orange','wrong'], ['apple','','review'], ['apple','  ','review'],
+    ['I have an apple.','I have an apple','correct'],
+    ['I have an apple.','I have an apple I have an apple','correct'],
+    ['I have an apple.',' I have an apple. I have an apple! I have an apple? ','correct'],
+    ['I have an apple.','I have an orange','wrong'],
+    ['I have an apple.','I have an apple I have an orange','wrong'],
+    ['I have an apple.','apple','wrong'], ['I have an apple.','I have apple','wrong'],
+    ['I really really like it.','I really like it.','wrong'],
+    ['I really really like it.','I really really like it I really really like it','correct'],
+  ]) assert.equal(judgeSpeech(expected,[],observed(heard)),verdict,heard);
+  assert.equal(judgeSpeech('I have an apple.',['I have apple'],observed('I have apple I have apple')),'correct');
+  assert.equal(judgeSpeech('apple',[],observed('apple','error')),'review');
+  assert.equal(judgeSpeech('apple',[],observed('','off')),'ungraded');
   const repeated='I have an apple. I have an apple.';
   for(const [expected,heard] of [
     ['apple','apple apple'],['apple','APPLE, apple apple!'],['I have an apple.',repeated],
@@ -99,14 +114,38 @@ try {
   before.onresult({results:[segment('new',false)]});
   before.onresult({results:[segment('apple')]});
   before.onresult({results:[segment('apple')]});
-  before.onresult({results:[segment('apple'),segment('apple')]});
-  take.abort();
+  before.onresult({resultIndex:1,results:[segment('apple'),segment('app',false)]});
+  before.onresult({resultIndex:1,results:[segment('apple'),segment('apple')]});
+  const oldResult=before.onresult;
+  take.abort();await take.finished;
+  assert.equal(before.onresult,null);
   const next=listenForSpeech(e=>seen.push(e.heard));
-  before.onresult({results:[segment('late')]});
+  oldResult({results:[segment('late')]});
   engine.onresult({results:[segment('bus')]});
-  next.abort();
-  assert.deepEqual(seen,['apple','apple','apple apple','bus']);
+  const late=engine.onresult;
+  next.stop();
+  engine.onresult({resultIndex:1,results:[segment('bus'),segment('ride')]});
+  engine.onend();await next.finished;
+  late({results:[segment('stale')]});
+  assert.deepEqual(seen,['apple','apple apple','bus','bus ride']);
   console.log('PASS whole repeats, mixed utterances, v2 preservation, manual overrides, summary cases and final/interim/retake isolation');
+  const {useSpeechChoice}=await server.ssrLoadModule('/src/components/homework/useSpeechChoice.tsx');
+  const starts=[], firstSession={};
+  function Mic({api}) {
+    const consent=useSpeechChoice(api,true,allow=>starts.push(allow));
+    return React.createElement('div',null,React.createElement('button',{onClick:consent.start},'말하기'),consent.settings);
+  }
+  const openMic=async(key,api)=>act(async()=>root.render(React.createElement(Mic,{key,api})));
+  await openMic('first',firstSession);await click('말하기');
+  assert.deepEqual(starts,[]);
+  await click('녹음만 하기');await openMic('second',firstSession);await click('말하기');
+  assert.deepEqual(starts,[false,false]);
+  await click('음성 인식 설정');await click('음성 인식 사용');await click('말하기');
+  assert.deepEqual(starts,[false,false,true]);
+  await openMic('other',{});await click('말하기');
+  assert.deepEqual(starts,[false,false,true]);await click('음성 인식 사용');
+  assert.deepEqual(starts,[false,false,true,true]);
+  console.log('PASS first-use speech consent, opting out, one-tap subsequent takes and session isolation');
   function App() {
     const playback=useSpeechPlayback();
     const [,update]=React.useState(0);

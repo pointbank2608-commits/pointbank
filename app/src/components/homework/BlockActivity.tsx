@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import type { HwItem } from "../../lib/homework/types";
 import { useHomeworkRecording } from "./useHomeworkRecording";
 import HomeworkMicrophone from "./HomeworkMicrophone";
-import {RecognitionChoice, SpeakingControls} from './SpeechFeedback';
+import {SpeakingControls} from './SpeechFeedback';
+import { useSpeechChoice } from './useSpeechChoice';
 import MaterialStudyCard from "./MaterialStudyCard";
 import {
   extractYoutubeId,
@@ -69,7 +70,6 @@ function LegacyBlockActivity({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const [recognize,setRecognize]=useState(true);
   const canGrade=b.type==='speak' && b.completion==='recording' && b.autoSpeech!==false;
   const compact = b.type === 'speak' && b.completion === 'recording' && !b.videoUrl;
   const modelAudio = useRef<HTMLAudioElement|null>(null);
@@ -78,8 +78,12 @@ function LegacyBlockActivity({
     window.speechSynthesis?.cancel();
   }, []);
   useEffect(()=>stopPlayback,[stopPlayback]);
-  const recording = useHomeworkRecording(preview ? '' : cache, canGrade && recognize ? b.text : '', 120, setError, undefined, b.acceptedSpeech,
+  const recording = useHomeworkRecording(preview ? '' : cache, canGrade ? b.text : '', 120, setError, undefined, b.acceptedSpeech,
     compact ? (b.text.trim().includes(' ') ? 'sentence' : 'word') : undefined);
+  const speech = useSpeechChoice(api,canGrade,allow=>{
+    stopPlayback();
+    void recording.start(undefined,allow);
+  });
   const blob = recording.take?.blob;
   const url = recording.url;
   const duration = recording.take?.duration ?? 0;
@@ -296,16 +300,16 @@ function LegacyBlockActivity({
         </label>
       )}
       {b.completion === "recording" && recordReady && (
-        <div className="space-y-3 rounded-xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-4">
-          {canGrade && <RecognitionChoice enabled={recognize} change={setRecognize} disabled={busy || recording.phase!=='idle'}/>}
+        <div className="relative flex flex-col gap-3 rounded-xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-4">
           {compact ? <SpeakingControls recording={recording} show={canGrade && b.showSpeech!==false}
-            disabled={busy} autoAdvance={!error && allowed}
-            onStart={()=>{stopPlayback();void recording.start();}} onNext={finish} onPlay={stopPlayback}/>
+            disabled={busy} autoAdvance={!speech.prompting && !error && allowed}
+            onStart={speech.start} onNext={finish} onPlay={stopPlayback}/>
           : <>
-            <p>{l("이 문항의 녹음은 선생님이 확인합니다. 최대 2분 · 8MB.","Submit one recording · Up to 2 minutes / 8 MB.")}</p>
-            <HomeworkMicrophone recording={recording} disabled={busy} onStart={() => void recording.start()} onStop={recording.stop} />
+            <p className={speech.settings ? "pr-9" : undefined}>{l("이 문항의 녹음은 선생님이 확인합니다. 최대 2분 · 8MB.","Submit one recording · Up to 2 minutes / 8 MB.")}</p>
+            <HomeworkMicrophone recording={recording} disabled={busy} onStart={speech.start} onStop={recording.stop} />
             {url && <audio className="w-full" src={url} controls />}
           </>}
+          {!busy && recording.phase==='idle' && (!recording.take || speech.prompting) && speech.settings}
         </div>
       )}
       {error && (

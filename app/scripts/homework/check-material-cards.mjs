@@ -11,7 +11,7 @@ const app = fileURLToPath(new URL('../../', import.meta.url));
 const toolsDir = resolve(process.env.HOMEWORK_AUDIO_TOOLS || resolve(app,'node_modules/homework-test-tools'));
 const { Window } = await import(pathToFileURL(resolve(toolsDir,'node_modules/happy-dom/lib/index.js')));
 const dom = new Window();
-for (const [name,value] of Object.entries({window:dom, document:dom.document, navigator:dom.navigator,
+for (const [name,value] of Object.entries({window:dom, Image:class {set src(_url){this.onerror?.();}}, document:dom.document, navigator:dom.navigator,
   IS_REACT_ACT_ENVIRONMENT:true, localStorage:dom.localStorage})) Object.defineProperty(globalThis,name,{configurable:true,value});
 const { createRoot } = await import('react-dom/client');
 let engines=0;
@@ -36,7 +36,7 @@ globalThis.MediaRecorder=Recorder;
 dom.SpeechRecognition=class {
   constructor(){engines++;}
   start(){assert.equal(this.lang,'en-US');if(heard)this.onresult?.({results:[[{transcript:heard,confidence:0.97}]]});}
-  stop(){} abort(){}
+  stop(){this.onend?.();} abort(){}
 };
 dom.speechSynthesis={cancel(){}};
 globalThis.testMaterialAudio=async()=>{audioCount++;return true;};
@@ -135,6 +135,13 @@ try{
     createAnalyser(){return {disconnect(){},getFloatTimeDomainData(buffer){buffer.fill(volume);}};}
   };
   await render('one-touch','say');
+  assert(!rootElement.querySelector('input[type=checkbox]'));
+  assert(!rootElement.textContent.includes('제공자 서버'));
+  await click('눌러서 말하기');
+  assert(rootElement.querySelector('dialog[open]'));assert.equal(engines,0);
+  await click('취소');assert(!button('녹음 끝내기'));
+  await click('음성 인식 설정');await click('음성 인식 사용');
+  assert(!button('녹음 끝내기'));
   await click('눌러서 말하기');await tick(360);
   assert(button('녹음 끝내기'));assert(!rootElement.querySelector('[role=timer]'));
   volume=.15;await tick(220);volume=.002;await tick(620);
@@ -166,13 +173,28 @@ try{
   assert(rootElement.textContent.includes('녹음 완료'));await click('다음 →');
   const Engine=dom.SpeechRecognition;
   await render('speech-disabled','say');const beforeOptOut=countEngines();
-  await act(async()=>rootElement.querySelector('input[type=checkbox]').click());await record();await click('다음 →');
+  await click('음성 인식 설정');await click('녹음만 하기');await record();await click('다음 →');
+  await render('speech-still-off','say');
+  await record();await click('다음 →');
   assert.equal(countEngines(),beforeOptOut);assert.equal(submitted.at(-1).speech.state,'off');
+  await render('speech-opt-in','say');await click('음성 인식 설정');await click('음성 인식 사용');
   delete dom.SpeechRecognition;
   await render('unsupported','say');await record();await click('다음 →');assert.equal(submitted.at(-1).speech.state,'error');
   dom.SpeechRecognition=class extends Engine{start(){this.onerror({error:'network'});}};
   await render('recognition-error','say');await record();assert(!rootElement.textContent.includes('Try again!'));await click('다음 →');
   assert.equal(submitted.at(-1).speech.state,'error');
+  await render('recognition-failed-three','say');
+  for(let n=0;n<3;n++)await record();
+  assert(rootElement.textContent.includes('Good effort!'));await click('다음 →');
+  assert.equal(submitted.at(-1).recordingCheck,'unrecognized');
+  dom.SpeechRecognition=class extends Engine{
+    start(){this.onresult({results:[[{transcript:'bus',confidence:.95}]]});}
+    stop(){setTimeout(()=>{this.onresult?.({results:[[{transcript:'road',confidence:.98}]]});this.onend?.();},30);}
+  };
+  await render('late-final','say');await record();await click('다음 →');await tick(100);
+  assert.equal(submitted.at(-1).speech.heard,'road');
+  assert.equal(submitted.at(-1).speech.misses,0);
+  assert.equal(submitted.at(-1).recordingCheck,'matched');
   dom.SpeechRecognition=Engine;heard='different';
   await render('wrong-three','say');for(let n=0;n<3;n++)await record();
   assert(rootElement.textContent.includes('Good effort!'));await click('다음 →');assert.equal(submitted.at(-1).speech.misses,3);
@@ -288,8 +310,12 @@ try{
     await tick(correct?1040:1920);
   }
   await runQuiz(false);
-  assert.equal(saves,1);assert.equal(finishes,0);assert.match(rootElement.textContent,/복습할 단어가 1개/);
-  await tick(1210);await tick(810);await click('버스');await tick(820);
+  assert.equal(saves,1);assert.equal(finishes,0);assert.match(rootElement.textContent,/틀린 단어 복습/);
+  const retryOptions=[...rootElement.querySelectorAll('[data-choice]')];
+  assert.equal(retryOptions.length,2);
+  assert.ok(retryOptions[0].textContent.includes(quiz.content.questions[0].choices[1]));
+  await act(async()=>retryOptions.find(b=>b.textContent.includes('버스')).click());
+  await tick(1950);
   assert.match(rootElement.textContent,/Great job!/);assert.match(rootElement.textContent,/복습 완료 1개/);
   assert.match(rootElement.textContent,/정답 0개/);assert.equal(finishes,0);
   await click('제출하기');assert.equal(finishes,1);
@@ -298,13 +324,42 @@ try{
   await click('다시하기');await click('다시하기 종료 · 제출 화면으로');assert.equal(finishes,1);
   assert.match(rootElement.textContent,/100점/);await click('제출하기');assert.equal(finishes,2);
   console.log('PASS one review even if wrong again, skip when correct, practice keeps original score, finish only on submit');
+  // Reload between two wrong answers. Do not duplicate the first-attempt score,
+  // and submit the original choice index even though the display order changed.
+  const many=buildMaterialPlan({id:'many',name:'Trip',kind:'word',cards:[...cards,{id:'c',word:'map',meaning:'지도'}]},
+    {activities:['choice'],quantities:{choice:3}}).items[0];
+  many.id='many';
+  const graded=new Map(many.content.questions.map((q,i)=>['many:'+i,{correct:i===2,answer:q.choices[q.correct]}]));
+  const submissions=[];
+  const renderReview=async key=>{
+    const props={key,title:'Trip',items:[many,say],initialAnswers:graded,finishedItems:new Set(['many']),
+      shadowLinesDone:new Map(),alreadyFinished:false,saveState:'saved',startImmediately:true,
+      api:{cacheScope:'resume-choice',submit:async(id,qi,response)=>{
+        assert.equal(id,'many');
+        const q=many.content.questions[qi];
+        submissions.push([qi,q.choices[Number(response)]]);
+        return {correct:Number(response)===q.correct,answer:q.choices[q.correct]};
+      }}};
+    await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(Runner,props))));
+  };
+  await renderReview('start-review');
+  assert.ok(rootElement.textContent.includes('1 / 2'));
+  const pick=async text=>act(async()=>[...rootElement.querySelectorAll('[data-choice]')].find(b=>b.textContent.includes(text)).click());
+  await pick('길');await tick(1100);
+  await renderReview('resume-review');
+  assert.ok(rootElement.textContent.includes('2 / 2'));
+  await pick('길');await tick(1950);
+  assert.deepEqual(submissions,[[0,'길'],[1,'길']]);
+  assert(button('눌러서 말하기'));
+  assert.equal([...graded.values()].filter(r=>r.correct).length,1);
+  console.log('PASS two wrong choices, mapped indices, same-device resume, automatic transition to speaking');
   let syncCalls=0;
   const offline={key:'offline',title:'Trip',items:[quiz],initialAnswers:new Map([['0:0',{correct:null,answer:null}]]),
     finishedItems:new Set(['0']),shadowLinesDone:new Map(),alreadyFinished:false,saveState:'offline',
     api:{syncAnswers:async()=>{if(!syncCalls++) throw Error('offline');return new Map([['0:0',{correct:false,answer:'길'}]]);}}};
   await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(Runner,offline))));
   await click('저장 다시 시도');
-  assert.match(rootElement.textContent,/복습할 단어가 1개/);assert.equal(syncCalls,2);
+  assert.match(rootElement.textContent,/틀린 단어 복습/);assert.equal(syncCalls,2);
   console.log('PASS missing offline grade recovered before review and final submission');
 } finally {
   await act(async()=>root.unmount());

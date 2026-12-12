@@ -20,7 +20,7 @@ export function wordActivity(item:HwItem) {
   return item.content.questions.some(q=>['meaning','match','spell','letters','hint'].includes(q.style??'') || (item.kind==='game' && q.qtype!=='order'));
 }
 
-export function reviewedVocabulary(items:HwItem[],answers:Map<string,AnswerResult>,meta:StudyMeta) {
+export function reviewedVocabulary(items:HwItem[],answers:Map<string,AnswerResult>,meta:StudyMeta, skipMeaning=false) {
   const words=new Map<string,ReviewWord>();
   function add(item:HwItem,question:number|null,word:string,meaning:string,source?:string,choices?:string[]) {
     const id=hwNorm(word);
@@ -47,7 +47,7 @@ export function reviewedVocabulary(items:HwItem[],answers:Map<string,AnswerResul
       const answer=r?.answer??'';
       const word=q.word||q.card?.word||(spelling && answer ? (q.missingLetter?q.prompt.replace('□',answer):answer):'');
       const meaning=q.card?.meaning||(q.style==='meaning'||q.style==='match'?answer:q.sub||(/[가-힣]/.test(q.prompt)?q.prompt:''));
-      const wrong=board?missed.includes(i):r?.correct===false;
+      const wrong=board?missed.includes(i):r?.correct===false && !(skipMeaning && block?.method==='material:choice');
       add(item,board?null:i,word,meaning,wrong?(board?.game??item.config.game??(spelling?'spell':'choice')):undefined,q.choices);
     });
   }

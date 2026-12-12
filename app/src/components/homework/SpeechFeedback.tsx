@@ -2,18 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type {SavedRecording} from '../../lib/homework/recordingCache';
 import type {useHomeworkRecording} from './useHomeworkRecording';
 
-export function RecognitionChoice({enabled, change, disabled}: {enabled:boolean; change:(value:boolean)=>void; disabled:boolean}) {
-  if (!('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
-    return <p className="text-sm">이 브라우저에서는 녹음만 진행해요.</p>;
-  }
-  return <label className="flex min-h-11 items-center gap-2 text-left text-sm">
-    <input className="size-5 shrink-0" type="checkbox" checked={enabled} disabled={disabled} onChange={e=>change(e.target.checked)}/>
-    <span>브라우저 음성 인식 사용 · 음성이 제공자 서버로 전송될 수 있어요. 끄면 녹음만 해요.</span>
-  </label>;
-}
-
 export function SpeechFeedback({take,show}: {take:SavedRecording;show:boolean}) {
-  if (!show || !take.speech || take.speech.state!=='result') return <p role="status">녹음 완료</p>;
+  if (!show || !take.speech || take.speech.state==='off' || (take.speech.state!=='result' && take.speech.tries < 3)) return <p role="status">녹음 완료</p>;
   const retry = take.check === 'different' && take.speech.tries < 3;
   const correct = take.check === 'matched';
   return <p role="status" className="flex items-center justify-center gap-2 text-xl font-bold">

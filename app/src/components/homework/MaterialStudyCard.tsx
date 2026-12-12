@@ -7,7 +7,8 @@ import type { RunnerApi } from './runnerTypes';
 import { useHomeworkRecording } from './useHomeworkRecording';
 import HomeworkMicrophone from './HomeworkMicrophone';
 import WordListeningCard from './WordListeningCard';
-import { RecognitionChoice, SpeechFeedback, SpeakingControls } from './SpeechFeedback';
+import { SpeechFeedback, SpeakingControls } from './SpeechFeedback';
+import { useSpeechChoice } from './useSpeechChoice';
 import EchoCaption from './EchoCaption';
 
 const button = 'min-h-12 rounded-2xl border border-outline-variant bg-white px-5 py-2 text-lg font-bold text-deep-navy disabled:opacity-40';
@@ -67,8 +68,7 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
     : method === 'shadow' ? lines.map(line => line.en).join(' ') : block.text;
   const limit = continuous ? Math.min(1205, Math.max(120, Math.ceil(block.end - block.start) + 5)) : 120;
   const canGrade=requiresRecording && !continuous && block.autoSpeech!==false;
-  const [recognize,setRecognize]=useState(true);
-  const rec = useHomeworkRecording(cache, canGrade && recognize ? expected : '', limit, setError, undefined, block.acceptedSpeech,
+  const rec = useHomeworkRecording(cache, canGrade ? expected : '', limit, setError, undefined, block.acceptedSpeech,
     continuous ? undefined : method === 'say' ? 'word' : 'sentence');
   const recordingBusy = rec.phase !== 'idle';
   useEffect(() => {
@@ -145,7 +145,7 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
     if (method === 'hide' && (!progress.hidden || hint)) remaining.push(hint ? '‘힌트 가리기’를 눌러 주세요.' : '‘가리기’를 눌러 영어 단어를 가려 주세요.');
     remaining.push('‘녹음하기’를 눌러 영어로 말한 뒤 ‘녹음 끝내기’를 눌러 주세요.');
   }
-  const beginRecording = () => {
+  const consent = useSpeechChoice(api,canGrade,allow=>{
     if (!canRecord || locked.current || playing) return;
     if (video && !continuous) control.current?.pause();
     setError('');
@@ -159,8 +159,8 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
         setProgress(p => ({ ...p, watched: false }));
         control.current?.playFrom(block.start);
       } else if (video) control.current?.pause();
-    });
-  };
+    },allow);
+  });
   function observe(at: number, running: boolean, ended: boolean) {
     setTime(at);
     if (running && recordedAudio.current && !recordedAudio.current.paused) recordedAudio.current.pause();
@@ -248,14 +248,13 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
     {method === 'hide' && <button className={button} disabled={recordingBusy || submitting}
       onClick={() => progress.hidden ? changeHint() : setProgress(p => ({ ...p, hidden: true }))}>
       {!progress.hidden ? '가리기' : hint ? '힌트 가리기' : '힌트 보기'}</button>}
-    {requiresRecording && <section className="space-y-2 rounded-2xl bg-white p-3 ring-1 ring-outline-variant">
-      {canGrade && <RecognitionChoice enabled={recognize} change={setRecognize} disabled={recordingBusy || submitting}/>}
+    {requiresRecording && <section className="relative flex flex-col gap-2 rounded-2xl bg-white p-3 ring-1 ring-outline-variant">
       {compact ? <SpeakingControls recording={rec} disabled={submitting || playing || (!recordingBusy && !canRecord)}
         show={canGrade && block.showSpeech!==false}
-        autoAdvance={!error && !remaining.length}
-        onStart={beginRecording} onNext={submit} onPlay={()=>{stopAudio();setPlaying(false);control.current?.pause();}}/> : <>
+        autoAdvance={!consent.prompting && !error && !remaining.length}
+        onStart={consent.start} onNext={submit} onPlay={()=>{stopAudio();setPlaying(false);control.current?.pause();}}/> : <>
       <HomeworkMicrophone recording={rec} disabled={submitting || (!recordingBusy && !canRecord)}
-        onStart={beginRecording} onStop={() => {
+        onStart={consent.start} onStop={() => {
           if (continuous) {
             captureScene.current = false;
             control.current?.pause();
@@ -270,6 +269,7 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
           control.current?.pause();
         }} />}</>}
       </>}
+      {!submitting && !recordingBusy && (!rec.take || consent.prompting) && consent.settings}
     </section>}
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-red-900">{error}</p>}
     {guideRequest > 0 && !submitting && <div ref={guide} tabIndex={-1} aria-live="polite" aria-atomic="true"
