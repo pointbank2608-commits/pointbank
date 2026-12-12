@@ -144,6 +144,7 @@ export interface HwServerItemAttempt {
 }
 
 export interface HwStudentState {
+  vocabulary?: import('./vocabularySchedule').VocabularyProgress;
   daily?: {day:string; done:boolean; renew:boolean};
   finished_at?: string;
   shortRepeat?: { round: number; minimum: number; threshold: number | null; lastScore: number | null; lastTotal: number | null };

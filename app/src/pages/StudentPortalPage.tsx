@@ -1,3 +1,4 @@
+import VocabularyProgress from '../components/homework/VocabularyProgress';
 import { formatHomeworkDeadline } from '../lib/homework/deadline';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -227,7 +228,7 @@ function HomeView({
   const adaptive = hwClosed||soloClosed?[]:(home.lessons ?? []).filter(lesson => isAdaptiveHomework(lesson) && lesson.done === history);
   const firstOpenId = lessons.find((l) => !l.done && !l.path_waiting)?.id ?? null;
   const en=i18n.language.startsWith('en');
-  const assignments = hwClosed ? [] : home.homework.filter(h => h.done === history && (h.done || !h.daily?.expired));
+  const assignments = hwClosed ? [] : home.homework.filter(h => (h.done || !!(h.vocabulary && h.daily?.expired)) === history && (h.done || h.vocabulary || !h.daily?.expired));
   if (history) assignments.sort((a, b) => (b.finished_at ? Date.parse(b.finished_at) : 0) - (a.finished_at ? Date.parse(a.finished_at) : 0));
   const transferRows = transfer.filter(row => row.done === history);
   return (
@@ -326,7 +327,8 @@ function HomeView({
               >
                 <span className="min-w-0 flex-[1_1_12rem]">
                   <span className="block whitespace-pre-wrap text-lg font-bold [overflow-wrap:anywhere]">{h.title || t('studentHw.defaultTitle')}</span>
-                  {h.daily && !h.done && <span className="block text-sm text-slate-700">
+                  {h.vocabulary && <VocabularyProgress progress={h.vocabulary} ended={h.done || h.daily?.expired} en={en}/>}
+                  {h.daily && !h.vocabulary && !h.done && <span className="block text-sm text-slate-700">
                     {h.daily.done ? (en?'Come back here tomorrow.':'내일 이 숙제에서 이어서 연습해요.') :
                       !h.daily.activities && !h.daily.words ? (en?'Ready to submit today’s practice':'오늘 분량 제출하기') : (en?'Today · ':'오늘 할 분량 · ')+[
                         h.daily.activities>0 && (en?`${h.daily.activities} activities`:`활동 ${h.daily.activities}개`),
@@ -334,13 +336,13 @@ function HomeView({
                         h.daily.mode==='deadline' && h.daily.words>0 && (en?`${h.daily.words} words`:`단어 ${h.daily.words}개`),
                       ].filter(Boolean).join(' · ')}
                   </span>}
-                  {h.done && h.daily?.mode==='mastery' && <span className="block text-sm text-slate-700">
+                  {h.done && !h.vocabulary && h.daily?.mode==='mastery' && <span className="block text-sm text-slate-700">
                     {h.daily.unconfirmed ? (en?`Deadline reached · ${h.daily.unconfirmed} words still need a check`:`마감일까지 연습 완료 · 추가 확인이 필요한 단어 ${h.daily.unconfirmed}개`) : (en?'All words recalled on two days':'모든 단어를 서로 다른 두 날에 확인했어요.')}
                   </span>}
                   {history && h.finished_at && <time className="block text-sm text-slate-600" dateTime={h.finished_at}>{formatHomeworkDeadline(h.finished_at, en ? 'en-US' : 'ko-KR')} {en ? 'completed' : '완료'}</time>}
                   {!history && h.due_at && <time className="block text-sm text-slate-600" dateTime={h.due_at}>{en ? 'Due' : '마감'} {formatHomeworkDeadline(h.due_at, en ? 'en-US' : 'ko-KR')}</time>}
                 </span>
-                <span className="rounded-full bg-sky-100 px-4 py-2 font-bold">{h.daily && h.done ? (en?'Homework complete':'숙제 완료') : h.daily?.done ? (en?'Done today':'오늘 완료') : h.done ? (en ? 'Results' : '결과 보기') : h.started ? (en ? 'Continue' : '이어서 하기') : (en ? 'Start homework' : '숙제 시작하기')}</span>
+                <span className="rounded-full bg-sky-100 px-4 py-2 font-bold">{h.vocabulary && h.daily?.expired && !h.done ? (en?'Study period ended':'학습 기간 종료') : h.daily && h.done ? (en?'Homework complete':'숙제 완료') : h.daily?.done ? (en?'Done today':'오늘 완료') : h.done ? (en ? 'Results' : '결과 보기') : h.started ? (en ? 'Continue' : '이어서 하기') : (en ? 'Start homework' : '숙제 시작하기')}</span>
               </Link>
             </li>
           ))}

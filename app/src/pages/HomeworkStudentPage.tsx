@@ -1,3 +1,4 @@
+import VocabularyProgress from '../components/homework/VocabularyProgress';
 import { hwSpellingHint } from '../lib/homework/studentApi';
 import '../i18n/materialHomeworkLocales';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -343,6 +344,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col">
         <div className="px-4 pt-3">
           <ClassNoticeBanner load={() => hwNotice(token)} />
+          {state.vocabulary && <VocabularyProgress progress={state.vocabulary} ended={state.finished} en={i18n.language.startsWith('en')}/> }
           {state.shortRepeat && <aside className="rounded-xl bg-white p-3 text-center">
             <strong>{t('wordMemory.roundStatus', state.shortRepeat)}</strong>
             {state.shortRepeat.threshold !== null && <p>{t('wordMemory.passAbove', { threshold: state.shortRepeat.threshold })}</p>}

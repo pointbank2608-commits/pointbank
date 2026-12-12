@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import VocabularyProgress from './VocabularyProgress';
 import { studentRecordingUrl } from '../../lib/homework/blockApi';
 import { useTranslation } from 'react-i18next';
 import { activityCountLabel, activityGroups, studentMaterialLabels } from '../../lib/homework/activityGroups';
@@ -52,6 +53,7 @@ export default function CompletedHomework({ token, state, onHome }: { token: str
       <h1 className="break-words text-2xl font-bold">{state.title}</h1>
       {state.finished_at && <time dateTime={state.finished_at}>{en ? 'Completed' : '완료일'} · {new Date(state.finished_at).toLocaleDateString(en ? 'en-US' : 'ko-KR')}</time>}
     </header>
+    {state.vocabulary && <VocabularyProgress progress={state.vocabulary} ended en={en}/>}
     {graded.length > 0 && <section className="space-y-2">
       <p className="font-bold">{en ? `${graded.length - wrong.length} of ${graded.length} correct` : `${graded.length}문제 중 ${graded.length - wrong.length}문제 정답`}</p>
       <div className="flex gap-2">{[false,true].map(only => <button key={String(only)} type="button" aria-pressed={wrongOnly === only} onClick={() => setWrongOnly(only)}
