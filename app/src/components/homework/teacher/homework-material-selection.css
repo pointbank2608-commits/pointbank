@@ -65,12 +65,15 @@
 .hw-youtube-source > button { justify-self:start; }
 
 .hw-source-scroll {
+  /* Reserve space for the page title, type cards and sticky actions. */
+  --section-space:max(336px, 100dvh - 440px);
   min-width:0;
-  max-height:clamp(14rem, min(52dvh, 27rem), 27rem);
-  overflow:auto;
-  overscroll-behavior:contain;
-  scrollbar-gutter:stable;
+  max-height:var(--section-space);
+  scroll-margin-block-end:calc(62px + env(safe-area-inset-bottom));
+  overflow-y:auto;
+  overflow-x:hidden;
   display:grid;
+  grid-template-columns:minmax(0,1fr);
   align-content:start;
   gap:8px;
   padding:2px;
@@ -81,7 +84,14 @@
   text-align:start; font-size:1.15rem; font-weight:750;
 }
 .hw-source-heading small { margin-inline-start:auto; font-size:.9rem; }
-.hw-source-section-body:not([hidden]) { padding:8px 0 4px; }
+.hw-source-section-body:not([hidden]) {
+  /* Four 48px headings, three 8px gaps and 4px outer padding stay outside the lists. */
+  max-height:clamp(116px, (var(--section-space) - 220px) / var(--open-count), 280px);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  padding:8px 0 4px;
+}
 .hw-source-head strong { overflow-wrap:anywhere; }
 .hw-source-head input { flex-shrink:0; }
 .hw-source-scroll .hw-source-contents,
@@ -95,6 +105,13 @@
   padding:8px 0 max(8px,env(safe-area-inset-bottom)); margin:8px 0; background:white;
 }
 .hw-source-footer strong { margin-inline-end:auto; }
+@media(max-height:780px) {
+  /* Keep the last heading clear of the sticky footer on short screens. */
+  .hw-studio:has(.hw-source-studio) .hw-breadcrumb { margin-bottom:4px; }
+  .hw-studio-body:has(> .hw-source-studio) { margin-block:6px; }
+  .hw-source-studio { gap:6px; }
+  .hw-source-scroll { --section-space:max(336px, 100dvh - 408px); }
+}
 @media(max-width:850px) {
   .hw-source-scroll .hw-episode-selected { position:static; }
   .hw-source-scroll .hw-episode-selected:has(.hw-episode-current) { grid-row:1; }
@@ -102,7 +119,6 @@
 @media(max-width:640px) {
   .hw-category-grid .hw-category { height:70px; }
   .hw-category-grid .hw-category-art { height:32px; transform:scale(.65); }
-  .hw-source-scroll { max-height:clamp(12rem,43dvh,22rem); }
   .hw-source-footer { gap:8px; }
   .hw-source-footer > .hw-forward { min-width:0; padding-inline:12px; }
 }

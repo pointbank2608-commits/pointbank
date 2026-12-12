@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Material } from '../../../lib/homework/materialPlan';
 import type { CatalogueMaterial, HomeworkEpisode } from '../../../lib/homework/materialSources';
@@ -141,7 +141,13 @@ export default function HomeworkMaterialSelection(props: Props) {
     requestedSection.current = null;
     const area = scroller.current;
     const section = area?.querySelector<HTMLElement>(`[data-kind="${kind}"]`);
-    if (area && section) area.scrollTop += section.getBoundingClientRect().top - area.getBoundingClientRect().top;
+    if (!area || !section) return;
+    // Bring the headers clear of the sticky footer on short phone screens.
+    area.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const viewport = area.getBoundingClientRect();
+    const bounds = section.getBoundingClientRect();
+    if (bounds.top < viewport.top) area.scrollTop += bounds.top - viewport.top;
+    else if (bounds.bottom > viewport.bottom) area.scrollTop += bounds.bottom - viewport.bottom;
   }, [props.categories]);
   const labels = {word:t('wordLists'),sentence:t('sentenceLists'),scene:t(category.scene),frequent:t(category.frequent)};
   function contents(kind: Kind) {
@@ -171,7 +177,8 @@ export default function HomeworkMaterialSelection(props: Props) {
     <div className="hw-category-grid">{kinds.map(kind=><label key={kind} className={'hw-category'+(props.categories.includes(kind)?' is-selected':'')}>
       <input type="checkbox" checked={props.categories.includes(kind)} aria-controls={id+kind} onChange={()=>toggleSection(kind)}/>
       <CategoryArt kind={kind}/><strong>{t(category[kind])}</strong></label>)}</div>
-    <div ref={scroller} className="hw-source-scroll" role="region" aria-label={t('choose')} tabIndex={0}>
+    <div ref={scroller} className="hw-source-scroll" style={{'--open-count': Math.max(1, props.categories.length)} as CSSProperties}
+      role="region" aria-label={t('choose')} tabIndex={0}>
       {kinds.map(kind=>{
         const open=props.categories.includes(kind);
         const count=kind==='scene' ? props.episodes.length : props.catalogue[kind]?.length;
@@ -181,7 +188,7 @@ export default function HomeworkMaterialSelection(props: Props) {
             <strong>{labels[kind]}</strong>
             {open && props.catalogue[kind] && !props.failed.includes(kind) && <small>{count}{en?'':'개'}</small>}
           </button>
-          <div id={id+kind} hidden={!open} className="hw-source-section-body">{open && contents(kind)}</div>
+          <div id={id+kind} hidden={!open} className="hw-source-section-body" role="region" aria-label={labels[kind]} tabIndex={0}>{open && contents(kind)}</div>
         </section>;
       })}
     </div>
