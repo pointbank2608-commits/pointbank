@@ -39,6 +39,7 @@ export { isMeaning } from "./quality";
 export type BlockType = "study" | "recall" | "speak" | "sentence" | "video" | "watch";
 export interface HomeworkBlock {
   vocabularyKey?: string;
+  vocabularyKeys?: string[];
   schemaVersion: 1;
   type: BlockType;
   completion: "confirm" | "answers" | "recording" | "review" | "watch";

@@ -54,11 +54,13 @@ export function isReviewGameGroup(item: HwItemDraft) {
 }
 
 export function reviewGameSource(materials: Material[], game: ReviewGame, en: boolean) {
+  if(sentenceGames.has(game) && materials.some(m=>m.kind==='frequent')) return {cards:[],hasSentences:false,
+    reason:en?'Choose a word game for frequent vocabulary.':'빈출 단어에서는 단어 게임을 골라 주세요.',questionCount:0};
   const selected = new Map<string, FullCardItem>();
   let hasSentences = false;
   const sentences = sentenceGames.has(game);
   for (const material of materials) {
-    if (material.kind === 'frequent' || (material.kind === 'sentence' && !sentences && game !== 'flip')) continue;
+    if ((material.kind === 'frequent' && sentences) || (material.kind === 'sentence' && !sentences && game !== 'flip')) continue;
     // In an episode, the teacher checks individual dialogue lines. A word's incidental
     // dictionary example must never reintroduce a line that was left unchecked.
     let candidates = material.cards;
@@ -92,6 +94,14 @@ export function reviewGameSource(materials: Material[], game: ReviewGame, en: bo
     }
   }
   let cards = [...selected.values()];
+  if(game==='memory' && materials.some(m=>m.kind==='frequent')) {
+    const words=new Set<string>(), meanings=new Set<string>();
+    cards=cards.filter(card=>{
+      const word=card.word.trim().toLowerCase(),meaning=card.meaning.trim();
+      if(words.has(word)||meanings.has(meaning))return false;
+      words.add(word);meanings.add(meaning);return true;
+    });
+  }
   // A singleton can still participate when another selected source supplies distractors.
   // In a combined choice game discard only the ambiguous targets, not every usable pair.
   const needsWordOptions = choiceGames.has(game) && game !== 'group';

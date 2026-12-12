@@ -15,7 +15,7 @@ for (const file of ['093b_watch_report.sql','164a_homework_watch_daily_limit.sql
 }
 const speechQA=process.env.HOMEWORK_SPEECH_QA==='1';
 if(speechQA) await (await import('./speech-fixture.mjs')).prepareSpeechFixture(db);
-if(process.env.HOMEWORK_VOCABULARY_QA==='1') for(const name of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication']) {
+if(process.env.HOMEWORK_VOCABULARY_QA==='1') for(const name of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games']) {
   await db.exec(readFileSync(new URL('../../../supabase/'+name+'.sql',import.meta.url),'utf8'));
 }
 const bank=await curriculumFixture(db);

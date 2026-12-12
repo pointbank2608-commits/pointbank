@@ -14,7 +14,7 @@ import AccessibleDialog from '../../AccessibleDialog';
 import HomeworkPreview from './HomeworkPreview';
 import HomeworkDeadlinePicker from './HomeworkDeadlinePicker';
 import { masteryChecks } from '../../../lib/homework/dailySchedule';
-import { vocabularyItems, vocabularyDays, vocabularyNewQuota } from '../../../lib/homework/vocabularySchedule';
+import { vocabularyItems, vocabularyDays, vocabularyNewQuota, vocabularyReviewGames } from '../../../lib/homework/vocabularySchedule';
 import { indexedReceipt, readDispatchReceipt, saveDispatchReceipt, clearDispatchReceipt } from '../../../lib/homework/dispatchReceipt';
 import { formatHomeworkDeadline } from '../../../lib/homework/deadline';
 import HomeworkMaterialSelection, { selectHomeworkMaterial, type ContentSelection } from './HomeworkMaterialSelection';
@@ -140,7 +140,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const selected = useMemo(() => materials.filter(m => form.selected[keyOf(m)]).map(m => selectHomeworkMaterial(m, form.selected[keyOf(m)])), [materials, form.selected]);
   const selectedKeys = Object.keys(form.selected);
   const missing = selectedKeys.filter(key => !selected.some(m => keyOf(m) === key));
-  const gamePlan = useMemo(() => buildReviewGames(selected, form.gameEnabled ? form.games : [], en), [selected, form.games, form.gameEnabled, en]);
+  const vocabulary = selected.some(m => m.kind === 'frequent');
   const plans = useMemo(() => {
     const positions = new Map<number,number[]>();
     return selected.map(material => {
@@ -152,21 +152,22 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       return { material, capacities, activities, ...buildMaterialPlan(material, {...settings, activities}, [], {positions}) };
     });
   }, [selected, form.selected]);
+  const wordChecks=useMemo(()=>masteryChecks(plans,[],en),[plans,en]);
+  const gamePlan=useMemo(()=>vocabulary ? vocabularyReviewGames(selected,form.gameEnabled?form.games:[],wordChecks,en) : buildReviewGames(selected,form.gameEnabled?form.games:[],en),[vocabulary,selected,form.gameEnabled,form.games,wordChecks,en]);
   const emptySources = selected.filter(m => m.kind !== 'scene' && !m.cards.length);
   const items = useMemo(() => [...plans.flatMap(plan => plan.items), ...gamePlan.items], [plans, gamePlan]);
-  const checks = useMemo(() => masteryChecks(plans, gamePlan.items, en), [plans, gamePlan, en]);
-  const vocabulary = selected.some(m => m.kind === 'frequent');
+  const checks = useMemo(() => vocabulary ? wordChecks : masteryChecks(plans, gamePlan.items, en), [vocabulary,wordChecks,plans,gamePlan,en]);
   const schedule = vocabulary ? (form.schedule === 'deadline' || form.schedule === 'target' ? form.schedule : 'mastery') : form.schedule === 'target' ? 'once' : form.schedule ?? 'once';
   const dailyLimit = form.dailyLimit ?? 10;
-  const vocabularyPlan = useMemo(() => vocabularyItems(items, checks), [items, checks]);
-  const scheduledItems = vocabulary ? vocabularyPlan.items : schedule === 'mastery' ? [...items, ...checks] : items;
+  const vocabularyPlan = useMemo(() => vocabularyItems(items.filter(item=>item.kind!=='game'), checks), [items, checks]);
+  const scheduledItems = vocabulary ? [...vocabularyPlan.items,...gamePlan.items] : schedule === 'mastery' ? [...items, ...checks] : items;
   const daysLeft = vocabularyDays(form.due);
   const newQuota = vocabularyNewQuota(checks.length, daysLeft);
   const targets = classStudents.filter(s => form.students.includes(s.id)).map(s => s.id).sort();
   const issues: string[] = [...gamePlan.issues];
   if (emptySources.length) issues.push(t('emptySelection'));
-  const configured = plans.every(plan => plan.activities.length > 0 ||
-    (gamePlan.items.length > 0 && form.games.some(game => reviewGameSource([plan.material], game, en).cards.length > 0)));
+  const configured = plans.every(plan => plan.activities.length > 0 || (!vocabulary &&
+    (gamePlan.items.length > 0 && form.games.some(game => reviewGameSource([plan.material], game, en).cards.length > 0))));
   for (const plan of plans) if (plan.material.kind !== 'sentence') issues.push(...plan.issues);
   if (items.length) {
     if (!vocabulary && (new Set(items.map(item => item.config.block?.groupKey)).size > 60 ||
@@ -186,7 +187,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const assignmentTitle = title.trim();
   const configValid = !missing.length && !issues.length && plans.every(plan=>!plan.issues.length) && configured && items.length > 0;
   const scheduleIssue = vocabulary && (!checks.length || vocabularyPlan.unsupported || selected.some(m => m.kind !== 'frequent' && m.kind !== 'word'))
-    ? (en?'Use word materials and word activities for a vocabulary plan. Assign sentences, videos and review games separately.':'빈출 단어는 단어 활동으로 구성해 주세요. 문장·영상·복습 게임은 별도 숙제로 보내 주세요.')
+    ? (en?'Use word materials and word activities for a vocabulary plan. Assign sentences and videos separately.':'빈출 단어는 단어 활동으로 구성해 주세요. 문장·영상은 별도 숙제로 보내 주세요.')
     : vocabulary && (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 100) ? (en?'Choose 1–100 new words per day.':'하루 새 단어는 1~100개로 정해 주세요.')
     : vocabulary && (scheduledItems.length > 25000 || new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 10000000) ? t('large')
     : (schedule === 'deadline' || schedule === 'target') && !form.due ? (en?'Choose the last practice day.':'매일 연습할 마지막 날짜를 골라 주세요.')
@@ -356,6 +357,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
             {plan.issues.map(issue=><p key={issue}>{issue}</p>)}
             <button type="button" onClick={()=>edit({step:0})}>{en?'Edit selected sentences':'선택한 문장 보완하기'}</button>
           </div>}</div>)}
+        {vocabulary && <p className="text-sm text-slate-600">{en?'Choose word activities, then add review games. Games use today’s words and familiar partners; boards needing more words appear when ready. Game scores do not count as independent recall.':'단어 활동에 복습 게임을 함께 넣을 수 있어요. 오늘 단어와 이미 익힌 짝으로 진행하며, 필요한 단어 수가 모인 날에 나와요. 게임 정답은 혼자 확인한 근거와 구분해요.'}</p>}
         {!missing.length && <MaterialReviewGames materials={selected} games={form.games} en={en}
           onGames={games=>edit({games,gameEnabled:games.length>0})}/>}
         <button type="button" className="hw-assignment-preview" disabled={!items.length || plans.some(plan => plan.issues.length > 0) || !!issues.length}
