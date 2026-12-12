@@ -55,6 +55,7 @@ export default function AdminLayout() {
         </div>
         <nav aria-label={t('admin.brandTitle')} className="flex gap-1 overflow-x-auto px-3 pb-3">
           {ITEMS.map(([to, key, icon]) => link(to, key, icon, true))}
+          <NavLink to="/voca" className="shrink-0 rounded-full bg-white/15 px-4 py-2 text-white">뚝딱 보카</NavLink>
         </nav>
       </header>
 
@@ -69,6 +70,7 @@ export default function AdminLayout() {
         </div>
         <nav aria-label={t('admin.brandTitle')} className="flex flex-col gap-1 px-3">
           {ITEMS.map(([to, key, icon]) => link(to, key, icon, false))}
+          <NavLink to="/voca" className="rounded-xl px-4 py-3 text-white hover:bg-white/10">뚝딱 보카</NavLink>
         </nav>
         <div className="mt-auto space-y-3 px-4 pt-6">
           <div className="flex items-center justify-between">

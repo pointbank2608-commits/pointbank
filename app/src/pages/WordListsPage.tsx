@@ -820,6 +820,7 @@ function TeachingMaterialsPage() {
       <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-deep-navy">
         {t('textbook.materials')}
       </h2>
+      <button type="button" onClick={()=>navigate('/voca')} className="min-h-11 rounded-xl border border-primary/30 bg-primary-fixed px-4 font-bold text-deep-navy">뚝딱 보카 · 4,110개</button>
             <div className="flex flex-wrap gap-2">
               {!textbooks && !myGrammar && academy?.id && profile?.id && scanEnabled && <>
                 <button type="button" onClick={() => setAiDialog({ scope: accountScope.current, mode: 'source' })}

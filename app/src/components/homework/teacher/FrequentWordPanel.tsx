@@ -3,6 +3,7 @@ import type { WordSchoolId } from '../../../lib/curriculumWords';
 import type { CatalogueMaterial } from '../../../lib/homework/materialSources';
 import type { ContentSelection } from '../../../lib/homework/materialSelection';
 import './frequent-word-panel.css';
+import { SCHOOL_VOCABULARY_SOURCE } from '../../../lib/schoolWordBooks';
 
 export type FrequentWordView = {school: WordSchoolId; band: string};
 const schools = [
@@ -19,6 +20,7 @@ const groups = [
 
 function Topic({row, selected, choose, en}:{row:CatalogueMaterial;selected:boolean;choose:()=>void;en:boolean}) {
   const [open,setOpen]=useState(false);
+  const [page,setPage]=useState(0);
   const wordsId=useId();
   return <li>
     <div className="hw-frequent-topic">
@@ -28,9 +30,9 @@ function Topic({row, selected, choose, en}:{row:CatalogueMaterial;selected:boole
         <span className="material-symbols-outlined" aria-hidden="true">{open?'expand_more':'chevron_right'}</span>
       </button>
     </div>
-    {open && <ul id={wordsId} className="hw-frequent-words">{row.cards.map(card=>
+    {open && <><ul id={wordsId} className="hw-frequent-words">{row.cards.slice(page*50,page*50+50).map(card=>
       <li key={card.id}><b lang="en">{card.word}</b><span>{card.meaning}</span></li>
-    )}</ul>}
+    )}</ul>{row.cards.length>50&&<div className="hw-frequent-page"><button type="button" disabled={page===0} onClick={()=>setPage(p=>p-1)}>{en?'Previous':'이전'}</button><span>{page*50+1}~{Math.min(page*50+50,row.cards.length)} / {row.cards.length}</span><button type="button" disabled={(page+1)*50>=row.cards.length} onClick={()=>setPage(p=>p+1)}>{en?'Next':'다음'}</button></div>}</>}
   </li>;
 }
 
@@ -42,7 +44,8 @@ export default function FrequentWordPanel({rows,view,onView,selected,onChoose,ne
   const title=useId();
   const availableSchools=new Set(rows.map(row=>row.school?.id));
   const school=availableSchools.has(view.school) ? view.school : schools.find(s=>availableSchools.has(s.id))?.id ?? 'elementary';
-  const schoolRows=rows.filter(row=>row.school?.id===school);
+  const bookRows=rows.filter(row=>row.school?.id===school&&row.essential);
+  const schoolRows=rows.filter(row=>row.school?.id===school&&!row.essential);
   const availableBands=new Set(schoolRows.flatMap(row=>row.band ? [row.band.id] : []));
   const bands=school==='elementary' ? [...new Set([...elementaryBands,...availableBands])] : [...availableBands];
   const band=availableBands.has(view.band) ? view.band : bands.find(id=>availableBands.has(id));
@@ -61,6 +64,14 @@ export default function FrequentWordPanel({rows,view,onView,selected,onChoose,ne
           {en?s.en:s.ko}{!availableSchools.has(s.id) && !status && <small>{soon}</small>}
         </button>)}</div>
     </div>
+    <div className="hw-frequent-row hw-frequent-essential"><strong>{en?'Essential books':'필수 단어집'}</strong>
+      <div className="hw-frequent-book-list">{bookRows.map(row=><section key={row.id} className="hw-frequent-book">
+        <div className="hw-frequent-book-heading"><h3>{row.name}</h3><b>{row.cards.length.toLocaleString()}{en?' words':'개'}</b></div>
+        <p>{row.essential?.description}</p>{!!row.essential?.extensionCount&&<p>{en?'Curriculum core':'교육과정 핵심'} {row.essential.coreCount.toLocaleString()} · {en?'Extension':'확장'} {row.essential.extensionCount.toLocaleString()}</p>}
+        {row.essential?.missing?<p role="status">{en?'Some entries could not be loaded.':'일부 항목을 불러오지 못했어요.'}</p>:null}
+        <ul><Topic row={{...row,topic:en?'Select this book':'이 단어집 선택'}} selected={!!selected['frequent/'+row.id]} choose={()=>onChoose(row)} en={en}/></ul>
+      </section>)}{!bookRows.length&&status}<p className="hw-frequent-source"><a href={SCHOOL_VOCABULARY_SOURCE} target="_blank" rel="noreferrer">{en?'2022 national curriculum vocabulary source':'2022 교육과정 어휘 출처'}</a> · {en?'Curriculum recommendations, not corpus frequency ranks.':'출현 빈도 순위가 아닌 교육과정 권장 목록이에요.'}</p></div>
+    </div>
     <div className="hw-frequent-row"><strong>{en?'Level':'레벨'}</strong>
       <div className="hw-frequent-bands" role="group" aria-label={en?'Level':'레벨'}>{bands.map(id=>
         <button key={id} type="button" aria-pressed={id===band} disabled={!availableBands.has(id)} onClick={()=>onView({school,band:id})}>
@@ -76,6 +87,6 @@ export default function FrequentWordPanel({rows,view,onView,selected,onChoose,ne
         </section>)}
       </div>
     </div>
-    <div className="hw-frequent-footer"><strong aria-live="polite">{en?`${count} topics selected`:`선택한 주제 ${count}개`}</strong>{next}</div>
+    <div className="hw-frequent-footer"><strong aria-live="polite">{en?`${count} sources selected`:`선택한 자료 ${count}개`}</strong>{next}</div>
   </section>;
 }
