@@ -12,4 +12,5 @@ export async function prepareSpeechFixture(db) {
     from homework_assignment_targets where student_id=(parent_resolve(p_token)).student_id $$;`);
   await db.exec(readFileSync(resolve(sqlRoot,'191_homework_speech.sql'),'utf8'));
   await db.exec(readFileSync(resolve(sqlRoot,'192_homework_practice.sql'),'utf8'));
+  await db.exec(readFileSync(resolve(sqlRoot,'193_homework_teacher_results.sql'),'utf8'));
 }

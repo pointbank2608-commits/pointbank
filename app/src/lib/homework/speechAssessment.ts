@@ -48,7 +48,7 @@ function legacyClean(text:string) {
   return text.normalize('NFKC').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 }
 
-export function judgeSpeech(expected:string, accepted:string[], evidence:Observation, rule=2):Verdict {
+export function judgeSpeech(expected:string, accepted:string[], evidence:Observation, rule=3):Verdict {
   const legacy=rule===1;
   if (evidence.state==='off' || (legacy && evidence.state==='error')) return 'ungraded';
   const clean=legacy ? legacyClean : cleanSpeech;
@@ -58,6 +58,11 @@ export function judgeSpeech(expected:string, accepted:string[], evidence:Observa
   if (!heard || !targets.length || evidence.state!=='result') return 'review';
   if (legacy && evidence.confidence && evidence.confidence<0.65) return 'review';
   if (targets.includes(heard)) return 'correct';
+  // Match complete normalized utterances only. Never collapse repetitions inside the target.
+  if (rule===3 && targets.some(target=>{
+    const n=(heard.length+1)/(target.length+1);
+    return n>=2 && Number.isInteger(n) && (target+' ').repeat(n)===heard+' ';
+  })) return 'correct';
   if (!evidence.confidence || evidence.confidence<0.85) return 'review';
   if (legacy) {
     const key=(s:string)=>s.split(' ').map(word=>closeSound(word,legacyPhonetic)).join(' ');
@@ -67,7 +72,7 @@ export function judgeSpeech(expected:string, accepted:string[], evidence:Observa
   return targets.some(t=>maySoundAlike(t,heard)) || variants.some(t=>maySoundAlike(legacyClean(t),legacyClean(evidence.heard)))
     ? 'review' : 'wrong';
 }
-export function autoVerdict(r:SpeechReview) {return judgeSpeech(r.expected,r.accepted,r,r.rule);}
+export function autoVerdict(r:SpeechReview) {return judgeSpeech(r.expected,r.accepted,r,r.rule ?? 2);}
 export function effectiveVerdict(r:SpeechReview) {return r.manual ?? autoVerdict(r);}
 export function speechTotals(items:SpeechReview[]) {
   const counts={correct:0,wrong:0,review:0,ungraded:0};
@@ -76,24 +81,23 @@ export function speechTotals(items:SpeechReview[]) {
   return {...counts,rate:graded ? Math.round(100*counts.correct/graded)+'%' : '—'};
 }
 export function speechSummary(items:SpeechReview[], total=items.length) {
-  const {correct, wrong, review, ungraded}=speechTotals(items);
-  if (ungraded===items.length) return '제출한 녹음을 듣고 학습 내용을 확인해 주세요.';
-  const repeated=items.some(item=>(item.tries ?? 0)>1);
+  const {correct,wrong,review}=speechTotals(items);
+  if (!correct && !wrong && !review) return '말하기 녹음을 제출했어요. 녹음을 들으며 학습 내용을 확인할 수 있어요.';
   if (correct===total) {
-    return (repeated ? '여러 차례 연습한 뒤 ' : '')+'오늘 학습한 '+correct+'개 문항을 모두 정확히 말했어요.';
+    const retried=items.some(item=>(item.tries ?? 0)>1 && item.misses>0);
+    return (retried ? '여러 번 연습한 끝에 ' : '')+'오늘 학습한 '+total+'개 문항을 모두 정확하게 말했어요.';
   }
-  const uncertain=items.filter(item=>effectiveVerdict(item)==='review');
-  const unrecognized=uncertain.filter(item=>!item.heard && item.state!=='off');
-  if (unrecognized.length && unrecognized.length*3>=total) {
-    return '전체 '+total+'개 중 '+unrecognized.length+'개 문항에서 음성을 인식하지 못했어요. 해당 녹음을 확인해 주세요.';
-  }
-  const first=correct ? (correct*5>=total*4 ? '대부분의 문항을 정확히 말했어요.' : correct+'개 문항을 정확히 말했어요.') : '';
-  const example=(verdict:Verdict)=>{
-    const words=[...new Set(items.filter(item=>effectiveVerdict(item)===verdict)
-      .map(item=>item.expected).filter(word=>word && word.length<=32 && !/[.!?]/.test(word)))];
-    return words.length ? '‘'+words.slice(0,2).join('’, ‘')+'’' : '';
+  const examples=(verdict:Verdict,limit:number)=>{
+    const targets=items.filter(item=>effectiveVerdict(item)===verdict);
+    const names=[...new Set(targets.map(item=>item.expected?.trim()).filter(Boolean))].slice(0,limit);
+    if (!names.length) return targets.length+'개 문항';
+    const remaining=targets.length-names.length;
+    return names.map(s=>'‘'+(s.length>94?s.slice(0,93)+'…':s)+'’').join(', ')+(remaining ? ' 외 '+remaining+'개 문항':'');
   };
-  const practice=wrong ? (example('wrong') || '틀린 문항')+(review ? ' 음원을 듣고 따라 말해 보고,' : ' 음원을 듣고 천천히 따라 말해 보세요.') : '';
-  const listen=review ? (example('review') || '해당 문항')+' 녹음을 확인해 주세요.' : '';
+  const first=correct ? total+'개 문항 중 '+correct+'개를 정확하게 말했어요.'
+    : wrong ? total+'개 문항 중 '+wrong+'개는 조금 더 연습하면 좋아요.'
+    : total+'개 문항 중 '+review+'개는 녹음 확인이 필요해요.';
+  const practice=wrong ? examples('wrong',3)+(review ? ' 표현을 한 번 더 연습하고,':' 표현을 한 번 더 연습해 보세요.') : '';
+  const listen=review ? examples('review',wrong?1:2)+' 녹음을 확인해 주세요.' : '';
   return [first,practice,listen].filter(Boolean).join(' ');
 }

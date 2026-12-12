@@ -69,6 +69,44 @@ try {
   assert.equal(autoVerdict({expected:'uncle',accepted:[],rule:1,...observed('ankle')}),'wrong');
   assert.equal(speechTotals(rows.slice(2,4).map(r=>r.meta.speech)).rate,'—');
   assert(!speechSummary([rows[3].meta.speech]).includes('정확'));
+  const repeated='I have an apple. I have an apple.';
+  for(const [expected,heard] of [
+    ['apple','apple apple'],['apple','APPLE, apple apple!'],['I have an apple.',repeated],
+    ['I like it very very much.','I like it very very much.'],['very very','very very very very'],
+  ]) assert.equal(judgeSpeech(expected,[],observed(heard)),'correct');
+  for(const heard of ['I have an orange.','I have an apple I have an orange.', 'I have an apple apple'])
+    assert.notEqual(judgeSpeech('I have an apple.',[],observed(heard)),'correct');
+  assert.notEqual(judgeSpeech('very very',[],observed('very')),'correct');
+  assert.equal(judgeSpeech('apple',[],observed('apple apple'),2),'wrong');
+  assert.equal(judgeSpeech('apple',[],{...observed('orange'),confidence:0.4}),'review');
+  const model={expected:'apple',accepted:[],rule:3,tries:1,misses:0,...observed('apple apple')};
+  assert.equal(speechTotals([{...model,manual:'wrong'}]).rate,'0%');
+  assert.match(speechSummary([model]),/모두/);
+  assert.match(speechSummary([{...model,tries:2,misses:1}]),/연습/);
+  const mixed=[model,{...model,expected:'I eat fish.',manual:'wrong'},{...model,expected:'bus',state:'silent',heard:''}];
+  assert.equal(speechTotals(mixed).rate,'50%');
+  assert.match(speechSummary(mixed),/3개 문항 중 1개.*I eat fish.*bus/);
+  assert.match(speechSummary(['one','two','three','four'].map(expected=>({...model,expected,manual:'wrong'}))),/외 1개/);
+  assert.equal(speechTotals([...Array(8).fill(model),...Array(2).fill(mixed[1]),mixed[2]]).rate,'80%');
+  assert.equal(speechTotals([model,mixed[2],{...model,state:'off'}]).rate,'100%');
+  const {listenForSpeech}=await server.ssrLoadModule('/src/lib/homework/localUtterance.ts');
+  let engine;
+  dom.SpeechRecognition=class {constructor(){engine=this;}start(){}abort(){}stop(){}};
+  const seen=[];
+  const segment=(transcript,isFinal=true)=>Object.assign([{transcript,confidence:.99}],{isFinal});
+  const take=listenForSpeech(e=>seen.push(e.heard));
+  const before=engine;
+  before.onresult({results:[segment('new',false)]});
+  before.onresult({results:[segment('apple')]});
+  before.onresult({results:[segment('apple')]});
+  before.onresult({results:[segment('apple'),segment('apple')]});
+  take.abort();
+  const next=listenForSpeech(e=>seen.push(e.heard));
+  before.onresult({results:[segment('late')]});
+  engine.onresult({results:[segment('bus')]});
+  next.abort();
+  assert.deepEqual(seen,['apple','apple','apple apple','bus']);
+  console.log('PASS whole repeats, mixed utterances, v2 preservation, manual overrides, summary cases and final/interim/retake isolation');
   function App() {
     const playback=useSpeechPlayback();
     const [,update]=React.useState(0);
@@ -83,12 +121,13 @@ try {
   audio.play=async()=>{plays++;paused=false;};
   audio.pause=()=>{if(!paused) pauses++;paused=true;};
   assert(container.textContent.includes('정답률 50%'));
-  await click('테스트 학생 보기');
+  await click('테스트 말하기 펼치기');
   const old=container.querySelector('select[aria-label="older 판정"]');
   assert.equal(old.value,'ungraded');
   assert(!container.querySelector('select[aria-label="영상 판정"]'));
   assert.equal(container.querySelector('mark').textContent.trim(),'a');
-  assert.equal(container.querySelector('del').textContent.trim(),'the');
+  assert.equal(container.querySelector('del'),null);
+  assert(!container.textContent.includes('같은 판정으로 확인'));
   await click('I see the dog. 녹음 재생');
   assert.equal(plays,1);
   await click('I see the dog. 녹음 일시정지');
@@ -97,6 +136,11 @@ try {
   await click('bridge 녹음 재생');
   assert.equal(pauses,2);
   assert(audio.src.endsWith('audio-1'));
+  await click('테스트 말하기 접기');
+  assert.equal(pauses,3);
+  assert.equal(container.querySelector('table'),null);
+  await click('테스트 말하기 펼치기');
+  const legacyAgain=container.querySelector('select[aria-label="older 판정"]');
   const change=async verdict=>act(async()=>{
     const select=container.querySelector('select');
     select.value=verdict;
@@ -122,8 +166,8 @@ try {
   await click('공유하기');
   assert.deepEqual(notes.at(-1),{attempt:'adult',text:'확인한 문장입니다.',share:true});
   await act(async()=>{
-    old.value='correct';
-    old.dispatchEvent(new dom.Event('change',{bubbles:true}));
+    legacyAgain.value='correct';
+    legacyAgain.dispatchEvent(new dom.Event('change',{bubbles:true}));
   });
   assert(container.textContent.includes('정답률 67%'));
   console.log('PASS speech review UI with mock audio and RPCs: playback, pause, switching, diff, 50%→100%→50%, draft retained, explicit share only, old/new rules.');

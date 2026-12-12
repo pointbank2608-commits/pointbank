@@ -1,0 +1,15 @@
+.teacher-recordings { container-type: inline-size; }
+.teacher-recordings thead { background: #eff6ff; }
+.teacher-recordings :is(th,td) { text-align: left; overflow-wrap: anywhere; }
+.teacher-recordings th:nth-child(4), .teacher-recordings th:nth-child(5), .teacher-recordings th:nth-child(6) { width: 1%; }
+.teacher-recordings mark { background: #ffea95; color: inherit; border-radius: 3px; }
+@container (max-width: 640px) {
+  .teacher-recordings :is(table,tbody) { display: block; }
+  .teacher-recordings thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .teacher-recordings tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: .5rem 0; }
+  .teacher-recordings td { display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .35rem; }
+  .teacher-recordings td:nth-child(-n+4) { grid-column: 1 / -1; display: block; }
+  .teacher-recordings td:nth-child(-n+4)::before { display: inline-block; min-width: 4rem; }
+  .teacher-recordings td::before { content: attr(data-label); color: #475569; font-size: .75rem; margin-right: .5rem; }
+  .teacher-recordings :is(select,button) { min-height: 42px; min-width: 42px; }
+}

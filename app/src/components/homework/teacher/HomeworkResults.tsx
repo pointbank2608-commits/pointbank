@@ -5,10 +5,10 @@ import { closeHomework, deleteHomework, fetchHomeworkSummary, homeworkUrl, mater
 import type { FullCardItem } from '../../../lib/types';
 import { cardFromSnapshot } from '../../../lib/homework/teacherHelpers';
 import HomeworkRewardPanel from './HomeworkRewardPanel';
-import { ClassMethods, StudentStrip, useBlockRows } from './BlockResults';
+import { ClassMethods, ActivityResult, resultGroups, useBlockRows } from './BlockResults';
 import GuidedHomeworkFeedback from './GuidedHomeworkFeedback';
 import type { CheckType } from '../../../lib/homework/guided';
-import { SpeechResults, PilotMetrics, useSpeechPlayback } from './SpeechResults';
+import { SpeechResults, speechCounts, SpeechBadges, useSpeechPlayback } from './SpeechResults';
 import WatchResults from './WatchResults';
 import { recordingOriginals, type RecordingOriginal } from '../../../lib/homework/blockApi';
 
@@ -16,7 +16,7 @@ const POLL_MS = 15000;
 
 /**
  * 숙제 결과 — 집계는 서버(hw_assignment_summary)가 한다. 분모는 숙제를 낸 그 순간의 대상 학생 수.
- * 위쪽은 반 전체 피드백(완료·평균·방식별 평균·자주 틀린 낱말·반 단위 버튼), 아래는 학생별 카드(점수·활동 색칸·오답·버튼).
+ * 위쪽은 반 전체 피드백(완료·평균·방식별 평균·자주 틀린 낱말·반 단위 버튼), 아래는 학생별 카드(점수·활동 목록·오답·버튼).
  * 열려 있는 동안만, 화면이 보일 때만 15초마다 다시 읽는다.
  */
 export default function HomeworkResults({
@@ -43,6 +43,7 @@ export default function HomeworkResults({
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [allWords, setAllWords] = useState(false);
   const block = useBlockRows(hw.id);
+  const [expanded,setExpanded]=useState(new Set<string>());
   const playback = useSpeechPlayback();
   const [originals,setOriginals] = useState<Record<string, RecordingOriginal>>({});
   const [originalsFailed,setOriginalsFailed] = useState(false);
@@ -79,8 +80,6 @@ export default function HomeworkResults({
   if (err) return <p className="border-t border-outline-variant/40 p-4 text-base text-error">{err}</p>;
   if (!sum) return <p className="border-t border-outline-variant/40 p-4 text-base text-on-surface-variant">{t('common.loading')}</p>;
 
-  const feedbackRows = block.rows.map(row=>row.meta.speech?.manual
-    ? {...row,meta:{...row.meta,review:'reviewed'}} : row);
   const stripRows = block.rows.filter(row=>!(row.student_id && row.finished && row.meta.recording));
   const totalQ = sum.items.reduce((n, it) => n + it.count, 0);
   const done = sum.students.filter((s) => s.status === 'done');
@@ -127,7 +126,7 @@ export default function HomeworkResults({
           </div>
           <div className={stat}>
             <div className="text-xl font-bold tabular-nums">{avgPct === null ? '–' : `${avgPct}%`}</div>
-            <div className="text-xs text-on-surface-variant">평균 정답률</div>
+            <div className="text-xs text-on-surface-variant">일반 학습 평균 정답률</div>
           </div>
           <div className={stat}>
             <div className="text-xl font-bold tabular-nums">{avgMin === null ? '–' : t('studentHw.minutes', { n: avgMin })}</div>
@@ -197,53 +196,60 @@ export default function HomeworkResults({
 
       {playback.player}
       {playback.error && <p role="alert" className="text-error">{playback.error}</p>}
-      <PilotMetrics rows={block.rows}/>
       <HomeworkRewardPanel assignmentId={hw.id} summary={sum} onGiven={() => void load()} />
       <WatchResults assignmentId={hw.id} itemTitles={new Map(sum.items.map((it) => [it.id, it.title]))} />
 
       {/* 2. 학생별 결과·피드백 */}
       <section className="space-y-2" aria-label="학생별 결과">
         <h3 className="text-lg font-bold text-deep-navy">학생별 결과</h3>
-        {sum.students.map((s) => (
-          <article key={s.student_id} className="space-y-2 rounded-2xl border border-outline-variant/60 bg-white p-3">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-lg font-bold text-on-surface">
-                {s.name}
-                {s.archived && <span className="ml-1 text-xs font-normal text-on-surface-variant">({t('studentHw.archived')})</span>}
-              </span>
-              <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-sm ${pill(s.status)}`}>
-                {t(`studentHw.status_${s.status}`)}
-                {s.status === 'doing' && (!hw.material_workload || totalQ > 0) && ` ${s.answered}/${totalQ}`}
-              </span>
-              {!s.rewarded && <span className="text-sm text-on-surface-variant">{s.rewarded===false ? '포인트 미지급' : '포인트 —'}</span>}
-              {s.rewarded && (
-                <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-warm-yellow/40 px-2 py-0.5 text-sm text-deep-navy">
-                  <span className="material-symbols-outlined text-[14px]">savings</span>
-                  {t('studentHw.rewarded')}
-                </span>
-              )}
-              <span className="ml-auto flex items-center gap-3 text-base tabular-nums">
-                <b>{s.status === 'none' ? '–' : (s.submitted_total ?? totalQ) === 0 ? t('studentHw.activityCompletion', { defaultValue: '활동 완료 확인' }) : `${s.correct} / ${s.submitted_total ?? totalQ}`}</b>
-                <span className="text-on-surface-variant">학습 시간 {s.minutes === null ? '—' : t('studentHw.minutes', { n: s.minutes })}</span>
-              </span>
+        {sum.students.map(s=>{
+          const rows=block.rows.filter(r=>r.student_id===s.student_id);
+          const {completed,total,activities,recordings}=resultGroups(rows);
+          const counts=speechCounts(recordings);
+          const ready=recordings.some(r=>r.finished && r.meta.recording);
+          const open=expanded.has(s.student_id);
+          const toggle=()=>{
+            if(open && recordings.some(r=>r.meta.recording && [playback.playing,playback.loading].includes(r.meta.recording))) playback.pause();
+            setExpanded(previous=>{
+              const next=new Set(previous);
+              if(next.has(s.student_id)) next.delete(s.student_id); else next.add(s.student_id);
+              return next;
+            });
+          };
+          const questions=s.submitted_total ?? totalQ;
+          const feedback=rows.filter(r=>r.check_type).map(row=>row.meta.speech?.manual
+            ? {...row,meta:{...row.meta,review:'reviewed'}} : row);
+          return <article key={s.student_id} className="min-w-0 space-y-3 rounded-2xl border border-blue-100 bg-white p-3 text-deep-navy sm:p-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <button type="button" className="text-lg font-bold hover:text-primary disabled:cursor-default"
+                disabled={!total} aria-expanded={open} onClick={toggle}>{s.name}</button>
+              {s.archived && <span className="text-xs">({t('studentHw.archived')})</span>}
+              <span className={'rounded-full px-2.5 py-1 text-sm font-bold '+pill(s.status)}>{s.status==='none' && !i18n.language.startsWith('en')?'미제출':t('studentHw.status_'+s.status)}</span>
+              <span className="text-sm text-on-surface-variant">{s.rewarded?t('studentHw.rewarded'):s.rewarded===false?'포인트 미지급':'포인트 —'}</span>
+              {s.minutes!=null && <span className="text-sm">학습 시간 <b>{t('studentHw.minutes',{n:s.minutes})}</b></span>}
+              {total>0 && <button type="button" aria-expanded={open} aria-label={s.name+(open?' 학생 접기':' 학생 보기')}
+                className="ml-auto inline-flex items-center gap-1 rounded-xl border border-blue-200 px-3 py-2 text-sm font-bold text-primary hover:bg-primary hover:text-white aria-expanded:bg-primary aria-expanded:text-white"
+                onClick={toggle}>{open?'접기':'학생 보기'}<span className="material-symbols-outlined" aria-hidden>{open?'expand_less':'chevron_right'}</span></button>}
             </div>
-
-            <SpeechResults name={s.name} originals={originals} originalsFailed={originalsFailed} playback={playback} key={hw.id+'/'+s.student_id} rows={block.rows.filter(row=>row.student_id===s.student_id)} reload={block.load}/>
-            <GuidedHomeworkFeedback rows={feedbackRows.filter(row => row.student_id === s.student_id)} done={s.status === 'done'} onPrepare={(cards,type) => onPrepareGuided(s.student_id,cards,type)} />
-            <StudentStrip rows={stripRows} name={s.name} studentId={s.student_id} originals={originals} originalsFailed={originalsFailed} onReviewed={() => void block.load()} onError={(m) => notify(m, 'error')} />
-
-            {(s.wrong_words.length > 0 || s.retries > 0) && (
-              <div className="text-base text-on-surface-variant">
-                {s.wrong_words.length > 0 && (
-                  <>
-                    <span className="font-bold text-on-surface">틀린 낱말 {s.wrong_words.length}개</span> · {s.wrong_words.slice(0, 6).join(', ')}
-                    {s.wrong_words.length > 6 && ` +${s.wrong_words.length - 6}`}
-                  </>
-                )}
-                {s.retries > 0 && <span className="ml-2 text-sm">{t('studentHw.retriesN', { count: s.retries })}</span>}
+            {s.status==='done' && !open && (questions>0 || ready) && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-bold">
+              {questions>0 && <span>일반 학습 정답률　{Math.round(100*s.correct/questions)}%</span>}
+              {ready && <><span>말하기 정답률　{counts.rate}</span><SpeechBadges counts={counts}/></>}
+            </div>}
+            {open && <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-bold">학습 결과</h4>
+                <span className="text-sm"><b className="text-primary">{completed} / {total}개</b> 활동 완료</span>
               </div>
-            )}
-
+              <div className="divide-y divide-sky-100">
+                <div className="grid grid-cols-[minmax(0,1fr)_30%_1.5rem] gap-1 rounded-lg bg-blue-50 px-3 py-1.5 text-sm font-bold"><span>활동</span><span>결과</span></div>
+                {activities.map(group=><ActivityResult key={group[0].item_id} group={group}
+                  showSource={activities.some(g=>g!==group && g[0].title===group[0].title)}
+                  onReviewed={()=>void block.load()} onError={m=>notify(m,'error')}/>)}
+                {recordings.length>0 && <SpeechResults name={s.name} originals={originals} originalsFailed={originalsFailed} playback={playback}
+                  rows={recordings} reload={block.load}/>}
+              </div>
+              {feedback.length>0 && <GuidedHomeworkFeedback rows={feedback} done={s.status==='done'} onPrepare={(cards,type)=>onPrepareGuided(s.student_id,cards,type)}/>}
+            </div>}
             <div className="flex flex-wrap gap-1">
               {s.wrong_words.length > 0 && !s.archived && (
                 <button
@@ -260,8 +266,8 @@ export default function HomeworkResults({
                 {t('studentHw.learningCard')}
               </button>
             </div>
-          </article>
-        ))}
+          </article>;
+        })}
       </section>
 
       {!hw.closed_at && <p className="text-sm text-on-surface-variant">{i18n.language.startsWith('en')

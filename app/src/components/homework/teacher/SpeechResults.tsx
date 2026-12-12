@@ -1,29 +1,37 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {recordingUrl, reviewBlock, reviewSpeech, saveSpeechNote, type BlockResult, type RecordingOriginal} from '../../../lib/homework/blockApi';
-import {autoVerdict, cleanSpeech, effectiveVerdict, speechSummary, speechTotals, verdictNames, type Verdict} from '../../../lib/homework/speechAssessment';
+import {cleanSpeech, effectiveVerdict, speechSummary, speechTotals, verdictNames, type Verdict} from '../../../lib/homework/speechAssessment';
 import PlainTeachingVideo from '../../PlainTeachingVideo';
 
 const colors:Record<Verdict,string>={
   correct:'bg-green-100 text-green-900', wrong:'bg-red-100 text-red-900',
   review:'bg-yellow-100 text-yellow-900', ungraded:'bg-slate-100 text-slate-800',
 };
-const secondary = 'min-h-11 rounded-xl border border-outline-variant bg-white px-3 font-bold text-deep-navy disabled:opacity-50';
-const primary = 'min-h-11 rounded-xl bg-primary px-4 font-bold text-white disabled:opacity-50';
+const secondary = 'min-h-10 rounded-lg text-sm border border-outline-variant bg-white px-3 font-bold text-deep-navy disabled:opacity-50';
+const primary = 'min-h-10 rounded-lg text-sm bg-primary px-4 font-bold text-white disabled:opacity-50';
 const verdicts = Object.keys(verdictNames) as Verdict[];
 
-export function PilotMetrics({rows}:{rows:BlockResult[]}) {
-  const observations=rows.flatMap(r=>r.meta.speech && r.meta.speech.state!=='off' ? [r.meta.speech]:[]);
-  if(!observations.length)return null;
-  const ratio=(n:number,d:number)=>d?Math.round(100*n/d)+'% ('+n+'/'+d+')':'—';
-  return <details><summary>기기별 자동 판정과 교사 검토</summary>{['android','ios','other'].map(device=>{
-    const group=observations.filter(r=>r.device===device);
-    if(!group.length)return null;
-    const graded=group.filter(r=>['correct','wrong'].includes(autoVerdict(r)));
-    const reviewed=graded.filter(r=>r.manual==='correct'||r.manual==='wrong');
-    const correct=group.filter(r=>r.display && r.manual==='correct');
-    return <p key={device}>{device} · 자동 판정 {ratio(graded.length,group.length)} · 교사 일치 {ratio(reviewed.filter(r=>r.manual===autoVerdict(r)).length,reviewed.length)} · 교사 정답 중 재시도 안내 {ratio(correct.filter(r=>r.misses>0).length,correct.length)}</p>;
-  })}</details>;
+export function speechCounts(rows:BlockResult[]) {
+  const recordings=rows.filter(row=>row.finished && row.meta.recording);
+  const evidence=recordings.flatMap(row=>row.meta.speech ? [row.meta.speech] : []);
+  const counts=speechTotals(evidence);
+  counts.ungraded+=recordings.length-evidence.length;
+  return counts;
 }
+
+export function SpeechBadges({counts}:{counts:ReturnType<typeof speechTotals>}) {
+  return <span className="flex flex-wrap gap-1.5 text-xs font-bold">
+    {verdicts.map(key=><span key={key} className={'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 '+colors[key]}>
+      <span aria-hidden className="size-2 rounded-full bg-current"/>{verdictNames[key]} {counts[key]}개
+    </span>)}
+  </span>;
+}
+
+const activities:Record<string,string>={
+  'material:say':'뜻 보고 말하기','material:repeat':'따라 말하기','material:hide':'가리고 말하기',
+  'material:echo':'대사 따라 말하기','material:shadow':'섀도잉','material:dub':'더빙',
+};
+const activity=(row:BlockResult)=>activities[row.method ?? ''] || row.title;
 
 // Use a single media element per result list. Earlier signed URL responses must not take over.
 export function useSpeechPlayback() {
@@ -86,31 +94,34 @@ export function useSpeechPlayback() {
 
 type Playback = ReturnType<typeof useSpeechPlayback>;
 
-// Align whole words so an omitted word doesn't highlight every subsequent word.
+// Align normalized words but render the original transcript, including case and punctuation.
 function ComparedText({expected,heard}:{expected:string;heard:string}) {
-  if (!heard || !expected.includes(' ')) return <>{heard || '인식 불가'}</>;
-  const left=cleanSpeech(expected).split(' ');
-  const right=cleanSpeech(heard).split(' ');
-  if (left.length>250 || right.length>250) return <>{heard}</>;
-  const common=Array.from({length:left.length+1},()=>new Uint16Array(right.length+1));
-  for (let i=left.length-1;i>=0;i--) {
-    for (let j=right.length-1;j>=0;j--) {
-      common[i][j]=left[i]===right[j] ? 1+common[i+1][j+1] : Math.max(common[i+1][j],common[i][j+1]);
-    }
+  const tokens=(text:string)=>text.trim().split(/\s+/).flatMap(raw=>cleanSpeech(raw).split(' ').filter(Boolean).map((word,index)=>({raw:index?'':raw,word})));
+  const left=tokens(expected), right=tokens(heard);
+  if (!right.length || !left.length) return <>{heard || '인식 불가'}</>;
+  const cost=Array.from({length:left.length+1},()=>new Uint16Array(right.length+1));
+  for(let i=left.length;i>=0;i--) for(let j=right.length;j>=0;j--) {
+    cost[i][j]=i===left.length ? right.length-j : j===right.length ? left.length-i :
+      left[i].word===right[j].word ? cost[i+1][j+1] : 1+Math.min(cost[i+1][j+1],cost[i][j+1],cost[i+1][j]);
   }
   let i=0,j=0;
   const parts=[];
-  while (j<right.length || i<left.length) {
-    if (left[i]===right[j]) {
-      parts.push(right[j]+' ');
+  while(i<left.length || j<right.length) {
+    if (left[i]?.word===right[j]?.word) {
+      if(right[j].raw) parts.push(right[j].raw+' ');
       i++; j++;
-    } else if (i<left.length && (j===right.length || common[i+1][j]>=common[i][j+1])) {
-      parts.push(<del className="text-amber-900" key={'left'+i}>{left[i++]} </del>);
+    } else if (i<left.length && j<right.length && cost[i][j]===1+cost[i+1][j+1]) {
+      parts.push(<mark key={'r'+j}>{right[j].raw || right[j].word} </mark>);
+      i++; j++;
+    } else if (i<left.length && cost[i][j]===1+cost[i+1][j]) {
+      parts.push(<del title="빠진 단어" className="text-amber-800" key={'l'+i}>{left[i].word} </del>);
+      i++;
     } else {
-      parts.push(<mark key={'right'+j}>{right[j++]} </mark>);
+      parts.push(<mark key={'r'+j}>{right[j].raw || right[j].word} </mark>);
+      j++;
     }
   }
-  return <>{heard}<small className="block text-on-surface-variant">차이 · {parts}</small></>;
+  return <>{parts}</>;
 }
 
 function OriginalClip({original,playback}:{original:RecordingOriginal;playback:Playback}) {
@@ -120,7 +131,7 @@ function OriginalClip({original,playback}:{original:RecordingOriginal;playback:P
     <button type="button" className={secondary} aria-expanded={open} onClick={()=>{playback.pause();setOpen(!open);}}>
       {open?'원음 닫기':'원음 열기'}
     </button>
-    {open && <div className="min-h-[260px] min-w-64"><PlainTeachingVideo simple videoUrl={original.videoUrl}
+    {open && <div className="min-h-[180px] w-full"><PlainTeachingVideo simple videoUrl={original.videoUrl}
       title={original.text} start={original.start} end={original.end}/></div>}
   </div>;
 }
@@ -136,22 +147,32 @@ type Props = {
 
 export function SpeechResults({rows,name,originals,originalsFailed,reload,playback}:Props) {
   const completed=rows.filter(row=>row.finished && row.meta.recording);
-  const evidence=completed.flatMap(row=>row.meta.speech ? [row.meta.speech] : []);
   const [draft,setDraft]=useState<string|null>(null);
   const [shareText,setShareText]=useState('');
+  const [sharing,setSharing]=useState(false);
   const [open,setOpen]=useState(false);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const dialog=useRef<HTMLDialogElement>(null);
   const saving=useRef(false);
-  if (!completed.length) return null;
+  if (!rows.length) return null;
   const first=completed[0];
-  const counts=speechTotals(evidence);
-  counts.ungraded+=completed.length-evidence.length;
-  const summary=completed.find(row=>row.speech_note)?.speech_note ?? speechSummary(evidence,completed.length);
+  const counts=speechCounts(rows);
+  const expectedCounts=new Map<string,number>();
+  for(const row of completed) {
+    const expected=row.meta.speech?.expected;
+    if(expected) expectedCounts.set(expected,(expectedCounts.get(expected)??0)+1);
+  }
+  const savedNote=completed.find(row=>row.speech_note)?.speech_note;
+  const summary=savedNote ?? speechSummary(completed.flatMap(row=>{
+    const speech=row.meta.speech;
+    if(!speech) return [];
+    const repeated=(expectedCounts.get(speech.expected)??0)>1;
+    return [repeated ? {...speech,expected:activity(row)+' · '+speech.expected} : speech];
+  }),completed.length);
   // recordingOriginals only contains verified speak blocks. Old video submissions
   // still support playback, but are not eligible for speech grading.
-  const canSave=evidence.length>0 || completed.some(row=>!!originals[row.item_id]);
+  const canSave=completed.some(row=>row.meta.speech || originals[row.item_id]);
   const playingHere=completed.some(row=>row.meta.recording===playback.playing || row.meta.recording===playback.loading);
 
   async function save(action:()=>Promise<unknown>,success:string) {
@@ -176,27 +197,33 @@ export function SpeechResults({rows,name,originals,originalsFailed,reload,playba
     void save(()=>saveSpeechNote(first.attempt_id,text,share),share?'학부모에게 공유했어요.':'선생님용 요약을 저장했어요.');
   }
 
-  return <section className="min-w-0 space-y-3 rounded-xl bg-sky-50 p-3 text-deep-navy">
-    <div className="flex flex-wrap items-center gap-2">
-      <h4 className="mr-auto font-bold">말하기 정답률 {counts.rate}</h4>
-      <button type="button" aria-expanded={open} aria-label={name+(open?' 학생 접기':' 학생 보기')} className={secondary}
-        onClick={()=>{if (playingHere) playback.pause(); setOpen(!open);}}>{open?'접기':'학생 보기'}</button>
-    </div>
-    <div className="flex flex-wrap gap-1.5" aria-live="polite">
-      {verdicts.map(key=><span key={key} className={'rounded-full px-3 py-1 text-sm font-bold '+colors[key]}>{verdictNames[key]} {counts[key]}개</span>)}
-    </div>
-    {open && <>
-      <div className="space-y-2 rounded-xl bg-white p-3">
-        <h5 className="font-bold">말하기 학습 요약</h5>
-        {draft===null ? <>
-          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{summary}</p>
-          {canSave && <div className="flex flex-wrap gap-2">
+  const target=(row:BlockResult)=>row.meta.speech?.expected || originals[row.item_id]?.text || row.title;
+  const keyFor=(row:BlockResult)=>JSON.stringify([activity(row),target(row)]);
+  const frequencies=new Map<string,number>();
+  for(const row of completed) frequencies.set(keyFor(row),(frequencies.get(keyFor(row))??0)+1);
+  return <section className="min-w-0 text-deep-navy">
+    <button type="button" aria-expanded={open} aria-label={name+(open?' 말하기 접기':' 말하기 펼치기')}
+      className="flex min-h-12 w-full flex-wrap items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-left hover:bg-blue-100"
+      onClick={()=>{if (playingHere) playback.pause(); setOpen(!open);}}>
+      <span className="material-symbols-outlined text-primary" aria-hidden>mic</span>
+      <strong>말하기</strong><span className="mr-auto text-sm">녹음 {completed.length}개{rows.some(r=>!r.finished)&&' · 미완료'}</span>
+      {!!completed.length && <><SpeechBadges counts={counts}/>
+      <b className="text-primary"><span className="text-xs">말하기 정답률 </span>{counts.rate}</b></>}
+      <span className="material-symbols-outlined" aria-hidden>{open?'expand_less':'expand_more'}</span>
+    </button>
+    {open && !completed.length && <p className="p-3 text-sm">아직 제출된 녹음이 없어요.</p>}
+    {open && !!completed.length && <div className="space-y-2 py-2">
+      <div className="space-y-2 rounded-xl bg-sky-50 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h5 className="mr-auto font-bold text-primary">말하기 학습 요약</h5>
+          {draft===null && canSave && <>
             <button type="button" className={secondary} disabled={busy} onClick={()=>{setDraft(summary);setMessage('');}}>수정하기</button>
-            <button type="button" className={secondary} disabled={busy} onClick={()=>{
-              setShareText(summary); setMessage(''); dialog.current?.showModal();
+            <button type="button" className={primary} disabled={busy} onClick={()=>{
+              setShareText(summary); setSharing(true); setMessage(''); dialog.current?.showModal();
             }}>학부모에게 공유</button>
-          </div>}
-        </> : <>
+          </>}
+        </div>
+        {draft===null ? <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{summary}</p> : <>
           <textarea aria-label="말하기 학습 요약" className="block min-h-28 w-full rounded-xl border p-2"
             maxLength={600} value={draft} disabled={busy} onChange={e=>setDraft(e.target.value)}/>
           <div className="flex flex-wrap gap-2">
@@ -205,56 +232,54 @@ export function SpeechResults({rows,name,originals,originalsFailed,reload,playba
           </div>
         </>}
         <dialog ref={dialog} className="m-auto w-11/12 max-w-md rounded-2xl bg-white p-5 text-deep-navy backdrop:bg-black/40"
-          aria-label="학부모에게 공유" onCancel={e=>{if (busy) e.preventDefault();}}>
+          aria-label="학부모에게 공유" onClose={()=>setSharing(false)} onCancel={e=>{if (busy) e.preventDefault();}}>
           <h5 className="font-bold">{name} 학생의 학부모 숙제 현황에 공유할까요?</h5>
           <p className="my-4 whitespace-pre-wrap rounded-xl bg-sky-50 p-3 [overflow-wrap:anywhere]">{shareText}</p>
           <div className="flex justify-end gap-2">
             <button type="button" className={secondary} disabled={busy} onClick={()=>dialog.current?.close()}>취소</button>
             <button type="button" className={primary} disabled={busy||!shareText} onClick={()=>saveNote(shareText,true)}>공유하기</button>
           </div>
-          <p role="status">{message}</p>
+          {busy && <p role="status">공유 중…</p>}
+          {message && <p role="status" className="text-sm">{message}</p>}
         </dialog>
       </div>
-      <p role="status">{message}</p>
+      {!sharing && message && <p role="status" className="text-sm">{message}</p>}
       {originalsFailed && <p role="status">원음 정보를 불러오지 못했어요.</p>}
-      <div className="overflow-x-auto rounded-xl bg-white">
+      <div className="teacher-recordings rounded-xl bg-white">
         <table className="w-full text-left text-sm">
-          <thead><tr>{['정답','인식 결과','시도','판정','녹음'].map(h=><th key={h} className="whitespace-nowrap p-2" scope="col">{h}</th>)}</tr></thead>
+          <thead><tr>{['활동','정답','인식 결과','시도','판정','녹음'].map(h=><th key={h} className="whitespace-nowrap p-2" scope="col">{h}</th>)}</tr></thead>
           <tbody>{completed.map(row=>{
             const speech=row.meta.speech;
             const verdict=speech ? effectiveVerdict(speech) : 'ungraded';
             const original=originals[row.item_id];
-            const expected=speech?.expected || original?.text || row.title;
+            const expected=target(row);
             const path=row.meta.recording!;
             const playing=path===playback.playing;
             const loading=path===playback.loading;
             const change=(next:Verdict)=>void save(()=>reviewSpeech(row.attempt_id,row.item_id,next),'판정을 저장했어요.');
             return <tr key={row.item_id} className="border-t border-sky-100">
-              <td className="min-w-24 p-2 [overflow-wrap:anywhere]">
-                <strong>{expected}</strong>
-                {original && <small className="block">{[original.materialName,original.role,original.translation].filter(Boolean).join(' · ')}</small>}
-                {row.meta.watched && <small className="block">시청 완료</small>}
-                {(row.meta.listens!=null || row.meta.hints!=null) && <small className="block">힌트 {row.meta.hints ?? 0} · 다시 듣기 {row.meta.listens ?? 0}</small>}
-                {row.meta.response && <small className="block whitespace-pre-wrap">{row.meta.response}</small>}
+              <td data-label="활동" className="p-2 font-bold">
+                {activity(row)}
+                {(frequencies.get(keyFor(row))??0)>1 && <small className="block font-normal text-slate-600">{row.material_name || original?.materialName}</small>}
+              </td>
+              <td data-label="정답" className="p-2">
+                {expected}
                 {original?.videoUrl && <OriginalClip original={original} playback={playback}/>}
               </td>
-              <td className="min-w-24 p-2 [overflow-wrap:anywhere]">
+              <td data-label="인식 결과" className="p-2">
                 {speech?.state==='result' ? (speech.heard && cleanSpeech(expected)!==cleanSpeech(speech.heard)
                   ? <ComparedText expected={expected} heard={speech.heard}/> : speech.heard || '인식 불가')
                   : !speech && row.meta.recordingCheck
                     ? ({matched:'일치', different:'다른 발화', unrecognized:'인식 불가', unavailable:'판정 불가'})[row.meta.recordingCheck]
                     : !speech || speech.state==='off' ? '—' : '인식 불가'}
               </td>
-              <td className="whitespace-nowrap p-2">{speech?.tries ? speech.tries+'회' : '—'}</td>
-              <td className="p-2">
+              <td data-label="시도" className="whitespace-nowrap p-2">{speech?.tries ? speech.tries+'회' : '—'}</td>
+              <td data-label="판정" className="p-2">
                 {speech || original ? <>
                   <select aria-label={expected+' 판정'} disabled={busy || draft!==null}
-                    className={'min-h-11 rounded-lg px-2 font-bold '+colors[verdict]} value={verdict} onChange={e=>change(e.target.value as Verdict)}>
-                    {verdicts.map(key=><option key={key} value={key} disabled={key==='ungraded'}>{verdictNames[key]}</option>)}
+                    className={'min-h-9 rounded-full px-2 text-xs font-bold '+colors[verdict]} value={verdict} onChange={e=>change(e.target.value as Verdict)}>
+                    {verdicts.map(key=><option key={key} value={key}>{verdictNames[key]}</option>)}
                   </select>
-                  {speech?.manual ? <small className="block">{speech.manual===autoVerdict(speech)?'교사 확인':'교사 수정'} · 자동 {verdictNames[autoVerdict(speech)]}</small>
-                    : (verdict==='correct'||verdict==='wrong') && <button type="button" disabled={busy||draft!==null} className="block min-h-10 text-xs text-primary"
-                      onClick={()=>change(verdict)}>같은 판정으로 확인</button>}
                 </> : <>
                   <span className={colors.ungraded}>미채점</span>
                   {row.meta.review==='pending' && <button type="button" disabled={busy||draft!==null}
@@ -262,7 +287,7 @@ export function SpeechResults({rows,name,originals,originalsFailed,reload,playba
                     onClick={()=>void save(()=>reviewBlock(row.attempt_id,row.item_id),'녹음을 확인했어요.')}>확인 완료로 표시</button>}
                 </>}
               </td>
-              <td className="p-2"><button type="button" className="size-11 rounded-full bg-primary text-white" disabled={loading}
+              <td data-label="녹음" className="p-2"><button type="button" className="size-9 text-sm rounded-full bg-primary text-white" disabled={loading}
                 onClick={()=>void playback.toggle(path)} aria-label={expected+(playing?' 녹음 일시정지':' 녹음 재생')}>
                 {loading?'…':playing?'Ⅱ':'▶'}
               </button></td>
@@ -270,6 +295,6 @@ export function SpeechResults({rows,name,originals,originalsFailed,reload,playba
           })}</tbody>
         </table>
       </div>
-    </>}
+    </div>}
   </section>;
 }

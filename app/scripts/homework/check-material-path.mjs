@@ -10,6 +10,7 @@ const vite = await createServer({ root:app, configFile:false, appType:'custom', 
     if (id.replaceAll('\\','/').endsWith('/src/lib/supabase.ts')) return 'export const supabase={};';
   } }] });
 const { db, students } = await materialDatabase();
+await (await import('./speech-fixture.mjs')).prepareSpeechFixture(db);
 const id = () => crypto.randomUUID();
 const val = async (statement, params = []) => (await db.query('select ' + statement + ' as value', params)).rows[0].value;
 const staff = () => db.exec(`reset role; set test.academy='${fixtureIds.a}'; set "test.user"='${fixtureIds.owner}'; set role authenticated;`);
@@ -358,6 +359,13 @@ try {
   await staff();
   const results = (await val('hw_block_results($1)', [assigned.id])).filter(row=>row.student_id===students[0].id);
   assert.equal(results.filter(row=>row.finished).length,9);
+  assert.equal(new Set(results.map(r=>r.group_key)).size,2);
+  const misses=results.find(row=>row.item_id===choice.id).mistakes;
+  assert.equal(misses.length,1);
+  assert.equal(misses[0].response,answers[0].choices[(answers[0].correct+1)%4]);
+  assert.equal(misses[0].answer,answers[0].choices[answers[0].correct]);
+  assert.equal(results.filter(r=>r.requires_recording).length,8);
+  console.log('PASS two activity groups, eight separate recordings and exact wrong choice/answer');
   assert.equal(results.find(row=>row.item_id===choice.id).first_correct,9);
   assert.equal(await val('hw_recording_access($1)',[supersededPath]),false);
   for (const [i,path] of paths.entries()) {

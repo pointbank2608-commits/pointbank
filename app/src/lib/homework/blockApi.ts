@@ -49,9 +49,15 @@ export const assignDraft = (
 export const reviewSpeech=(attempt:string,item:string,verdict:import('./speechAssessment').Verdict)=>
   rpc<void>('hw_review_speech',{p_attempt:attempt,p_item:item,p_verdict:verdict});
 export const saveSpeechNote=(attempt:string,text:string,share:boolean)=>
-  rpc<void>('hw_save_speech_note',{p_attempt:attempt,p_text:text,p_share:share});
+  share ? rpc<void>('hw_share_speech_summary',{p_attempt:attempt,p_text:text}) : rpc<void>('hw_save_speech_note',{p_attempt:attempt,p_text:text,p_share:false});
 export interface BlockResult {
-  speech_note?:string;
+  speech_note?:string | null;
+  method?: string;
+  group_key?: string;
+  material_name?: string;
+  requires_recording?: boolean;
+  position?: number;
+  mistakes?: {prompt:string|null;response:string|null;answer:string|null;joiner:string|null}[] | null;
   started: boolean;
   answered: number;
   attempt_id: string;

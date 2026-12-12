@@ -69,7 +69,7 @@ const videoClips=[{id:crypto.randomUUID(),youtube_id:caillou.youtubeId,title:cai
   start_sec:caillou.episodes[0].start,end_sec:caillou.episodes[0].end,hidden:false,tags:[],words:[],pack:{},script:''}];
 const signatures={
   hw_practiced_words:['p_class','p_students'],
-  hw_review_speech:['p_attempt','p_item','p_verdict'], hw_save_speech_note:['p_attempt','p_text','p_share'],
+  hw_share_speech_summary:['p_attempt','p_text'], hw_review_speech:['p_attempt','p_item','p_verdict'], hw_save_speech_note:['p_attempt','p_text','p_share'],
   student_practice_words:['p_token'],
   hw_class_overview:['p_class_id'],hw_assignment_summary:['p_assignment_id'],hw_block_results:['p_assignment'],
   hw_publication:['p_assignment'],hw_edit_activities:['p_assignment','p_version','p_title','p_due','p_items','p_item_ids'],
@@ -172,6 +172,50 @@ if (speechQA) {
   }
   const {rows}=await db.query('select hw_assign_draft($1,$2,$3,null,$4) as issue',[c,JSON.stringify(draft),[students[0].id],crypto.randomUUID()]);
   console.log('Speech QA homework URL: '+origin+'/hw/'+rows[0].issue.code);
+}
+// Local test data only. Exercise the actual submit, progress and reporting RPCs.
+if (process.env.HOMEWORK_RESULTS_QA==='1' && handleAudio && speechQA) {
+  const {Readable}=await import('node:stream');
+  const {resolve}=await import('node:path');
+  const {File}=await import('node:buffer');
+  const {buildMaterialPlan}=await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
+  const words=buildMaterialPlan({kind:'word',id:'trip',name:'Road trip',cards:wordCards},{activities:['learn','choice','say'],quantities:{learn:2,choice:3,say:1}},wordCards);
+  const sentences=buildMaterialPlan({kind:'sentence',id:'travel',name:'Road trip',cards:sentenceCards},{activities:['repeat','hide'],quantities:{repeat:1,hide:1},mask:1},wordCards);
+  const draft={id:crypto.randomUUID(),title:'Family Road Trip',revision:0,template:false,items:[...words.items,...sentences.items]};
+  const scalar=async (sql,args)=>(await db.query('select '+sql+' as v',args)).rows[0].v;
+  const issued=await scalar('hw_assign_draft($1,$2,$3,null,$4)',[c,JSON.stringify(draft),students.slice(0,3).map(s=>s.id),crypto.randomUUID()]);
+  for(let n=0;n<2;n++){
+    const student=await scalar('student_login_by_phone($1,$2,$3)',[students[n].name,'0100000000'+n,'result-qa']);
+    const {token}=await scalar('student_open_homework($1,$2)',[student.token,issued.code]);
+    const state=await scalar('hw_state($1)',[token]);
+    for(const [index,{id}] of state.items.entries()){
+      const {config:{block},content}=draft.items[index];
+      let meta={confirmed:true,meaningSeen:true,listenCount:2};
+      if(block.type==='recall'){
+        for(const [q,item] of content.questions.entries()) {
+          const answer=!n&&!q?(item.correct+1)%item.choices.length:item.correct;
+          await scalar('hw_submit($1,$2,$3,$4,$5,2500)',[token,id,q,String(answer),crypto.randomUUID()]);
+        }
+        meta={};
+      }else if(block.type==='speak'){
+        const bytes=readFileSync(resolve(process.env.HOMEWORK_AUDIO_TOOLS,'synthetic-recording.webm'));
+        const body=new FormData();body.set('token',token);body.set('item',id);body.set('duration','1.1');body.set('audio',new File([bytes],'capture',{type:'audio/webm'}));
+        const request=new Request(origin+'/audio/edge',{method:'POST',body,headers:{origin}});
+        const req=Object.assign(Readable.fromWeb(request.body),{url:'/audio/edge',method:'POST',headers:Object.fromEntries(request.headers)});
+        let path;
+        await handleAudio(req,{writeHead(){},end(b){path=JSON.parse(b).path;}});
+        if(!path)throw Error('Missing audio');
+        const heard=n?block.text+' '+block.text:block.method==='material:hide'?'':block.method==='material:repeat'?'We need a bus.':block.text;
+        meta={recording:path,duration:1.1,meaningSeen:true,submission:crypto.randomUUID(),speech:{state:heard?'result':'silent',heard,confidence:0.98,tries:n+1,misses:0}};
+      }
+      await scalar("hw_progress($1,$2,'item_complete',$3,$4)",[token,id,JSON.stringify(meta),crypto.randomUUID()]);
+    }
+    await scalar('hw_finish($1)',[token]);
+  }
+  const results=await scalar('hw_block_results($1)',[issued.id]);
+  const wrong=results.find(row=>row.mistakes)?.mistakes?.[0];
+  if(!wrong?.answer || !wrong?.response || wrong.answer===wrong.response) throw Error('Wrong answer mismatch');
+  console.log('Result fixture:',wrong,results.slice(0,6).map(r=>[r.title,r.finished,r.method,r.group_key]));
 }
 await server.listen();
 console.log('Local homework QA at '+origin+'/homework'+(handleAudio?' (synthetic microphone)':''));
