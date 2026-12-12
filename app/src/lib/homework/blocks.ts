@@ -38,6 +38,7 @@ export { isMeaning } from "./quality";
 
 export type BlockType = "study" | "recall" | "speak" | "sentence" | "video" | "watch";
 export interface HomeworkBlock {
+  vocabularyKey?: string;
   schemaVersion: 1;
   type: BlockType;
   completion: "confirm" | "answers" | "recording" | "review" | "watch";
@@ -78,7 +79,8 @@ export interface HomeworkBlock {
   };
 }
 export interface HomeworkDraft {
-  dailySchedule?: 'deadline' | 'mastery';
+  dailySchedule?: 'deadline' | 'mastery' | 'target';
+  vocabulary?: import('./vocabularySchedule').VocabularyPlan;
   shortRepeat?: { minimum: number; threshold: number | null };
   assignment?: { students: string[] | null; due: string };
   id: string;

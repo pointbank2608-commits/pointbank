@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import VocabularyProgress from '../VocabularyProgress';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../../context/ToastContext';
 import { closeHomework, deleteHomework, fetchHomeworkSummary, homeworkUrl, materialWorkloadLabel, teacherErrorKey, type HomeworkOverviewRow, type HomeworkSummary } from '../../../lib/homework';
@@ -231,6 +232,7 @@ export default function HomeworkResults({
                 className="ml-auto inline-flex items-center gap-1 rounded-xl border border-blue-200 px-3 py-2 text-sm font-bold text-primary hover:bg-primary hover:text-white aria-expanded:bg-primary aria-expanded:text-white"
                 onClick={toggle}>{open?'접기':'학생 보기'}<span className="material-symbols-outlined" aria-hidden>{open?'expand_less':'chevron_right'}</span></button>}
             </div>
+            {s.vocabulary && <VocabularyProgress progress={s.vocabulary} ended={s.vocabularyEnded} en={i18n.language.startsWith('en')}/>}
             {s.status==='done' && !open && (questions>0 || ready) && <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-bold">
               {questions>0 && <span>일반 학습 정답률　{Math.round(100*s.correct/questions)}%</span>}
               {ready && <><span>말하기 정답률　{counts.rate}</span><SpeechBadges counts={counts}/></>}

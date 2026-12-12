@@ -14,6 +14,8 @@ import AccessibleDialog from '../../AccessibleDialog';
 import HomeworkPreview from './HomeworkPreview';
 import HomeworkDeadlinePicker from './HomeworkDeadlinePicker';
 import { masteryChecks } from '../../../lib/homework/dailySchedule';
+import { vocabularyItems, vocabularyDays, vocabularyNewQuota } from '../../../lib/homework/vocabularySchedule';
+import { indexedReceipt, readDispatchReceipt, saveDispatchReceipt, clearDispatchReceipt } from '../../../lib/homework/dispatchReceipt';
 import { formatHomeworkDeadline } from '../../../lib/homework/deadline';
 import HomeworkMaterialSelection, { selectHomeworkMaterial, type ContentSelection } from './HomeworkMaterialSelection';
 import type { FrequentWordView } from './FrequentWordPanel';
@@ -30,7 +32,7 @@ const defaults: Settings = { activities: [], quantities: {}, spelling: 'first', 
 type Form = {
   request: string; step: number; categories: Kind[]; selected: Record<string, Settings & ContentSelection>; titleEdited?:boolean; gameEnabled:boolean; games:ReviewGame[];
   recipientClass?: string; students: string[]; title: string; due: string;
-  youtubeSources?: Material[]; schedule?: 'once' | 'deadline' | 'mastery';
+  youtubeSources?: Material[]; schedule?: 'once' | 'deadline' | 'mastery' | 'target'; dailyLimit?: number;
 };
 const fresh = (): Form => ({ request: crypto.randomUUID(), step: 0, categories: [], selected: {}, students: [],
   title: '', gameEnabled:false, games:[], due: '' });
@@ -68,10 +70,12 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const [receipt,setReceipt] = useState<MaterialDispatch | null>(() => {
     try {
       const saved: MaterialDispatch | null = JSON.parse(localStorage.getItem(receiptKey) || 'null');
-      return saved?.request && saved.studentIds.length > 0 ? saved : null;
+      return saved?.request && Array.isArray(saved.studentIds) && saved.studentIds.length > 0 ? saved : null;
     } catch { return null; }
   });
   const [notice, setNotice] = useState('');
+  const [receiptLoading,setReceiptLoading] = useState(()=>indexedReceipt(receiptKey));
+  const [receiptRetry,setReceiptRetry] = useState(0);
   const [catalogue, setCatalogue] = useState<Catalogue>({});
   const [episodes,setEpisodes] = useState<HomeworkEpisode[]>([]);
   const [episodeView,setEpisodeView] = useState({id:'',series:'',query:''});
@@ -91,6 +95,14 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const [preview, setPreview] = useState<HwItemDraft[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(()=>{
+    if(!indexedReceipt(receiptKey)) return;
+    let live=true;
+    setReceiptLoading(true);
+    void readDispatchReceipt(receiptKey).then(saved=>{if(live){setReceipt(saved);setReceiptLoading(false);}})
+      .catch(()=>{if(live)setError(en?'Could not restore the saved dispatch. Retry before sending new homework.':'보관한 발송 요청을 불러오지 못했어요. 다시 불러온 뒤 진행해 주세요.');});
+    return ()=>{live=false;};
+  },[receiptKey,receiptRetry,en]);
   const lock = useRef(false);
   useEffect(() => {
     // Unsent drafts from older versions are no longer restored. Keep attempted dispatches for idempotent retries.
@@ -143,8 +155,13 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const emptySources = selected.filter(m => m.kind !== 'scene' && !m.cards.length);
   const items = useMemo(() => [...plans.flatMap(plan => plan.items), ...gamePlan.items], [plans, gamePlan]);
   const checks = useMemo(() => masteryChecks(plans, gamePlan.items, en), [plans, gamePlan, en]);
-  const schedule = form.schedule ?? 'once';
-  const scheduledItems = schedule === 'mastery' ? [...items, ...checks] : items;
+  const vocabulary = selected.some(m => m.kind === 'frequent');
+  const schedule = vocabulary ? (form.schedule === 'deadline' || form.schedule === 'target' ? form.schedule : 'mastery') : form.schedule === 'target' ? 'once' : form.schedule ?? 'once';
+  const dailyLimit = form.dailyLimit ?? 10;
+  const vocabularyPlan = useMemo(() => vocabularyItems(items, checks), [items, checks]);
+  const scheduledItems = vocabulary ? vocabularyPlan.items : schedule === 'mastery' ? [...items, ...checks] : items;
+  const daysLeft = vocabularyDays(form.due);
+  const newQuota = vocabularyNewQuota(checks.length, daysLeft);
   const targets = classStudents.filter(s => form.students.includes(s.id)).map(s => s.id).sort();
   const issues: string[] = [...gamePlan.issues];
   if (emptySources.length) issues.push(t('emptySelection'));
@@ -152,14 +169,14 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     (gamePlan.items.length > 0 && form.games.some(game => reviewGameSource([plan.material], game, en).cards.length > 0)));
   for (const plan of plans) if (plan.material.kind !== 'sentence') issues.push(...plan.issues);
   if (items.length) {
-    if (new Set(items.map(item => item.config.block?.groupKey)).size > 60 ||
-        new TextEncoder().encode(JSON.stringify(items)).byteLength > 1000000) issues.push(t('large'));
+    if (!vocabulary && (new Set(items.map(item => item.config.block?.groupKey)).size > 60 ||
+        new TextEncoder().encode(JSON.stringify(items)).byteLength > 1000000)) issues.push(t('large'));
     for (let i = 0; i < items.length; i += 60) issues.push(...validateItems(items.slice(i, i + 60)));
   }
-  const invalidDue = items.length > 0 && !!form.due && !(Date.parse(form.due) > Date.now());
+  const invalidDue = !(vocabulary && schedule==='mastery') && items.length > 0 && !!form.due && !(Date.parse(form.due) > Date.now());
   const studyDays = Math.max(1, ...items.map(item => Math.ceil((item.config.targetViews ?? 1) / (item.config.watchDailyMax ?? 10))));
   const kstDay = (ms: number) => Math.floor((ms + 9 * 3600000) / 86400000);
-  const tooFewDays = !!form.due && kstDay(Date.parse(form.due)) - kstDay(Date.now()) + 1 < studyDays;
+  const tooFewDays = !(vocabulary && schedule==='mastery') && !!form.due && kstDay(Date.parse(form.due)) - kstDay(Date.now()) + 1 < studyDays;
   const sources = new Map<string,string>();
   for (const m of selected) sources.set(m.episode ? 'episode/' + m.episode.id : keyOf(m), m.episode?.name ?? m.name);
   const [creationDate] = useState(() => new Date());
@@ -168,12 +185,18 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const title = pending?.draft?.title ?? (form.titleEdited || form.title ? form.title : generatedTitle);
   const assignmentTitle = title.trim();
   const configValid = !missing.length && !issues.length && plans.every(plan=>!plan.issues.length) && configured && items.length > 0;
-  const scheduleIssue = schedule === 'deadline' && !form.due ? (en?'Choose the last practice day.':'매일 연습할 마지막 날짜를 골라 주세요.')
+  const scheduleIssue = vocabulary && (!checks.length || vocabularyPlan.unsupported || selected.some(m => m.kind !== 'frequent' && m.kind !== 'word'))
+    ? (en?'Use word materials and word activities for a vocabulary plan. Assign sentences, videos and review games separately.':'빈출 단어는 단어 활동으로 구성해 주세요. 문장·영상·복습 게임은 별도 숙제로 보내 주세요.')
+    : vocabulary && (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 100) ? (en?'Choose 1–100 new words per day.':'하루 새 단어는 1~100개로 정해 주세요.')
+    : vocabulary && (scheduledItems.length > 25000 || new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 10000000) ? t('large')
+    : (schedule === 'deadline' || schedule === 'target') && !form.due ? (en?'Choose the last practice day.':'매일 연습할 마지막 날짜를 골라 주세요.')
     : schedule === 'mastery' && !checks.length ? (en?'Choose word materials for mastery checks.':'단어별 확인이 가능한 단어 자료를 골라 주세요.')
     : schedule === 'deadline' && studyDays > 1 ? (en?'Set the video goal within its daily limit.':'매일 끝낼 수 있도록 영상 총 시청 횟수와 하루 한도를 맞춰 주세요.')
-    : schedule === 'mastery' && (new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 1000000 ||
-        new Set(scheduledItems.map(i=>i.config.block?.groupKey)).size > 60) ? t('large') : '';
-  const ready = configValid && !!assignmentTitle && !invalidDue && !tooFewDays && !scheduleIssue && targets.length > 0;
+    : !vocabulary && schedule === 'mastery' && (new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 1000000 ||
+        new Set(scheduledItems.map(i=>i.config.block?.groupKey)).size > 60) ? t('large')
+    : vocabulary && schedule === 'target' && (daysLeft < 3 || newQuota > dailyLimit)
+      ? (en?`Allow at least ${Math.ceil(checks.length / dailyLimit) + 2} days, including two later recall days, or adjust the range/daily limit.`:`이 범위는 이후 두 날의 확인을 포함해 최소 ${Math.ceil(checks.length / dailyLimit) + 2}일이 필요해요. 마감일·범위·하루 새 단어 상한을 조정해 주세요.`) : '';
+  const ready = !receiptLoading && configValid && !!assignmentTitle && !invalidDue && !tooFewDays && !scheduleIssue && targets.length > 0;
   const step = pending ? 2 : form.step;
   const heading = t(step === 0 ? 'choose' : step === 1 ? 'configure' : 'sendHeading');
   const sourceValid = selected.some(m=>m.kind!=='scene' || m.youtubeVideos?.length || m.cards.length || m.scene?.lines.length || (!form.selected[keyOf(m)].cardIds && !form.selected[keyOf(m)].lineIds))
@@ -253,12 +276,12 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     try {
       let payload = pending;
       if (!payload) {
-        payload = { classId:targetClass, request: form.request, studentIds: targets, due: form.due, project: null,
-          draft: { ...newDraft(), title: assignmentTitle, items:scheduledItems, ...(schedule !== 'once' && {dailySchedule:schedule}) } };
+        payload = { classId:targetClass, request: form.request, studentIds: targets, due: vocabulary && schedule === 'mastery' ? '' : form.due, project: null,
+          draft: { ...newDraft(), title: assignmentTitle, items:scheduledItems, ...(schedule !== 'once' && {dailySchedule:schedule}), ...(vocabulary && {vocabulary:{version:1 as const,dailyLimit}}) } };
         // Preserve the exact randomized questions and request across a lost response or reload.
         const previous = localStorage.getItem(receiptKey);
         if (previous && JSON.parse(previous).request !== payload.request) throw Error(t('pending'));
-        try { localStorage.setItem(cache,JSON.stringify(form)); localStorage.setItem(receiptKey, JSON.stringify(payload)); }
+        try { localStorage.setItem(cache,JSON.stringify(form)); await saveDispatchReceipt(receiptKey,payload); }
         catch { throw Error(t('retryNote')); }
         setPending(payload);
       }
@@ -267,14 +290,14 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
         : await dispatchMaterials(payload);
       if (!result.assignment && !result.project) return;
       localStorage.removeItem(cache);
-      localStorage.removeItem(receiptKey);
+      await clearDispatchReceipt(receiptKey);
       onCreated(result, payload.classId);
     } catch (cause) {
       const detail = cause instanceof Error ? cause.message : (cause as {message?:string})?.message;
       // A database rejection rolls back the operation. Transport failure leaves
       // the commit status unknown; retry that exact payload before editing it.
       if (/^[0-9A-Z]{5}$/.test((cause as {code?:string})?.code ?? '')) {
-        localStorage.removeItem(receiptKey);
+        await clearDispatchReceipt(receiptKey);
         localStorage.removeItem(cache);
         setReceipt(null);
         setPending(null);
@@ -314,7 +337,8 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     }}>{en?'Review previous dispatch attempt':'이전 발송 요청 확인'}</button>}
     {pending && !busy && <p role="status">{t('pending')}</p>}
     {notice && <p role="status">{notice}</p>}
-    <fieldset className="hw-studio-body" disabled={busy || !!pending}>
+    {receiptLoading && <p role="status">{en?'Restoring saved dispatch…':'보관한 발송 요청을 불러오는 중…'} <button type="button" onClick={()=>setReceiptRetry(n=>n+1)}>{en?'Retry':'다시 불러오기'}</button></p>}
+    <fieldset className="hw-studio-body" disabled={busy || !!pending || receiptLoading}>
       {step === 0 && <>
         <HomeworkMaterialSelection catalogue={catalogue} categories={form.categories} selected={form.selected}
           youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube} onChangeVideos={changeYoutubeVideos}
@@ -348,21 +372,35 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
           <div className="hw-recipient-count"><button type="button" disabled={!classStudents.length} onClick={()=>edit({students:targets.length===classStudents.length ? [] : classStudents.map(s=>s.id)})}>
             {t(targets.length && targets.length===classStudents.length ? 'clearAll' : 'selectAll')}</button> · {t('selectedCount',{total:classStudents.length,n:targets.length})}</div>
         </div></div>
-        <div className="hw-form-row"><b id="hw-schedule">{en?'Homework schedule':'숙제 일정'}</b>
+        {!vocabulary && <div className="hw-form-row"><b id="hw-schedule">{en?'Homework schedule':'숙제 일정'}</b>
           <div className="hw-student-chips" role="group" aria-labelledby="hw-schedule">
             <label><input type="radio" name="hw-frequency" checked={schedule==='once'} onChange={()=>edit({schedule:'once'})}/>{en?'Once':'한 번만'}</label>
             <label><input type="radio" name="hw-frequency" checked={schedule!=='once'} onChange={()=>edit({schedule:'deadline'})}/>{en?'Daily':'매일'}</label>
-          </div></div>
-        {schedule!=='once' && <div className="hw-form-row"><b id="hw-until">{en?'Until when?':'언제까지 할까요?'}</b>
+          </div></div>}
+        {!vocabulary && schedule!=='once' && <div className="hw-form-row"><b id="hw-until">{en?'Until when?':'언제까지 할까요?'}</b>
           <div className="hw-student-chips" role="group" aria-labelledby="hw-until">
             <label><input type="radio" name="hw-ending" checked={schedule==='deadline'} onChange={()=>edit({schedule:'deadline'})}/>{en?'Until the deadline':'마감일까지'}</label>
             {(checks.length>0 || schedule==='mastery') && <label><input type="radio" name="hw-ending" checked={schedule==='mastery'} onChange={()=>edit({schedule:'mastery'})}/>{en?'Until all words are recalled':'다 외울 때까지'}</label>}
           </div></div>}
-        {!!items.length && <div className="hw-date-row"><HomeworkDeadlinePicker value={form.due} required={schedule==='deadline'} onChange={due=>edit({due})} en={en}/></div>}
+        {vocabulary && <>
+          <div className="hw-form-row"><b id="hw-vocabulary-mode">{en?'Vocabulary goal':'빈출 단어 학습 방식'}</b>
+            <div className="hw-student-chips" role="group" aria-labelledby="hw-vocabulary-mode">
+              {([['mastery','외울 때까지','Until memorized'],['deadline','마감일까지','Until the deadline'],['target','마감일까지 외우도록','Plan to memorize by the deadline']] as const).map(([mode,ko,label]) =>
+                <label key={mode}><input type="radio" name="hw-vocabulary-mode" checked={schedule===mode} onChange={()=>edit({schedule:mode,...(mode==='mastery'?{due:''}:{})})}/>{en?label:ko}</label>)}
+            </div></div>
+          <label className="hw-form-row"><b>{en?'Daily new-word limit':'하루 새 단어 상한'}</b><input type="number" min={1} max={100} value={dailyLimit} onChange={e=>edit({dailyLimit:Number(e.target.value)})}/></label>
+          <p className="text-sm text-slate-600">{en?`Up to ${dailyLimit * 2} review words each day. Recall checks begin on a later day; two correct first answers on separate later days confirm a word.`:`복습은 하루 최대 ${dailyLimit * 2}개예요. 익힌 다음 날부터, 서로 다른 두 날에 힌트 없이 첫 답을 맞히면 확인 완료로 표시해요.`}</p>
+        </>}
+        {!!items.length && (!vocabulary || schedule!=='mastery') && <div className="hw-date-row"><HomeworkDeadlinePicker value={form.due} required={schedule==='deadline'||schedule==='target'} onChange={due=>edit({due})} en={en}/></div>}
         {scheduleIssue && <p role="alert">{scheduleIssue}</p>}
-        {schedule!=='once' && !scheduleIssue && <p role="status" className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-blue-950">
+        {vocabulary && !scheduleIssue && <p role="status" className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-blue-950">
+          {schedule==='mastery' ? (en?`Study ${checks.length} words with no deadline until all are confirmed.`:`단어 ${checks.length}개를 마감일 없이, 모두 확인할 때까지 나눠 학습해요.`)
+            : schedule==='deadline' ? (en?`Study through ${formatHomeworkDeadline(form.due,'en')}. Confirmed words return for weekly review; the deadline does not mean every word is memorized.`:`${formatHomeworkDeadline(form.due,'ko')}까지 나눠 학습해요. 확인한 단어도 주간 복습하고, 기간 종료와 암기 완료는 구분해요.`)
+            : (en?`Plan about ${newQuota} new words per day, with later recall days, through ${formatHomeworkDeadline(form.due,'en')}. The plan adapts within your limit; missed days or incorrect answers may require more time.`:`${formatHomeworkDeadline(form.due,'ko')}까지 하루 새 단어 약 ${newQuota}개와 이후 확인을 계획해요. 남은 범위·기간에 따라 승인한 상한 안에서 조절하고, 결석·오답으로 목표가 어려워지면 알려줘요.`)}
+        </p>}
+        {!vocabulary && schedule!=='once' && !scheduleIssue && <p role="status" className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-blue-950">
           {form.due ? (en?'Daily through ':'')+formatHomeworkDeadline(form.due,en?'en':'ko')+(en?'. ':'까지 매일 연습해요. ') : (en?'Daily with no deadline. ':'마감일 없이 매일 연습해요. ')}
-          {schedule==='mastery' ? (en?`Check ${checks.length} words. Words recalled without hints on two different days leave the list. Each student finishes when all words are checked.`:`단어 ${checks.length}개를 확인해요. 서로 다른 두 날에 힌트 없이 맞힌 단어는 빠지고, 모두 확인한 학생은 먼저 끝나요.`) : (en?'Repeat the selected activities each day.':'선택한 활동을 마지막 날까지 반복해요.')}
+          {schedule==='mastery' ? (en?`Check ${checks.length} words. Words recalled without hints on two different days leave the list.`:`단어 ${checks.length}개를 확인해요. 서로 다른 두 날에 힌트 없이 맞힌 단어는 빠져요.`) : (en?'Repeat the selected activities each day.':'선택한 활동을 마지막 날까지 반복해요.')}
         </p>}
         {tooFewDays && !invalidDue && <p role="alert">{en ? `Allow at least ${studyDays} days for the video goal, including today.` : `하루 재생 한도로 목표를 채우려면 오늘을 포함해 최소 ${studyDays}일이 필요해요. 마감일이나 시청 횟수를 조정해 주세요.`}</p>}
         <details className="hw-dispatch-summary">
