@@ -62,6 +62,7 @@ const PhonicsPage = lazyPage(() => import('./pages/PhonicsPage'));
 const PhonicsStage1Page = lazyPage(() => import('./pages/PhonicsStage1Page'));
 const GrammarPage = lazyPage(() => import('./pages/GrammarPage'));
 const WordListsPage = lazyPage(() => import('./pages/WordListsPage'));
+const TtukttakVocaPage = lazyPage(() => import('./pages/TtukttakVocaPage'));
 const FindMissingPage = lazyPage(() => import('./pages/FindMissingPage'));
 const FlashcardsPage = lazyPage(() => import('./pages/FlashcardsPage'));
 const GamesPage = lazyPage(() => import('./pages/GamesPage'));
@@ -294,6 +295,7 @@ function AppRoutes() {
           <Route path="/admin/traffic" element={<AdminTrafficPage />} />
           <Route path="/admin/system" element={<AdminSystemPage />} />
           <Route path="/admin/learning" element={<AdminLearningPage />} />
+          <Route path="/voca" element={<TtukttakVocaPage />} />
           <Route path="/admin/settings" element={<AdminSettingsPage />} />
           <Route path="/admin/support" element={<AdminSupportPage />} />
           <Route path="/admin/notices" element={<AdminNoticesPage />} />
@@ -353,6 +355,7 @@ function AppRoutes() {
             <Route path="/solo/animation" element={<AnimationSoloPage />} />
             <Route path="/homework" element={<HomeworkPage />} />
             <Route path="/wordlists" element={<WordListsPage />} />
+            <Route path="/voca" element={<TtukttakVocaPage />} />
             <Route path="/resources" element={<ResourcesHomePage />} />
             <Route path="/materials" element={<MaterialsPage />} />
             <Route path="/materials/elementary-800" element={<Elementary800WorkbookPage />} />

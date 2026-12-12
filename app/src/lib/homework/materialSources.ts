@@ -1,4 +1,5 @@
 import { buildCurriculumWords } from '../curriculumWords';
+import { buildSchoolWordBooks } from '../schoolWordBooks';
 import { animationEpisodeLibrary, type EpisodeChapter } from '../animationEpisodes';
 import { wordListToCards } from '../gameFromWords';
 import type { FullCardItem, WordBankEntry, WordList } from '../types';
@@ -6,6 +7,7 @@ import type { VideoClip } from '../videoClips';
 import type { Material } from './materialPlan';
 
 export interface CatalogueMaterial extends Material {
+  essential?: {coreCount:number;extensionCount:number;description:string;missing:number};
   academyShared?: boolean;
   episode?: { id:string; name:string; start:number };
   chapter?: Pick<EpisodeChapter, 'title' | 'start' | 'end' | 'intent'>;
@@ -56,7 +58,13 @@ export function bankCard(entry: WordBankEntry): FullCardItem & {level?:number | 
 }
 
 export function frequentMaterials(bank: WordBankEntry[]): CatalogueMaterial[] {
-  return buildCurriculumWords(bank).flatMap(school =>
+  const books:CatalogueMaterial[]=buildSchoolWordBooks(bank).map(book=>({
+    id:book.id,kind:'frequent',name:book.title,cards:book.entries.map(bankCard),
+    school:{id:book.school,name:book.school==='elementary'?'초등':book.school==='middle'?'중등':'고등'},
+    band:{id:'essential',name:'필수 단어집'},topic:book.title,
+    essential:{coreCount:book.coreCount,extensionCount:book.extensionCount,description:book.description,missing:book.missing},
+  }));
+  return [...books,...buildCurriculumWords(bank).flatMap(school =>
     school.bands.filter(band => band.id !== 'moe800').flatMap(band =>
       band.units.map(unit => ({
         id: `curriculum:${school.id}:${band.id}:${unit.id}`, kind: 'frequent' as const,
@@ -65,5 +73,5 @@ export function frequentMaterials(bank: WordBankEntry[]): CatalogueMaterial[] {
         cards: unit.sets.flatMap(set => set.entries.map(bankCard)),
       })),
     ),
-  );
+  )];
 }

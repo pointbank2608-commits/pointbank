@@ -8,6 +8,8 @@ import { personalHomeworkUrl } from '../lib/homework';
 import type { HwQuestion } from '../lib/homework/types';
 import { speak } from '../lib/speech';
 import { useLearningActivity } from '../lib/learningSensors/useLearningActivity';
+import { VocaStudyReference } from '../components/voca/VocaWordDetails';
+import '../styles/ttukttak-voca.css';
 import { wmAck, wmAnswer, wmCollection, wmHint, wmOpen, wmToday, WmError, toWmError } from '../lib/wordMemory/api';
 import type { WmAnswerResult, WmCollectionWord, WmHint, WmItem, WmOpen, WmStageCounts, WmToday } from '../lib/wordMemory/types';
 
@@ -329,6 +331,7 @@ export default function WordMemoryStudentPage() {
               {current.example}
             </p>
           )}
+          {current.word && current.meaning && <VocaStudyReference word={current.word} meaning={current.meaning} onAudio={()=>sensor('audio')} onReveal={()=>sensor('revealed')} />}
           {sendError && (
             <p role="alert" className="text-base text-[#3b5bdb]">
               {t('wordMemory.saveFailedRetry')}
