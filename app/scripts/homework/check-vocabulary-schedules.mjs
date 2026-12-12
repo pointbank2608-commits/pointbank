@@ -11,7 +11,7 @@ const vite=await createServer({root:app,configFile:false,appType:'custom',logLev
   optimizeDeps:{noDiscovery:true},plugins:[{name:'isolated',enforce:'pre',load(id){if(id.replaceAll('\\','/').endsWith('/src/lib/supabase.ts'))return 'export const supabase={};';}}]});
 const rpc=async(sql,args=[]) => (await db.query('select '+sql+' as result',args)).rows[0].result;
 const files=['182_daily_homework','182b_daily_homework_rounds','182c_daily_homework_portal',
-  '194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication'];
+  '194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games'];
 const checks=[];
 try{
  await installMaterialProjects(db);
