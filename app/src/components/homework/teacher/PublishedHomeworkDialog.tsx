@@ -103,7 +103,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
       return;
     }
     if (copying || items.length !== original.items.length || items.some((item, i) => item !== original.items[i])) {
-      const issues = publicationIssues(groups);
+      const issues = original.vocabulary ? [] : publicationIssues(groups);
       if (issues.length) { setError(issues[0]); return; }
       if (original.shortRepeat && !items.some(i => i.config.block?.type === 'recall' && i.content.questions.length)) {
         setError(l('반복 조건을 적용할 채점 문제를 한 개 이상 남겨 주세요.', 'Keep a graded recall question for the repeat condition.')); return;
@@ -116,6 +116,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
         const key = JSON.stringify([name, items, recipients, due]);
         if (receipt.current?.key !== key) receipt.current = { key, request: crypto.randomUUID(), draft: {
           ...newDraft(), title: name, items, shortRepeat: original.shortRepeat ?? undefined,
+          ...(original.vocabulary && {vocabulary:original.vocabulary,dailySchedule:original.dailySchedule}),
         }};
         const result = await reissuePublication(id, receipt.current.draft, recipients, due || '', receipt.current.request, !!selectedMissing);
         onSaved(result.id, result.code);
@@ -141,13 +142,14 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
           : original.started ? l('활동을 추가하거나 빼고 저장하면 진행 중인 학생은 다음에 열 때 새 구성을 봐요. 이미 제출한 학생의 결과는 보관돼요.', 'Students still working will see the revised activities when they reopen the homework. Submitted results are preserved.')
           : l('기존 숙제 번호와 대상 학생을 유지하면서 내용을 수정해요.', 'Save changes to the existing assignment for the same students.')}</p>
         <label className="block">{l('숙제 이름','Title')}<input className={field} value={title} onChange={e=>setTitle(e.target.value)} /></label>
-        <label className="block">{selectedMissing ? l('새 마감일','New due date') : l('마감일 (선택)','Due date (optional)')}<input required={!!selectedMissing} type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>
+        <label className="block">{selectedMissing ? l('새 마감일','New due date') : l('마감일 (선택)','Due date (optional)')}<input disabled={!!original.vocabulary && original.dailySchedule==='mastery'} required={!!selectedMissing || (!!original.vocabulary && original.dailySchedule!=='mastery')} type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>
         {original.closed && !copying && <p>{l('닫힌 숙제예요. 학생에게 다시 내려면 재발행해 주세요.', 'This assignment is closed. Reissue it to assign it again.')}</p>}
         {copying && <fieldset><legend tabIndex={-1} ref={recipientsRef} className="font-bold">{l('대상 학생','Recipients')}</legend>
           <div className="flex flex-wrap gap-2">{students.map(s=><label className="flex min-h-11 items-center gap-2 px-2" key={s.id}>
             <input type="checkbox" checked={targets.includes(s.id)} onChange={e=>setTargets(e.target.checked ? [...targets,s.id] : targets.filter(x=>x!==s.id))}/>{s.name}</label>)}</div>
         </fieldset>}
-        <section className="space-y-3" aria-label={l('선택된 활동','Selected activities')}>
+        {original.vocabulary && <p className="rounded-xl bg-sky-50 p-4">{l(`빈출 단어 ${original.vocabulary.words}개 · 하루 새 단어 상한 ${original.vocabulary.dailyLimit}개. 이름과 마감일을 수정하거나 같은 계획을 재발행할 수 있어요. 범위·활동·학습 방식을 바꾸려면 새 숙제로 구성해 주세요.`, `Vocabulary plan: ${original.vocabulary.words} words, up to ${original.vocabulary.dailyLimit} new words daily. Edit the title/deadline or reissue this plan. Create new homework to change its scope, activities or learning mode.`)}</p>}
+        {!original.vocabulary && <section className="space-y-3" aria-label={l('선택된 활동','Selected activities')}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="font-bold">{l('선택된 활동','Selected activities')} ({groups.length})</h3>
             <p className="font-bold text-deep-navy">{l('전체 예상 시간','Estimated total')} · {duration(estimateMinutes(items, rounds))}</p>
@@ -205,7 +207,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
           <button type="button" className={button+' w-full text-primary'} disabled={groups.length>=60} onClick={()=>setAdding(true)}>{l('+ 활동 추가','+ Add activity')}</button>
           {adding && <PublishedActivityPicker classId={original.classId} en={en} onClose={()=>setAdding(false)}
             onAdd={next=>{const row = {key: crypto.randomUUID(), item: next}; setRows(current=>[...current,row]);setExpanded(null);setAdding(false);setError('');}}/>}
-        </section>
+        </section>}
         <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-outline-variant bg-white py-2">
           <button type="button" className={button+' bg-primary text-white'} onClick={()=>void save()}>{busy ? l('저장 중…','Saving…') : copying?l(`학생 ${targets.length}명에게 재발행`,`Reissue to ${targets.length} students`):l('수정 저장','Save changes')}</button>
           {!copying && <button type="button" className={button} onClick={switchToCopy}>{l('재발행 설정 열기','Open reissue settings')}</button>}

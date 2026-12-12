@@ -10,6 +10,10 @@
 .hw-frequent-row > strong { padding-top: 9px; }
 .hw-frequent-book-list{display:grid;gap:10px;min-width:0}.hw-frequent-book{background:white;border:2px solid #b7d5ff;border-radius:14px;overflow:hidden}.hw-frequent-book-heading{display:flex;gap:12px;justify-content:space-between;padding:14px 16px 4px}.hw-frequent-book-heading h3{font-size:19px;font-weight:800}.hw-frequent-book>p{font-size:14px;padding:4px 16px;color:#52667b}.hw-frequent-page{display:flex;gap:12px;align-items:center;justify-content:center;padding:12px}.hw-frequent-page button{border:1px solid #c9d7e5;border-radius:8px;background:white;padding:8px 12px;min-height:40px}.hw-frequent-page button:disabled{opacity:.45}.hw-frequent-source{font-size:12px;color:#52667b}.hw-frequent-source a{text-decoration:underline}.hw-frequent-essential{margin-bottom:20px}
 .hw-frequent-schools, .hw-frequent-bands, .hw-frequent-groups { display: grid; gap: 10px; }
+.hw-frequent-book > ul { margin: 4px 0 0; padding: 0 16px 10px; list-style: none; }
+.hw-frequent-panel .hw-frequent-book .hw-frequent-topic label { min-height: 44px; }
+.hw-frequent-panel .hw-frequent-book .hw-frequent-topic button { min-height: 44px; border-radius: 8px; }
+.hw-frequent-book .hw-frequent-topic button:hover { background: #edf5ff; }
 .hw-frequent-schools, .hw-frequent-groups { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .hw-frequent-bands { display: flex; flex-wrap: wrap; }
 .hw-frequent-bands button { flex: 1 1 70px; }

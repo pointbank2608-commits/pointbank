@@ -55,6 +55,8 @@ export interface HomeworkSummary {
   target_count: number;
   items: { id: string; kind: string; title: string; count: number }[];
   students: {
+    vocabulary?: import('./homework/vocabularySchedule').VocabularyProgress;
+    vocabularyEnded?: boolean;
     student_id: string;
     name: string;
     archived: boolean;
