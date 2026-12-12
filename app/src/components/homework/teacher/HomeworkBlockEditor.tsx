@@ -1388,7 +1388,7 @@ export default function HomeworkBlockEditor({
                       ))}
                     </select>
                   )}
-                  {block.type === "speak" && (
+                  {(block.type === "speak" || block.practiceSpeaking) && (
                     <fieldset>
                       <legend>{l("힌트를 줄이는 단계", "Fading hints")}</legend>
                       {(["model", "hidden", "picture"] as const).map(
@@ -1489,10 +1489,17 @@ export default function HomeworkBlockEditor({
                           }
                         />
                       </label>
+                      <label><input type="checkbox" checked={block.completion==='recording'} onChange={e=>{
+                        const record=e.target.checked;
+                        patch({...item,config:{...item.config,block:{...block,practiceSpeaking:!record,type:record?'speak':'study',completion:record?'recording':'confirm'}}});
+                      }}/> 녹음 제출</label>
+                      <label><input type="checkbox" disabled={block.completion!=='recording'} checked={block.completion==='recording' && block.autoSpeech!==false} onChange={e=>patch({...item,config:{...item.config,block:{...block,autoSpeech:e.target.checked}}})}/> 자동 채점</label>
+                      <label><input type="checkbox" checked={block.completion==='recording' && block.autoSpeech!==false && block.showSpeech!==false} disabled={block.completion!=='recording' || block.autoSpeech===false} onChange={e=>patch({...item,config:{...item.config,block:{...block,showSpeech:e.target.checked}}})}/> 학생에게 결과 표시</label>
+                      <label>허용 답안 (한 줄에 하나)<textarea value={(block.acceptedSpeech ?? []).join('\n')} onChange={e=>patch({...item,config:{...item.config,block:{...block,acceptedSpeech:e.target.value.split('\n')}}})}/></label>
                       <p className="text-sm">
                         {l(
-                          "마지막 대표 녹음 1개만 제출합니다. 발음 자동 채점 없음.",
-                          "Submit one representative recording. No automatic pronunciation score.",
+                          "녹음 제출을 켜면 학생이 마지막에 선택한 녹음 한 개를 제출합니다.",
+                          "When recording is enabled, students submit their final take.",
                         )}
                       </p>
                     </fieldset>

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { HwItem } from "../../lib/homework/types";
 import { useHomeworkRecording } from "./useHomeworkRecording";
 import HomeworkMicrophone from "./HomeworkMicrophone";
+import {RecognitionChoice, SpeechFeedback} from './SpeechFeedback';
 import MaterialStudyCard from "./MaterialStudyCard";
 import {
   extractYoutubeId,
@@ -40,7 +41,8 @@ function LegacyBlockActivity({
     (ko: string, english: string) => (en ? english : ko),
     [en],
   );
-  const b = item.config.block!;
+  const storedBlock = item.config.block!;
+  const b = storedBlock.practiceSpeaking ? { ...storedBlock, type: "speak" as const } : storedBlock;
   const cache = api.cacheScope ? `${api.cacheScope}:${item.id}` : "";
   const [recovery] = useState(() => {
     try {
@@ -67,7 +69,9 @@ function LegacyBlockActivity({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
-  const recording = useHomeworkRecording(preview ? '' : cache, '', 120, setError);
+  const [recognize,setRecognize]=useState(true);
+  const canGrade=b.type==='speak' && b.completion==='recording' && b.autoSpeech!==false;
+  const recording = useHomeworkRecording(preview ? '' : cache, canGrade && recognize ? b.text : '', 120, setError, undefined, b.acceptedSpeech);
   const blob = recording.take?.blob;
   const url = recording.url;
   const duration = recording.take?.duration ?? 0;
@@ -98,7 +102,7 @@ function LegacyBlockActivity({
       const path = uploaded?.uploadedPath;
       await onDone({
         response: response.trim(),
-        recording: path,
+        recording: path, speech:uploaded?.speech, submission:uploaded?.submission,
         duration,
         hints,
         listens,
@@ -290,6 +294,8 @@ function LegacyBlockActivity({
               "Submit one recording · Up to 2 minutes / 8 MB. Your teacher reviews it.",
             )}
           </p>
+          {canGrade && <RecognitionChoice enabled={recognize} change={setRecognize} disabled={busy || recording.phase!=='idle'}/>}
+          {recording.take && <SpeechFeedback take={recording.take} show={canGrade && b.showSpeech!==false}/>}
           <HomeworkMicrophone recording={recording} disabled={busy} onStart={() => void recording.start()} onStop={recording.stop} />
           {url && <audio className="w-full" src={url} controls />}
         </div>

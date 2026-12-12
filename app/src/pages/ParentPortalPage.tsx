@@ -319,6 +319,7 @@ export default function ParentPortalPage() {
                         {t('parentPortal.publishedDate', { date: date(item.published_at) })}
                         {item.due_at ? ` · ${t('parentPortal.dueDate', { date: date(item.due_at) })}` : ''}
                       </p>
+                      {item.speech_summary && <p className="mt-2 whitespace-pre-wrap text-sm">선생님 말하기 피드백 · {item.speech_summary}</p>}
                       {item.completed_at && <p className="text-sm text-on-surface-variant">{t('parentPortal.completedDate', { date: date(item.completed_at) })}</p>}
                       {item.daily && (item.daily.completed_at || channels?.started !== false) && item.status !== 'closed' && <p className="mt-1 text-sm font-bold text-primary">
                         {t(item.daily.completed_at ? 'parentPortal.dailyDone' : item.daily.started ? 'parentPortal.dailyStarted' : 'parentPortal.dailyPending', { day: item.daily.day })}

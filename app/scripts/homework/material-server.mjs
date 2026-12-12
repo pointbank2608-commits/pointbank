@@ -13,6 +13,8 @@ await installMaterialProjects(db);
 for (const file of ['093b_watch_report.sql','164a_homework_watch_daily_limit.sql','164b_homework_watch_completion.sql','164c_homework_watch_today.sql','168b_youtube_watch_targets.sql','182_daily_homework.sql','182b_daily_homework_rounds.sql','182c_daily_homework_portal.sql']) {
   await db.exec(readFileSync(new URL('../../../supabase/'+file,import.meta.url),'utf8'));
 }
+const speechQA=process.env.HOMEWORK_SPEECH_QA==='1';
+if(speechQA) await (await import('./speech-fixture.mjs')).prepareSpeechFixture(db);
 const bank=await curriculumFixture(db);
 if (process.env.HOMEWORK_STUDENT_QA === '1') {
   await db.exec(readFileSync(new URL('../../../supabase/162_student_practice_words.sql',import.meta.url),'utf8'));
@@ -66,6 +68,7 @@ const caillou=catalogue.find(source=>source.youtubeId==='DhKIqYVB_Ws');
 const videoClips=[{id:crypto.randomUUID(),youtube_id:caillou.youtubeId,title:caillou.title,series:'Caillou',
   start_sec:caillou.episodes[0].start,end_sec:caillou.episodes[0].end,hidden:false,tags:[],words:[],pack:{},script:''}];
 const signatures={
+  hw_review_speech:['p_attempt','p_item','p_verdict'], hw_save_speech_note:['p_attempt','p_text','p_share'],
   student_practice_words:['p_token'],
   hw_class_overview:['p_class_id'],hw_assignment_summary:['p_assignment_id'],hw_block_results:['p_assignment'],
   hw_publication:['p_assignment'],hw_edit_activities:['p_assignment','p_version','p_title','p_due','p_items','p_item_ids'],
@@ -84,7 +87,8 @@ const signatures={
   hw_state:['p_token'],hw_finish:['p_token'],hw_daily_roll:['p_token'],hw_progress:['p_token','p_item_id','p_event','p_meta','p_client_id'],
   hw_submit:['p_token','p_item_id','p_q_index','p_response','p_client_id','p_ms'],
 };
-const client=`${audioModule?.syntheticAudioSetup || ''}export const supabase={${audioModule?.audioInvoke || ''}
+const testRecognition=speechQA ? "Object.defineProperty(window,'SpeechRecognition',{value:class {start(){this.onresult?.({results:[[{transcript:'road',confidence:.95}]]})} stop(){} abort(){}},configurable:true});" : '';
+const client=`${audioModule?.syntheticAudioSetup || ''}${testRecognition}export const supabase={${audioModule?.audioInvoke || ''}
 channel(){return {on(){return this},subscribe(){return this},unsubscribe(){}}},removeChannel(){},
 from(table){
   const q=new Proxy({}, {get(_,key) {
@@ -98,6 +102,12 @@ from(table){
 },
 rpc:async(name,args)=>(await fetch('/test-rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args})})).json()
 };`;
+if (speechQA) {
+  const block={schemaVersion:1,type:'speak',completion:'recording',method:'material:say',materialName:'영어 말하기',text:'road',translation:'길',audioUrl:'',imageUrl:'',videoUrl:'',question:'',stages:['model'],hiddenWords:[],repeats:1,start:0,end:30};
+  const draft={title:'성인 테스트 · 말하기 숙제',id:crypto.randomUUID(),revision:0,template:false,items:[{kind:'worksheet',title:'뜻 보고 영어로 말하기',config:{block},content:{questions:[]}}]};
+  const {rows}=await db.query('select hw_assign_draft($1,$2,$3,null,$4) as issue',[c,JSON.stringify(draft),[students[0].id],crypto.randomUUID()]);
+  console.log('Speech QA homework URL: '+origin+'/hw/'+rows[0].issue.code);
+}
 const server=await createGuidedServer(port,{
   client,academy:a,seed:{students,classes,lists,lessons:[],videoClips,bank},
   async handle(req,res){

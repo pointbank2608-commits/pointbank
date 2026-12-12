@@ -6,6 +6,7 @@ import type { SensorAction } from '../../lib/learningSensors/core';
 import type { RunnerApi } from './runnerTypes';
 import { useHomeworkRecording } from './useHomeworkRecording';
 import HomeworkMicrophone from './HomeworkMicrophone';
+import { RecognitionChoice, SpeechFeedback } from './SpeechFeedback';
 import EchoCaption from './EchoCaption';
 
 const button = 'min-h-12 rounded-2xl border border-outline-variant bg-white px-5 py-2 text-lg font-bold text-deep-navy disabled:opacity-40';
@@ -56,7 +57,9 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
   const expected = method === 'dub' ? lines.filter(line => line.speaker === block.role).map(line => line.en).join(' ')
     : method === 'shadow' ? lines.map(line => line.en).join(' ') : block.text;
   const limit = continuous ? Math.min(1205, Math.max(120, Math.ceil(block.end - block.start) + 5)) : 120;
-  const rec = useHomeworkRecording(cache, expected, limit, setError);
+  const canGrade=requiresRecording && !continuous && block.autoSpeech!==false;
+  const [recognize,setRecognize]=useState(true);
+  const rec = useHomeworkRecording(cache, canGrade && recognize ? expected : '', limit, setError, undefined, block.acceptedSpeech);
   const recordingBusy = rec.phase !== 'idle';
   useEffect(() => {
     if (rec.phase === 'idle' && captureScene.current) {
@@ -122,11 +125,11 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
   else if (!heard && (method === 'listen' || (method === 'repeat' && !rec.take))) {
     remaining.push('‘문장 다시 듣기’를 눌러 끝까지 들어 주세요.');
   }
-  if (video && !watched && !continuous) remaining.push('영상을 재생해서 장면을 끝까지 봐 주세요.');
+  if (video && !watched && (!continuous || !requiresRecording)) remaining.push('영상을 재생해서 장면을 끝까지 봐 주세요.');
   if (rec.phase === 'permission') remaining.push('마이크 사용을 허용하고 녹음이 시작될 때까지 기다려 주세요.');
   else if (rec.phase === 'stopping') remaining.push('녹음 파일을 준비하고 있어요. 잠시 기다려 주세요.');
   else if (rec.phase === 'recording') remaining.push(continuous ? '장면이 끝날 때까지 녹음을 이어가 주세요. 끝나면 자동으로 멈춰요.' : '다 말했으면 ‘녹음 끝내기’를 눌러 주세요.');
-  else if (continuous && !watched) remaining.push(ready
+  else if (continuous && requiresRecording && !watched) remaining.push(ready
     ? '녹음 버튼을 누르고 장면이 끝날 때까지 따라 말해 주세요.'
     : '영상이 준비되면 ‘녹음하기’를 누르고 장면 끝까지 따라 말해 주세요.');
   else if (requiresRecording && !rec.take) {
@@ -152,7 +155,7 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
     setTime(at);
     if (running && recordedAudio.current && !recordedAudio.current.paused) recordedAudio.current.pause();
     if (!running && !ended) return;
-    if (continuous && !captureScene.current) return;
+    if (continuous && requiresRecording && !captureScene.current) return;
     const interval = coverage.current;
     const delta = at - interval.last;
     // Only advance through adjacent samples, never by seeking past unheard dialogue.
@@ -188,6 +191,7 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
       await onDone({
         confirmed: block.completion === 'confirm', watched, meaningSeen: Boolean(progress.meaningSeen),
         recording: uploaded?.uploadedPath, duration: uploaded?.duration,
+        speech:uploaded?.speech,
         recordingCheck: uploaded?.check ?? 'unavailable', submission: uploaded?.submission,
         hints: progress.hints ?? 0, listens: progress.listens ?? 0,
       });
@@ -243,6 +247,7 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
       onClick={() => progress.hidden ? changeHint() : setProgress(p => ({ ...p, hidden: true }))}>
       {!progress.hidden ? '가리기' : hint ? '힌트 가리기' : '힌트 보기'}</button>}
     {requiresRecording && <section className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-outline-variant">
+      {canGrade && <RecognitionChoice enabled={recognize} change={setRecognize} disabled={recordingBusy || submitting}/>}
       <HomeworkMicrophone recording={rec} disabled={submitting || (!recordingBusy && !canRecord)}
         onStart={beginRecording} onStop={() => {
           if (continuous) {
@@ -252,7 +257,7 @@ export default function MaterialStudyCard({ item, api, preview, onSensor, onDone
           }
           rec.stop();
         }} />
-      {rec.take && !recordingBusy && <><strong className={'ml-3 ' + (rec.take.check === 'matched' ? 'text-emerald-700' : rec.take.check === 'different' ? 'text-red-700' : 'text-slate-600')} role="status">{rec.take.check === 'matched' ? 'Correct' : rec.take.check === 'different' ? 'Incorrect' : '녹음 완료 · 자동 인식 결과 없음'}</strong>
+      {rec.take && !recordingBusy && <><SpeechFeedback take={rec.take} show={canGrade && block.showSpeech!==false}/>
         {rec.url && <audio ref={recordedAudio} className="w-full" controls src={rec.url} aria-label="내 녹음 듣기" onPlay={() => {
           stopAudio();
           setPlaying(false);

@@ -317,7 +317,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       </>}
       {step === 1 && <>
         {plans.map(plan => <div key={keyOf(plan.material)}><MaterialOptions material={plan.material} settings={form.selected[keyOf(plan.material)]}
-          capacities={plan.capacities} onChange={patch => configure(plan.material,patch)}/>
+          items={plan.items} capacities={plan.capacities} onChange={patch => configure(plan.material,patch)}/>
           {plan.material.kind==='sentence' && !!plan.issues.length && <div role="status" className="hw-studio-issue">
             {plan.issues.map(issue=><p key={issue}>{issue}</p>)}
             <button type="button" onClick={()=>edit({step:0})}>{en?'Edit selected sentences':'선택한 문장 보완하기'}</button>
@@ -417,12 +417,18 @@ function WatchCountInput({ label, value, max, en, onChange }: {
   </div>;
 }
 
-function MaterialOptions({ material, settings, capacities, onChange }: {
+function MaterialOptions({ material, items, settings, capacities, onChange }: {
+  items: HwItemDraft[];
   material: Material; settings: Settings; capacities: Partial<Record<Activity,number>>; onChange: (patch: Partial<Settings>) => void;
 }) {
   const { t, i18n } = useTranslation('materialHomework');
   const en = i18n.language.startsWith('en');
   const activities = settings.activities;
+  const answerFields = new Map<string,string>();
+  for (const item of items) {
+    const block=item.config.block;
+    if (block?.type==='speak' && block.autoSpeech) answerFields.set(block.materialEntryId ?? `line:${block.start}:${block.end}`,block.text);
+  }
   const header = materialHeaders[material.kind];
   const roles = [...new Set(material.scene?.lines.flatMap(line => line.speaker ? [line.speaker] : []) ?? [])];
   return <section className="hw-plan-row hw-material-activities" aria-label={material.name}>
@@ -450,6 +456,19 @@ function MaterialOptions({ material, settings, capacities, onChange }: {
       </div>;
     })}</div>
     <div className="hw-activity-settings">
+    {activities.some(a=>['learn','sceneWords','say','repeat','hide','echo','shadow','dub'].includes(a)) && <fieldset>
+      <legend>말하기 숙제 설정</legend>
+      <label><input type="checkbox" checked={settings.recordSpeech!==false} onChange={e=>onChange({recordSpeech:e.target.checked})}/> 녹음 제출</label>
+      {activities.some(a=>['learn','sceneWords','say','repeat','hide','echo'].includes(a)) && <>
+        <label><input type="checkbox" disabled={settings.recordSpeech===false} checked={settings.recordSpeech!==false && settings.autoSpeech!==false} onChange={e=>onChange({autoSpeech:e.target.checked})}/> 자동 채점</label>
+        <label><input type="checkbox" disabled={settings.recordSpeech===false || settings.autoSpeech===false} checked={settings.recordSpeech!==false && settings.autoSpeech!==false && settings.showSpeech!==false} onChange={e=>onChange({showSpeech:e.target.checked})}/> 학생에게 결과 표시</label>
+        {answerFields.size>0 && <details><summary>허용 답안 설정 (선택)</summary>
+          {[...answerFields].map(([key,word])=><label className="block" key={key}>{word} · 허용 답안 (한 줄에 하나)
+            <textarea value={settings.speechAnswers?.[key] ?? ''} onChange={e=>onChange({speechAnswers:{...settings.speechAnswers,[key]:e.target.value}})}/>
+          </label>)}
+        </details>}
+      </>}
+    </fieldset>}
     {material.youtubeVideos && activities.includes('watch') && <>
       <WatchCountInput label={en ? 'Views per video by the deadline' : '마감일까지 영상 한 편당 총 시청 횟수'}
         en={en} value={settings.watchTarget ?? 1} max={MAX_YOUTUBE_WATCH_VIEWS}

@@ -46,7 +46,12 @@ export const assignDraft = (
     p_due: due ? new Date(due).toISOString() : null,
     p_request: request,
   });
+export const reviewSpeech=(attempt:string,item:string,verdict:import('./speechAssessment').Verdict)=>
+  rpc<void>('hw_review_speech',{p_attempt:attempt,p_item:item,p_verdict:verdict});
+export const saveSpeechNote=(attempt:string,text:string,share:boolean)=>
+  rpc<void>('hw_save_speech_note',{p_attempt:attempt,p_text:text,p_share:share});
 export interface BlockResult {
+  speech_note?:string;
   started: boolean;
   answered: number;
   attempt_id: string;
@@ -64,6 +69,7 @@ export interface BlockResult {
   meta: {
     response?: string;
     recording?: string;
+    speech?: import('./speechAssessment').SpeechReview;
     recordingCheck?: 'matched' | 'different' | 'unrecognized' | 'unavailable';
     hints?: number;
     listens?: number;

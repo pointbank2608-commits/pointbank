@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 
 export type ParentSession = { id: string; token: string; student_id: string };
 export type ParentHomework = {
+  speech_summary?: string;
   assignment_id: string;
   source: 'online' | 'solo' | 'grammar' | 'words';
   title: string;

@@ -198,7 +198,7 @@ export function StudentStrip({
             {en ? "Hints / listens" : "힌트 / 다시 듣기"}: {detail.meta.hints || 0} / {detail.meta.listens || 0}
           </p>
           {detail.meta.response && <p className="whitespace-pre-wrap">{detail.meta.response}</p>}
-          {detail.meta.recordingCheck && <p>{en ? 'Speech recognition' : '음성 인식'} · {{
+          {!detail.meta.speech && detail.meta.recordingCheck && <p>{en ? 'Speech recognition' : '음성 인식'} · {{
             matched: en ? 'Matched' : '일치', different: en ? 'Different words' : '다른 발화',
             unrecognized: en ? 'Not recognized' : '인식하지 못함', unavailable: en ? 'Unavailable' : '판정 불가',
           }[detail.meta.recordingCheck]}</p>}

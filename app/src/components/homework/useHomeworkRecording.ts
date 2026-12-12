@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { recordingCache, type SavedRecording } from '../../lib/homework/recordingCache';
-import { listenLocally, type UtteranceCheck } from '../../lib/homework/localUtterance';
+import { listenForSpeech, checkEvidence } from '../../lib/homework/localUtterance';
+import type { SpeechEvidence } from '../../lib/homework/speechAssessment';
 import type { RunnerApi } from './runnerTypes';
 
 export type ActiveCapture = { stream: MediaStream; context: AudioContext | null; startedAt: number };
 
-export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void, onRecorded?: () => void) {
+export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void, onRecorded?: () => void, accepted: string[] = []) {
   const [take, setTake] = useState<SavedRecording>();
   const [url, setUrl] = useState('');
   const [phase, setPhase] = useState<'idle' | 'permission' | 'recording' | 'stopping'>('idle');
@@ -14,7 +15,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
   const current = useRef<SavedRecording | undefined>(undefined);
   const recorder = useRef<MediaRecorder | null>(null);
   const media = useRef<MediaStream | null>(null);
-  const recognition = useRef<ReturnType<typeof listenLocally>>(null);
+  const recognition = useRef<ReturnType<typeof listenForSpeech>>(null);
   const timer = useRef(0);
   const busy = useRef(false);
   const generation = useRef(0);
@@ -98,7 +99,12 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       const chunks: Blob[] = [];
       let began = 0;
       const submission = crypto.randomUUID();
-      let check: UtteranceCheck = 'unavailable';
+      const previous=current.current?.speech;
+      const tries=(previous?.tries ?? 0)+1;
+      const previousMisses=previous?.misses ?? 0;
+      const ua=navigator.userAgent ?? '';
+      let evidence:SpeechEvidence={state:expected?'error':'off',heard:'',confidence:null,tries,misses:previousMisses,
+        device:/Android/.test(ua)?'android':/iPhone|iPad|iPod/.test(ua)?'ios':'other'};
       let captureFailed = false;
       instance.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       instance.onerror = () => {
@@ -125,7 +131,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
           report.current('녹음 파일이 너무 짧거나 커서 저장할 수 없어요. 다시 녹음해 주세요.');
           return;
         }
-        persist({ blob, duration, submission, check });
+        persist({ blob, duration, submission, check:checkEvidence(expected,accepted,evidence), speech:evidence });
         onRecorded?.();
       };
       instance.start();
@@ -134,11 +140,13 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       // Once a new take actually starts, an empty/disconnected capture must not
       // leave the previous answer silently eligible for submission.
       if (current.current) persist(undefined);
-      recognition.current = listenLocally(expected, value => {
+      recognition.current = expected.trim() ? listenForSpeech(value => {
         if (attempt !== generation.current) return;
-        check = value;
-        if (current.current?.submission === submission) persist({ ...current.current, check });
-      });
+        evidence={...evidence,...value};
+        const check=checkEvidence(expected,accepted,evidence);
+        evidence.misses=previousMisses+Number(check==='different');
+        if (current.current?.submission === submission) persist({ ...current.current, check, speech:evidence });
+      }) : null;
       setPhase('recording');
       timer.current = window.setTimeout(stop, limit * 1000);
       onStarted?.();
@@ -165,6 +173,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     const currentTake = current.current;
     const latest = currentTake && currentTake.submission === recording.submission ? currentTake : recording;
     const saved = { ...latest, uploadedPath };
+    if (current.current?.submission !== recording.submission) throw Error('take_changed');
     persist(saved);
     return saved;
   }

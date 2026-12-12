@@ -26,6 +26,10 @@ try {
   const { sceneMaterials } = await vite.ssrLoadModule('/src/lib/homework/materialSources.ts');
   const {selectHomeworkMaterial,dialogueKey}=await vite.ssrLoadModule('/src/lib/homework/materialSelection.ts');
   const vocabulary = { id:'road', name:'Road', kind:'word', cards:[wordCards[0]] };
+  const allowed=buildMaterialPlan(vocabulary,{activities:['say'],speechAnswers:{[wordCards[0].id]:'the road\n  the road  '}},[]).items[0].config.block;
+  assert.deepEqual(allowed.acceptedSpeech,['the road']);assert.equal(allowed.completion,'recording');
+  const noRecording=buildMaterialPlan(vocabulary,{activities:['say'],recordSpeech:false},[]).items[0].config.block;
+  assert.equal(noRecording.completion,'confirm');assert.equal(noRecording.method,'material:say');
   const sentences = { id:'map', name:'Map', kind:'sentence', cards:[sentenceCards[0]] };
   const untranslated = {...sentences,cards:sentenceCards.slice(0,6).map(c=>({...c,meaning:''}))};
   const listeners = buildMaterialPlan(untranslated,{activities:['listen']},[]);

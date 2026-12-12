@@ -7,10 +7,15 @@ import { materialDatabase } from './material-fixture.mjs';
 import { fixtureIds } from './block-fixture.mjs';
 import { createAudioFixture } from './material-audio-fixture.mjs';
 
+import { prepareSpeechFixture } from './speech-fixture.mjs';
+
 const origin='http://127.0.0.1:5498';
 const {db,students}=await materialDatabase();
 const scalar=async(q,args)=>(await db.query(q+' as v',args)).rows[0].v;
 try {
+  await prepareSpeechFixture(db);
+  let externalCalls=0;
+  globalThis.fetch=async()=>{externalCalls++;throw Error('Unexpected outbound network request');};
   const handle=await createAudioFixture(db,origin);
   async function send(url,method,body,headers={}) {
     const request=new Request(origin+url,{method,body,headers:{origin,...headers}});
@@ -20,10 +25,10 @@ try {
     await handle(req,{writeHead(s){status=s;},end(b){data=b;}});
     return {status,data:data??Buffer.alloc(0)};
   }
-  const block={schemaVersion:1,type:'speak',completion:'recording',method:'material:learn',text:'road',translation:'길',
+  const block={schemaVersion:1,type:'speak',completion:'recording',method:'material:learn',text:'road',acceptedSpeech:['the road'],translation:'길',
     audioUrl:'',imageUrl:'',videoUrl:'',question:'',stages:['model'],hiddenWords:[],repeats:1,start:0,end:30};
   const draft={id:crypto.randomUUID(),revision:0,title:'Audio flow test',template:false,items:[{kind:'worksheet',title:'단어 익히기',config:{block},content:{questions:[]}}]};
-  const issued=await scalar('select hw_assign_draft($1,$2,$3::uuid[],null,$4)',[fixtureIds.c,JSON.stringify(draft),[students[0].id],crypto.randomUUID()]);
+  const issued=await scalar('select hw_assign_draft($1,$2,$3::uuid[],null,$4)',[fixtureIds.c,JSON.stringify(draft),[students[0].id,students[1].id],crypto.randomUUID()]);
   const student=await scalar('select student_login_by_phone($1,$2,$3)',[students[0].name,'01000000000','audio-qa']);
   const attempt=await scalar('select student_open_homework($1,$2)',[student.token,issued.code]);
   const state=await scalar('select hw_state($1)',[attempt.token]);
@@ -36,10 +41,35 @@ try {
   assert.equal((await send('/audio/edge','POST',form)).status,200);
   const byteCount=(await db.query('select count(*)::int as n from fixture_audio_bytes')).rows[0].n;
   assert.equal(byteCount,1);
-  const submit=await scalar("select hw_progress($1,$2,'item_complete',$3,$4)",[attempt.token,item,JSON.stringify({recording:path,duration:1.1,meaningSeen:true,recordingCheck:'unavailable'}),crypto.randomUUID()]);
+  const submission=crypto.randomUUID();
+  const observation={state:'result',heard:'Road!',confidence:.96,device:'android',tries:2,misses:1};
+  const submit=await scalar("select hw_progress($1,$2,'item_complete',$3,$4)",[attempt.token,item,JSON.stringify({recording:path,duration:1.1,meaningSeen:true,speech:observation,submission}),crypto.randomUUID()]);
   assert(submit);
   await scalar('select hw_finish($1)',[attempt.token]);
   const found=await scalar('select hw_block_results($1)',[issued.id]);assert.equal(found[0].meta.recording,path);
+  assert.deepEqual(found[0].meta.speech.accepted,['the road']);
+  assert.equal(found[0].meta.speech.heard,'Road!');
+  assert.equal(found[0].meta.speech.takeId,submission);
+  const attemptID=found[0].attempt_id;
+  await db.query("select hw_review_speech($1,$2,'review')",[attemptID,item]);
+  await db.query("select hw_progress($1,$2,'item_complete',$3,$4)",[attempt.token,item,JSON.stringify({speech:{...observation,heard:'late response'},submission}),crypto.randomUUID()]);
+  const reviewed=(await scalar('select hw_block_results($1)',[issued.id]))[0].meta.speech;
+  assert.equal(reviewed.manual,'review');assert.equal(reviewed.heard,'Road!');
+  const parents=['a'.repeat(64),'b'.repeat(64)];
+  for(const [i,tok] of parents.entries()) await db.query("insert into parent_sessions values($1,extensions.digest($2,'sha256'),now()+interval '1 day')",[students[i].id,tok]);
+  const home=async token=>(await scalar('select parent_home($1,null)',[token])).homework;
+  await db.query("select hw_save_speech_note($1,'비공개 초안',false)",[attemptID]);
+  assert.equal((await home(parents[0]))[0].speech_summary,undefined);
+  await db.query("select hw_save_speech_note($1,'보호자 공유 확인',true)",[attemptID]);
+  await db.query("select hw_save_speech_note($1,'교사만 보는 수정',false)",[attemptID]);
+  assert.equal((await home(parents[0]))[0].speech_summary,'보호자 공유 확인');
+  assert.equal((await home(parents[1]))[0].speech_summary,undefined);
+  assert.equal(JSON.stringify(await home(parents[0])).includes('Road!'),false);
+  await db.exec('set role anon');
+  await assert.rejects(db.query("select hw_review_speech($1,$2,'wrong')",[attemptID,item]),/permission denied/);
+  await assert.rejects(db.query("select * from hw_speech_evidence"),/permission denied/);
+  await db.exec('reset role');
+  console.log('PASS final take, teacher correction after retry, private save, confirmed sharing and sibling isolation.');
   const sign=async authorization=>send('/audio/edge','POST',JSON.stringify({path}),{'content-type':'application/json',authorization});
   assert.equal((await sign('Bearer student-fixture')).status,403);
   const own=await send('/audio/edge','POST',JSON.stringify({token:attempt.token,item}),{'content-type':'application/json'});
@@ -50,5 +80,7 @@ try {
   const pathToFile=new URL(JSON.parse(teacher.data).url).pathname.slice('/test-rpc'.length);
   const played=await send(pathToFile,'GET',undefined);assert.equal(played.status,200);assert.deepEqual(played.data,file);
   const partial=await send(pathToFile,'GET',undefined,{range:'bytes=0-15'});assert.equal(partial.status,206);assert.deepEqual(partial.data,file.subarray(0,16));
+  assert.equal(externalCalls,0);
+  console.log('PASS 0 external calls during upload, retry, grading, review and playback');
   console.log('PASS teacher dispatch -> student phone login -> upload, submit and finish -> teacher result, signed playback and byte-for-byte/range read. Real SQL and Edge code, generated WebM and local storage adapter.');
 } finally {await db.close();}

@@ -14,6 +14,7 @@ const dom = new Window();
 for (const [name,value] of Object.entries({window:dom, document:dom.document, navigator:dom.navigator,
   IS_REACT_ACT_ENVIRONMENT:true, localStorage:dom.localStorage})) Object.defineProperty(globalThis,name,{configurable:true,value});
 const { createRoot } = await import('react-dom/client');
+let engines=0;
 let deny=false, recordNumber=0, audioCount=0, heard='road', empty=false;
 Object.defineProperty(dom.navigator, 'mediaDevices',{value:{getUserMedia:async()=>{
   if (deny) throw new DOMException('test','NotAllowedError');
@@ -32,8 +33,8 @@ class Recorder {
 }
 globalThis.MediaRecorder=Recorder;
 dom.SpeechRecognition=class {
-  processLocally=false;
-  start(){assert.equal(this.processLocally,true);if(heard)this.onresult?.({results:[[{transcript:heard}]]});}
+  constructor(){engines++;}
+  start(){assert.equal(this.lang,'en-US');if(heard)this.onresult?.({results:[[{transcript:heard,confidence:0.97}]]});}
   stop(){} abort(){}
 };
 dom.speechSynthesis={cancel(){}};
@@ -87,6 +88,16 @@ try{
     await act(async()=>{root.render(React.createElement(Card,{key:id,item:{id,title:method,config,content:{lines}},
       api,preview:false,onDone:complete}));await wait(5);});
   }
+  const {judgeSpeech,speechTotals,speechSummary}=await server.ssrLoadModule('/src/lib/homework/speechAssessment.ts');
+  const observed=(heard,confidence=.97)=>({state:'result',heard,confidence});
+  assert.equal(judgeSpeech('The road!',[],observed('  THE   ROAD.')),'correct');
+  assert.equal(judgeSpeech('big',['large'],observed('large')),'correct');
+  for(const [expected,heard] of [['cats','cat'],['I do not play','I do play']]) assert.notEqual(judgeSpeech(expected,[],observed(heard)),'correct');
+  assert.equal(judgeSpeech('right',[],observed('write')),'review');
+  assert.equal(judgeSpeech('dog',[],observed('table',.48)),'review');
+  const samples=['correct','wrong','review','ungraded'].map(manual=>({...observed('road'),expected:'road',accepted:[],manual}));
+  assert.equal(speechTotals(samples).rate,'50%');assert(speechSummary(samples).split('.').length<=3);
+  const countEngines=()=>engines;
   await render('learn1','learn');await act(async()=>{await wait(20);});
   assert(audioCount>=1);
   await checkGuide('제출하기','한글 뜻','녹음하기');
@@ -94,22 +105,38 @@ try{
   await click('한글 뜻 보기');await click('영어 단어 보기');
   await checkGuide('제출하기','녹음하기');
   await click('발음 듣기');assert(button('한글 뜻 보기'));
-  await record();assert(rootElement.textContent.includes('Correct'));
+  await record();assert(rootElement.textContent.includes('Good!'));
   rejectUpload=true;await click('제출하기');assert(rootElement.querySelector('[role=alert]'));
   rejectUpload=false;rejectCommit=true;await click('제출하기');
   rejectCommit=false;await click('제출하기');
   assert.equal(uploaded.length,2);assert.equal(uploaded[0],uploaded[1]);assert.equal(submitted.length,1);assert.equal(submitted[0].meaningSeen,true);
   await render('learn2','learn');await act(async()=>{await wait(20);});
-  await record();assert(rootElement.textContent.includes('Correct'));heard='different';await record();
-  assert(rootElement.textContent.includes('Incorrect'));await checkGuide('제출하기','한글 뜻');
+  await record();assert(rootElement.textContent.includes('Good!'));heard='different';await record();
+  assert(rootElement.textContent.includes('Try again!'));await checkGuide('제출하기','한글 뜻');
   await click('한글 뜻 보기');assert(!button('제출하기').disabled);await click('제출하기');
   assert.equal(new Uint8Array(await uploaded.at(-1).arrayBuffer())[0],recordNumber);
   assert.equal(submitted.at(-1).recordingCheck,'different');
+  assert.equal(submitted.at(-1).speech.tries,2);assert.equal(submitted.at(-1).speech.heard,'different');
   await render('say','say');assert(!rootElement.textContent.includes('road'));
   deny=true;await click('녹음하기');assert(rootElement.textContent.includes('권한'));await checkGuide('제출하기','녹음하기');deny=false;
   empty=true;await record();await checkGuide('제출하기','녹음하기');empty=false;
   heard='';await click('녹음하기');await checkGuide('제출하기','녹음 끝내기');await wait(540);await click('녹음 끝내기');
-  assert(rootElement.textContent.includes('자동 인식 결과 없음'));await click('제출하기');
+  assert(rootElement.textContent.includes('녹음 완료'));await click('제출하기');
+  const Engine=dom.SpeechRecognition;
+  await render('speech-disabled','say');const beforeOptOut=countEngines();
+  await act(async()=>rootElement.querySelector('input[type=checkbox]').click());await record();await click('제출하기');
+  assert.equal(countEngines(),beforeOptOut);assert.equal(submitted.at(-1).speech.state,'off');
+  delete dom.SpeechRecognition;
+  await render('unsupported','say');await record();await click('제출하기');assert.equal(submitted.at(-1).speech.state,'error');
+  dom.SpeechRecognition=class extends Engine{start(){this.onerror({error:'network'});}};
+  await render('recognition-error','say');await record();assert(!rootElement.textContent.includes('Try again!'));await click('제출하기');
+  assert.equal(submitted.at(-1).speech.state,'error');
+  dom.SpeechRecognition=Engine;heard='different';
+  await render('wrong-three','say');for(let n=0;n<3;n++)await record();
+  assert(rootElement.textContent.includes('Good effort!'));await click('제출하기');assert.equal(submitted.at(-1).speech.misses,3);
+  await render('pilot','say',{showSpeech:false});await record();assert(!rootElement.textContent.includes('Try again!'));await click('제출하기');
+  assert.equal(submitted.at(-1).speech.heard,'different');heard='road';
+  console.log('PASS optional and unavailable recognition, network failure, three misses, hidden feedback, normalized answers and teacher grading totals');
   await render('hide','hide',{text:'We need a map.',translation:'우리는 지도가 필요해요.',hiddenWords:[3]});
   assert(button('녹음하기').disabled);await click('가리기');assert(rootElement.textContent.includes('We need a _____.'));
   await click('힌트 보기');assert(rootElement.textContent.includes('We need a map.'));
@@ -121,6 +148,7 @@ try{
   await render('repeat','repeat');await act(async()=>{await wait(20);});
   assert.equal(audioCount,beforeRepeat+1);assert(!button('녹음하기').disabled);await click('문장 다시 듣기');
   const lines=[{s:0,e:1,en:'Go!',speaker:'Dad'},{s:1,e:2,en:'Yes!',speaker:'Caillou'}];
+  const beforeDub=countEngines();
   await render('dub','dub',{role:'Caillou',videoUrl:'test',end:2},lines);
   let starts=0;
   video.controlRef.current={playFrom:at=>{assert.equal(at,0);starts++;},pause(){}};
@@ -131,6 +159,7 @@ try{
     if(at===1.5) assert(rootElement.textContent.includes('✓ Caillou'));
   }
   assert(!button('녹음 끝내기'));await click('제출하기');
+  assert.equal(countEngines(),beforeDub);
   await render('watch','watch',{videoUrl:'test',end:2},lines);
   assert(!button('녹음하기'));await checkGuide('다음','장면을 끝까지');
   await act(async()=>video.onTime(2,false,true));await checkGuide('다음','장면을 끝까지');

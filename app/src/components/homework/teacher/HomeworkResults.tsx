@@ -8,6 +8,7 @@ import HomeworkRewardPanel from './HomeworkRewardPanel';
 import { ClassMethods, StudentStrip, useBlockRows } from './BlockResults';
 import GuidedHomeworkFeedback from './GuidedHomeworkFeedback';
 import type { CheckType } from '../../../lib/homework/guided';
+import { SpeechResults, PilotMetrics } from './SpeechResults';
 import WatchResults from './WatchResults';
 import { recordingOriginals, type RecordingOriginal } from '../../../lib/homework/blockApi';
 
@@ -190,6 +191,7 @@ export default function HomeworkResults({
         </div>
       </section>
 
+      <PilotMetrics rows={block.rows}/>
       <HomeworkRewardPanel assignmentId={hw.id} summary={sum} onGiven={() => void load()} />
       <WatchResults assignmentId={hw.id} itemTitles={new Map(sum.items.map((it) => [it.id, it.title]))} />
 
@@ -219,6 +221,7 @@ export default function HomeworkResults({
               </span>
             </div>
 
+            <SpeechResults key={hw.id+'/'+s.student_id} rows={block.rows.filter(row=>row.student_id===s.student_id)} reload={block.load}/>
             <GuidedHomeworkFeedback rows={block.rows.filter(row => row.student_id === s.student_id)} done={s.status === 'done'} onPrepare={(cards,type) => onPrepareGuided(s.student_id,cards,type)} />
             <StudentStrip rows={block.rows} name={s.name} studentId={s.student_id} originals={originals} originalsFailed={originalsFailed} onReviewed={() => void block.load()} onError={(m) => notify(m, 'error')} />
 

@@ -4,6 +4,7 @@ export type SavedRecording = {
   blob: Blob;
   duration: number;
   check?: UtteranceCheck;
+  speech?: import('./speechAssessment').SpeechEvidence;
   uploadedPath?: string;
   /** Stable key for committing this take after a lost response. */
   submission?: string;

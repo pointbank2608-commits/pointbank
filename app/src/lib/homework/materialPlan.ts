@@ -16,6 +16,10 @@ export type Material = {
   youtubeVideos?: string[];
 };
 export type Settings = {
+  recordSpeech?:boolean;
+  autoSpeech?:boolean;
+  showSpeech?:boolean;
+  speechAnswers?:Record<string,string>;
   watchTarget?: number;
   watchDailyMax?: number;
   quantities?: Partial<Record<Activity, number>>;
@@ -194,7 +198,8 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
     const issueCount = issues.length;
     const groupKey = JSON.stringify([material.kind,material.id,activity,activity === 'dub' ? settings.role : activity === 'spell' ? settings.spelling : activity === 'hide' ? settings.mask : activity === 'write' ? settings.writing : null]);
     const make = (type:BlockType) => {
-      const item = newBlock(type);
+      const item = newBlock(type==='speak' && settings.recordSpeech===false ? 'study' : type);
+      if(type==='speak') Object.assign(item.config.block!, {autoSpeech:settings.autoSpeech!==false && !['shadow','dub'].includes(activity),showSpeech:settings.showSpeech!==false});
       item.title = labels[activity];
       Object.assign(item.config.block!, {method:'material:'+activity,groupKey,materialName:material.name,guidedPractice:true});
       return item;
@@ -251,6 +256,15 @@ export function buildMaterialPlan(material: Material, settings: Settings, pool: 
       }
     }
     if (items.length===startCount && issues.length===issueCount) issues.push(material.name+' · '+labels[activity]+'에 사용할 자료가 없어요.');
+  }
+  if (settings.speechAnswers) {
+    for (const item of items) {
+      const block=item.config.block;
+      if (block?.type!=='speak' || !block.autoSpeech) continue;
+      const key=block.materialEntryId ?? `line:${block.start}:${block.end}`;
+      const answers=settings.speechAnswers[key]?.split('\n').map(answer=>answer.trim()).filter(Boolean);
+      if (answers?.length) block.acceptedSpeech=[...new Set(answers)];
+    }
   }
   return {items,issues:[...new Set(issues)]};
 }
