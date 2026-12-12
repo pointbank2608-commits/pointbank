@@ -83,7 +83,7 @@ payload={'id':'ttukttak-voca','title':'뚝딱 보카','version':'2026-12-12-v1',
         '구·표현은 낱말별 발음 기호를 표시하며 문장 전체 강세·연음의 전사로 해석하지 않습니다. 음성은 기기 합성 음성입니다.']}
 OUT.mkdir(exist_ok=True,parents=True)
 data=json.dumps(payload,ensure_ascii=False,separators=(',',':'));(OUT/'ttukttak-v1.json').write_text(data,encoding='utf-8')
-license_text=(B/'data.noun').read_text().splitlines()[:29]
+license_text=[re.sub(r'^\s+\d+\s?','',line).rstrip() for line in (B/'data.noun').read_text().splitlines()[:29]]
 (OUT/'LICENSES.txt').write_text('Princeton WordNet 3.0\n'+ '\n'.join(license_text)+'\n\nIPA Dictionary\n'+(B/'ipa-LICENSE').read_text()+'\nCMUdict\n'+(B/'cmu-LICENSE').read_text(),encoding='utf-8')
 audit={'count':len(items),'bands':dict(collections.Counter(r['band'] for r in items)),
     'lexical_available':sum(bool(r['senses']) for r in items),'ipa_complete':sum(r['pronunciationStatus']=='available' for r in items),
