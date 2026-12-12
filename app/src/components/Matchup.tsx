@@ -1,3 +1,4 @@
+import { useHomeworkGameFeedback } from './homework/HomeworkGameFeedback';
 import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
@@ -33,6 +34,7 @@ const Matchup = forwardRef<UndoHandle, Props>(function Matchup({ pairs, boardSty
 
   const pictureTurn = usePictureWordTurn();
   const { t } = useTranslation();
+  const homeworkFeedback=useHomeworkGameFeedback();
   const [leftOrder, setLeftOrder] = useGameHistoryState<MatchPair[]>("app/src/components/Matchup.tsx:Matchup:leftOrder",() => shuffle(pairs));
   const [rightOrder, setRightOrder] = useGameHistoryState<MatchPair[]>("app/src/components/Matchup.tsx:Matchup:rightOrder",() => shuffle(pairs));
   const [matchedIds, setMatchedIds] = useGameHistoryState<Set<string>>("app/src/components/Matchup.tsx:Matchup:matchedIds",new Set());
@@ -139,6 +141,16 @@ const Matchup = forwardRef<UndoHandle, Props>(function Matchup({ pairs, boardSty
     if(board?.closest('.hw-native-memory')) travelInHomework(board.querySelector('[data-left="'+CSS.escape(leftId)+'"]'),board.querySelector('[data-right="'+CSS.escape(rightId)+'"]'),'',leftId===rightId?'link':'unlink');
     setPrevSnapshot({ matchedIds: new Set(matchedIds), wrongCount });
     playSfx(leftId === rightId ? sfx.match : sfx.miss);
+    if (homeworkFeedback) {
+      const correct=leftId===rightId;
+      setLocked(true);
+      if (!correct) {setWrongCount(c=>c+1);setWrongPair({left:leftId,right:rightId});}
+      homeworkFeedback(leftId,correct,()=>{
+        setMatchedIds(prev=>new Set(prev).add(leftId));
+        setSelectedLeft(null);setSelectedRight(null);setWrongPair(null);setLocked(false);
+      });
+      return;
+    }
     if (leftId === rightId) {
       setMatchedIds((prev) => new Set(prev).add(leftId));
       setSelectedLeft(null);
@@ -188,6 +200,7 @@ const Matchup = forwardRef<UndoHandle, Props>(function Matchup({ pairs, boardSty
     return '';
   }
 
+  if (finished && homeworkFeedback) return null;
   if (finished) {
     return <div className="matchup-clay matchup-clay__finish">
       <img src="/skins/matchup-clay-guide.png" alt="" width="240" height="165" />

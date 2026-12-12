@@ -1,3 +1,4 @@
+import { useHomeworkGameFeedback } from '../components/homework/HomeworkGameFeedback';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import {useCallback} from 'react';
 import {pauseGameClock} from './gameClock';
@@ -8,6 +9,7 @@ export type AdventurePhase = 'ready' | 'playing' | 'review' | 'finale' | 'finish
 interface DetectiveResult { foundOnFirstTry: boolean; repairedOnFirstTry: boolean }
 export interface LearningRecord { prompt: string; answer: string; mistakes: number; detective?: DetectiveResult }
 export function useAdventureEngine(type: AdventureType,c:AdventureConfig,externalPaused:boolean,preparedRounds?: AdventureRound[]) {
+  const homeworkFeedback=useHomeworkGameFeedback();
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
  useGameHistorySnapshot('src/lib/useAdventureEngine.ts:useAdventureEngine',()=>({state:{rounds,phase,index,busy,reaction,notice,mistakes,records,expired,remaining},refs:{roundMistakes:captureGameRef(roundMistakes.current),remainingRef:captureGameRef(remainingRef.current),lock:captureGameRef(lock.current),timer:captureGameRef(timer.current),owner:captureGameRef(owner.current)}}),(snapshot,elapsed)=>{historySetRounds(()=>snapshot.state.rounds);setPhase(()=>snapshot.state.phase);setIndex(()=>snapshot.state.index);setBusy(()=>snapshot.state.busy);setReaction(()=>snapshot.state.reaction);setNotice(()=>snapshot.state.notice);setMistakes(()=>snapshot.state.mistakes);setRecords(()=>snapshot.state.records);setExpired(()=>snapshot.state.expired);setRemaining(()=>snapshot.state.remaining);restoreGameRef(roundMistakes,snapshot.refs.roundMistakes,elapsed,false);restoreGameRef(remainingRef,snapshot.refs.remainingRef,elapsed,false);restoreGameRef(lock,snapshot.refs.lock,elapsed,false);restoreGameRef(timer,snapshot.refs.timer,elapsed,false);restoreGameRef(owner,snapshot.refs.owner,elapsed,false);});
@@ -51,17 +53,19 @@ export function useAdventureEngine(type: AdventureType,c:AdventureConfig,externa
   function judge(correct:boolean,prompt:string,answer:string,options:{complete?:boolean;duration?:number;detective?:DetectiveResult}={}) {
     if(lock.current||paused||expired||phase!=='playing')return false;
     lock.current=true;setBusy(true);setReaction(correct?'correct':'wrong');
-    setNotice(correct?answer:'괜찮아요! 다시 살펴보고 도전해요.');
+    if(!homeworkFeedback) setNotice(correct?answer:'괜찮아요! 다시 살펴보고 도전해요.');
     if(!correct){roundMistakes.current++;setMistakes(n=>n+1);}
     if(type==='wordfishing'||type==='wordclaw'){
       sounds.play('action');sounds.after(correct?'correct':'wrong',type==='wordfishing'?700:850);
     }else sounds.play(correct?(type==='treasurehunt'&&index+1===rounds.length?'treasure':'correct'):'wrong');
     const complete=options.complete!==false;
-    timer.current=historyClock.setTimeout(()=>{
-      if(correct&&complete){setRecords(old=>[...old,{prompt,answer,mistakes:roundMistakes.current,detective:options.detective}]);setPhase('review');}
+    const advance=()=>{
+      if((correct||homeworkFeedback)&&complete){setRecords(old=>[...old,{prompt,answer,mistakes:roundMistakes.current,detective:options.detective}]);setPhase('review');}
       else setReaction('idle');
       setBusy(false);lock.current=false;
-    },options.duration ?? (correct?1600:800));
+    };
+    if(homeworkFeedback&&complete) homeworkFeedback(rounds[index].id,correct,advance);
+    else timer.current=historyClock.setTimeout(advance,options.duration ?? (correct?1600:800));
     return true;
   }
   function next(){

@@ -108,3 +108,14 @@
  }
  .hw-native-train .ad-assembly.ad-depart {animation:none!important;transform:none}
 }
+
+.hw-game-answer {
+  position:fixed; inset:0; margin:auto; width:min(90vw,24rem); height:fit-content;
+  z-index:100; display:grid; gap:.25rem; padding:.85rem 1rem; text-align:center;
+  background:white; color:#12305a; border:2px solid #f5ad4a; border-radius:1.25rem;
+  box-shadow:0 6px 26px #08255d30; overflow-wrap:anywhere; font-weight:700;
+}
+.hw-game-answer[data-correct=true] {border-color:#42bd92}
+.hw-game-answer strong {font-size:clamp(1.45rem,5vw,2rem);line-height:1.2}
+.hw-game-answer span:first-child {color:#a05004}
+.hw-game-answer[data-correct=true] span:first-child {color:#047750}

@@ -1,3 +1,4 @@
+import { HomeworkAdvance, useHomeworkGameFeedback } from './homework/HomeworkGameFeedback';
 import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
@@ -58,6 +59,7 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
 
   const pictureTurn = usePictureWordTurn();
   const { t } = useTranslation();
+  const homeworkFeedback=useHomeworkGameFeedback();
   const baskets = boardStyle === 'baskets';
   const [pool, setPool] = useGameHistoryState<FlatItem[]>("app/src/components/GroupSort.tsx:GroupSort:pool",() => shuffle(flatten(groups)));
   const [placed, setPlaced] = useGameHistoryState<Record<string, FlatItem[]>>("app/src/components/GroupSort.tsx:GroupSort:placed",() => emptyBuckets(groups));
@@ -127,6 +129,18 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
 
   function placeItem(groupId: string, item: FlatItem, bucket: HTMLElement) {
     travelInHomework(bucket.closest('.hw-native-group')?.querySelector('.is-sel') ?? null,bucket,item.text,item.groupId===groupId?'place':'return');
+    if (homeworkFeedback) {
+      const correct=item.groupId===groupId;
+      setLocked(true);
+      playSfx(correct?sfx.correct:sfx.wrong);
+      if (!correct) {setWrongCount(c=>c+1);setWrongGroupId(groupId);}
+      homeworkFeedback(item.id,correct,()=>{
+        setPool(prev=>prev.filter(it=>it.id!==item.id));
+        setPlaced(prev=>({...prev,[item.groupId]:[...prev[item.groupId],item]}));
+        setSelectedId(null);setWrongGroupId(null);setLocked(false);
+      });
+      return;
+    }
     if (item.groupId === groupId) {
       playSfx(sfx.drop, 0.7);
       historyClock.setTimeout(() => playSfx(sfx.correct), 120);
@@ -148,6 +162,7 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
     }, 500);
   }
 
+  if (finished && onHomeworkFinish) return <HomeworkAdvance advance={()=>onHomeworkFinish(Math.max(0,allItems.length-wrongCount))}/>;
   if (finished) {
     return (
       <div className="flex flex-col items-center pt-3 pb-2">
@@ -173,8 +188,8 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
             </div>
           </div>
         </div>
-        <button onClick={onHomeworkFinish ? () => onHomeworkFinish(Math.max(0, allItems.length - wrongCount)) : restart} className={pill}>
-          {onHomeworkFinish ? t('solo.next') : t('gameGroupSort.restartButton')}
+        <button onClick={restart} className={pill}>
+          {t('gameGroupSort.restartButton')}
         </button>
       </div>
     );

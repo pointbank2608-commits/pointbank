@@ -1,3 +1,4 @@
+import { useHomeworkGameFeedback } from './HomeworkGameFeedback';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playSfx } from '../../lib/gameSfx';
@@ -7,12 +8,17 @@ import './word-target-range.css';
 export default function WordTargetRange({rounds,onFinish}:{rounds:HwQuestion[];onFinish:(points:number)=>void}) {
   const {i18n}=useTranslation(), english=i18n.language.startsWith('en');
   const [index,setIndex]=useState(0),[hits,setHits]=useState(0),[shot,setShot]=useState<number|null>(null);
+  const feedback=useHomeworkGameFeedback();
   const q=rounds[index];
   function fire(option:number) {
     if(shot!==null) return;
     const hit=option===q.correct;
     playSfx(hit?4015:4025); setShot(option);
     if(hit) setHits(h=>h+1);
+    feedback?.(q.id,hit,()=>{
+      if(index+1===rounds.length) onFinish(hits+Number(hit));
+      else {setIndex(index+1);setShot(null);}
+    });
   }
   const correct = shot === q.correct;
   return <section className="hw-range">
@@ -26,7 +32,5 @@ export default function WordTargetRange({rounds,onFinish}:{rounds:HwQuestion[];o
         </button>
       </div>)}
     </div>
-    {shot!==null && <footer><strong role="status">{correct?(english?'Hit! +1':'명중! +1점'):(english?'Answer · ':'정답 · ')+q.choices?.[Number(q.correct)]}</strong>
-      <button onClick={()=>{if(index+1===rounds.length) onFinish(hits);else {setIndex(index+1);setShot(null);}}}>{english?'Continue':'다음'} →</button></footer>}
   </section>;
 }

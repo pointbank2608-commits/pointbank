@@ -11,4 +11,5 @@ export async function prepareSpeechFixture(db) {
     select jsonb_build_object('homework',coalesce(jsonb_agg(jsonb_build_object('source','online','assignment_id',assignment_id)),'[]'))
     from homework_assignment_targets where student_id=(parent_resolve(p_token)).student_id $$;`);
   await db.exec(readFileSync(resolve(sqlRoot,'191_homework_speech.sql'),'utf8'));
+  await db.exec(readFileSync(resolve(sqlRoot,'192_homework_practice.sql'),'utf8'));
 }

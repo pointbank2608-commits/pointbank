@@ -1,3 +1,4 @@
+import { HomeworkAdvance, useHomeworkGameFeedback } from './homework/HomeworkGameFeedback';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordDeck } from './PictureWordTurn';
 import { gameKeyboardAllowed } from '../lib/gameKeyboard';
@@ -250,6 +251,7 @@ export default function Airplane({ onHomeworkFinish,
  useGameHistorySnapshot('src/components/Airplane.tsx:Airplane',()=>({state:{order,pos,score,lives,crashed,wrongFlash},refs:{playerYRef:captureGameRef(playerYRef.current),keysRef:captureGameRef(keysRef.current),flyersRef:captureGameRef(flyersRef.current),missilesRef:captureGameRef(missilesRef.current),burstsRef:captureGameRef(burstsRef.current),cooldownRef:captureGameRef(cooldownRef.current),iframeRef:captureGameRef(iframeRef.current),livesRef:captureGameRef(livesRef.current),elapsedRef:captureGameRef(elapsedRef.current),roundOverRef:captureGameRef(roundOverRef.current),flashTimers:captureGameRef(flashTimers.current)}}),(snapshot,elapsed)=>{setOrder(()=>snapshot.state.order);setPos(()=>snapshot.state.pos);setScore(()=>snapshot.state.score);setLives(()=>snapshot.state.lives);setCrashed(()=>snapshot.state.crashed);setWrongFlash(()=>snapshot.state.wrongFlash);restoreGameRef(playerYRef,snapshot.refs.playerYRef,elapsed,false);restoreGameRef(keysRef,snapshot.refs.keysRef,elapsed,false);restoreGameRef(flyersRef,snapshot.refs.flyersRef,elapsed,false);restoreGameRef(missilesRef,snapshot.refs.missilesRef,elapsed,false);restoreGameRef(burstsRef,snapshot.refs.burstsRef,elapsed,false);restoreGameRef(cooldownRef,snapshot.refs.cooldownRef,elapsed,false);restoreGameRef(iframeRef,snapshot.refs.iframeRef,elapsed,false);restoreGameRef(livesRef,snapshot.refs.livesRef,elapsed,false);restoreGameRef(elapsedRef,snapshot.refs.elapsedRef,elapsed,false);restoreGameRef(roundOverRef,snapshot.refs.roundOverRef,elapsed,false);restoreGameRef(flashTimers,snapshot.refs.flashTimers,elapsed,false);});
 
   const { t } = useTranslation();
+  const homeworkFeedback=useHomeworkGameFeedback();
   const deck = usePictureWordDeck();
   const items = useMemo(() => deck.length ? deck.map(row => ({ id: row.id, label: row.choices[row.correctIndex] })) : sourceItems, [deck, sourceItems]);
   const editable = allowEditing && !deck.length;
@@ -458,7 +460,16 @@ export default function Airplane({ onHomeworkFinish,
           if (!boxesOverlap(PLAYER_X, playerYRef.current, PLAYER_W * 0.72, PLAYER_H * 0.62, f.x, f.y, w * 0.8, h * 0.8)) {
             continue;
           }
-          if (f.kind === 'gem') {
+          if (homeworkFeedback) {
+            const target=flyersRef.current.find(flyer=>flyer.kind==='gem');
+            if (!target) continue;
+            roundOverRef.current=true;
+            const correct=f.kind==='gem';
+            playSfx(correct?GAME_SFX.airplane.hit:GAME_SFX.airplane.wrongHit);
+            if (correct) setScore(s=>s+1);
+            burstsRef.current.push({id:'hw-'+now,x:f.x,y:f.y,age:0});
+            homeworkFeedback(target.wordId,correct,()=>setPos(p=>p+1));
+          } else if (f.kind === 'gem') {
             roundOverRef.current = true;
             playSfx(GAME_SFX.airplane.hit);
             setScore((s) => s + 1);
@@ -527,6 +538,7 @@ export default function Airplane({ onHomeworkFinish,
     beginGame(nextOrder);
   }
 
+  if (finished && onHomeworkFinish) return <HomeworkAdvance advance={()=>onHomeworkFinish(score)}/>;
   if (finished || crashed) {
     return (
       <div className="flex flex-col items-center pt-3 pb-2">

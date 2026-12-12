@@ -94,6 +94,13 @@ export async function hwOpenFromPortal(portalToken: string, code: string): Promi
 export const hwSpellingHint = (token:string,itemId:string,index:number,level:import('./spellingHints').HintLevel) =>
   rpc<import('./spellingHints').SpellingHint>('hw_spelling_hint',{p_token:token,p_item:itemId,p_index:index,p_level:level});
 
+/** Recover offline answers without opening another sensor run or submitting the assignment. */
+export async function syncHomeworkAnswers(token:string) {
+  const sent=await flush(token);
+  if(!sent.ok) throw sent.error??new HwError('network');
+  return (await rpc<HwStudentState>('hw_state',{p_token:token})).answers;
+}
+
 export async function hwState(token: string): Promise<HwStudentState> {
   const state = await rpc<HwStudentState>('hw_state', { p_token: token });
   // Reopening a submitted assignment must not register a new learning run.

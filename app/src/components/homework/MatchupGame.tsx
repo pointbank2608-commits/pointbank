@@ -45,6 +45,13 @@ export default function MatchupGame({
   const resetTimer=useRef<number|undefined>(undefined);
   useEffect(()=>()=>window.clearTimeout(resetTimer.current),[]);
 
+  const finishRef = useRef(onDone);
+  finishRef.current = onDone;
+  useEffect(() => {
+    if (!qs.length || matched.size !== qs.length) return;
+    const finish=window.setTimeout(()=>finishRef.current(),650);
+    return ()=>window.clearTimeout(finish);
+  },[matched.size,qs.length]);
   const current = rounds[round] ?? [];
   const meanings = qs[current[0]]?.choices ?? [];
   const usedMeanings = new Set(current.filter((i) => matched.has(i)).map((i) => matched.get(i)));
@@ -78,7 +85,7 @@ export default function MatchupGame({
     setPicked(null);
     if (current.every((i) => next.has(i))) {
       if (round + 1 < rounds.length) resetTimer.current=window.setTimeout(() => setRound((r) => r + 1), 450);
-      else resetTimer.current=window.setTimeout(onDone, 450);
+
     }
   }
 
@@ -128,8 +135,6 @@ export default function MatchupGame({
       </div>
       <p className="text-center text-sm text-[#5b6580]">{picked === null ? t('studentHw.matchPickWord') : t('studentHw.matchPickMeaning')}</p>
       {awaitingGrade && <p role="status">{en?'Reconnect and choose this pair again.':'인터넷에 연결한 뒤 이 짝을 다시 골라 주세요.'}</p>}
-      {faceDown && matched.size===qs.length && <button type="button" onClick={onDone}
-        className="mx-auto min-h-11 rounded-full border px-5 font-bold">{t('studentHw.next')}</button>}
       <style>{'.hw-shake{animation:hw-shake .4s}@keyframes hw-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}@media (prefers-reduced-motion:reduce){.hw-shake{animation:none}}'}</style>
     </div>
   );

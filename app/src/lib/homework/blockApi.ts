@@ -96,7 +96,6 @@ export async function recordingOriginals(assignmentId: string): Promise<Record<s
     if (block?.type !== 'speak' || block.completion !== 'recording') continue;
     const timedVideo = typeof block.videoUrl === 'string' && extractYoutubeId(block.videoUrl) &&
       Number.isFinite(block.start) && Number.isFinite(block.end) && block.start >= 0 && block.end > block.start;
-    if (!timedVideo && !block.method?.startsWith('material:')) continue;
     originals[item.id] = { text:block.text, videoUrl:timedVideo ? block.videoUrl : '', start:block.start, end:block.end,
       materialName:block.materialName, translation:block.translation, role:block.role };
   }

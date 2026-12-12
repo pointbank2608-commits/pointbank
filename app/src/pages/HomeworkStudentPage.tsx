@@ -24,6 +24,7 @@ import {
   hwOpenPersonal,
   hwOpenFromPortal,
   hwState,
+  syncHomeworkAnswers,
   hwWatchReport,
   hwWatchState,
   pendingCount,
@@ -266,6 +267,10 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
   const api = useMemo<RunnerApi>(
     () => ({
       cacheScope: token,
+      syncAnswers: ()=>run(async()=>{
+        const rows=await syncHomeworkAnswers(token);
+        return new Map(rows.map(a=>[answerKey(a.item_id,a.q_index),{correct:a.correct,answer:a.answer}]));
+      }),
       spellingHint: (item,index,level) => hwSpellingHint(token,item,index,level),
       sensor: { source: 'homework', credential: token, runs: state.sensor_runs },
       uploadRecording: (itemId, blob, duration) => uploadRecording(token, itemId, blob, duration),
@@ -350,6 +355,8 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
           studentName={state.name}
           items={state.items}
           initialAnswers={initialAnswers}
+          initialMeta={state.item_attempts}
+          reviewRound={state.daily?.day??String(state.shortRepeat?.round??1)}
           finishedItems={finishedItems}
           shadowLinesDone={shadowLinesDone}
           alreadyFinished={state.finished}

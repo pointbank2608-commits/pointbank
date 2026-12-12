@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { HwItem } from "../../lib/homework/types";
 import { useHomeworkRecording } from "./useHomeworkRecording";
 import HomeworkMicrophone from "./HomeworkMicrophone";
-import {RecognitionChoice, SpeechFeedback} from './SpeechFeedback';
+import {RecognitionChoice, SpeakingControls} from './SpeechFeedback';
 import MaterialStudyCard from "./MaterialStudyCard";
 import {
   extractYoutubeId,
@@ -71,7 +71,15 @@ function LegacyBlockActivity({
   const submitting = useRef(false);
   const [recognize,setRecognize]=useState(true);
   const canGrade=b.type==='speak' && b.completion==='recording' && b.autoSpeech!==false;
-  const recording = useHomeworkRecording(preview ? '' : cache, canGrade && recognize ? b.text : '', 120, setError, undefined, b.acceptedSpeech);
+  const compact = b.type === 'speak' && b.completion === 'recording' && !b.videoUrl;
+  const modelAudio = useRef<HTMLAudioElement|null>(null);
+  const stopPlayback = useCallback(() => {
+    modelAudio.current?.pause();
+    window.speechSynthesis?.cancel();
+  }, []);
+  useEffect(()=>stopPlayback,[stopPlayback]);
+  const recording = useHomeworkRecording(preview ? '' : cache, canGrade && recognize ? b.text : '', 120, setError, undefined, b.acceptedSpeech,
+    compact ? (b.text.trim().includes(' ') ? 'sentence' : 'word') : undefined);
   const blob = recording.take?.blob;
   const url = recording.url;
   const duration = recording.take?.duration ?? 0;
@@ -152,8 +160,7 @@ function LegacyBlockActivity({
     (b.completion !== "review" || !!response.trim()) &&
     (b.completion !== "recording" || !!blob);
   return (
-    <div className="flex flex-1 flex-col gap-4 p-5">
-      <h2 className="text-2xl font-bold">{item.title}</h2>
+    <div className="flex flex-1 flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
       {preview && (
         <p className="rounded-xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-2">
           {l(
@@ -209,12 +216,14 @@ function LegacyBlockActivity({
         <div className="flex flex-wrap gap-2">
           {!(b.type==='speak'&&b.videoUrl) && (!guidedSpeaking || currentStage==="model" || showHint) && <button
             className={btn}
+            disabled={busy || recording.phase!=='idle'}
             onClick={() => {
+              stopPlayback();
               onSensor?.('audio');
               setListens((n) => n + 1);
               if (b.audioUrl) {
-                void new Audio(b.audioUrl)
-                  .play()
+                modelAudio.current = new Audio(b.audioUrl);
+                void modelAudio.current.play()
                   .catch(() =>
                     setError(
                       l(
@@ -288,16 +297,15 @@ function LegacyBlockActivity({
       )}
       {b.completion === "recording" && recordReady && (
         <div className="space-y-3 rounded-xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-4">
-          <p>
-            {l(
-              "이 문항의 녹음은 선생님이 확인합니다. 최대 2분 · 8MB.",
-              "Submit one recording · Up to 2 minutes / 8 MB. Your teacher reviews it.",
-            )}
-          </p>
           {canGrade && <RecognitionChoice enabled={recognize} change={setRecognize} disabled={busy || recording.phase!=='idle'}/>}
-          {recording.take && <SpeechFeedback take={recording.take} show={canGrade && b.showSpeech!==false}/>}
-          <HomeworkMicrophone recording={recording} disabled={busy} onStart={() => void recording.start()} onStop={recording.stop} />
-          {url && <audio className="w-full" src={url} controls />}
+          {compact ? <SpeakingControls recording={recording} show={canGrade && b.showSpeech!==false}
+            disabled={busy} autoAdvance={!error && allowed}
+            onStart={()=>{stopPlayback();void recording.start();}} onNext={finish} onPlay={stopPlayback}/>
+          : <>
+            <p>{l("이 문항의 녹음은 선생님이 확인합니다. 최대 2분 · 8MB.","Submit one recording · Up to 2 minutes / 8 MB.")}</p>
+            <HomeworkMicrophone recording={recording} disabled={busy} onStart={() => void recording.start()} onStop={recording.stop} />
+            {url && <audio className="w-full" src={url} controls />}
+          </>}
         </div>
       )}
       {error && (
@@ -305,7 +313,7 @@ function LegacyBlockActivity({
           {error}
         </p>
       )}
-      {recordReady && (
+      {recordReady && !compact && (
         <button
           className={`${btn} mt-auto`}
           disabled={!allowed || busy || recording.phase !== "idle"}

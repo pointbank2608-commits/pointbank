@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { recordingCache, type SavedRecording } from '../../lib/homework/recordingCache';
 import { listenForSpeech, checkEvidence } from '../../lib/homework/localUtterance';
 import type { SpeechEvidence } from '../../lib/homework/speechAssessment';
+import { listenForSilence, voiceTiming, type VoiceMode } from './voiceTiming';
 import type { RunnerApi } from './runnerTypes';
 
 export type ActiveCapture = { stream: MediaStream; context: AudioContext | null; startedAt: number };
 
-export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void, onRecorded?: () => void, accepted: string[] = []) {
+export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void, onRecorded?: () => void, accepted: string[] = [], mode?: VoiceMode) {
+  const detector = useRef<ReturnType<typeof listenForSilence> | null>(null);
+  const [levels,setLevels] = useState<number[]>([]);
   const [take, setTake] = useState<SavedRecording>();
   const [url, setUrl] = useState('');
   const [phase, setPhase] = useState<'idle' | 'permission' | 'recording' | 'stopping'>('idle');
@@ -23,6 +26,8 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
   const report = useRef(onError);
   report.current = onError;
   const closeMeter = useCallback(() => {
+    detector.current?.disconnect();
+    detector.current = null;
     const context = meterContext.current;
     meterContext.current = null;
     if (context && context.state !== 'closed') void context.close().catch(() => {});
@@ -43,6 +48,16 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       .then(() => recordingCache(cache, value ?? null)).then(() => {})
       .catch(() => report.current('기기에서 녹음을 복구할 수 없어요. 이 화면에서 제출해 주세요.'));
   }, [cache]);
+  useEffect(() => {
+    function leave() {
+      releaseDevices();
+      busy.current = false;
+      setCapture(null);
+      setPhase('idle');
+    }
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  }, [releaseDevices]);
   useEffect(() => {
     const startGeneration = generation.current;
     if (cache) void recordingCache(cache).then(value => {
@@ -70,7 +85,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
   async function start(onStarted?: () => void) {
     if (busy.current) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      report.current('이 브라우저에서 마이크 녹음을 사용할 수 없어요.');
+      report.current('마이크 녹음이 지원되지 않아요. Safari나 Chrome에서 다시 열어 주세요.');
       return;
     }
     busy.current = true;
@@ -119,12 +134,17 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
         if (recorder.current === instance) recorder.current = null;
         if (attempt !== generation.current) return;
         window.clearTimeout(timer.current);
+        const silent = detector.current?.silent();
         closeMeter();
         setCapture(null);
         recognition.current?.stop();
         busy.current = false;
         setPhase('idle');
         if (captureFailed) return;
+        if (silent && evidence.state !== 'result') {
+          report.current('목소리가 들리지 않았어요. 마이크 가까이에서 다시 말해 주세요.');
+          return;
+        }
         const blob = new Blob(chunks, { type: mimeType });
         const duration = Math.min(limit, (performance.now() - began) / 1000);
         if (blob.size < 64 || blob.size > 8 * 1024 * 1024 || duration < 0.5) {
@@ -136,6 +156,13 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       };
       instance.start();
       began = performance.now();
+      setLevels([]);
+      if (mode && meterContext.current) {
+        try {
+          detector.current = listenForSilence(meterContext.current,stream,mode,
+            level => setLevels(values => [...values.slice(-11),level]), stop);
+        } catch { /* Manual stop and the hard time limit remain available. */ }
+      }
       setCapture({stream, context: meterContext.current, startedAt: began});
       // Once a new take actually starts, an empty/disconnected capture must not
       // leave the previous answer silently eligible for submission.
@@ -148,7 +175,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
         if (current.current?.submission === submission) persist({ ...current.current, check, speech:evidence });
       }) : null;
       setPhase('recording');
-      timer.current = window.setTimeout(stop, limit * 1000);
+      timer.current = window.setTimeout(stop, mode ? voiceTiming[mode].max : limit * 1000);
       onStarted?.();
     } catch (err) {
       if (attempt !== generation.current) return;
@@ -157,7 +184,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       busy.current = false;
       setPhase('idle');
       report.current((err as DOMException).name === 'NotAllowedError'
-        ? '마이크 권한을 허용한 뒤 다시 눌러 주세요.'
+        ? '브라우저의 사이트 설정에서 마이크 권한을 허용한 뒤 다시 눌러 주세요.'
         : '마이크나 녹음 형식을 사용할 수 없어요. 기기를 확인하고 다시 시도해 주세요.');
     }
   }
@@ -183,5 +210,5 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     recognition.current?.abort();
     persist(undefined);
   }
-  return { take, phase, capture, url, start, stop, upload, clear };
+  return { take, phase, capture, levels, url, start, stop, upload, clear };
 }

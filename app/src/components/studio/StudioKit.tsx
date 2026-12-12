@@ -147,7 +147,7 @@ export function StudioActionBar({ children }: { children: ReactNode }) {
  */
 export function StudioFeedback({ correct, title, body, answerLine, media, onNext, nextLabel, busy }: {
   correct: boolean | null; title: string; body?: ReactNode; answerLine?: ReactNode; media?: ReactNode;
-  onNext: () => void; nextLabel: string; busy?: boolean;
+  onNext?: () => void; nextLabel: string; busy?: boolean;
 }) {
   const tone = correct === null ? 'border-[#d9d3c3] bg-[#faf6ec] text-[#1c2742]' : correct ? 'border-emerald-300 bg-emerald-50 text-emerald-950' : 'border-rose-300 bg-rose-50 text-rose-950';
   const icon = correct === null ? 'cloud_upload' : correct ? 'celebration' : 'lightbulb';
@@ -198,9 +198,9 @@ export function StudioFeedback({ correct, title, body, answerLine, media, onNext
         {body && <div className="text-base leading-relaxed">{body}</div>}
         <style>{`@keyframes studio-pop{0%{transform:scale(.97)}50%{transform:scale(1.015)}100%{transform:scale(1)}}.studio-pop{animation:studio-pop .45s ease-out}@media (prefers-reduced-motion:reduce){.studio-pop{animation:none}}`}</style>
       </div>
-      <StudioActionBar>
+      {onNext && <StudioActionBar>
         <button ref={nextRef} type="button" disabled={busy} onClick={onNext} className="min-h-12 w-full rounded-full bg-[#3b5bdb] px-8 text-lg font-bold text-white shadow active:scale-95 disabled:opacity-50 sm:w-auto sm:min-w-44">{nextLabel}</button>
-      </StudioActionBar>
+      </StudioActionBar>}
     </>
   );
 }

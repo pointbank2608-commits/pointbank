@@ -1,3 +1,4 @@
+import { useHomeworkGameFeedback } from '../components/homework/HomeworkGameFeedback';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import {useCallback} from 'react';
 
@@ -5,6 +6,7 @@ import { useMiniGameSfx } from './miniGameSfx';
 import { shuffled, type StorybookConfig, type StoryGame } from './storybook';
 
 export function useStoryRound(type: StoryGame, config: StorybookConfig, paused: boolean) {
+  const homeworkFeedback=useHomeworkGameFeedback();
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
  useGameHistorySnapshot('src/lib/useStoryRound.ts:useStoryRound',()=>({state:{deck,phase,index,reaction,picked,mistakes,remaining,expired,choices},refs:{locked:captureGameRef(locked.current),timer:captureGameRef(timer.current)}}),(snapshot,elapsed)=>{historySetDeck(()=>snapshot.state.deck);setPhase(()=>snapshot.state.phase);setIndex(()=>snapshot.state.index);setReaction(()=>snapshot.state.reaction);setPicked(()=>snapshot.state.picked);setMistakes(()=>snapshot.state.mistakes);setRemaining(()=>snapshot.state.remaining);setExpired(()=>snapshot.state.expired);setChoices(()=>snapshot.state.choices);restoreGameRef(locked,snapshot.refs.locked,elapsed,false);restoreGameRef(timer,snapshot.refs.timer,elapsed,false);});
@@ -40,13 +42,15 @@ export function useStoryRound(type: StoryGame, config: StorybookConfig, paused: 
     setReaction(correct ? 'correct' : 'wrong');
     if (!correct) setMistakes(n => n + 1);
     sounds.play(correct?'correct':'wrong');
-    timer.current = historyClock.setTimeout(() => {
-      if (correct) {
+    const advance=()=>{
+      if (correct || homeworkFeedback) {
         if (index + 1 === deck.length) { setPhase('finished');sounds.play('finish'); }
         else {setIndex(n => n + 1);sounds.play('next');}
       }
       setPicked(''); setReaction('idle'); setRemaining(config.seconds); locked.current = false;
-    }, correct ? 1450 : 850);
+    };
+    if (homeworkFeedback) homeworkFeedback(current.id,correct,advance);
+    else timer.current = historyClock.setTimeout(advance, correct ? 1450 : 850);
   }
   function retry() { setExpired(false); setRemaining(config.seconds);sounds.play('next'); }
   return { deck, phase, index, reaction, picked, mistakes, remaining, expired, choices, start, submit, retry,sound:sounds.play, total: deck.length };

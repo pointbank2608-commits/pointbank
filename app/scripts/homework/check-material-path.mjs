@@ -20,7 +20,7 @@ const home = token => val('student_home($1)', [token]);
 const open = (session, code) => val('student_open_homework($1,$2)', [session, code]);
 
 try {
-  const { activityCapacity, buildMaterialPlan } = await vite.ssrLoadModule('/src/lib/homework/materialPlan.ts');
+  const { activityCapacity, assignedVocabulary, buildMaterialPlan } = await vite.ssrLoadModule('/src/lib/homework/materialPlan.ts');
   const { activityGroups } = await vite.ssrLoadModule('/src/lib/homework/activityGroups.ts');
   const { gradeLocal } = await vite.ssrLoadModule('/src/lib/homework/grade.ts');
   const { sceneMaterials } = await vite.ssrLoadModule('/src/lib/homework/materialSources.ts');
@@ -28,6 +28,15 @@ try {
   const vocabulary = { id:'road', name:'Road', kind:'word', cards:[wordCards[0]] };
   const allowed=buildMaterialPlan(vocabulary,{activities:['say'],speechAnswers:{[wordCards[0].id]:'the road\n  the road  '}},[]).items[0].config.block;
   assert.deepEqual(allowed.acceptedSpeech,['the road']);assert.equal(allowed.completion,'recording');
+  assert.equal(allowed.autoSpeech,true);
+  assert.equal(allowed.showSpeech,true);
+  const hiddenResult=buildMaterialPlan(vocabulary,{activities:['say'],showSpeech:false},[]).items[0].config.block;
+  assert.equal(hiddenResult.autoSpeech,true);
+  assert.equal(hiddenResult.showSpeech,false);
+  const recordingOnly=buildMaterialPlan(vocabulary,{activities:['say'],autoSpeech:false},[]).items[0].config.block;
+  assert.equal(recordingOnly.completion,'recording');
+  assert.equal(recordingOnly.autoSpeech,false);
+  assert.equal(recordingOnly.showSpeech,false);
   const noRecording=buildMaterialPlan(vocabulary,{activities:['say'],recordSpeech:false},[]).items[0].config.block;
   assert.equal(noRecording.completion,'confirm');assert.equal(noRecording.method,'material:say');
   const sentences = { id:'map', name:'Map', kind:'sentence', cards:[sentenceCards[0]] };
@@ -93,8 +102,65 @@ try {
       assert.ok(question.choices.every(choice=>[...meanings,'박쥐'].includes(choice)));
     }
   }
-  assert.ok(appleQuiz(quizBank.slice(0,3).map(c=>({...c,level:null})),3,[]).issues.length);
-  console.log('PASS assigned quiz words first; only verified level fills shortages; alternate senses, duplicate meanings and unknown levels');
+  // Unknown levels may use available choices but never borrow unrelated bank entries.
+  for (const size of [1,2,3]) {
+    const sample = wordCards.slice(0,size).map(c=>({...c,level:null}));
+    const reduced = appleQuiz(sample,size,quizBank);
+    if (size===1) {
+      assert.ok(reduced.issues.length);
+      assert.equal(reduced.items.length,0);
+      continue;
+    }
+    assert.deepEqual(reduced.issues,[]);
+    const questions = reduced.items[0].content.questions;
+    assert.equal(questions.length,size);
+    questions.forEach((q,i)=>{
+      assert.deepEqual([...q.choices].sort(),sample.map(c=>c.meaning).sort());
+      assert.equal(q.choices[q.correct],sample[i].meaning);
+    });
+  }
+  // A 1-question quiz can draw from other assigned activities, then chapter, history, level.
+  const single = {activities:['choice'],quantities:{choice:1}};
+  const assignedCards = assignedVocabulary({...vocabulary,cards:wordCards},{activities:['learn'],quantities:{learn:2}});
+  assert.deepEqual(assignedCards,wordCards.slice(0,2));
+  assert.deepEqual(assignedVocabulary(sentences,{activities:['listen']}),[]);
+  const priority = buildMaterialPlan(vocabulary,single,wordCards,{
+    assigned:assignedCards,chapter:[wordCards[2]],previous:[wordCards[3]],
+  });
+  assert.deepEqual(priority.issues,[]);
+  assert.deepEqual([...priority.items[0].content.questions[0].choices].sort(),wordCards.slice(0,4).map(c=>c.meaning).sort());
+  const tagged = wordCards.slice(0,4).map(c=>({...c,partOfSpeech:'noun'}));
+  const verb = {id:'run',word:'run',meaning:'달리다',partOfSpeech:'verb'};
+  const nouns = appleQuiz([tagged[0],verb,...tagged.slice(1)],5,[]);
+  assert.deepEqual(nouns.issues,[]);
+  assert.deepEqual([...nouns.items[0].content.questions[0].choices].sort(),tagged.map(c=>c.meaning).sort());
+  // Check answer placement across a single quiz and multiple source groups.
+  function assertBalanced(questions,cards) {
+    const slots = [0,0,0,0];
+    assert.equal(questions.length,cards.length);
+    questions.forEach((q,i)=>{
+      assert.equal(q.contentId,cards[i].id);
+      assert.equal(q.choices.length,4);
+      assert.equal(new Set(q.choices).size,4);
+      assert.equal(q.choices[q.correct],cards[i].meaning);
+      slots[q.correct]++;
+    });
+    assert.ok(Math.max(...slots)-Math.min(...slots)<=1);
+  }
+  const allWords = [...wordCards,...quizBank.slice(0,2)];
+  for (const n of [1,3,4,10,12]) {
+    const cards=allWords.slice(0,n);
+    const plan=appleQuiz(allWords,n,allWords);
+    assert.deepEqual(plan.issues,[]);
+    const questions=plan.items[0].content.questions;
+    assertBalanced(questions,cards);
+    const local=new Set(cards.map(c=>c.meaning));
+    for (const q of questions) assert.equal(q.choices.filter(c=>local.has(c)).length,Math.min(n,4));
+  }
+  const shared={assigned:allWords,use:new Map(),positions:new Map()};
+  const combined=allWords.flatMap(card=>buildMaterialPlan({...vocabulary,cards:[card]},single,[],shared).items[0].content.questions);
+  assertBalanced(combined,allWords);
+  console.log('PASS assigned quiz words first, same POS, chapter/history/verified level, fewer choices, alternate senses, balanced answers across sources');
   const clip = {id:'caillou',youtube_id:'DhKIqYVB_Ws',title:'Caillou',start_sec:0,end_sec:336,pack:{},script:'',tags:[]};
   const chapters = sceneMaterials([clip]).filter(source=>source.episode.name==='아빠와 함께 출근해요');
   assert.deepEqual(chapters.map(source=>source.chapter.title), ['아빠와 함께 출근하기','복사기 사용법 배우기','회의 참석하기']);
@@ -107,6 +173,20 @@ try {
   assert.deepEqual(copierPlan.issues,[]);
   assert.deepEqual(copierPlan.items.map(item=>item.config.block.text).slice(0,-1).sort(),wantedWords);
   assert.deepEqual(copierPlan.items.at(-1).content.lines,[copier.scene.lines[0]]);
+  for (const [source,activity] of [[vocabulary,'learn'],[selectedCopier,'sceneWords']]) {
+    for (const listenCount of [undefined,1,2,3]) {
+      const study = only(source,{activities:[activity],listenCount});
+      const block = study.config.block;
+      assert.equal(block.type,'study');
+      assert.equal(block.completion,'confirm');
+      assert.equal(block.listenCount,listenCount??2);
+      assert.equal(block.method,'material:'+activity);
+      assert.equal(block.autoSpeech,undefined);
+      const visible = await val('hw_public_item(jsonb_populate_record(null::homework_items,$1::jsonb))',[JSON.stringify(study)]);
+      assert.equal(visible.config.block.listenCount,listenCount??2);
+    }
+  }
+  console.log('PASS default teacher speech settings and opt-outs, study-only learn and chapter words, 1–3 listens in student payload');
   assert.equal(selectedCopier.scene.start,copier.chapter.start);
   assert.equal(selectedCopier.scene.end,copier.chapter.end);
   console.log('PASS selected Caillou chapter retains only copy, glasses and its selected dialogue, ignoring IDs from another chapter');

@@ -8,7 +8,7 @@ import HomeworkRewardPanel from './HomeworkRewardPanel';
 import { ClassMethods, StudentStrip, useBlockRows } from './BlockResults';
 import GuidedHomeworkFeedback from './GuidedHomeworkFeedback';
 import type { CheckType } from '../../../lib/homework/guided';
-import { SpeechResults, PilotMetrics } from './SpeechResults';
+import { SpeechResults, PilotMetrics, useSpeechPlayback } from './SpeechResults';
 import WatchResults from './WatchResults';
 import { recordingOriginals, type RecordingOriginal } from '../../../lib/homework/blockApi';
 
@@ -43,6 +43,7 @@ export default function HomeworkResults({
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [allWords, setAllWords] = useState(false);
   const block = useBlockRows(hw.id);
+  const playback = useSpeechPlayback();
   const [originals,setOriginals] = useState<Record<string, RecordingOriginal>>({});
   const [originalsFailed,setOriginalsFailed] = useState(false);
   const hasRecording = block.rows.some(row=>!!row.meta.recording);
@@ -78,6 +79,9 @@ export default function HomeworkResults({
   if (err) return <p className="border-t border-outline-variant/40 p-4 text-base text-error">{err}</p>;
   if (!sum) return <p className="border-t border-outline-variant/40 p-4 text-base text-on-surface-variant">{t('common.loading')}</p>;
 
+  const feedbackRows = block.rows.map(row=>row.meta.speech?.manual
+    ? {...row,meta:{...row.meta,review:'reviewed'}} : row);
+  const stripRows = block.rows.filter(row=>!(row.student_id && row.finished && row.meta.recording));
   const totalQ = sum.items.reduce((n, it) => n + it.count, 0);
   const done = sum.students.filter((s) => s.status === 'done');
   const notDone = sum.students.filter((s) => s.status !== 'done' && !s.archived);
@@ -137,7 +141,7 @@ export default function HomeworkResults({
           </div>
         </div>
 
-        <ClassMethods rows={block.rows} material={!!hw.material_workload} />
+        <ClassMethods rows={stripRows} material={!!hw.material_workload} />
         {block.error && <p role="status" className="text-sm text-error">{block.error}</p>}
 
         {sum.class_wrong_words.length > 0 && (
@@ -191,6 +195,8 @@ export default function HomeworkResults({
         </div>
       </section>
 
+      {playback.player}
+      {playback.error && <p role="alert" className="text-error">{playback.error}</p>}
       <PilotMetrics rows={block.rows}/>
       <HomeworkRewardPanel assignmentId={hw.id} summary={sum} onGiven={() => void load()} />
       <WatchResults assignmentId={hw.id} itemTitles={new Map(sum.items.map((it) => [it.id, it.title]))} />
@@ -209,6 +215,7 @@ export default function HomeworkResults({
                 {t(`studentHw.status_${s.status}`)}
                 {s.status === 'doing' && (!hw.material_workload || totalQ > 0) && ` ${s.answered}/${totalQ}`}
               </span>
+              {!s.rewarded && <span className="text-sm text-on-surface-variant">{s.rewarded===false ? '포인트 미지급' : '포인트 —'}</span>}
               {s.rewarded && (
                 <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-warm-yellow/40 px-2 py-0.5 text-sm text-deep-navy">
                   <span className="material-symbols-outlined text-[14px]">savings</span>
@@ -217,13 +224,13 @@ export default function HomeworkResults({
               )}
               <span className="ml-auto flex items-center gap-3 text-base tabular-nums">
                 <b>{s.status === 'none' ? '–' : (s.submitted_total ?? totalQ) === 0 ? t('studentHw.activityCompletion', { defaultValue: '활동 완료 확인' }) : `${s.correct} / ${s.submitted_total ?? totalQ}`}</b>
-                <span className="text-on-surface-variant">{s.minutes === null ? '' : t('studentHw.minutes', { n: s.minutes })}</span>
+                <span className="text-on-surface-variant">학습 시간 {s.minutes === null ? '—' : t('studentHw.minutes', { n: s.minutes })}</span>
               </span>
             </div>
 
-            <SpeechResults key={hw.id+'/'+s.student_id} rows={block.rows.filter(row=>row.student_id===s.student_id)} reload={block.load}/>
-            <GuidedHomeworkFeedback rows={block.rows.filter(row => row.student_id === s.student_id)} done={s.status === 'done'} onPrepare={(cards,type) => onPrepareGuided(s.student_id,cards,type)} />
-            <StudentStrip rows={block.rows} name={s.name} studentId={s.student_id} originals={originals} originalsFailed={originalsFailed} onReviewed={() => void block.load()} onError={(m) => notify(m, 'error')} />
+            <SpeechResults name={s.name} originals={originals} originalsFailed={originalsFailed} playback={playback} key={hw.id+'/'+s.student_id} rows={block.rows.filter(row=>row.student_id===s.student_id)} reload={block.load}/>
+            <GuidedHomeworkFeedback rows={feedbackRows.filter(row => row.student_id === s.student_id)} done={s.status === 'done'} onPrepare={(cards,type) => onPrepareGuided(s.student_id,cards,type)} />
+            <StudentStrip rows={stripRows} name={s.name} studentId={s.student_id} originals={originals} originalsFailed={originalsFailed} onReviewed={() => void block.load()} onError={(m) => notify(m, 'error')} />
 
             {(s.wrong_words.length > 0 || s.retries > 0) && (
               <div className="text-base text-on-surface-variant">

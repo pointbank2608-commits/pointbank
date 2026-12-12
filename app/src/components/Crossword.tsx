@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { HomeworkAdvance, useHomeworkGameFeedback } from './homework/HomeworkGameFeedback';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 
@@ -178,8 +180,10 @@ export default function Crossword({ onHomeworkFinish,
 
   const pictureTurn = usePictureWordTurn();
   const { t } = useTranslation();
+  const homeworkFeedback=useHomeworkGameFeedback();
   const { itemsHidden } = useGamePlay();
   const blocks = boardStyle === 'blocks';
+  const [homeworkHits,setHomeworkHits]=useState(0);
   const [puzzle, setPuzzle] = useGameHistoryState<Puzzle>("app/src/components/Crossword.tsx:Crossword:puzzle",() => buildCrossword(items));
   const [wordBank, setWordBank] = useGameHistoryState<Placement[]>("app/src/components/Crossword.tsx:Crossword:wordBank",() => shuffle(puzzle.placements));
   const [filledIds, setFilledIds] = useGameHistoryState<Set<string>>("app/src/components/Crossword.tsx:Crossword:filledIds",new Set());
@@ -275,6 +279,17 @@ export default function Crossword({ onHomeworkFinish,
 
   function clickSlot(placement: Placement) {
     if (!selectedWordId || filledIds.has(placement.id)) return;
+    if (homeworkFeedback) {
+      const correct=selectedWordId===placement.id;
+      playSfx(correct?sfx.word:sfx.wrong);
+      if (!correct) setWrongSlotId(placement.id);
+      homeworkFeedback(placement.id,correct,()=>{
+        if (correct) setHomeworkHits(n=>n+1);
+        setFilledIds(prev=>new Set(prev).add(placement.id));
+        setSelectedWordId(null);setWrongSlotId(null);
+      });
+      return;
+    }
     if (selectedWordId === placement.id) {
       if (filledIds.size + 1 < puzzle.placements.length) playSfx(sfx.word);
       setFilledIds((prev) => new Set(prev).add(placement.id));
@@ -290,6 +305,7 @@ export default function Crossword({ onHomeworkFinish,
 
   let stageContent: ReactNode;
 
+  if (finished && onHomeworkFinish) return <HomeworkAdvance advance={()=>onHomeworkFinish(homeworkHits)}/>;
   if (finished) {
     stageContent = (
       <>
@@ -312,8 +328,8 @@ export default function Crossword({ onHomeworkFinish,
             <div className="font-title-md text-title-md text-deep-navy">{t('gameCrossword.finishedTitle')}</div>
           </div>
         </div>
-        <button onClick={onHomeworkFinish ? () => onHomeworkFinish(filledIds.size) : restart} className={pill}>
-          {onHomeworkFinish ? t('solo.next') : t('gameCrossword.restartButton')}
+        <button onClick={restart} className={pill}>
+          {t('gameCrossword.restartButton')}
         </button>
       </>
     );

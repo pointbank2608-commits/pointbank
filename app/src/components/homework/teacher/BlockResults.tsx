@@ -27,25 +27,24 @@ export function useBlockRows(assignmentId: string) {
   const en = i18n.language.startsWith("en");
   const [rows, setRows] = useState<BlockResult[]>([]);
   const [error, setError] = useState("");
-  const load = useCallback(
-    () =>
-      blockResults(assignmentId)
-        .then(setRows)
-        .catch(() =>
-          setError(
-            en
-              ? "Block results unavailable. Check migration 087."
-              : "블록별 결과를 불러오지 못했습니다. 087 마이그레이션을 확인하세요.",
-          ),
-        ),
-    [assignmentId, en],
-  );
+  const request = useRef(0);
+  const load = useCallback(async () => {
+    const current = ++request.current;
+    try {
+      const data = await blockResults(assignmentId);
+      if (current !== request.current) return;
+      setRows(data);
+      setError("");
+    } catch {
+      if (current === request.current) setError(en ? "Could not load the results." : "학생별 결과를 불러오지 못했어요.");
+    }
+  }, [assignmentId, en]);
   useEffect(() => {
     void load();
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") void load();
     }, 15000);
-    return () => clearInterval(timer);
+    return () => {request.current++; clearInterval(timer);};
   }, [load]);
   return { rows, error, setError, load };
 }

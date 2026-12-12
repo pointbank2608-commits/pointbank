@@ -31,6 +31,7 @@ class Recorder {
     this.onstop?.();
   }
 }
+globalThis.Audio=dom.Audio;
 globalThis.MediaRecorder=Recorder;
 dom.SpeechRecognition=class {
   constructor(){engines++;}
@@ -68,7 +69,7 @@ const click=async label=>{
   await act(async()=>{target.click();});
 };
 const record=async()=>{
-  await click(button('다시 녹음')?'다시 녹음':'녹음하기');
+  await click(button('다시 말하기') ? '다시 말하기' : '눌러서 말하기');
   await wait(540);await click('녹음 끝내기');
 };
 async function checkGuide(action, ...steps) {
@@ -98,47 +99,88 @@ try{
   const samples=['correct','wrong','review','ungraded'].map(manual=>({...observed('road'),expected:'road',accepted:[],manual}));
   assert.equal(speechTotals(samples).rate,'50%');assert(speechSummary(samples).split('.').length<=3);
   const countEngines=()=>engines;
-  await render('learn1','learn');await act(async()=>{await wait(20);});
-  assert(audioCount>=1);
-  await checkGuide('제출하기','한글 뜻','녹음하기');
-  await checkGuide('제출하기','한글 뜻','녹음하기');
-  await click('한글 뜻 보기');await click('영어 단어 보기');
-  await checkGuide('제출하기','녹음하기');
-  await click('발음 듣기');assert(button('한글 뜻 보기'));
+  const {voiceDetector}=await server.ssrLoadModule('/src/components/homework/voiceTiming.ts');
+  const detect=voiceDetector('sentence');
+  assert.equal(detect(0.002,6360),'waiting');
+  detect(.04,6400);assert.equal(detect(.06,6440),'speaking');
+  assert.equal(detect(0,8050),'speaking');
+  detect(.15,8140);detect(.17,8180);assert.equal(detect(0,10180),'done');
+  assert.equal(voiceDetector('word')(0,5010),'silent');
+  const tick=async ms=>act(async()=>{await wait(ms);});
+  let resolveAudio;
+  globalThis.testMaterialAudio=()=>new Promise(resolve=>{audioCount++;resolveAudio=resolve;});
+  await render('learn1','learn');await tick(30);
+  assert.equal(audioCount,1);assert(!button('눌러서 말하기') && !button('제출하기'));
+  assert(!rootElement.textContent.includes('길'));await tick(700);assert.equal(audioCount,1);
+  await act(async()=>resolveAudio(true));await tick(690);
+  assert.equal(audioCount,2);assert(rootElement.textContent.includes('길'));
+  assert.equal(submitted.length,0);
+  await act(async()=>resolveAudio(true));await tick(1100);
+  assert.equal(submitted.length,1);assert.equal(submitted[0].listens,2);assert.equal(submitted[0].meaningSeen,true);
+  assert.equal(engines,0);assert.equal(uploaded.length,0);
+  await render('scene','sceneWords',{completion:'confirm',listenCount:1});
+  await tick(20);await act(async()=>resolveAudio(false));
+  assert(button('뜻 확인하고 계속하기'));
+  await click('발음 다시 듣기');await act(async()=>resolveAudio(true));await tick(1100);
+  assert.equal(submitted.at(-1).listens,1);
+  globalThis.testMaterialAudio=async()=>{audioCount++;return true;};
+  console.log('PASS listen twice only after playback end, automatic meaning and advance, no mic, blocked audio recovery, slow speech and silent detection');
+  const OriginalContext=dom.AudioContext;
+  let volume=0;
+  dom.AudioContext=class {
+    state='running';
+    async resume(){}
+    async close(){this.state='closed';}
+    createMediaStreamSource(){return {connect(){},disconnect(){}};}
+    createAnalyser(){return {disconnect(){},getFloatTimeDomainData(buffer){buffer.fill(volume);}};}
+  };
+  await render('one-touch','say');
+  await click('눌러서 말하기');await tick(360);
+  assert(button('녹음 끝내기'));assert(!rootElement.querySelector('[role=timer]'));
+  volume=.15;await tick(220);volume=.002;await tick(620);
+  assert(button('녹음 끝내기'));
+  await tick(560);assert(rootElement.textContent.includes('Good!'));await tick(1060);
+  assert.equal(submitted.at(-1).recordingCheck,'matched');
+  assert.equal(submitted.at(-1).speech.tries,1);
+  submitted.pop();uploaded.pop();
+  await render('silent','say');heard='';await click('눌러서 말하기');await tick(620);
+  await click('녹음 끝내기');assert(!button('다음 →'));assert(rootElement.textContent.includes('목소리'));
+  dom.AudioContext=OriginalContext;heard='road';
+  console.log('PASS single microphone tap, pre-speech pause, silence stop, Good! auto-advance, silence-only prompt');
+  await render('say-ok','say');
+  assert(!rootElement.textContent.includes('road'));
   await record();assert(rootElement.textContent.includes('Good!'));
-  rejectUpload=true;await click('제출하기');assert(rootElement.querySelector('[role=alert]'));
-  rejectUpload=false;rejectCommit=true;await click('제출하기');
-  rejectCommit=false;await click('제출하기');
-  assert.equal(uploaded.length,2);assert.equal(uploaded[0],uploaded[1]);assert.equal(submitted.length,1);assert.equal(submitted[0].meaningSeen,true);
-  await render('learn2','learn');await act(async()=>{await wait(20);});
-  await record();assert(rootElement.textContent.includes('Good!'));heard='different';await record();
-  assert(rootElement.textContent.includes('Try again!'));await checkGuide('제출하기','한글 뜻');
-  await click('한글 뜻 보기');assert(!button('제출하기').disabled);await click('제출하기');
+  rejectUpload=true;await tick(1100);assert(rootElement.querySelector('[role=alert]'));
+  rejectUpload=false;rejectCommit=true;await click('다음 →');
+  rejectCommit=false;await click('다음 →');
+  assert.equal(uploaded.length,2);assert.equal(uploaded[0],uploaded[1]);assert.equal(submitted.length,3);
+  await render('say-retry','say');await record();heard='different';await record();
+  assert(rootElement.textContent.includes('Try again!'));await click('다음 →');
   assert.equal(new Uint8Array(await uploaded.at(-1).arrayBuffer())[0],recordNumber);
   assert.equal(submitted.at(-1).recordingCheck,'different');
   assert.equal(submitted.at(-1).speech.tries,2);assert.equal(submitted.at(-1).speech.heard,'different');
   await render('say','say');assert(!rootElement.textContent.includes('road'));
-  deny=true;await click('녹음하기');assert(rootElement.textContent.includes('권한'));await checkGuide('제출하기','녹음하기');deny=false;
-  empty=true;await record();await checkGuide('제출하기','녹음하기');empty=false;
-  heard='';await click('녹음하기');await checkGuide('제출하기','녹음 끝내기');await wait(540);await click('녹음 끝내기');
-  assert(rootElement.textContent.includes('녹음 완료'));await click('제출하기');
+  deny=true;await click('눌러서 말하기');assert(rootElement.textContent.includes('권한'));assert(!button('다음 →'));deny=false;
+  empty=true;await record();assert(!button('다음 →'));empty=false;
+  heard='';await record();
+  assert(rootElement.textContent.includes('녹음 완료'));await click('다음 →');
   const Engine=dom.SpeechRecognition;
   await render('speech-disabled','say');const beforeOptOut=countEngines();
-  await act(async()=>rootElement.querySelector('input[type=checkbox]').click());await record();await click('제출하기');
+  await act(async()=>rootElement.querySelector('input[type=checkbox]').click());await record();await click('다음 →');
   assert.equal(countEngines(),beforeOptOut);assert.equal(submitted.at(-1).speech.state,'off');
   delete dom.SpeechRecognition;
-  await render('unsupported','say');await record();await click('제출하기');assert.equal(submitted.at(-1).speech.state,'error');
+  await render('unsupported','say');await record();await click('다음 →');assert.equal(submitted.at(-1).speech.state,'error');
   dom.SpeechRecognition=class extends Engine{start(){this.onerror({error:'network'});}};
-  await render('recognition-error','say');await record();assert(!rootElement.textContent.includes('Try again!'));await click('제출하기');
+  await render('recognition-error','say');await record();assert(!rootElement.textContent.includes('Try again!'));await click('다음 →');
   assert.equal(submitted.at(-1).speech.state,'error');
   dom.SpeechRecognition=Engine;heard='different';
   await render('wrong-three','say');for(let n=0;n<3;n++)await record();
-  assert(rootElement.textContent.includes('Good effort!'));await click('제출하기');assert.equal(submitted.at(-1).speech.misses,3);
-  await render('pilot','say',{showSpeech:false});await record();assert(!rootElement.textContent.includes('Try again!'));await click('제출하기');
+  assert(rootElement.textContent.includes('Good effort!'));await click('다음 →');assert.equal(submitted.at(-1).speech.misses,3);
+  await render('pilot','say',{showSpeech:false});await record();assert(!rootElement.textContent.includes('Try again!'));await click('다음 →');
   assert.equal(submitted.at(-1).speech.heard,'different');heard='road';
   console.log('PASS optional and unavailable recognition, network failure, three misses, hidden feedback, normalized answers and teacher grading totals');
   await render('hide','hide',{text:'We need a map.',translation:'우리는 지도가 필요해요.',hiddenWords:[3]});
-  assert(button('녹음하기').disabled);await click('가리기');assert(rootElement.textContent.includes('We need a _____.'));
+  assert(button('눌러서 말하기').disabled);await click('가리기');assert(rootElement.textContent.includes('We need a _____.'));
   await click('힌트 보기');assert(rootElement.textContent.includes('We need a map.'));
   await click('힌트 가리기');assert(rootElement.textContent.includes('We need a _____'));assert(rootElement.textContent.includes('우리는 지도가 필요해요.'));
   const beforeListen=audioCount;
@@ -146,7 +188,7 @@ try{
   assert.equal(audioCount,beforeListen+1);assert(!button('녹음하기'));await click('문장 다시 듣기');await click('다음');
   const beforeRepeat=audioCount;
   await render('repeat','repeat');await act(async()=>{await wait(20);});
-  assert.equal(audioCount,beforeRepeat+1);assert(!button('녹음하기').disabled);await click('문장 다시 듣기');
+  assert.equal(audioCount,beforeRepeat+1);assert(!button('눌러서 말하기').disabled);await click('문장 다시 듣기');
   const lines=[{s:0,e:1,en:'Go!',speaker:'Dad'},{s:1,e:2,en:'Yes!',speaker:'Caillou'}];
   const beforeDub=countEngines();
   await render('dub','dub',{role:'Caillou',videoUrl:'test',end:2},lines);
@@ -158,7 +200,7 @@ try{
     if(at===.5) assert(rootElement.textContent.includes('✓ Dad'));
     if(at===1.5) assert(rootElement.textContent.includes('✓ Caillou'));
   }
-  assert(!button('녹음 끝내기'));await click('제출하기');
+  assert(!button('녹음 끝내기'));await click('다음');
   assert.equal(countEngines(),beforeDub);
   await render('watch','watch',{videoUrl:'test',end:2},lines);
   assert(!button('녹음하기'));await checkGuide('다음','장면을 끝까지');
@@ -171,11 +213,11 @@ try{
   assert(rootElement.querySelector('[inert]'));
   for (const at of [0,.5,1,1.5]) await act(async()=>video.onTime(at,true,false));
   assert(button('녹음 끝내기'));await act(async()=>video.onTime(2,true,false));
-  assert(!rootElement.querySelector('[inert]'));await click('제출하기');
+  assert(!rootElement.querySelector('[inert]'));await click('다음');
   await render('echo','echo',{text:'Go!',videoUrl:'test',end:1},[lines[0]]);
   assert(rootElement.textContent.includes('Go!'));await click('대사 가리기');assert(!rootElement.textContent.includes('Go!'));await click('대사 보기');
-  assert(button('녹음하기').disabled);await act(async()=>video.onTime(1,true,false));assert(!button('녹음하기').disabled);
-  console.log('PASS actual React cards with synthetic media: flip/record orders, replay, correct/incorrect/unrecognized, permission/empty files, same-file retries, manual hints, listen/repeat autoplay, watch coverage, continuous shadow/dub and per-line echo');
+  assert(button('눌러서 말하기').disabled);await act(async()=>video.onTime(1,true,false));assert(!button('눌러서 말하기').disabled);
+  console.log('PASS actual React cards with synthetic media: listen/record orders, replay, correct/incorrect/unrecognized, permission/empty files, same-file retries, manual hints, listen/repeat autoplay, watch coverage, continuous shadow/dub and per-line echo');
   const {default:QuestionCard}=await server.ssrLoadModule('/src/components/homework/QuestionCard.tsx');
   const i18n=createInstance();
   await i18n.init({lng:'ko',resources:{ko:{translation:{}}}});
@@ -213,10 +255,57 @@ try{
   assert(!rootElement.textContent.includes('다음 활동'));
   await click('다음');
   assert.deepEqual(done,[items[0].id,items[1].id]);
-  for(const text of ['문장 보고 듣기 완료!','문장 2개','다음 활동','듣고 따라 말하기','문장 1개']) assert(rootElement.textContent.includes(text),text);
-  await click('시작하기 →');
-  assert(!rootElement.textContent.includes('다음 활동'));assert(button('녹음하기'));
-  console.log('PASS clicking a group starts its first card; the transition appears once after its last card with both actual counts');
+  await tick(1100);
+  assert(!button('시작하기 →'));assert(button('눌러서 말하기'));
+  console.log('PASS clicking a group starts its first card; the next group starts without a confirmation click');
+  const {reviewedVocabulary,practiceItems}=await server.ssrLoadModule('/src/components/homework/WordReview.tsx');
+  const {buildMaterialPlan}=await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
+  const cards=[{id:'a',word:'road',meaning:'길',imageUrl:null},{id:'b',word:'bus',meaning:'버스',imageUrl:null}];
+  const collection=buildMaterialPlan({id:'set',name:'Trip',kind:'word',cards},
+    {activities:['choice','say','spell'],quantities:{choice:1,say:2,spell:1}},[]).items.map((it,i)=>({...it,id:String(i)}));
+  // The live student projection masks spelling headwords, and returns only the letter after grading.
+  const [quiz,say,uncertain,spell]=collection;
+  Object.assign(spell.content.questions[0],{card:undefined,word:''});
+  const game={id:'game',kind:'game',config:{reviewPlay:{game:'balloon',rounds:cards.map(card=>({word:card.word,card}))}},content:{questions:[]}};
+  const meta=new Map([[say.id,{recordingCheck:'different'}],[uncertain.id,{recordingCheck:'unrecognized'}],['game',{missedRounds:[0]}]]);
+  const misses=new Map([['0:0',{correct:false,answer:'길'}],['3:0',{correct:false,answer:'r'}]]);
+  const vocabulary=reviewedVocabulary([...collection,game],misses,meta);
+  assert.equal(vocabulary.filter(entry=>entry.sources.length).length,1);
+  assert.deepEqual(vocabulary.find(w=>w.word==='road').sources,['choice','say','spell','balloon']);
+  assert.deepEqual(vocabulary.find(w=>w.word==='bus').sources,[]);
+  const retry=practiceItems([quiz],misses)[0].content.questions[0];
+  assert.notDeepEqual(retry.choices,quiz.content.questions[0].choices);
+  assert.equal(retry.choices[retry.correct],'길');
+  console.log('PASS masked spelling, speaking, game and choice misses merge once; uncertain excluded; retry shuffled');
+  let finishes=0, saves=0;
+  async function runQuiz(correct) {
+    const props={key:'quiz-'+correct,title:'Trip',startImmediately:true,items:[quiz],initialAnswers:new Map(),finishedItems:new Set(),
+      shadowLinesDone:new Map(),alreadyFinished:false,saveState:'saved',preview:true,
+      api:{submit:async()=>({correct,answer:'길'}),progress:async()=>{saves++;},finish:async()=>{finishes++;return {score:Number(correct),total:1};}}};
+    await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(Runner,props))));
+    const i=quiz.content.questions[0].choices.indexOf(correct?'길':'버스');
+    await act(async()=>rootElement.querySelector('[data-choice="'+i+'"]').click());
+    await tick(correct?1040:1920);
+  }
+  await runQuiz(false);
+  assert.equal(saves,1);assert.equal(finishes,0);assert.match(rootElement.textContent,/복습할 단어가 1개/);
+  await tick(1210);await tick(810);await click('버스');await tick(820);
+  assert.match(rootElement.textContent,/Great job!/);assert.match(rootElement.textContent,/복습 완료 1개/);
+  assert.match(rootElement.textContent,/정답 0개/);assert.equal(finishes,0);
+  await click('제출하기');assert.equal(finishes,1);
+  await runQuiz(true);
+  assert.equal(saves,2);assert.match(rootElement.textContent,/복습 완료 0개/);assert.match(rootElement.textContent,/100점/);
+  await click('다시하기');await click('다시하기 종료 · 제출 화면으로');assert.equal(finishes,1);
+  assert.match(rootElement.textContent,/100점/);await click('제출하기');assert.equal(finishes,2);
+  console.log('PASS one review even if wrong again, skip when correct, practice keeps original score, finish only on submit');
+  let syncCalls=0;
+  const offline={key:'offline',title:'Trip',items:[quiz],initialAnswers:new Map([['0:0',{correct:null,answer:null}]]),
+    finishedItems:new Set(['0']),shadowLinesDone:new Map(),alreadyFinished:false,saveState:'offline',
+    api:{syncAnswers:async()=>{if(!syncCalls++) throw Error('offline');return new Map([['0:0',{correct:false,answer:'길'}]]);}}};
+  await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(Runner,offline))));
+  await click('저장 다시 시도');
+  assert.match(rootElement.textContent,/복습할 단어가 1개/);assert.equal(syncCalls,2);
+  console.log('PASS missing offline grade recovered before review and final submission');
 } finally {
   await act(async()=>root.unmount());
   await server.close();await dom.happyDOM.close();

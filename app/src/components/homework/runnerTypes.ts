@@ -15,6 +15,7 @@ export interface AnswerResult {
 export interface RunnerApi {
   sensor?: Omit<SensorContext, 'resource' | 'runId'> & { runs?: Record<string, string> };
   cacheScope?: string;
+  syncAnswers?: () => Promise<Map<string,AnswerResult>>;
   uploadRecording?: (itemId: string, blob: Blob, duration: number) => Promise<string>;
   submit: (itemId: string, qIndex: number, response: string, ms: number) => Promise<AnswerResult>;
   progress: (itemId: string, event: 'shadow_line' | 'item_complete', meta: Record<string, unknown>) => Promise<void>;

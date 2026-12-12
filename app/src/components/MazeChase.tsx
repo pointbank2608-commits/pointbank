@@ -1,3 +1,4 @@
+import { HomeworkAdvance, useHomeworkGameFeedback } from './homework/HomeworkGameFeedback';
 import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef,useGameHistoryMemo} from '../context/GameHistoryContext';
 import { usePictureWordDeck } from './PictureWordTurn';
@@ -451,6 +452,7 @@ export default function MazeChase({ onHomeworkFinish,
  useGameHistorySnapshot('src/components/MazeChase.tsx:MazeChase',()=>({state:{order,pos,score,caughtFlash,wrongFlash},refs:{moveSfxAt:captureGameRef(moveSfxAt.current),playerRef:captureGameRef(playerRef.current),enemyRef:captureGameRef(enemyRef.current),startRef:captureGameRef(startRef.current),enemySpawnRef:captureGameRef(enemySpawnRef.current),keysRef:captureGameRef(keysRef.current),wallRef:captureGameRef(wallRef.current),bubblesRef:captureGameRef(bubblesRef.current),roundOverRef:captureGameRef(roundOverRef.current),playingRef:captureGameRef(playingRef.current),immuneUntilRef:captureGameRef(immuneUntilRef.current),flashTimers:captureGameRef(flashTimers.current),layoutSync:captureGameRef(layoutSync.current)}}),(snapshot,elapsed)=>{setOrder(()=>snapshot.state.order);setPos(()=>snapshot.state.pos);setScore(()=>snapshot.state.score);setCaughtFlash(()=>snapshot.state.caughtFlash);setWrongFlash(()=>snapshot.state.wrongFlash);restoreGameRef(moveSfxAt,snapshot.refs.moveSfxAt,elapsed,false);restoreGameRef(playerRef,snapshot.refs.playerRef,elapsed,false);restoreGameRef(enemyRef,snapshot.refs.enemyRef,elapsed,false);restoreGameRef(startRef,snapshot.refs.startRef,elapsed,false);restoreGameRef(enemySpawnRef,snapshot.refs.enemySpawnRef,elapsed,false);restoreGameRef(keysRef,snapshot.refs.keysRef,elapsed,false);restoreGameRef(wallRef,snapshot.refs.wallRef,elapsed,false);restoreGameRef(bubblesRef,snapshot.refs.bubblesRef,elapsed,false);restoreGameRef(roundOverRef,snapshot.refs.roundOverRef,elapsed,false);restoreGameRef(playingRef,snapshot.refs.playingRef,elapsed,false);restoreGameRef(immuneUntilRef,snapshot.refs.immuneUntilRef,elapsed,false);restoreGameRef(flashTimers,snapshot.refs.flashTimers,elapsed,false);restoreGameRef(layoutSync,snapshot.refs.layoutSync,elapsed,false);});
 
   const { t } = useTranslation();
+  const homeworkFeedback=useHomeworkGameFeedback();
   const deck = usePictureWordDeck();
   const items = useMemo(() => deck.length ? deck.map(row => ({ id: row.id, label: row.choices[row.correctIndex] })) : sourceItems, [deck, sourceItems]);
   const editable = allowEditing && !deck.length;
@@ -664,12 +666,18 @@ export default function MazeChase({ onHomeworkFinish,
         for (const b of bubblesRef.current) {
           if (hitsChip(playerRef.current.x, playerRef.current.y, b)) {
             reactedChip.current=b.id;
+            if (homeworkFeedback) {
+              const target=bubblesRef.current.find(chip=>chip.correct);
+              if (!target) continue;
+              roundOverRef.current=true;
+              homeworkFeedback(target.id,b.correct,()=>setPos(p=>p+1));
+            }
             if (b.correct) {
               if(onHomeworkFinish) travelInHomework(floor.current?.querySelector('[data-chip-id="'+CSS.escape(b.id)+'"]') ?? null,floor.current?.querySelector('[data-skin-object="player"]') ?? null,'★');
               roundOverRef.current = true;
               playSfx(GAME_SFX.mazechase.goal);
               setScore((s) => s + 1);
-              flashTimers.current.push(
+              if (!homeworkFeedback) flashTimers.current.push(
                 historyClock.setTimeout(() => {
                   setPos((p) => p + 1);
                 }, 450),
@@ -806,6 +814,7 @@ export default function MazeChase({ onHomeworkFinish,
     setScore(0);
   }
 
+  if (finished && onHomeworkFinish) return <HomeworkAdvance advance={()=>onHomeworkFinish(score)}/>;
   if (finished) {
     return (
       <div className="flex w-full flex-col items-center py-4 pb-2">
@@ -838,8 +847,8 @@ export default function MazeChase({ onHomeworkFinish,
                   </div>
                 </div>
               </div>
-              <button onClick={onHomeworkFinish ? () => onHomeworkFinish(score) : restart} className={pill}>
-                {onHomeworkFinish ? t('solo.next') : t('gameMazeChase.restartButton')}
+              <button onClick={restart} className={pill}>
+                {t('gameMazeChase.restartButton')}
               </button>
             </div>
           </div>
@@ -898,7 +907,7 @@ export default function MazeChase({ onHomeworkFinish,
           {layout.bubbles.map((b, i) => (
             <div
               key={b.id}
-              data-chip-id={b.id} data-skin-object="bubble" data-reaction={reactedChip.current===b.id ? (roundOverRef.current?'hit':wrongFlash?'miss':undefined) : undefined}
+              data-chip-id={b.id} data-skin-object="bubble" data-reaction={reactedChip.current===b.id ? (roundOverRef.current&&b.correct?'hit':wrongFlash?'miss':undefined) : undefined}
               className={garden ? `mz-balloon mz-clay-${i % 4}` : 'mz-chip'}
               style={{ ...pctChip(b.x, b.y), zIndex: 2 }}
             >

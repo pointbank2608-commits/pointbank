@@ -1,8 +1,11 @@
+import { speakVerified } from '../../lib/speech';
 import BrandLogo from '../BrandLogo';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playSfx } from '../../lib/gameSfx';
-import type { HwItem } from '../../lib/homework/types';
+import { WordReview, SubmissionCard, wordActivity, reviewedVocabulary, practiceItems, type StudyMeta, type ReviewWord } from './WordReview';
+import { gradeLocal, answerTextLocal } from '../../lib/homework/grade';
+import type { HwItem, HwServerItemAttempt } from '../../lib/homework/types';
 import FlipDeck from './FlipDeck';
 import { useLearningActivity } from '../../lib/learningSensors/useLearningActivity';
 import MatchupGame from './MatchupGame';
@@ -28,24 +31,24 @@ const SFX_CORRECT = 4015;
 const SFX_WRONG = 4025;
 const SFX_FINISH = 5037;
 
-type Phase = { k: 'intro' } | { k: 'between'; i: number; previous: number } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number } | { k: 'retry'; keys: string[]; pos: number };
+type Phase = { k:'review'; words:ReviewWord[]; following:number; offset:number } | { k:'summary' } | { k:'practice'; items:HwItem[] } | { k: 'intro' } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number } | { k: 'retry'; keys: string[]; pos: number };
 
-/**
- * 숙제 한 개를 처음부터 끝까지(학생 화면·선생님 미리보기 공용). 활동을 차례로: 쉐도잉 → 퀴즈 → 워크시트 → 게임.
- * 답은 하나씩 api.submit 으로 보내고(서버 채점), 맞히면 저절로 다음, 틀리면 정답을 보여 주고 "다음".
- * 이미 낸 답·끝낸 활동은 건너뛰어 이어 푼다. 끝나면 점수·틀린 낱말·"틀린 것 다시 풀기"(점수는 그대로, 따로 기록).
- */
+/** Student attempts and isolated teacher previews share this activity sequence. */
 export default function HomeworkRunner({
   title,
   studentName,
   items,
   initialAnswers,
+  initialMeta=[],
+  reviewRound='1',
   finishedItems,
   shadowLinesDone,
   alreadyFinished,
   api,
   saveState,
   preview = false,
+  embeddedGame = false,
+  practice = false,
   startImmediately = false,
   previewStart = 0,
   previewHidden = false,
@@ -54,6 +57,8 @@ export default function HomeworkRunner({
   title: string;
   studentName?: string;
   items: HwItem[];
+  initialMeta?:HwServerItemAttempt[];
+  reviewRound?:string;
   initialAnswers: Map<string, AnswerResult>;
   finishedItems: Set<string>;
   shadowLinesDone: Map<string, number>;
@@ -61,6 +66,8 @@ export default function HomeworkRunner({
   api: RunnerApi;
   saveState: SaveState;
   preview?: boolean;
+  embeddedGame?: boolean;
+  practice?:boolean;
   startImmediately?: boolean;
   /** 미리보기에서 처음 열 활동 번호(교사용 예시) */
   previewStart?: number;
@@ -76,8 +83,28 @@ export default function HomeworkRunner({
   const [doneItems, setDoneItems] = useState(finishedItems);
   const first = preview ? Math.max(0,Math.min(previewStart,items.length-1)) : 0;
   const positionKey = !preview && api.cacheScope ? 'classbank.hw.position.' + api.cacheScope : '';
+  const metadata=useRef<StudyMeta>(new Map(initialMeta.map(a=>[a.item_id,a.meta])));
+  const reviewKey=positionKey && positionKey+'.practice.'+reviewRound;
+  const reviewLog=useRef<{sources:string[];right:boolean|null}[]>([]);
+  const directFinish=practice || embeddedGame || items.every(it=>it.config.watch || (it.config.kids && it.kind==='shadowing'));
+  function nextPhase(completed:Set<string>,following:number,results=answers):Phase|null {
+    // Continue studying offline, but wait for the first-attempt grades before building the review.
+    if(api.syncAnswers && [...results.values()].some(a=>a.correct===null)) return following<0?{k:'summary'}:null;
+    if(!directFinish && !items.some(item=>!completed.has(item.id)&&wordActivity(item))) {
+      const wrong=reviewedVocabulary(items,results,metadata.current).filter(w=>w.sources.length);
+      const offset=reviewLog.current.length;
+      if(wrong.length>offset) return {k:'review',words:wrong.slice(offset),following,offset};
+    }
+    return following<0&&!directFinish?{k:'summary'}:null;
+  }
   const [phase, setPhase] = useState<Phase>(() => {
     if (alreadyFinished) return { k: 'done', score: [...initialAnswers.values()].filter(a => a.correct).length, total: initialAnswers.size };
+    if(reviewKey && finishedItems.size) {
+      try {
+        const saved=JSON.parse(localStorage.getItem(reviewKey)??'null');
+        if(Array.isArray(saved)) reviewLog.current=saved;
+      } catch { /* Optional review bookmark. */ }
+    }
     let index = startImmediately && !preview ? items.findIndex(item => !finishedItems.has(item.id)) : startImmediately ? first : -1;
     if (positionKey) {
       let lastId: string | null = null;
@@ -86,7 +113,6 @@ export default function HomeworkRunner({
       if (last >= 0 && !finishedItems.has(items[last].id)) index = last;
       else if (last >= 0 && items.every(item => item.content?.questions)) {
         const next = nextActivityCard(items, activityGroups(items), finishedItems, last);
-        if (next?.transition) return { k: 'between', previous: last, i: next.index };
         if (next) index = next.index;
       } else if (initialAnswers.size || finishedItems.size || [...shadowLinesDone.values()].some(count => count > 0)) {
         index = items.findIndex(item => !finishedItems.has(item.id) && (
@@ -94,6 +120,10 @@ export default function HomeworkRunner({
         ));
         if (index < 0) index = items.findIndex(item => !finishedItems.has(item.id));
       }
+    }
+    if(finishedItems.size && items.every(i=>i.content?.questions)) {
+      const resumed=nextPhase(finishedItems,index>=0?index:items.findIndex(i=>!finishedItems.has(i.id)));
+      if(resumed) return resumed;
     }
     const item = items[index];
     if (!item) return { k: 'intro' };
@@ -105,7 +135,7 @@ export default function HomeworkRunner({
   const savingItem = useRef(false);
   const finishing = useRef(false);
   const shownAt = useRef(performance.now());
-  const autoNextMs = useRef(900);
+  const pendingAnswer = useRef(false);
   const sensorItem = phase.k === 'item' ? items[phase.i] : phase.k === 'retry' ? items.find(it => it.id === phase.keys[phase.pos]?.split(':')[0]) : undefined;
   const rawQuestion = phase.k === 'retry' ? Number(phase.keys[phase.pos]?.split(':')[1])
     : feedback ? Number(feedback.key.split(':')[1])
@@ -162,11 +192,13 @@ export default function HomeworkRunner({
       savingItem.current = false;
       setBusy(false);
     }
+    metadata.current.set(it.id,meta);
     const next = new Set(doneItems).add(it.id);
     setDoneItems(next);
     const following = nextActivityCard(items, groups, next, i);
-    if (!following) void doFinish();
-    else if (following.transition && !kids) setPhase({ k: 'between', i: following.index, previous: i });
+    const transition=nextPhase(next,following?.index??-1);
+    if(transition) setPhase(transition);
+    else if (!following) void doFinish();
     else openItem(following.index);
   }
 
@@ -176,7 +208,7 @@ export default function HomeworkRunner({
     setPhase({ k: 'finishing' });
     try {
       const r = await api.finish();
-      if (positionKey) { try { localStorage.removeItem(positionKey); } catch { /* Server completion takes precedence. */ } }
+      if (positionKey) { try { localStorage.removeItem(positionKey); if(reviewKey)localStorage.removeItem(reviewKey); } catch { /* Server completion takes precedence. */ } }
       if ('nextRound' in r) return;
       if (r.answers) setAnswers(r.answers);
       playSfx(SFX_FINISH);
@@ -189,7 +221,8 @@ export default function HomeworkRunner({
   }
 
   async function answer(itemId: string, qi: number, response: string) {
-    if (busy) return;
+    if (busy || pendingAnswer.current || feedback) return;
+    pendingAnswer.current = true;
     setBusy(true);
     sensor('submitted');
     const ms = performance.now() - shownAt.current;
@@ -197,12 +230,13 @@ export default function HomeworkRunner({
       const res = await api.submit(itemId, qi, response, ms);
       const key = answerKey(itemId, qi);
       if (phase.k !== 'retry') setAnswers((m) => new Map(m).set(key, m.get(key) ?? res));
-      if (res.correct !== null) playSfx(res.correct ? SFX_CORRECT : SFX_WRONG);
       setFeedback({ ...res, key });
+      if (!embeddedGame && sensorItem?.kind!=='game' && res.correct !== null) playSfx(res.correct ? SFX_CORRECT : SFX_WRONG);
       if (res.answer) sensor('revealed');
     } catch {
       /* 숙제가 닫혔거나 저장 실패 — 바깥 화면이 안내한다 */
     } finally {
+      pendingAnswer.current = false;
       setBusy(false);
     }
   }
@@ -215,17 +249,23 @@ export default function HomeworkRunner({
       else void doFinish();
       return;
     }
-    if (phase.k !== 'item') return;
-    const it = items[phase.i];
-    const nextQ = it.content.questions.findIndex((_, qi) => !answers.has(answerKey(it.id, qi)));
-    if (nextQ < 0) void completeItem(phase.i);
+    // SaveActivity owns the single save when the last question disappears, including on resume.
   }
 
-  // 맞히면 잠깐 뒤 저절로 다음
+  // Keep the current question mounted until the hint and any game audio finish.
   useEffect(() => {
-    if (feedback?.correct !== true || autoNextMs.current <= 0) return;
-    const id = window.setTimeout(afterFeedback, autoNextMs.current);
-    return () => window.clearTimeout(id);
+    if (!feedback) return;
+    const controller = new AbortController();
+    const question = sensorQuestion === null ? undefined : sensorItem?.content.questions[sensorQuestion];
+    const game = embeddedGame || sensorItem?.kind === 'game';
+    const delay = feedback.correct ? 950 : 1800;
+    const timer = window.setTimeout(() => {
+      void playback.then(() => { if (!controller.signal.aborted) afterFeedback(); });
+    }, delay);
+    const playback = game && question?.word
+      ? speakVerified(question.word, controller.signal)
+      : Promise.resolve();
+    return () => { window.clearTimeout(timer); controller.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [feedback]);
 
@@ -241,7 +281,7 @@ export default function HomeworkRunner({
       </div>
       <div className="mt-1 flex items-center justify-between text-sm text-[#5b6580]">
         <span className="truncate">{phase.k === 'item' ? itemLabel(items[phase.i]) : title}</span>
-        <SaveBadge state={preview ? 'saved' : saveState} preview={preview} />
+        {practice ? <span>다시하기</span> : <SaveBadge state={preview ? 'saved' : saveState} preview={preview} />}
       </div>
     </div>
   );
@@ -252,6 +292,32 @@ export default function HomeworkRunner({
 
   // ---------- 화면 ----------
   if (damaged) return <p role="alert" className="p-6 text-lg">지원하지 않는 블록 버전 또는 손상된 자료입니다. 선생님에게 알려 주세요. / Unsupported or damaged activity. Please contact your teacher.</p>;
+  if(phase.k==='review') return <WordReview api={preview?{...api,sensor:undefined}:api} words={phase.words}
+    onResult={(index,right)=>{
+      reviewLog.current[phase.offset+index]={sources:phase.words[index].sources,right};
+      if(reviewKey) try { localStorage.setItem(reviewKey,JSON.stringify(reviewLog.current)); } catch { /* optional */ }
+    }}
+    onDone={()=>phase.following>=0?openItem(phase.following):setPhase({k:'summary'})}/>;
+  if(phase.k==='summary' && api.syncAnswers && [...answers.values()].some(a=>a.correct===null)) {
+    return <SaveActivity onSave={async()=>{
+      const grades=await api.syncAnswers!();
+      if([...answers.keys()].some(key=>grades.get(key)?.correct==null)) throw Error('pending_answers');
+      setAnswers(grades);
+      setPhase(nextPhase(doneItems,-1,grades)??{k:'summary'});
+    }}/>;
+  }
+  if(phase.k==='summary') return <SubmissionCard answers={answers} words={reviewedVocabulary(items,answers,metadata.current).length}
+    count={groups.length} reviewed={reviewLog.current.length} onSubmit={()=>void doFinish()}
+    onRetry={()=>setPhase({k:'practice',items:practiceItems(items,answers)})}/>;
+  if(phase.k==='practice') return <>
+    <button className="min-h-11 text-blue-700" onClick={()=>setPhase({k:'summary'})}>다시하기 종료 · 제출 화면으로</button>
+    <HomeworkRunner preview practice startImmediately title={title} items={phase.items} initialAnswers={new Map()}
+      finishedItems={new Set()} shadowLinesDone={new Map()} alreadyFinished={false} saveState="saved"
+      api={{progress:async()=>{},submit:async(id,i,response)=>{
+        const q=phase.items.find(it=>it.id===id)!.content.questions[i];
+        return q.correct===undefined?{correct:null,answer:null}:{correct:gradeLocal(q,response),answer:answerTextLocal(q)};
+      },finish:async()=>{setPhase({k:'summary'});return {nextRound:true};}}}/>
+  </>;
   if (kids && phase.k === 'intro') {
     const started = doneItems.size > 0;
     return (
@@ -292,26 +358,6 @@ export default function HomeworkRunner({
         </ol>
         {groups.length > 0 && groups.every(group => group.indices.every(i => doneItems.has(items[i].id))) &&
           <button type="button" onClick={() => void doFinish()} className="min-h-14 rounded-full bg-[#3b5bdb] text-xl font-bold text-white">{en ? 'Save completion' : '완료 저장'}</button>}
-      </div>
-    );
-  }
-
-  if (phase.k === 'between') {
-    const countFor = (index: number) => {
-      const group = groups.find(activity => activity.indices.includes(index));
-      return group && activityCountLabel(items[index], group.count, en);
-    };
-    return (
-      <div className="flex flex-1 items-center justify-center bg-white p-4 text-center text-deep-navy">
-        <section className="w-full max-w-md rounded-2xl border border-sky-300 p-5 [overflow-wrap:anywhere]">
-          <strong><span aria-hidden="true" className="mr-2 inline-grid size-6 place-items-center rounded-full bg-sky-200">✓</span>{itemLabel(items[phase.previous])} {en ? 'complete!' : '완료!'}</strong>
-          <p className="mt-1">{countFor(phase.previous)}</p>
-          <hr className="my-5 border-sky-200" />
-          <p className="text-sm font-bold">{en ? 'Next activity' : '다음 활동'}</p>
-          <h2 className="my-2 text-2xl font-bold sm:text-3xl">{itemLabel(items[phase.i])}</h2>
-          <p>{countFor(phase.i)}</p>
-          <button type="button" className="mt-5 min-h-12 w-full rounded-full bg-sky-200 px-4 text-xl font-bold active:bg-sky-300" onClick={() => openItem(phase.i)}>{en ? 'Start' : '시작하기'} →</button>
-        </section>
       </div>
     );
   }
@@ -445,7 +491,7 @@ export default function HomeworkRunner({
     const rq = it.content.questions[qi];
     finalCheck = !!it.config.block?.method?.startsWith(GUIDED_FINAL);
     studioActive = finalCheck || isStudioQuestion(rq);
-    content = <QuestionCard homework key={`r-${phase.pos}`} q={rq} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, qi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} onNext={afterFeedback} nextBusy={busy} />;
+    content = <QuestionCard homework key={`r-${phase.pos}`} q={rq} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, qi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} nextBusy={busy} />;
   } else if (phase.k === 'item') {
     const it = items[phase.i];
     finalCheck = !!it.config.block?.method?.startsWith(GUIDED_FINAL);
@@ -453,7 +499,10 @@ export default function HomeworkRunner({
     // 영상 반복 보기 블록(watch)은 블록 화면이 아니라 시청 기록을 남기는 KidsWatch 가 맡는다
     if (it.config.reviewPlay?.version===1) {
       return <Suspense fallback={<p role="status">{en?'Loading game…':'게임을 여는 중…'}</p>}><HomeworkReviewBoard key={it.id} item={it}
-        onDone={score=>completeItem(phase.i,{confirmed:true,response:'게임 점수 '+score+'점'},true)} /></Suspense>;
+        onDone={(score,mistakes)=>{
+          const missedRounds=it.config.reviewPlay!.rounds.flatMap((q,index)=>mistakes.some(m=>m.word===q.word)?[index]:[]);
+          return completeItem(phase.i,{confirmed:true,response:'게임 점수 '+score+'점',missedRounds},true);
+        }} /></Suspense>;
     } else if (it.config.block?.type === 'study' && it.config.block.method === 'flip') {
       content = <FlipDeck key={it.id} text={it.config.block.text} onListen={()=>sensor('audio')} busy={busy} onDone={() => void completeItem(phase.i, { confirmed: true })} />;
     } else if (it.config.block && it.config.block.type !== 'watch' && it.config.block.completion !== 'answers') {
@@ -503,13 +552,7 @@ export default function HomeworkRunner({
       const qi = it.content.questions.findIndex((_, i) => !answers.has(answerKey(it.id, i)));
       const showQi = feedback ? Number(feedback.key.split(':')[1]) : qi;
       if (showQi < 0) {
-        content = (
-          <div className="flex flex-1 items-center justify-center">
-            <button type="button" onClick={() => void completeItem(phase.i)} className="min-h-14 rounded-full bg-[#3b5bdb] px-8 text-lg font-bold text-white">
-              {t('studentHw.next')}
-            </button>
-          </div>
-        );
+        content=<SaveActivity onSave={()=>completeItem(phase.i,{},true)}/>;
       } else {
         const cq = it.content.questions[showQi];
         studioActive = finalCheck || isStudioQuestion(cq);
@@ -522,13 +565,12 @@ export default function HomeworkRunner({
           studioActive=false;
           content=<ReviewWordTargets key={cq.id} question={cq} disabled={busy || !!feedback} onAnswer={r=>void answer(it.id,showQi,r)}/>;
         } else {
-          content = <QuestionCard homework key={`${it.id}-${showQi}`} q={cq} guideText={it.config.block?.method === 'material:write' ? (en ? 'Write in English.' : '영어로 써 보세요.') : undefined} spellingHint={cq.guidedSpelling&&api.spellingHint?(level)=>api.spellingHint!(it.id,showQi,level):undefined} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, showQi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} onNext={afterFeedback} nextBusy={busy} />;
+          content = <QuestionCard homework key={`${it.id}-${showQi}`} q={cq} guideText={it.config.block?.method === 'material:write' ? (en ? 'Write in English.' : '영어로 써 보세요.') : undefined} spellingHint={cq.guidedSpelling&&api.spellingHint?(level)=>api.spellingHint!(it.id,showQi,level):undefined} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, showQi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} nextBusy={busy} />;
         }
       }
     }
   }
 
-  autoNextMs.current = studioActive ? 0 : sensorItem?.config.block?.groupKey===reviewGameKey('hoops') ? 1600 : 900;
   if (studioActive) {
     const rp = phase.k === 'retry' ? phase : null;
     return (
@@ -537,7 +579,7 @@ export default function HomeworkRunner({
           title={rp ? t('studentHw.retryWrong') : phase.k === 'item' ? itemLabel(items[phase.i]) : title}
           progressText={rp ? `${rp.pos + 1} / ${rp.keys.length}` : `${displayCount} / ${displayTotal}`}
           progress={rp ? (rp.pos + 1) / rp.keys.length : displayTotal ? displayCount / displayTotal : 0}
-          right={<SaveBadge state={preview ? 'saved' : saveState} preview={preview} light />}
+          right={practice ? <span>다시하기</span> : <SaveBadge state={preview ? 'saved' : saveState} preview={preview} light />}
         />
         {content}
       </StudioShell>
@@ -547,9 +589,24 @@ export default function HomeworkRunner({
     <div className="flex flex-1 flex-col">
       {!kids && header}
       {content}
-      {feedback && <FeedbackBar result={feedback} onNext={afterFeedback} />}
+      {feedback && <FeedbackBar result={feedback} question={sensorQuestion===null ? undefined : sensorItem?.content.questions[sensorQuestion]} />}
     </div>
   );
+}
+
+function SaveActivity({onSave}:{onSave:()=>Promise<void>}) {
+  const [error,setError]=useState(false);
+  const save=useRef(onSave);
+  useEffect(()=>{
+    const retry=()=>setError(false);
+    window.addEventListener('online',retry);
+    return ()=>window.removeEventListener('online',retry);
+  },[]);
+  save.current=onSave;
+  useEffect(()=>{
+    if(!error) void save.current().catch(()=>setError(true));
+  },[error]);
+  return error?<button className="min-h-14 text-blue-700" onClick={()=>setError(false)}>저장 다시 시도</button>:<p role="status">저장 중…</p>;
 }
 
 function SaveBadge({ state, preview, light = false }: { state: SaveState; preview: boolean; light?: boolean }) {
@@ -574,25 +631,22 @@ function SaveBadge({ state, preview, light = false }: { state: SaveState; previe
   );
 }
 
-function FeedbackBar({ result, onNext }: { result: AnswerResult; onNext: () => void }) {
+function FeedbackBar({ result, question }: { result: AnswerResult; question?: HwItem['content']['questions'][number] }) {
+  const meaning=question?.card?.meaning || (question?.style==='meaning' ? result.answer : question?.sub || (question?.style==='reverse'?question.prompt:''));
   const { t } = useTranslation();
   const color = result.correct === null ? 'bg-slate-600' : result.correct ? 'bg-emerald-600' : 'bg-rose-600';
   return (
-    <div className={`sticky bottom-0 mx-3 mb-3 flex flex-col items-center gap-2 rounded-3xl p-4 text-center shadow-2xl ${color}`} role="status">
+    <div className={`sticky bottom-0 mx-3 mb-3 flex flex-col items-center gap-2 rounded-3xl p-4 text-center text-white shadow-2xl ${color}`} role="status">
       <div className="flex items-center gap-2 text-2xl font-bold">
         <span className="material-symbols-outlined text-[32px]">{result.correct === null ? 'cloud_upload' : result.correct ? 'check_circle' : 'cancel'}</span>
         {result.correct === null ? t('studentHw.savedForLater') : result.correct ? t('studentHw.correct') : t('studentHw.wrong')}
       </div>
-      {result.correct === false && result.answer && (
+      {result.correct === false && result.answer && result.answer!==meaning && (
         <div className="text-lg">
           {t('studentHw.answerIs')} <b className="text-warm-yellow">{result.answer}</b>
         </div>
       )}
-      {result.correct !== true && (
-        <button type="button" onClick={onNext} autoFocus className="min-h-12 rounded-full bg-white px-10 text-lg font-bold text-deep-navy">
-          {t('studentHw.next')}
-        </button>
-      )}
+      {question?.word && meaning && <p className="text-lg font-bold">{question.word} · {meaning}</p>}
     </div>
   );
 }

@@ -68,6 +68,7 @@ const caillou=catalogue.find(source=>source.youtubeId==='DhKIqYVB_Ws');
 const videoClips=[{id:crypto.randomUUID(),youtube_id:caillou.youtubeId,title:caillou.title,series:'Caillou',
   start_sec:caillou.episodes[0].start,end_sec:caillou.episodes[0].end,hidden:false,tags:[],words:[],pack:{},script:''}];
 const signatures={
+  hw_practiced_words:['p_class','p_students'],
   hw_review_speech:['p_attempt','p_item','p_verdict'], hw_save_speech_note:['p_attempt','p_text','p_share'],
   student_practice_words:['p_token'],
   hw_class_overview:['p_class_id'],hw_assignment_summary:['p_assignment_id'],hw_block_results:['p_assignment'],
@@ -102,12 +103,6 @@ from(table){
 },
 rpc:async(name,args)=>(await fetch('/test-rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args})})).json()
 };`;
-if (speechQA) {
-  const block={schemaVersion:1,type:'speak',completion:'recording',method:'material:say',materialName:'영어 말하기',text:'road',translation:'길',audioUrl:'',imageUrl:'',videoUrl:'',question:'',stages:['model'],hiddenWords:[],repeats:1,start:0,end:30};
-  const draft={title:'성인 테스트 · 말하기 숙제',id:crypto.randomUUID(),revision:0,template:false,items:[{kind:'worksheet',title:'뜻 보고 영어로 말하기',config:{block},content:{questions:[]}}]};
-  const {rows}=await db.query('select hw_assign_draft($1,$2,$3,null,$4) as issue',[c,JSON.stringify(draft),[students[0].id],crypto.randomUUID()]);
-  console.log('Speech QA homework URL: '+origin+'/hw/'+rows[0].issue.code);
-}
 const server=await createGuidedServer(port,{
   client,academy:a,seed:{students,classes,lists,lessons:[],videoClips,bank},
   async handle(req,res){
@@ -166,6 +161,17 @@ if (process.env.HOMEWORK_STUDENT_QA === '1') {
   await assign('이전 마무리 테스트',[{issues:[],items:[{...quiz,title:'마무리 테스트',kind:'quiz',config:{}}]}]);
   await assign('길과 버스 · 녹음 연습',[buildMaterialPlan(word,{activities:['learn','say'],quantities:{learn:2,say:1}},word.cards)]);
   await assign('여행 표현 · 문장 연습',[buildMaterialPlan(sentence,{activities:['listen','repeat','hide','order','write'],quantities:{listen:1,repeat:1,hide:1,order:1,write:1},mask:1,writing:'full'},word.cards)]);
+}
+if (speechQA) {
+  const block={schemaVersion:1,type:'speak',completion:'recording',method:'material:say',materialName:'영어 말하기',text:'road',translation:'길',audioUrl:'',imageUrl:'',videoUrl:'',question:'',stages:['model'],hiddenWords:[],repeats:1,start:0,end:30};
+  const draft={title:'성인 테스트 · 말하기 숙제',id:crypto.randomUUID(),revision:0,template:false,items:[{kind:'worksheet',title:'뜻 보고 영어로 말하기',config:{block},content:{questions:[]}}]};
+  if(process.env.HOMEWORK_SEQUENCE_QA==='1') {
+    const source={kind:'word',id:'trip',name:'Trip',cards:wordCards.slice(0,4)};
+    const {buildMaterialPlan}=await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
+    draft.items.unshift(...buildMaterialPlan(source,{activities:['learn','choice'],quantities:{learn:1,choice:2}},source.cards.map(c=>({...c,level:1}))).items);
+  }
+  const {rows}=await db.query('select hw_assign_draft($1,$2,$3,null,$4) as issue',[c,JSON.stringify(draft),[students[0].id],crypto.randomUUID()]);
+  console.log('Speech QA homework URL: '+origin+'/hw/'+rows[0].issue.code);
 }
 await server.listen();
 console.log('Local homework QA at '+origin+'/homework'+(handleAudio?' (synthetic microphone)':''));

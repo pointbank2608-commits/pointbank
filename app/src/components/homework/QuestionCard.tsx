@@ -78,7 +78,7 @@ export default function QuestionCard({ q, onAnswer, disabled, eliminated, onSens
   const wrapFinal = (body: React.ReactNode) => finalCheck ? <StudioCard label={guide} barSpace={!!result} className="[&_button[type=submit]]:bg-primary [&_button[type=submit]]:text-white">
     {body}
     {result && <StudioFeedback correct={result.correct} title={result.correct === null ? t('studentHw.savedForLater') : result.correct ? t('studentHw.correct') : t('studentHw.wrong')}
-      answerLine={result.correct === false && result.answer ? <>{t('studentHw.answerIs')} <b>{result.answer}</b></> : undefined} onNext={() => onNext?.()} nextLabel={t('studentHw.next')} busy={nextBusy} />}
+      answerLine={result.correct === false && result.answer ? <>{t('studentHw.answerIs')} <b>{result.answer}</b></> : undefined} onNext={onNext} nextLabel={t('studentHw.next')} busy={nextBusy} />}
   </StudioCard> : body;
   const materialSpelling = q.gen === 'homework-material-v1' && q.skill === 'vocab.spelling';
   if(q.guidedSpelling||q.missingLetter||materialSpelling){
@@ -176,7 +176,7 @@ function StudioChoice({ q, guide, listenOnly, disabled, eliminated = [], result,
           title={result.correct === null ? t('studentHw.savedForLater') : result.correct ? t('studentHw.correct') : t('studentHw.wrong')}
           answerLine={result.correct === false && result.answer ? <>{t('studentHw.answerIs')} <b>{result.answer}</b></> : undefined}
           media={pictureGivesAnswer ? image : null}
-          onNext={() => onNext?.()}
+          onNext={onNext}
           nextLabel={t('studentHw.next')}
           busy={nextBusy}
         />

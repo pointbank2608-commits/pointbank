@@ -1,6 +1,7 @@
+import { useHomeworkGameFeedback } from './homework/HomeworkGameFeedback';
 import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
-import {useLayoutEffect, useMemo, useRef, type CSSProperties} from "react";
+import {useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties} from "react";
 import { useTranslation } from "react-i18next";
 
 import { playSfx, useGameSfx } from "../lib/gameSfx";
@@ -227,6 +228,18 @@ export default function SentenceSplash({
     roundRef.current = next;
     setRound(next);
   }
+  const homeworkFeedback=useHomeworkGameFeedback();
+  useEffect(()=>{
+    if (!homeworkFeedback || !onHomeworkFinish || !playable.length) return;
+    if (round.phase==='ready') {begin(0); return;}
+    if (round.phase!=='failed' && round.phase!=='success') return;
+    homeworkFeedback(playable[round.index].id,round.phase==='success',()=>{
+      if (round.index+1===playable.length) onHomeworkFinish(round.successes);
+      else begin(round.index+1,round.successes);
+    });
+    // Only the transition to a terminal round phase should announce the answer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[round.phase,round.index,homeworkFeedback]);
   if (!playable.length)
     return (
       <div className="splash-game" role="status">
@@ -251,7 +264,7 @@ export default function SentenceSplash({
           "단어 벽돌을 문장 순서대로 눌러보세요!",
           "Tap the word bricks in sentence order!",
         );
-  const overlay = round.phase !== "playing";
+  const overlay = !homeworkFeedback && round.phase !== "playing";
   return (
     <div ref={shell} className="splash-shell">
     <div
