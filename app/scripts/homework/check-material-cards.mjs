@@ -14,16 +14,19 @@ const dom = new Window();
 for (const [name,value] of Object.entries({window:dom, Image:class {set src(_url){this.onerror?.();}}, document:dom.document, navigator:dom.navigator,
   IS_REACT_ACT_ENVIRONMENT:true, localStorage:dom.localStorage})) Object.defineProperty(globalThis,name,{configurable:true,value});
 const { createRoot } = await import('react-dom/client');
-let engines=0;
+let engines=0, requests=0, lastTrack;
 let deny=false, recordNumber=0, audioCount=0, heard='road', empty=false;
 Object.defineProperty(dom.navigator, 'mediaDevices',{value:{getUserMedia:async()=>{
+  requests++;
   if (deny) throw new DOMException('test','NotAllowedError');
-  return {getTracks:()=>[{stop(){}}]};
+  const track=Object.assign(new dom.EventTarget(),{enabled:true,muted:false,readyState:'live',stop(){this.readyState='ended';}});
+  lastTrack=track;
+  return {active:true,getTracks:()=>[track],getAudioTracks:()=>[track]};
 }}});
 class Recorder {
   static isTypeSupported(){return true;}
   state='inactive';
-  start(){this.state='recording';}
+  start(){this.state='recording';queueMicrotask(()=>this.onstart?.());}
   stop(){
     if(this.state!=='recording')return;
     this.state='inactive';
@@ -31,7 +34,15 @@ class Recorder {
     this.onstop?.();
   }
 }
-globalThis.Audio=dom.Audio;
+globalThis.Audio=class extends dom.Audio {
+  set src(value){if(value.startsWith('blob:'))queueMicrotask(()=>this.onloadeddata?.());else super.src=value;}
+};
+const defaultMeter=class {
+  state='running';
+  async close(){this.state='closed';}
+  async decodeAudioData(){return {sampleRate:10000,getChannelData(){return Float32Array.from({length:6000},(_,i)=>i<1100?.008*(1+i/1000)*Math.sin(i):0);}};}
+};
+dom.AudioContext=defaultMeter;
 globalThis.MediaRecorder=Recorder;
 dom.SpeechRecognition=class {
   constructor(){engines++;}
@@ -83,11 +94,43 @@ async function checkGuide(action, ...steps) {
 }
 try{
   const {default:Card}=await server.ssrLoadModule('/src/components/homework/MaterialStudyCard.tsx');
+  const {SpeechContext}=await server.ssrLoadModule('/src/components/homework/speechPreferenceApi.ts');
+  const {playLessonAudio,prepareCards}=await server.ssrLoadModule('/src/components/homework/listeningAudio.ts');
+  const NativeAudio=globalThis.Audio;
+  const players=[];
+  globalThis.Audio=class {
+    constructor(){players.push(this);}
+    async play(){this.paused=false;}
+    pause(){this.paused=true;}
+    removeAttribute(){this.src='';}
+  };
+  try {
+    const clip = name=>({method:'material:learn',audioUrl:name+'.wav'});
+    prepareCards(clip('apple'),clip('bear'));prepareCards(clip('apple'),clip('bear'));
+    assert.deepEqual(players.map(p=>p.src),['apple.wav','bear.wav']);
+    const abort=new AbortController();
+    for(let i=0;i<2;i++){
+      const playing=playLessonAudio('apple','apple.wav',abort.signal);
+      players[0].onprogress();players[0].onplaying();players[0].onended();
+      assert(await playing);assert.equal(players.length,2);
+    }
+    prepareCards(clip('bear'),clip('cat'));
+    assert.equal(players[0].src,'');assert.equal(players.length,3);
+    const missing=playLessonAudio('bear','bear.wav',abort.signal);
+    players[1].onerror();assert.equal(await missing,false);
+    const retry=playLessonAudio('bear','bear.wav',abort.signal);
+    players[3].onended();assert(await retry);
+    const cancelled=playLessonAudio('cat','cat.wav',abort.signal);
+    abort.abort();assert.equal(await cancelled,false);assert.equal(players[2].onended,null);
+    console.log('PASS first + next file preloading, player reuse, download failure, retry and navigation abort');
+  } finally {prepareCards();globalThis.Audio=NativeAudio;}
+  const {createMicrophoneSession,MicrophoneSession}=await server.ssrLoadModule('/src/components/homework/homeworkMicrophoneSession.ts');
+  let session, speechAccess=null;
   async function render(id,method,block={},lines=[]){
     const config={block:{method:'material:'+method,completion:['listen','watch'].includes(method)?'confirm':'recording',
       text:'road',translation:'길',audioUrl:'',start:0,end:1,hiddenWords:[],...block}};
-    await act(async()=>{root.render(React.createElement(Card,{key:id,item:{id,title:method,config,content:{lines}},
-      api,preview:false,onDone:complete}));await wait(5);});
+    await act(async()=>{root.render(React.createElement(SpeechContext.Provider,{value:speechAccess},React.createElement(MicrophoneSession.Provider,{value:session},React.createElement(Card,{key:id,item:{id,title:method,config,content:{lines}},
+      api,preview:false,onDone:complete}))));await wait(5);});
   }
   const {judgeSpeech,speechTotals,speechSummary}=await server.ssrLoadModule('/src/lib/homework/speechAssessment.ts');
   const observed=(heard,confidence=.97)=>({state:'result',heard,confidence});
@@ -99,23 +142,32 @@ try{
   const samples=['correct','wrong','review','ungraded'].map(manual=>({...observed('road'),expected:'road',accepted:[],manual}));
   assert.equal(speechTotals(samples).rate,'50%');assert(speechSummary(samples).split('.').length<=3);
   const countEngines=()=>engines;
-  const {voiceDetector}=await server.ssrLoadModule('/src/components/homework/voiceTiming.ts');
+  const {recordedVoice,voiceDetector}=await server.ssrLoadModule('/src/components/homework/voiceTiming.ts');
+  const pcm = fn => recordedVoice({sampleRate:48000,getChannelData:()=>Float32Array.from({length:48000},(_,i)=>fn(i))},'word');
+  assert.equal(pcm(()=>0),'empty');
+  assert.equal(pcm(i=>i===200?.9:0),'quiet');
+  assert.equal(pcm(i=>.05*Math.sin(i*.04)),'quiet');
+  assert.equal(pcm(i=>i<4000?.006*(1+i/3000)*Math.sin(i):0),'voice');
   const detect=voiceDetector('sentence');
   assert.equal(detect(0.002,6360),'waiting');
-  detect(.04,6400);assert.equal(detect(.06,6440),'speaking');
+  detect(.04,6400);detect(.06,6440);assert.equal(detect(.05,6480),'speaking');
   assert.equal(detect(0,8050),'speaking');
-  detect(.15,8140);detect(.17,8180);assert.equal(detect(0,10180),'done');
+  detect(.15,8140);detect(.17,8180);detect(.19,8220);assert.equal(detect(0,10220),'done');
   assert.equal(voiceDetector('word')(0,5010),'silent');
   const tick=async ms=>act(async()=>{await wait(ms);});
   let resolveAudio;
   globalThis.testMaterialAudio=()=>new Promise(resolve=>{audioCount++;resolveAudio=resolve;});
   await render('learn1','learn');await tick(30);
   assert.equal(audioCount,1);assert(!button('눌러서 말하기') && !button('제출하기'));
-  assert(!rootElement.textContent.includes('길'));await tick(700);assert.equal(audioCount,1);
-  await act(async()=>resolveAudio(true));await tick(690);
+  assert(rootElement.textContent.includes('길'));await tick(700);assert.equal(audioCount,1);
+  const spam=async()=>{const btn=button('발음 다시 듣기');assert(btn.disabled);for(let i=0;i<5;i++)btn.click();};
+  await tick(2500);await spam();
+  assert.equal(button('발음 다시 듣기').getAttribute('aria-busy'),'true');
+  assert(!button('뜻 확인하고 계속하기'));
+  await act(async()=>resolveAudio(true));await spam();await tick(690);
   assert.equal(audioCount,2);assert(rootElement.textContent.includes('길'));
   assert.equal(submitted.length,0);
-  await act(async()=>resolveAudio(true));await tick(1100);
+  await spam();await act(async()=>resolveAudio(true));await spam();await tick(1100);
   assert.equal(submitted.length,1);assert.equal(submitted[0].listens,2);assert.equal(submitted[0].meaningSeen,true);
   assert.equal(engines,0);assert.equal(uploaded.length,0);
   await render('scene','sceneWords',{completion:'confirm',listenCount:1});
@@ -124,6 +176,10 @@ try{
   await click('발음 다시 듣기');await act(async()=>resolveAudio(true));await tick(1100);
   assert.equal(submitted.at(-1).listens,1);
   globalThis.testMaterialAudio=async()=>{audioCount++;return true;};
+  const beforeThree=audioCount;
+  await render('learn3','learn',{listenCount:3});await tick(2200);
+  assert.equal(audioCount,beforeThree+3);assert.equal(submitted.at(-1).listens,3);
+  submitted.pop();
   console.log('PASS listen twice only after playback end, automatic meaning and advance, no mic, blocked audio recovery, slow speech and silent detection');
   const OriginalContext=dom.AudioContext;
   let volume=0;
@@ -144,7 +200,7 @@ try{
   assert(!button('녹음 끝내기'));
   await click('눌러서 말하기');await tick(360);
   assert(button('녹음 끝내기'));assert(!rootElement.querySelector('[role=timer]'));
-  volume=.15;await tick(220);volume=.002;await tick(620);
+  volume=.15;await tick(50);volume=.08;await tick(170);volume=.002;await tick(620);
   assert(button('녹음 끝내기'));
   await tick(560);assert(rootElement.textContent.includes('Good!'));await tick(1060);
   assert.equal(submitted.at(-1).recordingCheck,'matched');
@@ -216,6 +272,43 @@ try{
   const beforeRepeat=audioCount;
   await render('repeat','repeat');await act(async()=>{await wait(20);});
   assert.equal(audioCount,beforeRepeat+1);assert(!button('눌러서 말하기').disabled);await click('문장 다시 듣기');
+  const priorEngines=countEngines();
+  let authorize;
+  speechAccess={prompting:false,authorize:()=>new Promise(resolve=>{authorize=resolve;})};
+  await render('late-grant','say');await click('눌러서 말하기');
+  assert(button('녹음 끝내기'));assert.equal(countEngines(),priorEngines);
+  await tick(550);await click('녹음 끝내기');assert(button('다음 →'));
+  await act(async()=>authorize(true));assert.equal(countEngines(),priorEngines);
+  await render('revoked','say');await click('눌러서 말하기');
+  await act(async()=>authorize('guardian'));await tick(550);await click('녹음 끝내기');
+  assert(button('다음 →'));assert.equal(countEngines(),priorEngines);
+  speechAccess=null;
+  console.log('PASS immediate local recording during authorization, no recognition on revocation or delayed grant after stop');
+  const baseRequests=requests;
+  session=createMicrophoneSession();
+  const sequence=['apple','bear','cat','cat','apple','bear','bear','cat','apple','cat','cat','cat','I like cats.','I like dogs.'];
+  for(const [i,text] of sequence.entries()){
+    const method=i<12?'say':i===12?'repeat':'hide';
+    await render('sequence-'+i,method,{text,autoSpeech:false,hiddenWords:[2]});
+    if(method==='hide')await click('가리기');
+    if(i===0){
+      await click('눌러서 말하기');await tick(160);await click('녹음 끝내기');await tick(440);
+    }else await record();
+    assert.equal(lastTrack.enabled,false);
+    assert.equal(lastTrack.readyState,'live');
+    assert(button('다음 →'),text);
+    await click('다음 →');
+  }
+  assert.equal(requests,baseRequests+1);
+  await render('disconnect','say');await click('눌러서 말하기');
+  lastTrack.stop();await act(async()=>lastTrack.dispatchEvent(new dom.Event('ended')));
+  assert(rootElement.textContent.includes('중단'));assert(!button('다음 →'));
+  await record();assert.equal(requests,baseRequests+2);
+  session.close();assert.equal(lastTrack.readyState,'ended');session=undefined;
+  await render('leave-while-recording','say');await click('눌러서 말하기');
+  await act(async()=>dom.dispatchEvent(new dom.Event('pagehide')));
+  assert.equal(lastTrack.readyState,'ended');assert(!button('다음 →'));
+  console.log('PASS shared mic across 14 word and sentence recordings, short stop, disabled between takes, disconnect/reacquire and release');
   const lines=[{s:0,e:1,en:'Go!',speaker:'Dad'},{s:1,e:2,en:'Yes!',speaker:'Caillou'}];
   const beforeDub=countEngines();
   await render('dub','dub',{role:'Caillou',videoUrl:'test',end:2},lines);

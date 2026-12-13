@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PlainTeachingVideo, { type TeachingVideoControl } from '../PlainTeachingVideo';
-import { speakVerified } from '../../lib/speech';
+import { playLessonAudio } from './listeningAudio';
 import type { HwItem } from '../../lib/homework/types';
 import type { SensorAction } from '../../lib/learningSensors/core';
 import type { RunnerApi } from './runnerTypes';
@@ -51,10 +51,8 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
   const guide = useRef<HTMLDivElement>(null);
   useEffect(() => { if (guideRequest) guide.current?.focus(); }, [guideRequest]);
   const locked = useRef(false);
-  const audio = useRef<HTMLAudioElement | null>(null);
   const recordedAudio = useRef<HTMLAudioElement | null>(null);
   const speech = useRef<AbortController | null>(null);
-  const audioGeneration = useRef(0);
   const control = useRef<TeachingVideoControl | null>(null);
   const coverage = useRef({ last: block.start, end: block.start });
   const captureScene = useRef(false);
@@ -84,42 +82,30 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
     }
   }, [cache, progressKey, progress]);
   const stopAudio = useCallback(() => {
-    audioGeneration.current++;
-    audio.current?.pause();
-    audio.current = null;
     speech.current?.abort();
-    window.speechSynthesis?.cancel();
+    speech.current = null;
   }, []);
   const listen = useCallback(async () => {
-    stopAudio();
+    if (speech.current || locked.current) return;
     recordedAudio.current?.pause();
-    const generation = audioGeneration.current;
+    const request = new AbortController();
+    speech.current = request;
     setError('');
     setPlaying(true);
     sensor.current?.('audio');
-    let played: boolean;
-    if (block.audioUrl) {
-      const element = new Audio(block.audioUrl);
-      audio.current = element;
-      played = await new Promise<boolean>(resolve => {
-        element.onended = () => resolve(true);
-        element.onerror = element.onpause = () => resolve(element.ended);
-        void element.play().catch(() => resolve(false));
-      });
-    } else {
-      speech.current = new AbortController();
-      played = await speakVerified(block.text, speech.current.signal);
-    }
-    if (generation !== audioGeneration.current) return;
+    const played = await playLessonAudio(block.text, block.audioUrl, request.signal).catch(() => false);
+    if (request.signal.aborted) return;
+    speech.current = null;
     setPlaying(false);
     if (played) setProgress(p => ({ ...p, listened: true, listens: (p.listens ?? 0) + 1 }));
     else setError('소리를 재생하지 못했어요. 스피커를 눌러 다시 들어 보세요.');
-  }, [block.text, block.audioUrl, stopAudio]);
+  }, [block.text, block.audioUrl]);
   useEffect(() => {
     // A user gesture may be required on mobile. The speaker also invokes listen().
     const autoplay = method === 'listen' || method === 'repeat';
-    const start = autoplay ? window.setTimeout(() => { void listen(); }, 0) : undefined;
-    return () => { window.clearTimeout(start); stopAudio(); };
+    let live = true;
+    if (autoplay) queueMicrotask(() => { if (live) void listen(); });
+    return () => { live = false; stopAudio(); };
   }, [method, listen, stopAudio]);
 
   const visibleEnglish = method === 'hide' && progress.hidden && !hint
@@ -146,7 +132,7 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
     remaining.push('‘녹음하기’를 눌러 영어로 말한 뒤 ‘녹음 끝내기’를 눌러 주세요.');
   }
   const consent = useSpeechChoice(api,canGrade,allow=>{
-    if (!canRecord || locked.current || playing) return;
+    if (!canRecord || locked.current || speech.current || playing) return;
     if (video && !continuous) control.current?.pause();
     setError('');
     stopAudio();
@@ -187,7 +173,7 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
     setHint(!hint);
   }
   async function submit() {
-    if (locked.current) return;
+    if (locked.current || speech.current) return;
     if (remaining.length) {
       setGuideRequest(n => n + 1);
       return;
@@ -243,7 +229,7 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
       {method !== 'say' && <p className="break-words text-3xl font-bold">{visibleEnglish}</p>}
       <p className={method === 'say' ? 'text-3xl font-bold' : 'text-xl'}>{block.translation}</p>
     </section>}
-    {(method === 'listen' || method === 'repeat') && <button type="button" disabled={recordingBusy || submitting} className={button} onClick={() => void listen()}>
+    {(method === 'listen' || method === 'repeat') && <button type="button" disabled={playing || recordingBusy || submitting} className={button} onClick={() => void listen()}>
       <span aria-hidden>🔊 </span>{playing ? '재생 중' : '문장 다시 듣기'}</button>}
     {method === 'hide' && <button className={button} disabled={recordingBusy || submitting}
       onClick={() => progress.hidden ? changeHint() : setProgress(p => ({ ...p, hidden: true }))}>

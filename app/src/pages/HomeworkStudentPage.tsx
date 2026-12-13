@@ -1,3 +1,4 @@
+import { prepareCards } from '../components/homework/listeningAudio';
 import { SpeechPreference } from '../components/homework/SpeechPreference';
 import { hwChoiceReview, hwRedo } from '../lib/homework/studentApi';
 import VocabularyProgress from '../components/homework/VocabularyProgress';
@@ -69,6 +70,16 @@ export default function HomeworkStudentPage() {
       tok = await hwDailyRoll(tok);
       saveToken(code,tok);
       s = await hwState(tok);
+    }
+    if (!s.finished) {
+      const done = new Set(s.item_attempts.filter(a => a.finished).map(a => a.item_id));
+      let index = s.items.findIndex(item => !done.has(item.id));
+      try {
+        const last = localStorage.getItem('classbank.hw.position.' + tok);
+        const resume = s.items.findIndex(item => item.id === last && !done.has(item.id));
+        if (resume >= 0) index = resume;
+      } catch { /* Optional device bookmark. */ }
+      if (index >= 0) prepareCards(s.items[index].config.block, s.items[index+1]?.config.block);
     }
     setScreen({ k: 'play', token: tok, state: s });
   }, [code]);

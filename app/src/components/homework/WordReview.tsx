@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { speakVerified } from '../../lib/speech';
+import { playLessonAudio } from './listeningAudio';
 import { hwNorm } from '../../lib/homework/grade';
 import { shuffleWith } from '../../lib/homework/build';
 import type { HwItem, HwQuestion } from '../../lib/homework/types';
@@ -109,7 +109,7 @@ function RetryWord({entry,next,api}:{entry:ReviewWord;next:(right:boolean|null)=
     sensor('audio');
     const ac=new AbortController();
     let timer=0;
-    void speakVerified(word,ac.signal).then(played=>{
+    void playLessonAudio(word,undefined,ac.signal).catch(()=>false).then(played=>{
       if(ac.signal.aborted) return;
       timer=window.setTimeout(()=>stage==='listen'?setStage('ask'):callback.current(stage==='right'),played?700:1800);
     });

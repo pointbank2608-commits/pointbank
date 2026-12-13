@@ -1,21 +1,50 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { recordingCache, type SavedRecording } from '../../lib/homework/recordingCache';
 import { listenForSpeech, checkEvidence } from '../../lib/homework/localUtterance';
 import type { SpeechEvidence, SpeechReason } from '../../lib/homework/speechAssessment';
-import { listenForSilence, voiceTiming, type VoiceMode } from './voiceTiming';
+import { createMicrophoneSession, MicrophoneSession, usable } from './homeworkMicrophoneSession';
+import { recordedVoice, listenForSilence, voiceTiming, type VoiceMode } from './voiceTiming';
 import type { RunnerApi } from './runnerTypes';
 
 export type SpeechPermission = boolean | null | (()=>Promise<true | SpeechReason>);
 export type ActiveCapture = { stream: MediaStream; context: AudioContext | null; startedAt: number };
 
+// Some Safari recordings play in <audio> even when decodeAudioData
+// cannot decode the fragmented MP4 container.
+function playable(blob: Blob) {
+  return new Promise<boolean>(resolve => {
+    const audio = new Audio();
+    const url = URL.createObjectURL(blob);
+    const timer = window.setTimeout(() => finish(false), 5000);
+    function finish(ok: boolean) {
+      window.clearTimeout(timer);
+      audio.onloadeddata = audio.onerror = audio.onloadedmetadata = null;
+      audio.removeAttribute('src');
+      URL.revokeObjectURL(url);
+      resolve(ok);
+    }
+    audio.onloadeddata = () => finish(true);
+    audio.onloadedmetadata = () => { if (audio.duration > 0) finish(true); };
+    audio.onerror = () => finish(false);
+    audio.preload = 'auto';
+    audio.src = url;
+  });
+}
+
 export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void, onRecorded?: () => void, accepted: string[] = [], mode?: VoiceMode) {
+  const shared = useContext(MicrophoneSession);
+  const [own] = useState(createMicrophoneSession);
+  const session = shared ?? own;
   const detector = useRef<ReturnType<typeof listenForSilence> | null>(null);
   const [levels,setLevels] = useState<number[]>([]);
   const [take, setTake] = useState<SavedRecording>();
   const [url, setUrl] = useState('');
   const [phase, setPhase] = useState<'idle' | 'permission' | 'recording' | 'stopping'>('idle');
   const [capture, setCapture] = useState<ActiveCapture | null>(null);
-  const meterContext = useRef<AudioContext | null>(null);
+  const stopping = useRef(false);
+  const earliestStop = useRef(0);
+  const unwatch = useRef<() => void>(() => {});
+  const uploading = useRef<Promise<SavedRecording | (Omit<SavedRecording,'uploadedPath'> & {uploadedPath:null})> | null>(null);
   const current = useRef<SavedRecording | undefined>(undefined);
   const recorder = useRef<MediaRecorder | null>(null);
   const media = useRef<MediaStream | null>(null);
@@ -32,21 +61,26 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
   const cacheQueue = useRef(Promise.resolve());
   const report = useRef(onError);
   report.current = onError;
-  const closeMeter = useCallback(() => {
-    detector.current?.disconnect();
-    detector.current = null;
-    const context = meterContext.current;
-    meterContext.current = null;
-    if (context && context.state !== 'closed') void context.close().catch(() => {});
-  }, []);
   const releaseDevices = useCallback(() => {
     generation.current++;
     window.clearTimeout(timer.current);
+    unwatch.current();
     recognition.current?.abort();
-    if (recorder.current?.state === 'recording') recorder.current.stop();
-    media.current?.getTracks().forEach(track => track.stop());
-    closeMeter();
-  }, [closeMeter]);
+    recognition.current = null;
+    detector.current?.disconnect();
+    detector.current = null;
+    const active = recorder.current;
+    recorder.current = null;
+    if (active) {
+      active.ondataavailable = active.onstop = active.onerror = active.onstart = null;
+      if (active.state === 'recording') {
+        try { active.stop(); } catch { /* The device may have already disconnected. */ }
+      }
+    }
+    if (media.current || busy.current || !shared || document.hidden) session.close();
+    media.current = null;
+    busy.current = false;
+  }, [session, shared]);
 
   const persist = useCallback((value: SavedRecording | undefined) => {
     current.current = value;
@@ -62,8 +96,13 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       setCapture(null);
       setPhase('idle');
     }
+    const hidden = () => { if (document.hidden) leave(); };
     window.addEventListener('pagehide', leave);
-    return () => window.removeEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      document.removeEventListener('visibilitychange', hidden);
+    };
   }, [releaseDevices]);
   useEffect(() => {
     const startGeneration = generation.current;
@@ -83,14 +122,34 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
   }, [take?.blob]);
 
   function stop() {
-    if (recorder.current?.state !== 'recording') return;
+    if (stopping.current || recorder.current?.state !== 'recording') return;
+    window.clearTimeout(timer.current);
+    // The server requires half a second of container time, not half a
+    // second of speech. Keep the short utterance if Stop is tapped early.
+    const remaining = earliestStop.current - performance.now();
+    if (remaining > 0) {
+      timer.current = window.setTimeout(stop, Math.ceil(remaining));
+      return;
+    }
+    stopping.current = true;
     setPhase('stopping');
     recognition.current?.stop();
     recorder.current.stop();
+    if (media.current) media.current.getTracks().forEach(t => { t.enabled = false; });
+    const attempt = generation.current;
+    timer.current = window.setTimeout(() => {
+      if (generation.current !== attempt || !recorder.current) return;
+      releaseDevices();
+      setCapture(null);
+      setPhase('idle');
+      issues.current.add('file');
+      report.current('녹음이 잘되지 않았어요. 다시 말해 볼까요?');
+    }, 5000);
   }
 
   async function start(onStarted?: () => void, permission: SpeechPermission = null) {
-    if (busy.current) return;
+    if (busy.current || uploading.current || document.hidden) return;
+    stopping.current = false;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       issues.current.add('file');
       report.current('마이크 녹음이 지원되지 않아요. Safari나 Chrome에서 다시 열어 주세요.');
@@ -101,28 +160,17 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     recognition.current?.abort();
     setPhase('permission');
     report.current('');
-    // Unlock the meter during the original tap. Its source will be the recorder's stream.
+    let context: AudioContext | null = null;
+    try { context = session.meter(); } catch { /* Check the completed file below. */ }
     try {
-      const Context = window.AudioContext ?? (window as Window & {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
-      if (!Context) throw new Error('Web Audio unavailable');
-      meterContext.current = new Context();
-      void meterContext.current.resume().catch(() => {});
-    } catch { /* Recording can still work on browsers without Web Audio. */ }
-    try {
-      // Request the microphone during the user gesture. Recheck guardian permission
-      // before starting recognition, even if another device recently changed it.
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (generation.current !== attempt) {
-        stream.getTracks().forEach(track => track.stop());
-        return;
-      }
-      media.current = stream;
-      const decision = typeof permission==='function' ? await permission() : permission;
-      const allowSpeech = decision===true;
-      const reason = typeof decision==='string' ? decision : decision===null?'unsupported':decision?'service':'recording_only';
+      const stream = await session.acquire();
       if (generation.current !== attempt) return;
+      media.current = stream;
+      if (!usable(stream)) throw Error('microphone');
       const mimeType = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));
       if (!mimeType) throw Error('format');
+      stream.getAudioTracks().forEach(t => { t.enabled = true; });
+      if (!stream.getAudioTracks().some(t => t.enabled && !t.muted && t.readyState === 'live')) throw Error('microphone');
       const instance = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });
       recorder.current = instance;
       const chunks: Blob[] = [];
@@ -132,25 +180,36 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       const tries=(previous?.tries ?? 0)+1;
       const previousMisses=previous?.misses ?? 0;
       const ua=navigator.userAgent ?? '';
-      let evidence:SpeechEvidence={reason:expected?reason:undefined,state:expected && (allowSpeech || reason==='unsupported')?'error':'off',heard:'',confidence:null,tries,misses:previousMisses,
+      let evidence:SpeechEvidence={reason:expected?'setting':undefined,state:'off',heard:'',confidence:null,tries,misses:previousMisses,
         device:/Android/.test(ua)?'android':/iPhone|iPad|iPod/.test(ua)?'ios':'other'};
-      let captureFailed = false;
-      instance.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-      instance.onerror = () => {
-        captureFailed = true;
-        if (instance.state === 'recording') instance.stop();
-        stream.getTracks().forEach(track => track.stop());
-        if (attempt === generation.current) report.current('녹음이 중단됐어요. 마이크를 확인하고 다시 녹음해 주세요.');
+      const interrupted = () => {
+        if (generation.current !== attempt || recorder.current !== instance) return;
+        releaseDevices();
+        setCapture(null);
+        setPhase('idle');
+        issues.current.add('file');
+        report.current('녹음이 중단됐어요. 마이크를 확인하고 다시 녹음해 주세요.');
       };
+      const tracks = stream.getAudioTracks();
+      for (const track of tracks) track.addEventListener('ended', interrupted);
+      unwatch.current = () => {
+        for (const track of tracks) track.removeEventListener('ended', interrupted);
+      };
+      instance.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      instance.onerror = interrupted;
       instance.onstop = async () => {
+        if (attempt !== generation.current || recorder.current !== instance) return;
+        if (!stopping.current || !stream.active || tracks.some(t => t.readyState === 'ended')) return interrupted();
         const duration = Math.min(limit, (performance.now() - began) / 1000);
-        stream.getTracks().forEach(track => track.stop());
-        if (media.current === stream) media.current = null;
-        if (recorder.current === instance) recorder.current = null;
-        if (attempt !== generation.current) return;
+        const blob = new Blob(chunks, { type: instance.mimeType || chunks[0]?.type || mimeType });
         window.clearTimeout(timer.current);
-        const silent = detector.current?.silent();
-        closeMeter();
+        unwatch.current();
+        const live = detector.current?.result() ?? 'unknown';
+        detector.current?.disconnect();
+        detector.current = null;
+        session.release(stream);
+        media.current = null;
+        recorder.current = null;
         setCapture(null);
         const engine = recognition.current;
         if (engine) {
@@ -159,34 +218,82 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
           await engine.finished;
           if (attempt !== generation.current) return;
         }
+        const fail = (silent = false, message = '녹음 파일을 확인할 수 없어요. 다시 말해 볼까요?') => {
+          busy.current = false;
+          setPhase('idle');
+          issues.current.add(silent ? 'silent' : 'file');
+          report.current(silent ? '목소리가 들리지 않았어요. 마이크 가까이에서 다시 말해 주세요.'
+            : message);
+        };
+        if (blob.size < 64 || blob.size > 8 * 1024 * 1024 || duration < .5) return fail();
+        let sound: ReturnType<typeof recordedVoice> | undefined;
+        if (mode) {
+          try {
+            const decoder = context?.decodeAudioData ? context : new OfflineAudioContext(1, 1, 44100);
+            const decoded = await decoder.decodeAudioData(await blob.arrayBuffer());
+            sound = recordedVoice(decoded, mode);
+          } catch {
+            const ok = await playable(blob);
+            if (attempt !== generation.current) return;
+            if (!ok) return fail();
+          }
+          if (attempt !== generation.current) return;
+          if (sound === 'empty') return fail(live === 'quiet', '마이크 입력이 끊겼어요. 다시 말해 볼까요?');
+          if (!sound && live === 'unknown' && evidence.state !== 'result') {
+            return fail(false, context ? '소리 크기를 확인할 수 없어요. 다시 말해 볼까요?' : '소리 분석을 시작할 수 없어요. 다시 말해 볼까요?');
+          }
+          if (live !== 'voice' && sound !== 'voice' && evidence.state !== 'result') {
+            return fail(live === 'quiet' || sound === 'quiet');
+          }
+        }
+        const replacement = { blob, duration, submission, check:checkEvidence(expected,accepted,evidence), speech:withIssues({...evidence,captureIssues:previous?.captureIssues}) };
+        if (cache && current.current) {
+          // A failed IndexedDB replacement must leave the prior take available.
+          const write = cacheQueue.current.then(() => recordingCache(cache, replacement));
+          cacheQueue.current = write.then(() => {}, () => {});
+          try { await write; } catch {
+            if (attempt === generation.current) {
+              busy.current = false;
+              setPhase('idle');
+              report.current('새 녹음을 저장하지 못했어요. 이전 녹음은 그대로 있어요.');
+            }
+            return;
+          }
+          if (attempt !== generation.current) return;
+          current.current = replacement;
+          setTake(replacement);
+        } else persist(replacement);
         busy.current = false;
         setPhase('idle');
-        if (captureFailed) { issues.current.add('file'); return; }
-        if (silent && evidence.state !== 'result') {
-          issues.current.add('silent');
-          report.current('목소리가 들리지 않았어요. 마이크 가까이에서 다시 말해 주세요.');
-          return;
-        }
-        const blob = new Blob(chunks, { type: instance.mimeType || chunks[0]?.type || mimeType });
-        if (blob.size < 64 || blob.size > 8 * 1024 * 1024 || duration < 0.5) {
-          issues.current.add('file');
-          report.current('녹음 파일이 너무 짧거나 커서 저장할 수 없어요. 다시 녹음해 주세요.');
-          return;
-        }
-        persist({ blob, duration, submission, check:checkEvidence(expected,accepted,evidence), speech:withIssues({...evidence,captureIssues:previous?.captureIssues}) });
         onRecorded?.();
       };
-      instance.start();
+      instance.onstart = () => {
+        if (generation.current !== attempt || stopping.current) return;
+        window.clearTimeout(timer.current);
+        setLevels([]);
+        if (mode && context) {
+          try {
+            detector.current = listenForSilence(context, stream, mode,
+              level => setLevels(values => [...values.slice(-11),level]), stop);
+          } catch { /* File analysis and the hard time limit remain available. */ }
+        }
+        setCapture({stream, context, startedAt: began});
+        setPhase('recording');
+        timer.current = window.setTimeout(stop, mode ? voiceTiming[mode].max : limit * 1000);
+        onStarted?.();
+      };
       began = performance.now();
-      setLevels([]);
-      if (mode && meterContext.current) {
-        try {
-          detector.current = listenForSilence(meterContext.current,stream,mode,
-            level => setLevels(values => [...values.slice(-11),level]), stop);
-        } catch { /* Manual stop and the hard time limit remain available. */ }
-      }
-      setCapture({stream, context: meterContext.current, startedAt: began});
-      // Keep the last playable take until its replacement has passed validation.
+      earliestStop.current = began + (mode ? 510 : 0);
+      timer.current = window.setTimeout(interrupted, 5000);
+      instance.start();
+      // Local recording is also available in recording-only mode. Don't lose
+      // the beginning while waiting for the separate recognition authorization.
+      const decision = typeof permission === 'function' ? await permission().catch(() => 'setting' as const) : permission;
+      if (generation.current !== attempt || recorder.current !== instance || stopping.current) return;
+      const allowSpeech = decision === true;
+      const reason = typeof decision === 'string' ? decision : decision === null ? 'unsupported' : decision ? 'service' : 'recording_only';
+      evidence.reason = expected ? reason : undefined;
+      evidence.state = expected && (allowSpeech || reason === 'unsupported') ? 'error' : 'off';
       recognition.current = allowSpeech && expected.trim() ? listenForSpeech(value => {
         if (attempt !== generation.current) return;
         evidence={...evidence,...value,reason:value.reason};
@@ -194,9 +301,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
         evidence.misses=previousMisses+Number(check==='different');
         if (value.state==='result' && check==='unrecognized') evidence.reason='uncertain';
       }) : null;
-      setPhase('recording');
-      timer.current = window.setTimeout(stop, mode ? voiceTiming[mode].max : limit * 1000);
-      onStarted?.();
+
     } catch (err) {
       if (attempt !== generation.current) return;
       releaseDevices();
@@ -206,11 +311,19 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       issues.current.add((err as DOMException).name==='NotAllowedError'?'permission':'file');
       report.current((err as DOMException).name === 'NotAllowedError'
         ? '브라우저의 사이트 설정에서 마이크 권한을 허용한 뒤 다시 눌러 주세요.'
-        : '마이크나 녹음 형식을 사용할 수 없어요. 기기를 확인하고 다시 시도해 주세요.');
+        : (err as DOMException).name === 'NotFoundError' || (err as Error).message === 'microphone'
+        ? '마이크 연결을 확인하고 다시 눌러 주세요.'
+        : (err as Error).message === 'format' ? '이 브라우저에서 녹음 형식을 지원하지 않아요.'
+        : '녹음을 시작할 수 없어요. 다시 말해 볼까요?');
     }
   }
 
-  async function upload(api: RunnerApi, itemId: string, preview: boolean) {
+  function upload(api: RunnerApi, itemId: string, preview: boolean) {
+    uploading.current ??= uploadOnce(api, itemId, preview).finally(() => { uploading.current = null; });
+    return uploading.current;
+  }
+
+  async function uploadOnce(api: RunnerApi, itemId: string, preview: boolean) {
     const attempt = generation.current;
     const takeId = current.current?.submission;
     if (!takeId || busy.current) throw Error('recording_required');
@@ -223,7 +336,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     if (!api.uploadRecording) throw Error('upload_unavailable');
     const uploadedPath = await api.uploadRecording(itemId, recording.blob, recording.duration);
     const saved = { ...recording, uploadedPath };
-    if (current.current?.submission !== recording.submission) throw Error('take_changed');
+    if (generation.current !== attempt || current.current?.submission !== recording.submission) throw Error('take_changed');
     persist(saved);
     return saved;
   }

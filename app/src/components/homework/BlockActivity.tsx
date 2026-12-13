@@ -12,7 +12,7 @@ import {
   loadYoutubeIframeApi,
   type YoutubePlayer,
 } from "../../lib/youtube";
-import { speak } from "../../lib/speech";
+import { playLessonAudio } from './listeningAudio';
 import type { SensorAction } from "../../lib/learningSensors/core";
 import type { RunnerApi } from "./runnerTypes";
 
@@ -72,16 +72,18 @@ function LegacyBlockActivity({
   const submitting = useRef(false);
   const canGrade=b.type==='speak' && b.completion==='recording' && b.autoSpeech!==false;
   const compact = b.type === 'speak' && b.completion === 'recording' && !b.videoUrl;
-  const modelAudio = useRef<HTMLAudioElement|null>(null);
+  const modelAudio = useRef<AbortController|null>(null);
+  const [playing, setPlaying] = useState(false);
   const stopPlayback = useCallback(() => {
-    modelAudio.current?.pause();
-    window.speechSynthesis?.cancel();
+    modelAudio.current?.abort();
+    modelAudio.current = null;
+    setPlaying(false);
   }, []);
   useEffect(()=>stopPlayback,[stopPlayback]);
   const recording = useHomeworkRecording(preview ? '' : cache, canGrade ? b.text : '', 120, setError, undefined, b.acceptedSpeech,
     compact ? (b.text.trim().includes(' ') ? 'sentence' : 'word') : undefined);
   const speech = useSpeechChoice(api,canGrade,allow=>{
-    stopPlayback();
+    if (modelAudio.current) return;
     void recording.start(undefined,allow);
   });
   const blob = recording.take?.blob;
@@ -220,23 +222,19 @@ function LegacyBlockActivity({
         <div className="flex flex-wrap gap-2">
           {!(b.type==='speak'&&b.videoUrl) && (!guidedSpeaking || currentStage==="model" || showHint) && <button
             className={btn}
-            disabled={busy || recording.phase!=='idle'}
-            onClick={() => {
-              stopPlayback();
+            disabled={busy || playing || recording.phase!=='idle'}
+            onClick={async () => {
+              if (modelAudio.current) return;
+              const request = new AbortController();
+              modelAudio.current = request;
+              setPlaying(true);
               onSensor?.('audio');
-              setListens((n) => n + 1);
-              if (b.audioUrl) {
-                modelAudio.current = new Audio(b.audioUrl);
-                void modelAudio.current.play()
-                  .catch(() =>
-                    setError(
-                      l(
-                        "음성을 재생할 수 없습니다.",
-                        "Audio playback unavailable.",
-                      ),
-                    ),
-                  );
-              } else speak(b.text);
+              const played = await playLessonAudio(b.text, b.audioUrl, request.signal).catch(() => false);
+              if (request.signal.aborted) return;
+              modelAudio.current = null;
+              setPlaying(false);
+              if (played) setListens(n => n + 1);
+              else setError(l("음성을 재생할 수 없습니다.", "Audio playback unavailable."));
             }}
           >
             {l("다시 듣기", "Listen again")}
@@ -302,11 +300,11 @@ function LegacyBlockActivity({
       {b.completion === "recording" && recordReady && (
         <div className="relative flex flex-col gap-3 rounded-xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-4">
           {compact ? <SpeakingControls recording={recording} show={canGrade && b.showSpeech!==false}
-            disabled={busy} autoAdvance={!speech.prompting && !error && allowed}
+            disabled={busy || playing} autoAdvance={!playing && !speech.prompting && !error && allowed}
             onStart={speech.start} onNext={finish} onPlay={stopPlayback}/>
           : <>
             <p className={speech.settings ? "pr-9" : undefined}>{l("이 문항의 녹음은 선생님이 확인합니다. 최대 2분 · 8MB.","Submit one recording · Up to 2 minutes / 8 MB.")}</p>
-            <HomeworkMicrophone recording={recording} disabled={busy} onStart={speech.start} onStop={recording.stop} />
+            <HomeworkMicrophone recording={recording} disabled={busy || playing} onStart={speech.start} onStop={recording.stop} />
             {url && recording.phase==='idle' && <audio key={url} className="w-full" preload="metadata" src={url} controls />}
           </>}
           {!busy && recording.phase==='idle' && (!recording.take || speech.prompting) && speech.settings}
@@ -320,7 +318,7 @@ function LegacyBlockActivity({
       {recordReady && !compact && (
         <button
           className={`${btn} mt-auto`}
-          disabled={!allowed || busy || recording.phase !== "idle"}
+          disabled={!allowed || busy || playing || recording.phase !== "idle"}
           onClick={() => void finish()}
         >
           {busy

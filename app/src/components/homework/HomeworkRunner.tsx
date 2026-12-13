@@ -24,7 +24,8 @@ import { answerKey, type AnswerResult, type RunnerApi, type RedoPart, type SaveS
 import ShadowingActivity from './ShadowingActivity';
 import BlockActivity from './BlockActivity';
 import KidsShadowing, { KidsFrame, KidsIntro, KidsWatch, StarFriend } from './KidsHomework';
-import {preloadWord} from './listeningAudio';
+import {prepareCards, prepareListening} from './listeningAudio';
+import {createMicrophoneSession, MicrophoneSession} from './homeworkMicrophoneSession';
 import { StampCelebration } from './HomeworkStamp';
 import StudentStampCalendar from './StudentStampCalendar';
 import ScheduledYoutubeWatch from './ScheduledYoutubeWatch';
@@ -39,7 +40,30 @@ const SFX_FINISH = 5037;
 type Phase = {k:'choiceReview';plan:NonNullable<ReturnType<typeof choicePlan>>;following:number} | {k:'picker'} | { k:'review'; words:ReviewWord[]; following:number; offset:number } | { k:'summary' } | { k:'practice'; items:HwItem[] } | { k: 'intro' } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number } | { k: 'retry'; keys: string[]; pos: number; meaning?: {order:number[][]; offset:number; following:number} };
 
 /** Student attempts and isolated teacher previews share this activity sequence. */
-export default function HomeworkRunner({
+export default function HomeworkRunner(props: RunnerProps) {
+  return <RunnerSession key={props.api.cacheScope} {...props}/>;
+}
+
+type RunnerProps = Omit<Parameters<typeof Runner>[0], 'microphone'>;
+
+function RunnerSession(props: RunnerProps) {
+  const [session] = useState(createMicrophoneSession);
+  useEffect(() => {
+    const hide = () => { if (document.hidden) session.close(); };
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', session.close);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', session.close);
+      session.close();
+      prepareCards();
+    };
+  }, [session]);
+  return <MicrophoneSession.Provider value={session}><Runner {...props} microphone={session}/></MicrophoneSession.Provider>;
+}
+
+function Runner({
+  microphone,
   title,
   studentName,
   items,
@@ -60,6 +84,7 @@ export default function HomeworkRunner({
   onPreviewDone,
   onHome,
 }: {
+  microphone: ReturnType<typeof createMicrophoneSession>;
   title: string;
   studentName?: string;
   items: HwItem[];
@@ -150,8 +175,13 @@ export default function HomeworkRunner({
     const linesLeft = item.kind === 'shadowing' && (shadowLinesDone.get(item.id) ?? 0) < (item.content?.lines?.length ?? 0);
     return { k: 'item', i: index, sub: linesLeft ? 'lines' : 'questions' };
   });
-  const nextAudio=phase.k==='item'?items[phase.i+1]?.config.block?.audioUrl:undefined;
-  useEffect(()=>preloadWord(nextAudio),[nextAudio]);
+  const currentIndex = phase.k === 'item' ? phase.i : -1;
+  const activeBlock = items[currentIndex]?.config.block;
+  const upcoming = currentIndex >= 0 ? items[currentIndex+1]?.config.block : undefined;
+  useEffect(() => { prepareCards(activeBlock, upcoming); }, [activeBlock, upcoming]);
+  useEffect(() => {
+    if (phase.k === 'summary' || phase.k === 'finishing' || phase.k === 'done' || phase.k === 'picker') microphone.close();
+  }, [phase.k, microphone]);
   const [feedback, setFeedback] = useState<(AnswerResult & { key: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const savingItem = useRef(false);
@@ -195,6 +225,7 @@ export default function HomeworkRunner({
       return;
     }
     const it = items[i];
+    prepareCards(it.config.block, items[i+1]?.config.block);
     if (positionKey) { try { localStorage.setItem(positionKey, it.id); } catch { /* Optional device bookmark. */ } }
     const linesLeft = it.kind === 'shadowing' && (shadowLinesDone.get(it.id) ?? 0) < (it.content.lines?.length ?? 0);
     setPhase({ k: 'item', i, sub: linesLeft ? 'lines' : 'questions' });
@@ -368,7 +399,7 @@ export default function HomeworkRunner({
         count={items.every((it) => it.config.watch) ? items.length : items.reduce((n, it) => n + (it.content.lines?.length ?? 0), 0)}
         videos={items.every((it) => it.config.watch)}
         resumed={started}
-        onStart={() => openItem(firstOpenItem())}
+        onStart={() => {prepareListening();openItem(firstOpenItem());}}
       />
     );
   }

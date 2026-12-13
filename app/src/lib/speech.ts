@@ -33,11 +33,14 @@ function englishVoice(): SpeechSynthesisVoice | undefined {
   return voices.find((v) => v.lang.replace('_', '-').toLowerCase() === 'en-us' && isEn(v)) ?? voices.find(isEn);
 }
 
-function makeUtter(text: string): SpeechSynthesisUtterance {
+function makeUtter(text: string, preferLocal = false): SpeechSynthesisUtterance {
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = 'en-US';
   utter.rate = 0.85;
-  const voice = englishVoice();
+  const defaultVoice = englishVoice();
+  const voice = preferLocal
+    ? voices.find(v => v.localService && /^en[-_]US$/i.test(v.lang)) ?? defaultVoice
+    : defaultVoice;
   if (voice) utter.voice = voice;
   alive.add(utter);
   const release = () => alive.delete(utter);
@@ -90,22 +93,45 @@ export function speakCanvasText(text: string, tone?: CanvasVoiceTone) {
 }
 
 /** For assessed listening, errors and timeouts cannot stand in for playback. */
-export function speakVerified(text: string, signal?: AbortSignal): Promise<boolean> {
+export function speakVerified(text: string, signal?: AbortSignal, onStarted?: () => void): Promise<boolean> {
   if (signal?.aborted || !text.trim() || typeof window === 'undefined' || !('speechSynthesis' in window)) return Promise.resolve(false);
   return new Promise(resolve => {
     try {
-      const utterance = makeUtter(text);
+      const utterance = makeUtter(text, !!onStarted);
+      const synth = window.speechSynthesis;
+      let settled = false;
+      let timer: number;
+      const timeout = signal ? Math.max(8000, text.length * 150) : 8000;
+      function started() {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => finish(false), timeout);
+        onStarted?.();
+      }
       const aborted = () => finish(false);
-      const finish = (played: boolean) => {
+      const ended = () => finish(true);
+      function finish(played: boolean) {
+        if (settled) return;
+        settled = true;
         window.clearTimeout(timer);
         signal?.removeEventListener('abort', aborted);
+        utterance.removeEventListener('start', started);
+        utterance.removeEventListener('end', ended);
+        utterance.removeEventListener('error', aborted);
+        alive.delete(utterance);
+        if (!played && onStarted && (synth.speaking || synth.pending)) synth.cancel();
         resolve(played);
-      };
-      const timer = window.setTimeout(() => finish(false), signal ? Math.max(8000, text.length * 150) : 8000);
+      }
+      // A slow voice can still be pending at the old eight-second cutoff.
+      timer = window.setTimeout(() => {
+        if (onStarted && (synth.pending || synth.speaking))
+          timer = window.setTimeout(aborted, Math.max(timeout, 22000));
+        else aborted();
+      }, timeout);
       signal?.addEventListener('abort', aborted, {once:true});
-      utterance.addEventListener('end', () => finish(true), { once: true });
-      utterance.addEventListener('error', () => finish(false), { once: true });
-      start([utterance], signal);
+      if (onStarted) utterance.addEventListener('start', started);
+      utterance.addEventListener('end', ended);
+      utterance.addEventListener('error', aborted);
+      try { start([utterance], signal); } catch { aborted(); }
     } catch { resolve(false); }
   });
 }
@@ -138,6 +164,6 @@ export function speakAsync(text: string): Promise<void> {
 /** 여러 문장을 차례대로 읽는다(문법 예문 "모두 읽기"). 앞에서 읽던 건 멈추고 새로 시작한다. */
 export function speakSequence(texts: string[]) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const utters = texts.filter((t) => t.trim()).map(makeUtter);
+  const utters = texts.filter((t) => t.trim()).map(text => makeUtter(text));
   if (utters.length) start(utters);
 }
