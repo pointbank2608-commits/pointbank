@@ -1,3 +1,4 @@
+import { SpeechPreference } from '../components/homework/SpeechPreference';
 import { ParentClassPosts } from '../components/ClassPosts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -293,6 +294,7 @@ export default function ParentPortalPage() {
               {supportsPush && applicationKey && !workerFailed && <button type="button" className={familyPushEnabled ? secondary : primary}
                 disabled={!worker || busy || !familyReady} onClick={togglePush}>{t(familyPushEnabled ? 'parentPortal.disable' : 'parentPortal.enable')}</button>}
             </section>
+            <SpeechPreference token={active.token} parent />
             <nav className="flex flex-wrap gap-2" aria-label={t('parentPortal.title')}>
               <button type="button" className={view==='announcements'?primary:secondary} aria-pressed={view==='announcements'} onClick={()=>setView('announcements')}>{en?'Announcements':'공지'}</button>
               <button type="button" className={view==='notices'?primary:secondary} aria-pressed={view==='notices'} onClick={()=>setView('notices')}>{en?'Inbox':'알림함'}</button>

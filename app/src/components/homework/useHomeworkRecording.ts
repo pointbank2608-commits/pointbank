@@ -82,7 +82,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     recorder.current.stop();
   }
 
-  async function start(onStarted?: () => void, allowSpeech: boolean | null = null) {
+  async function start(onStarted?: () => void, permission: boolean | null | Promise<boolean> = null) {
     if (busy.current) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       report.current('마이크 녹음이 지원되지 않아요. Safari나 Chrome에서 다시 열어 주세요.');
@@ -101,12 +101,16 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       void meterContext.current.resume().catch(() => {});
     } catch { /* Recording can still work on browsers without Web Audio. */ }
     try {
+      // Request the microphone during the user gesture. Recheck guardian permission
+      // before starting recognition, even if another device recently changed it.
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (generation.current !== attempt) {
         stream.getTracks().forEach(track => track.stop());
         return;
       }
       media.current = stream;
+      const allowSpeech = await permission;
+      if (generation.current !== attempt) return;
       const mimeType = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));
       if (!mimeType) throw Error('format');
       const instance = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 });

@@ -59,7 +59,8 @@ export interface BlockResult {
   material_name?: string;
   requires_recording?: boolean;
   position?: number;
-  mistakes?: {prompt:string|null;response:string|null;answer:string|null;joiner:string|null}[] | null;
+  auto_review?: boolean|null;
+  mistakes?: {review?:{correct?:boolean}|null;prompt:string|null;response:string|null;answer:string|null;joiner:string|null}[] | null;
   started: boolean;
   answered: number;
   attempt_id: string;

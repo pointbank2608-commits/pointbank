@@ -9,7 +9,7 @@ export function meaningReview(items:HwItem[], completed:Set<string>, answers:Map
   const groups = new Map<string,HwItem[]>();
   for (const item of items) {
     const block = item.config.block;
-    if (block?.method !== 'material:choice') continue;
+    if (block?.method !== 'material:choice' || block.autoReview!==undefined) continue;
     const group = block.groupKey ?? item.id;
     if (!groups.has(group)) groups.set(group,[]);
     groups.get(group)!.push(item);

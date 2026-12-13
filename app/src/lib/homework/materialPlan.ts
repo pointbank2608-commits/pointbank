@@ -17,6 +17,7 @@ export type Material = {
 };
 export type Settings = {
   listenCount?:1|2|3;
+  autoReview?:boolean;
   recordSpeech?:boolean;
   autoSpeech?:boolean;
   showSpeech?:boolean;
@@ -55,11 +56,14 @@ type ChoiceContext = {positions?:Map<number,number[]>};
 // The selected source is the entire vocabulary boundary, even for a one-question quiz.
 function meaningPool(material: Material, settings: Settings) {
   const byWord = new Map<string,Set<string>>();
+  const seen = new Set<string>();
   const entries = material.cards.flatMap(card => {
+    if (card.id && seen.has(card.id)) return [];
     if (!usableCard(card,'choice',settings,material.kind)) return [];
     const word = headword(card.word);
     const keys = [...new Set(senses(card.meaning))];
     if (!keys.length) return [];
+    if (card.id) seen.add(card.id);
     const known = byWord.get(word) ?? new Set<string>();
     for (const key of keys) known.add(key);
     byWord.set(word,known);
@@ -230,6 +234,10 @@ export function buildMaterialPlan(material: Material, settings: Settings, _pool:
       for (let p=0;p<valid.length;p+=100) {
         const item = make('recall');
         item.content.questions = valid.slice(p,p+100);
+        if (activity==='choice') Object.assign(item.config.block!, {
+          autoReview:settings.autoReview!==false, listenCount:settings.listenCount??2,
+          reviewImages:item.content.questions.map(q=>cards.find(card=>card.id===q.contentId)?.imageUrl || ''),
+        });
         items.push(item);
       }
     } else if (scene && ['watch','shadow','dub','echo'].includes(activity)) {

@@ -7,7 +7,6 @@ import { answerKey, type AnswerResult } from './runnerTypes';
 import { useLearningActivity } from '../../lib/learningSensors/useLearningActivity';
 import type { RunnerApi } from './runnerTypes';
 import MaterialStudyCard from './MaterialStudyCard';
-import { StarFriend } from './KidsHomework';
 
 export type StudyMeta=Map<string,Record<string,unknown>>;
 export type ReviewWord={word:string;meaning:string;sources:string[];choices?:string[];origin?:{id:string;question:number|null};speech?:HwItem};
@@ -132,26 +131,4 @@ function RetryWord({entry,next,api}:{entry:ReviewWord;next:(right:boolean|null)=
       className="mt-4 w-full rounded-xl border border-sky-300 p-3 text-center" placeholder="영어로 써 보세요" value={input} onChange={e=>setInput(e.target.value)}/></label>
     <button className="min-h-12 rounded-xl bg-blue-600 font-bold text-white" disabled={!input.trim()}>확인</button>
   </form>;
-}
-
-export function SubmissionCard({answers,count,words,reviewed,onRetry,onSubmit}:{answers:Map<string,AnswerResult>;count:number;words:number;reviewed:number;onRetry:()=>void;onSubmit:()=>void}) {
-  const graded=[...answers.values()].filter(x=>x.correct!==null);
-  const correct=graded.filter(x=>x.correct).length;
-  return <section className="m-auto w-full max-w-md px-5 py-6 text-center text-deep-navy" style={{paddingBottom:'max(24px,env(safe-area-inset-bottom))'}}>
-    <div className="rounded-3xl bg-[#102c55] px-4 py-6 text-white shadow-md">
-      <div className="flex justify-center motion-safe:animate-pulse"><StarFriend size={86} cheer/></div>
-      <h2 className="mt-2 text-3xl font-black text-amber-300">Great job!</h2>
-      <p className="mt-2 text-lg font-bold">오늘도 열심히 공부했어요!</p>
-      <strong className="my-5 block text-4xl">{graded.length && graded.length===answers.size?Math.round(100*correct/graded.length)+'점':'학습 활동 '+count+'개 완료'}</strong>
-      <div className="space-y-1 rounded-2xl bg-white px-4 py-3 text-deep-navy">
-        {words>0 && <p>오늘 학습한 단어 {words}개</p>}
-        {graded.length>0 && <p>정답 {correct}개 / 채점 {graded.length}개</p>}
-        {words>0 && <p>복습 완료 {reviewed}개</p>}
-      </div>
-    </div>
-    <div className="mt-4 grid grid-cols-[1fr_2fr] gap-3 font-bold">
-      <button className="min-h-14 rounded-2xl border border-sky-300 bg-white" onClick={onRetry}>다시하기</button>
-      <button className="min-h-14 rounded-2xl bg-[#155cef] text-xl text-white" onClick={onSubmit}>제출하기</button>
-    </div>
-  </section>;
 }

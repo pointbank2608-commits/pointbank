@@ -15,6 +15,8 @@ export interface AnswerResult {
 export interface RunnerApi {
   sensor?: Omit<SensorContext, 'resource' | 'runId'> & { runs?: Record<string, string> };
   cacheScope?: string;
+  review?: (id:string,index:number,step:'intro'|'study'|'retry',response:string,ms:number,revision:string)=>Promise<AnswerResult>;
+  redo?: (revision:string,parts:RedoPart[])=>Promise<void>;
   syncAnswers?: () => Promise<Map<string,AnswerResult>>;
   uploadRecording?: (itemId: string, blob: Blob, duration: number) => Promise<string>;
   submit: (itemId: string, qIndex: number, response: string, ms: number) => Promise<AnswerResult>;
@@ -33,3 +35,9 @@ export interface RunnerApi {
 export type SaveState = 'saved' | 'saving' | 'offline' | 'error';
 
 export const answerKey = (itemId: string, qIndex: number) => `${itemId}:${qIndex}`;
+
+export type RedoPart={
+  id:string; previous:string;
+  answers:{response:string;ms:number;retry?:string}[];
+  meta?:Record<string,unknown>;
+};

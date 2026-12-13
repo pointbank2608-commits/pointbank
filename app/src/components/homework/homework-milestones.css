@@ -1,0 +1,28 @@
+.hw-milestone {
+  flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:1.25rem 3% max(1.5rem,env(safe-area-inset-bottom)); text-align:center;
+  background:linear-gradient(#bce5ff,#e2f4ff 58%,#fff); color:#071c44;
+  font-weight:800; word-break:keep-all; container-type:inline-size;
+}
+.hw-book { position:relative; width:min(82%,58dvh,30rem); }
+.hw-book img { width:100%; aspect-ratio:500/311; object-fit:contain; filter:drop-shadow(0 6px 5px #24579526); }
+.hw-book span { position:absolute; color:#ffcf05; left:11%; top:15%; font-size:clamp(18px,4cqw,36px); }
+.hw-book span:last-child { left:84%;top:70%;animation-delay:.35s; }
+.hw-milestone strong { color:#0065ff; font-size:clamp(24px,7cqw,54px); line-height:1.15; margin:12px 0; }
+.hw-milestone h2 { font-size:clamp(19px,6.55cqw,58px); line-height:1.3; letter-spacing:-.035em; }
+.hw-milestone p { color:#344760; font-size:clamp(16px,4.8cqw,32px); margin:1rem 0; }
+.hw-milestone b { font-size:1.22em; color:#076cff; background:linear-gradient(transparent 76%,#ffe78a 76%); }
+.hw-intro-progress { width:min(74%,26rem); height:12px; border-radius:20px; background:#b2ddff; overflow:hidden; }
+.hw-intro-progress::before { content:''; display:block; height:100%; background:#0676ff; border-radius:inherit; animation:hw-progress 2.5s linear both; }
+.hw-final-actions { display:flex; gap:3%; width:min(100%,40rem); margin:clamp(16px,4dvh,42px) auto 0; }
+.hw-final-actions button { display:flex; flex:1; justify-content:center; align-items:center; gap:4%; min-height:52px; padding:.55em 0; font-size:clamp(16px,4.4vw,30px); font-weight:800; border-radius:999px; color:#065fff; background:white; border:3px solid #065fff; }
+.hw-final-actions button:last-child { background:#065fff; color:white; }
+.hw-final-actions span { font-size:1.25em; }
+@keyframes hw-progress { from { width:0; } to {width:100%;} }
+@keyframes hw-hop { 0% {opacity:0;transform:translateY(10px)} 60% {transform:translateY(-10px)} 100% {opacity:1;transform:translateY(0)} }
+@media(prefers-reduced-motion:no-preference) {
+  .hw-book img { animation:hw-hop .62s ease-out; }
+  .hw-book span { animation:hw-hop 1.25s ease-in-out infinite alternate; }
+}
+@media(prefers-reduced-motion:reduce) { .hw-intro-progress::before {animation:none;} }
+@media(max-height:500px) { .hw-book { width:min(42dvh,50%); } }

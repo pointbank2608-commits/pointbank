@@ -222,3 +222,12 @@ export async function hwFinish(token: string, shortRepeat = false) {
   if (!f.ok) throw f.error ?? new HwError('network');
   return rpc<{ score: number; total: number } | { next_token: string } | {today_done:true}>(shortRepeat ? 'hw_short_finish' : 'hw_finish', { p_token: token });
 }
+
+export async function hwChoiceReview(token:string,id:string,index:number,step:string,response:string,ms:number,revision:string) {
+  if(pendingCount(token)) await syncHomeworkAnswers(token);
+  return rpc<HwSubmitResult>('hw_choice_review',{p_token:token,p_item:id,p_idx:index,p_step:step,p_response:response,p_ms:Math.round(ms),p_version:revision});
+}
+export async function hwRedo(token:string,revision:string,parts:unknown[]) {
+  if(pendingCount(token)) await syncHomeworkAnswers(token);
+  await rpc('hw_redo_activity',{p_token:token,p_revision:revision,p_parts:parts});
+}

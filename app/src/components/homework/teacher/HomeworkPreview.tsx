@@ -54,7 +54,7 @@ export default function HomeworkPreview({ title, items, studentName, startImmedi
         if (!q) return { correct: false, answer: null };
         const ok = gradeLocal(q, response);
         const key = `${itemId}:${qIndex}`;
-        if (!firsts.has(key)) firsts.set(key, ok);
+        if (!firsts.has(key) || byId.get(itemId)?.config.block?.autoReview) firsts.set(key, ok);
         return { correct: ok, answer: answerTextLocal(q) };
       },
       progress: async () => undefined,

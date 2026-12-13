@@ -121,6 +121,10 @@ export function ActivityResult({group,showSource,onReviewed,onError}:{
   const total=group.reduce((n,r)=>n+(r.total??0),0);
   const correct=group.reduce((n,r)=>n+r.first_correct,0);
   const mistakes=group.flatMap(r=>r.mistakes??[]);
+  const en=useTranslation().i18n.language.startsWith('en');
+  const choice=first.method==='material:choice' && typeof first.auto_review==='boolean';
+  const reviewing=choice && first.auto_review && mistakes.some(m=>m.review?.correct==null);
+  const successes=mistakes.filter(m=>m.review?.correct).length;
   const details=group.filter(r=>r.meta.response || r.meta.review==='pending' || r.spelling_hints?.questions.some(q=>q.used>0));
   const expandable=!!(mistakes.length || details.length);
   const pending=group.some(r=>r.meta.review==='pending');
@@ -130,7 +134,7 @@ export function ActivityResult({group,showSource,onReviewed,onError}:{
       <span>{first.title}{showSource && first.material_name && <small className="block font-normal">{first.material_name}</small>}</span>
     </span>
     <span className={'font-bold '+(!done?'text-slate-500':pending?'text-amber-800':'text-emerald-700')}>
-      {!done?'미완료':total?Math.round(100*correct/total)+'점':pending?'확인 필요':'✓ 완료'}
+      {reviewing?(en?'Reviewing':'복습 진행 중'):!done?'미완료':total?Math.round(100*correct/total)+'점':pending?'확인 필요':'✓ 완료'}
     </span>
     {expandable && <span className="material-symbols-outlined" aria-hidden>{open?'expand_less':'expand_more'}</span>}
   </>;
@@ -139,7 +143,20 @@ export function ActivityResult({group,showSource,onReviewed,onError}:{
     {expandable ? <button type="button" className={style+' hover:bg-sky-50'} aria-expanded={open} onClick={()=>setOpen(!open)}>{row}</button>
       : <div className={style}>{row}</div>}
     {open && expandable && <div className="space-y-2 bg-slate-50 p-2 text-sm [overflow-wrap:anywhere]">
-      {mistakes.length>0 && <table className="w-full table-fixed text-left" aria-label={first.title+' 오답'}>
+      {choice && !!mistakes.length && <>
+        <strong>{en?'Missed word review':'틀린 단어 복습 결과'}</strong>
+        <p>{!first.auto_review?(en?'Review off':'자동 복습 미사용'):en?successes+' of '+mistakes.length+' correct':mistakes.length+'개 중 '+successes+'개 성공'}</p>
+        <table className="w-full table-fixed text-left">
+          <thead><tr>{(en?['Word','Meaning','Review']:['단어','한글 뜻','복습 결과']).map(label=><th key={label} className="p-2">{label}</th>)}</tr></thead>
+          <tbody>{mistakes.map((m,index)=>{
+            const ok=m.review?.correct;
+            return <tr key={index} className="border-t border-slate-200"><td className="p-2">{m.prompt}</td><td>{m.answer}</td>
+              <td className={ok==null?'text-slate-600':ok?'text-emerald-700':'text-red-700'}>{!first.auto_review?(en?'Off':'미사용'):ok==null?(en?'Pending':'미완료'):ok?(en?'Correct':'정답'):(en?'Incorrect':'오답')}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </>}
+      {!choice && mistakes.length>0 && <table className="w-full table-fixed text-left" aria-label={first.title+' 오답'}>
         <thead><tr>{['문제','학생의 답','정답'].map(h=><th className="p-2" key={h}>{h}</th>)}</tr></thead>
         <tbody>{mistakes.map((m,index)=><tr key={index} className="border-t border-slate-200">
           <td className="p-2">{m.prompt||'—'}</td><td className="p-2 text-red-800">{answerText(m)}</td>

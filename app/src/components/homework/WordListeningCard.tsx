@@ -90,7 +90,7 @@ export default function WordListeningCard({block, onSensor, onDone}: {
   return <article className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-deep-navy [overflow-wrap:anywhere]">
     {block.imageUrl && <img src={block.imageUrl} alt="" className="max-h-[32dvh] max-w-full rounded-2xl object-contain" />}
     <strong className="text-4xl sm:text-5xl">{block.text}</strong>
-    <p className="min-h-9 text-2xl" aria-live="polite">{(count>0 || repeats===1 || step==='blocked') && block.translation}</p>
+    <p className="min-h-9 text-2xl" aria-live="polite">{(block.method==='material:choice' || count>0 || repeats===1 || step==='blocked') && block.translation}</p>
     <button type="button" aria-label="발음 다시 듣기" className="grid size-14 place-items-center rounded-full bg-primary text-white disabled:opacity-60"
       disabled={step==='playing' || step==='saving' || step==='retry'} onClick={listen}>
       <span className="material-symbols-outlined" aria-hidden>volume_up</span>

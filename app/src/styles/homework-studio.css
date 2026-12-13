@@ -133,3 +133,12 @@
   .hw-plan-text { min-width:100px; }
   .hw-send-summary { flex-wrap:wrap; }
 }
+
+.hw-review-setting { grid-column:1/-1; display:grid; grid-template-columns:subgrid; align-items:center; position:relative; font-weight:700; }
+.hw-review-setting [role=switch] { display:flex; gap:8px; align-items:center; min-height:44px; color:#667085; }
+.hw-review-setting [role=switch] > span { display:flex; border-radius:20px; width:48px; height:26px; padding:3px; background:currentColor; }
+.hw-review-setting [role=switch] > span::after { content:''; width:20px; height:20px; border-radius:50%; background:white; }
+.hw-review-setting [aria-checked=true] { color:#008539; }
+.hw-review-setting [aria-checked=true] span { justify-content:flex-end; background:#06a541; }
+.hw-review-setting [role=tooltip] { position:absolute; bottom:100%; left:0; z-index:3; width:min(26rem,100%); color:#122844; background:white; padding:10px; border:1px solid #cad9ea; box-shadow:0 3px 12px #1232; border-radius:10px; white-space:normal; }
+@media(max-width:520px){ .hw-word-settings:not(:empty) { grid-template-columns:minmax(0,1fr) minmax(6rem,42%);width:100%; } }

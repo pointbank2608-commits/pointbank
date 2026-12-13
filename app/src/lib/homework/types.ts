@@ -140,7 +140,7 @@ export interface HwServerItemAttempt {
   finished: boolean;
   score: number;
   total: number;
-  meta: { listens?: number; repeats?: number; lines?: number; recording?: string | null; response?: string | null; recordingCheck?: string };
+  meta: { revision?:string; choiceReview?: Record<string,{studied?:boolean;correct?:boolean}>; listens?: number; repeats?: number; lines?: number; recording?: string | null; response?: string | null; recordingCheck?: string };
 }
 
 export interface HwStudentState {

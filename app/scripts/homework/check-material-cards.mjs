@@ -137,10 +137,10 @@ try{
   await render('one-touch','say');
   assert(!rootElement.querySelector('input[type=checkbox]'));
   assert(!rootElement.textContent.includes('제공자 서버'));
-  await click('눌러서 말하기');
+  await click('음성 인식 설정');
   assert(rootElement.querySelector('dialog[open]'));assert.equal(engines,0);
-  await click('취소');assert(!button('녹음 끝내기'));
-  await click('음성 인식 설정');await click('음성 인식 사용');
+  await click('닫기');assert(!button('녹음 끝내기'));
+  await click('음성 인식 설정');await click('녹음하고 자동 채점하기');
   assert(!button('녹음 끝내기'));
   await click('눌러서 말하기');await tick(360);
   assert(button('녹음 끝내기'));assert(!rootElement.querySelector('[role=timer]'));
@@ -177,7 +177,7 @@ try{
   await render('speech-still-off','say');
   await record();await click('다음 →');
   assert.equal(countEngines(),beforeOptOut);assert.equal(submitted.at(-1).speech.state,'off');
-  await render('speech-opt-in','say');await click('음성 인식 설정');await click('음성 인식 사용');
+  await render('speech-opt-in','say');await click('음성 인식 설정');await click('녹음하고 자동 채점하기');
   delete dom.SpeechRecognition;
   await render('unsupported','say');await record();await click('다음 →');assert.equal(submitted.at(-1).speech.state,'error');
   dom.SpeechRecognition=class extends Engine{start(){this.onerror({error:'network'});}};
@@ -300,6 +300,8 @@ try{
   assert.equal(retry.choices[retry.correct],'길');
   console.log('PASS masked spelling, speaking, game and choice misses merge once; uncertain excluded; retry shuffled');
   let finishes=0, saves=0;
+  // Preserve the old, immediate retry path for assignments published before autoReview.
+  delete quiz.config.block.autoReview;
   async function runQuiz(correct) {
     const props={key:'quiz-'+correct,title:'Trip',startImmediately:true,items:[quiz],initialAnswers:new Map(),finishedItems:new Set(),
       shadowLinesDone:new Map(),alreadyFinished:false,saveState:'saved',preview:true,
@@ -316,19 +318,19 @@ try{
   assert.ok(retryOptions[0].textContent.includes(quiz.content.questions[0].choices[1]));
   await act(async()=>retryOptions.find(b=>b.textContent.includes('버스')).click());
   await tick(1950);
-  assert.match(rootElement.textContent,/Great job!/);assert.match(rootElement.textContent,/복습 완료 1개/);
-  assert.match(rootElement.textContent,/정답 0개/);assert.equal(finishes,0);
+  assert.match(rootElement.textContent,/Great job!/);assert.doesNotMatch(rootElement.textContent,/복습 완료|정답 [0-9]+개|[0-9]+점/);
+  assert.doesNotMatch(rootElement.textContent,/복습 완료|정답 [0-9]+개|[0-9]+점/);assert.equal(finishes,0);
   await click('제출하기');assert.equal(finishes,1);
   await runQuiz(true);
-  assert.equal(saves,2);assert.match(rootElement.textContent,/복습 완료 0개/);assert.match(rootElement.textContent,/100점/);
-  await click('다시하기');await click('다시하기 종료 · 제출 화면으로');assert.equal(finishes,1);
-  assert.match(rootElement.textContent,/100점/);await click('제출하기');assert.equal(finishes,2);
+  assert.equal(saves,2);assert.doesNotMatch(rootElement.textContent,/복습 완료|정답 [0-9]+개|[0-9]+점/);assert.doesNotMatch(rootElement.textContent,/복습 완료|정답 [0-9]+개|[0-9]+점/);
+  await click('다시하기');await click('돌아가기');assert.equal(finishes,1);
+  assert.doesNotMatch(rootElement.textContent,/복습 완료|정답 [0-9]+개|[0-9]+점/);await click('제출하기');assert.equal(finishes,2);
   console.log('PASS one review even if wrong again, skip when correct, practice keeps original score, finish only on submit');
   // Reload between two wrong answers. Do not duplicate the first-attempt score,
   // and submit the original choice index even though the display order changed.
   const many=buildMaterialPlan({id:'many',name:'Trip',kind:'word',cards:[...cards,{id:'c',word:'map',meaning:'지도'}]},
     {activities:['choice'],quantities:{choice:3}}).items[0];
-  many.id='many';
+  many.id='many';delete many.config.block.autoReview;
   const graded=new Map(many.content.questions.map((q,i)=>['many:'+i,{correct:i===2,answer:q.choices[q.correct]}]));
   const submissions=[];
   const renderReview=async key=>{

@@ -4,7 +4,10 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playSfx } from '../../lib/gameSfx';
 import { meaningReview } from './meaningReview';
-import { WordReview, SubmissionCard, wordActivity, reviewedVocabulary, practiceItems, type StudyMeta, type ReviewWord } from './WordReview';
+import ChoiceReview from './ChoiceReview';
+import {choicePlan} from './choicePlan';
+import {SubmissionCard,PracticePicker} from './HomeworkMilestones';
+import { WordReview, wordActivity, reviewedVocabulary, practiceItems, type StudyMeta, type ReviewWord } from './WordReview';
 import { gradeLocal, answerTextLocal } from '../../lib/homework/grade';
 import type { HwItem, HwServerItemAttempt } from '../../lib/homework/types';
 import FlipDeck from './FlipDeck';
@@ -17,7 +20,7 @@ import QuestionCard, { isStudioQuestion } from './QuestionCard';
 import { StudioCard, StudioShell, StudioTopBar } from '../studio/StudioKit';
 import { GUIDED_FINAL } from '../../lib/homework/guided';
 import { activityCardCount, activityCountLabel, activityGroups, studentMaterialLabels, nextActivityCard } from '../../lib/homework/activityGroups';
-import { answerKey, type AnswerResult, type RunnerApi, type SaveState } from './runnerTypes';
+import { answerKey, type AnswerResult, type RunnerApi, type RedoPart, type SaveState } from './runnerTypes';
 import ShadowingActivity from './ShadowingActivity';
 import BlockActivity from './BlockActivity';
 import KidsShadowing, { KidsFrame, KidsIntro, KidsWatch, StarFriend } from './KidsHomework';
@@ -32,7 +35,7 @@ const SFX_CORRECT = 4015;
 const SFX_WRONG = 4025;
 const SFX_FINISH = 5037;
 
-type Phase = { k:'review'; words:ReviewWord[]; following:number; offset:number } | { k:'summary' } | { k:'practice'; items:HwItem[] } | { k: 'intro' } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number } | { k: 'retry'; keys: string[]; pos: number; meaning?: {order:number[][]; offset:number; following:number} };
+type Phase = {k:'choiceReview';plan:NonNullable<ReturnType<typeof choicePlan>>;following:number} | {k:'picker'} | { k:'review'; words:ReviewWord[]; following:number; offset:number } | { k:'summary' } | { k:'practice'; items:HwItem[] } | { k: 'intro' } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number } | { k: 'retry'; keys: string[]; pos: number; meaning?: {order:number[][]; offset:number; following:number} };
 
 /** Student attempts and isolated teacher previews share this activity sequence. */
 export default function HomeworkRunner({
@@ -79,6 +82,9 @@ export default function HomeworkRunner({
 }) {
   const { t, i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
+  useEffect(()=>{
+    if(items.some(i=>i.config.block?.autoReview)) new Image().src='/homework-art/book-review.png';
+  },[items]);
   const [showWrong, setShowWrong] = useState(false);
   const [answers, setAnswers] = useState(initialAnswers);
   const [doneItems, setDoneItems] = useState(finishedItems);
@@ -93,6 +99,8 @@ export default function HomeworkRunner({
   function nextPhase(completed:Set<string>,following:number,results=answers):Phase|null {
     // Continue studying offline, but wait for the first-attempt grades before building the review.
     if(api.syncAnswers && [...results.values()].some(a=>a.correct===null)) return following<0?{k:'summary'}:null;
+    const plan=choicePlan(items,completed,results,metadata.current,reviewRound);
+    if(plan)return {k:'choiceReview',plan,following};
     if (!directFinish) {
       const review = meaningReview(items,completed,results,reviewedChoices.current);
       if (review) return {k:'retry',keys:review.keys,pos:0,meaning:{order:review.order,offset:review.offset,following}};
@@ -144,6 +152,7 @@ export default function HomeworkRunner({
   const savingItem = useRef(false);
   const finishing = useRef(false);
   const shownAt = useRef(performance.now());
+  const [questionVersion,setQuestionVersion]=useState(0);
   const pendingAnswer = useRef(false);
   const sensorItem = phase.k === 'item' ? items[phase.i] : phase.k === 'retry' ? items.find(it => it.id === phase.keys[phase.pos]?.split(':')[0]) : undefined;
   const rawQuestion = phase.k === 'retry' ? Number(phase.keys[phase.pos]?.split(':')[1])
@@ -220,8 +229,9 @@ export default function HomeworkRunner({
       if (positionKey) { try { localStorage.removeItem(positionKey); if(reviewKey)localStorage.removeItem(reviewKey); if(meaningKey)localStorage.removeItem(meaningKey); } catch { /* Server completion takes precedence. */ } }
       if ('nextRound' in r) return;
       if (r.answers) setAnswers(r.answers);
+      const score=preview && answers.size===total ? [...answers.values()].filter(a=>a.correct).length : r.score;
       playSfx(SFX_FINISH);
-      setPhase({ k: 'done', score: r.score, total: r.total });
+      setPhase({ k: 'done', score, total: r.total });
     } catch {
       setPhase({ k: 'finishing', error: true });
     } finally {
@@ -247,7 +257,7 @@ export default function HomeworkRunner({
       if (!embeddedGame && sensorItem?.kind!=='game' && res.correct !== null) playSfx(res.correct ? SFX_CORRECT : SFX_WRONG);
       if (res.answer) sensor('revealed');
     } catch {
-      /* 숙제가 닫혔거나 저장 실패 — 바깥 화면이 안내한다 */
+      setQuestionVersion(v=>v+1);
     } finally {
       pendingAnswer.current = false;
       setBusy(false);
@@ -310,6 +320,17 @@ export default function HomeworkRunner({
 
   // ---------- 화면 ----------
   if (damaged) return <p role="alert" className="p-6 text-lg">지원하지 않는 블록 버전 또는 손상된 자료입니다. 선생님에게 알려 주세요. / Unsupported or damaged activity. Please contact your teacher.</p>;
+  if(phase.k==='choiceReview') return <ChoiceReview plan={phase.plan} api={api} meta={metadata.current} onDone={()=>{
+    const updated=new Map(answers);
+    for(const miss of phase.plan.study) {
+      const data=metadata.current.get(miss.item.id) as HwServerItemAttempt['meta'];
+      updated.set(miss.key,{correct:data.choiceReview?.[miss.index]?.correct===true,answer:miss.meaning});
+    }
+    setAnswers(updated);
+    const transition=nextPhase(doneItems,phase.following,updated);
+    if(transition)setPhase(transition);
+    else openItem(phase.following);
+  }}/>;
   if(phase.k==='review') return <WordReview api={preview?{...api,sensor:undefined}:api} words={phase.words}
     onResult={(index,right)=>{
       reviewLog.current[phase.offset+index]={sources:phase.words[index].sources,right};
@@ -324,18 +345,14 @@ export default function HomeworkRunner({
       setPhase(nextPhase(doneItems,-1,grades)??{k:'summary'});
     }}/>;
   }
-  if(phase.k==='summary') return <SubmissionCard answers={answers} words={reviewedVocabulary(items,answers,metadata.current).length}
-    count={groups.length} reviewed={reviewLog.current.length + reviewedChoices.current.size} onSubmit={()=>void doFinish()}
-    onRetry={()=>setPhase({k:'practice',items:practiceItems(items,answers)})}/>;
-  if(phase.k==='practice') return <>
-    <button className="min-h-11 text-blue-700" onClick={()=>setPhase({k:'summary'})}>다시하기 종료 · 제출 화면으로</button>
-    <HomeworkRunner preview practice startImmediately title={title} items={phase.items} initialAnswers={new Map()}
-      finishedItems={new Set()} shadowLinesDone={new Map()} alreadyFinished={false} saveState="saved"
-      api={{progress:async()=>{},submit:async(id,i,response)=>{
-        const q=phase.items.find(it=>it.id===id)!.content.questions[i];
-        return q.correct===undefined?{correct:null,answer:null}:{correct:gradeLocal(q,response),answer:answerTextLocal(q)};
-      },finish:async()=>{setPhase({k:'summary'});return {nextRound:true};}}}/>
-  </>;
+  if(phase.k==='summary') return <SubmissionCard onSubmit={()=>void doFinish()} onRetry={()=>setPhase({k:'picker'})}/>;
+  if(phase.k==='picker')return <PracticePicker groups={groups} onSubmit={()=>void doFinish()} onRetry={()=>setPhase({k:'summary'})}
+    onPick={i=>setPhase({k:'practice',items:practiceItems(groups[i].indices.map(index=>items[index]),answers)})}/>;
+  if(phase.k==='practice') return <RedoActivity title={title} preview={preview} items={phase.items} originals={items} parent={api}
+    meta={metadata.current} onCancel={()=>setPhase({k:'picker'})} onComplete={grades=>{
+      setAnswers(old=>new Map([...old,...grades]));
+      setPhase({k:'summary'});
+    }}/>;
   if (kids && phase.k === 'intro') {
     const started = doneItems.size > 0;
     return (
@@ -585,7 +602,7 @@ export default function HomeworkRunner({
           studioActive=false;
           content=<ReviewWordTargets key={cq.id} question={cq} disabled={busy || !!feedback} onAnswer={r=>void answer(it.id,showQi,r)}/>;
         } else {
-          content = <QuestionCard homework key={`${it.id}-${showQi}`} q={cq} guideText={it.config.block?.method === 'material:write' ? (en ? 'Write in English.' : '영어로 써 보세요.') : undefined} spellingHint={cq.guidedSpelling&&api.spellingHint?(level)=>api.spellingHint!(it.id,showQi,level):undefined} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, showQi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} nextBusy={busy} />;
+          content = <QuestionCard homework key={`${it.id}-${showQi}-${questionVersion}`} q={cq} guideText={it.config.block?.method === 'material:write' ? (en ? 'Write in English.' : '영어로 써 보세요.') : undefined} spellingHint={cq.guidedSpelling&&api.spellingHint?(level)=>api.spellingHint!(it.id,showQi,level):undefined} onSensor={sensor} disabled={busy || !!feedback} onAnswer={(r) => void answer(it.id, showQi, r)} studio={studioActive} finalCheck={finalCheck} result={feedback} nextBusy={busy} />;
         }
       }
     }
@@ -672,4 +689,56 @@ function FeedbackBar({ result, question }: { result: AnswerResult; question?: Hw
       {question?.word && meaning && <p className="text-lg font-bold">{question.word} · {meaning}</p>}
     </div>
   );
+}
+
+// Stage the selected activity without replacing the completed attempt until every
+// question (and any required automatic review) has been finished.
+function RedoActivity({title,preview,items,originals,parent,meta,onCancel,onComplete}:{
+  title:string;preview:boolean;items:HwItem[];originals:HwItem[];parent:RunnerApi;meta:StudyMeta;
+  onCancel:()=>void;onComplete:(grades:Map<string,AnswerResult>)=>void;
+}) {
+  const en=useTranslation().i18n.language.startsWith('en');
+  const [saving,setSaving]=useState(false);
+  const [session]=useState(()=>{
+    const revision=crypto.randomUUID();
+    const grades=new Map<string,AnswerResult>();
+    const parts:RedoPart[]=items.map(item=>({id:item.id,previous:String(meta.get(item.id)?.revision??''),answers:[]}));
+    const part=(id:string)=>parts.find(p=>p.id===id)!;
+    const grade=(id:string,index:number,response:string,ms:number,retry=false)=>{
+      const q=items.find(it=>it.id===id)!.content.questions[index];
+      const original=originals.find(it=>it.id===id)!.content.questions[index];
+      const raw=q.qtype==='choice'&&q.choices&&original.choices?String(original.choices.indexOf(q.choices[Number(response)])):response;
+      if(retry)part(id).answers[index].retry=raw;
+      else part(id).answers[index]={response:raw,ms:Math.round(ms)};
+      const result={correct:gradeLocal(q,response),answer:answerTextLocal(q)};
+      grades.set(answerKey(id,index),result);
+      return result;
+    };
+    const api:RunnerApi={
+      cacheScope:parent.cacheScope?parent.cacheScope+'.redo.'+revision:undefined,
+      uploadRecording:parent.uploadRecording,
+      submit:async(...args)=>grade(...args),
+      review:async(id,index,event,response,ms)=>event==='retry'?grade(id,index,response,ms,true):{correct:null,answer:null},
+      progress:async(id,event,data)=>{if(event==='item_complete')part(id).meta=data;},
+      finish:async()=>{
+        setSaving(true);
+        try {
+          // Replaying scheduled videos is practice only. Never replace view credits or award stamps here.
+          if (!items.every(it=>it.config.watch)) {
+            if(!preview && parent.redo)await parent.redo(revision,parts);
+            for(const p of parts)meta.set(p.id,{...p.meta,revision});
+          }
+          onComplete(grades);
+          return {nextRound:true};
+        } catch(e) {setSaving(false);throw e;}
+      },
+    };
+    return {api,revision};
+  });
+  return <>
+    <button type="button" disabled={saving} className="min-h-11 text-blue-700" onClick={onCancel}>{en?'Leave practice':'다시하기 종료'}</button>
+    <HomeworkRunner preview={preview} practice startImmediately title={title} items={items.map(it=>it.config.watch?{...it,config:{...it.config,targetViews:1,youtubePlaylist:false}}:it)} initialAnswers={new Map()}
+      finishedItems={new Set()} shadowLinesDone={new Map()} alreadyFinished={false} saveState="saved"
+      api={session.api} reviewRound={session.revision}/>
+  </>;
 }

@@ -1,3 +1,5 @@
+import { SpeechPreference } from '../components/homework/SpeechPreference';
+import { hwChoiceReview, hwRedo } from '../lib/homework/studentApi';
 import VocabularyProgress from '../components/homework/VocabularyProgress';
 import { hwSpellingHint } from '../lib/homework/studentApi';
 import '../i18n/materialHomeworkLocales';
@@ -268,6 +270,8 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
   const api = useMemo<RunnerApi>(
     () => ({
       cacheScope: token,
+      review:(...args)=>hwChoiceReview(token,...args),
+      redo:(revision,parts)=>hwRedo(token,revision,parts),
       syncAnswers: ()=>run(async()=>{
         const rows=await syncHomeworkAnswers(token);
         return new Map(rows.map(a=>[answerKey(a.item_id,a.q_index),{correct:a.correct,answer:a.answer}]));
@@ -351,6 +355,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
             {state.shortRepeat.lastScore !== null && <p>{t('wordMemory.lastRoundScore', { score: state.shortRepeat.lastScore, total: state.shortRepeat.lastTotal })}</p>}
           </aside>}
         </div>
+        <SpeechPreference token={savedToken()} homework={token}>
         <HomeworkRunner
           startImmediately
           title={state.title}
@@ -366,6 +371,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
           saveState={saveState}
           onHome={onHome}
         />
+        </SpeechPreference>
       </div>
     </div>
   );

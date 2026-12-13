@@ -498,7 +498,7 @@ function MaterialOptions({ material, activities, settings, capacities, onChange 
       </div>;
     })}</div>
     <div className={material.kind === 'word' || material.kind === 'frequent' ? 'hw-activity-settings hw-word-settings' : 'hw-activity-settings'}>
-    {activities.some(a=>a==='learn'||a==='sceneWords') && <label>{en?'Word audio':'단어 음원 반복'}
+    {activities.some(a=>a==='learn'||a==='sceneWords'||a==='choice') && <label>{en?'Word audio':'단어 음원 반복'}
       <select value={settings.listenCount??2} onChange={e=>onChange({listenCount:Number(e.target.value) as 1|2|3})}>
         {[1,2,3].map(n=><option key={n} value={n}>{n}{en?'×':'회'}</option>)}
       </select></label>}
@@ -512,6 +512,7 @@ function MaterialOptions({ material, activities, settings, capacities, onChange 
     </>}
     {activities.includes('spell') && <label>{t('spelling')}<select value={settings.spelling || 'first'} onChange={e => onChange({ spelling: e.target.value as Settings['spelling'] })}>
       <option value="first">{t('first')}</option><option value="one">{t('one')}</option><option value="all">{t('allLetters')}</option></select></label>}
+    {activities.includes('choice') && !!capacities.choice && <ReviewSetting en={en} enabled={settings.autoReview!==false} change={autoReview=>onChange({autoReview})}/>}
     {activities.includes('hide') && <label>{t('hide')}<select value={settings.mask ?? 1} onChange={e => onChange({ mask: e.target.value === 'all' ? 'all' : e.target.value === '3' ? 3 : 1 })}>
       <option value="1">{t('oneWord')}</option><option value="3">{t('threeWords')}</option><option value="all">{t('wholeSentence')}</option></select></label>}
     {activities.includes('write') && <label>{t('writing')}<select value={settings.writing || 'blank'} onChange={e => onChange({ writing: e.target.value as Settings['writing'] })}>
@@ -520,4 +521,29 @@ function MaterialOptions({ material, activities, settings, capacities, onChange 
       <option value="">{t('pickRole')}</option>{roles.map(role => <option key={role}>{role}</option>)}</select></label>}
     </div>
   </section>;
+}
+
+function ReviewSetting({en,enabled,change}:{en:boolean;enabled:boolean;change:(on:boolean)=>void}) {
+  const label=en?'Review missed words':'틀린 단어 자동 복습';
+  const [show,setShow]=useState(false);
+  const hint=useRef<HTMLDivElement>(null);
+  const id=useId();
+  useEffect(()=>{
+    if(!show) return;
+    function close(e:PointerEvent){ if(!hint.current?.contains(e.target as Node))setShow(false); }
+    document.addEventListener('pointerdown',close);
+    return ()=>document.removeEventListener('pointerdown',close);
+  },[show]);
+  return <div className="hw-review-setting">
+    <div ref={hint} onKeyDown={e=>{if(e.key==='Escape')setShow(false);}}>
+      {label}
+      <button type="button" className="text-primary min-h-9 min-w-8" aria-label={en?'Review help':'자동 복습 도움말'} aria-expanded={show} aria-describedby={show?id:undefined}
+        onPointerEnter={e=>{if(e.pointerType==='mouse')setShow(true);}} onPointerLeave={e=>{if(e.pointerType==='mouse')setShow(false);}}
+        onClick={()=>setShow(true)} onBlur={()=>setShow(false)}>ⓘ</button>
+      {show && <span role="tooltip" id={id}>{en?'Listen to missed words and learn them again before one more try.':'틀린 단어를 다시 듣고 익힌 후 한 번 더 문제를 풀어요.'}</span>}
+    </div>
+    <button type="button" role="switch" aria-label={label} aria-checked={enabled} onClick={()=>change(!enabled)}>
+      <span aria-hidden="true"/>{enabled?'ON':'OFF'}
+    </button>
+  </div>;
 }

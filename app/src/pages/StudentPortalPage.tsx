@@ -1,3 +1,4 @@
+import { SpeechPreference } from '../components/homework/SpeechPreference';
 import VocabularyProgress from '../components/homework/VocabularyProgress';
 import { formatHomeworkDeadline } from '../lib/homework/deadline';
 import { useCallback, useEffect, useState } from 'react';
@@ -75,7 +76,11 @@ export default function StudentPortalPage() {
 
   const homeworkCode = homeworkCodeFromUrl();
   if (!token) return <LoginView homeworkCode={homeworkCode} onDone={setToken} />;
-  if (homeworkCode) return <Navigate to={`/hw/${homeworkCode}`} replace />;
+  if (homeworkCode) return (
+    <SpeechPreference token={token} beforeRedirect>
+      <Navigate to={`/hw/${homeworkCode}`} replace />
+    </SpeechPreference>
+  );
   return (
     <HomeView
       home={home}
@@ -245,6 +250,7 @@ function HomeView({
         </button>
       </header>
 
+      {!hwClosed && <SpeechPreference token={savedToken()} />}
       {section === 'homework' && !hwClosed && savedToken() && <StudentHomeworkPush token={savedToken()!} en={en} />}
       {grammar.error && <div role="status" className="mx-auto w-full max-w-xl">
         문법 목록을 불러오지 못했어요. <button type="button" onClick={grammar.retry} className="underline">다시 시도</button>

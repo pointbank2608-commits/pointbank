@@ -18,6 +18,15 @@ if(speechQA) await (await import('./speech-fixture.mjs')).prepareSpeechFixture(d
 if(process.env.HOMEWORK_VOCABULARY_QA==='1') for(const name of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games']) {
   await db.exec(readFileSync(new URL('../../../supabase/'+name+'.sql',import.meta.url),'utf8'));
 }
+if (process.env.HOMEWORK_REVIEW_QA==='1') {
+  if(process.env.HOMEWORK_PREF_QA==='1') {
+    await db.exec('create table parent_accounts(student_id uuid primary key,login_key bytea)');
+    await db.exec(readFileSync(new URL('../../../supabase/196_homework_speech_preference.sql',import.meta.url),'utf8'));
+  }
+  for(const name of ['197_homework_choice_review','198_homework_activity_redo']) {
+    await db.exec(readFileSync(new URL('../../../supabase/'+name+'.sql',import.meta.url),'utf8'));
+  }
+}
 const bank=await curriculumFixture(db);
 if (process.env.HOMEWORK_STUDENT_QA === '1') {
   await db.exec(readFileSync(new URL('../../../supabase/162_student_practice_words.sql',import.meta.url),'utf8'));
@@ -88,6 +97,9 @@ const signatures={
   student_login_by_phone:['p_name','p_phone','p_device'],student_login_for_homework:['p_homework_code','p_name','p_phone','p_device'],
   student_logout:['p_token'],student_home:['p_token'],hw_open_personal:['p_access'],
   student_open_homework_target:['p_token','p_access'],student_open_homework:['p_token','p_code'],
+  student_speech_preference:['p_token','p_homework','p_choice'], parent_speech_preference:['p_token','p_choice'],
+  hw_choice_review:['p_token','p_item','p_idx','p_step','p_response','p_ms','p_version'],
+  hw_redo_activity:['p_token','p_revision','p_parts'],
   hw_state:['p_token'],hw_finish:['p_token'],hw_daily_roll:['p_token'],hw_progress:['p_token','p_item_id','p_event','p_meta','p_client_id'],
   hw_submit:['p_token','p_item_id','p_q_index','p_response','p_client_id','p_ms'],
 };
@@ -104,7 +116,10 @@ from(table){
   }});
   return q;
 },
-rpc:async(name,args)=>(await fetch('/test-rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args})})).json()
+rpc(name,args){
+  const call=signal=>fetch('/test-rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args}),signal}).then(r=>r.json());
+  return {abortSignal:call,then:(ok,fail)=>call().then(ok,fail)};
+}
 };`;
 const server=await createGuidedServer(port,{
   client,academy:a,seed:{students,classes,lists,lessons:[],videoClips,bank},
@@ -118,7 +133,7 @@ const server=await createGuidedServer(port,{
       const keys=Object.hasOwn(signatures,proc)?signatures[proc]:null;
       let data=null;
       if(keys){
-        const params=keys.map(k=>typeof args[k]==='object' && args[k]!==null && (!Array.isArray(args[k]) || k==='p_items')?JSON.stringify(args[k]):args[k]??null);
+        const params=keys.map(k=>typeof args[k]==='object' && args[k]!==null && (!Array.isArray(args[k]) || k==='p_items' || k==='p_parts')?JSON.stringify(args[k]):args[k]??null);
         const binds=keys.map((_,i)=>'$'+(i+1)).join(',');
         data=(await db.query('select '+proc+'('+binds+') as v',params)).rows[0].v;
       }else if(name==='hw_recording_originals'){
@@ -172,6 +187,15 @@ if (speechQA) {
     const source={kind:'word',id:'trip',name:'Trip',cards:wordCards.slice(0,4)};
     const {buildMaterialPlan}=await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
     draft.items.unshift(...buildMaterialPlan(source,{activities:['learn','choice'],quantities:{learn:1,choice:2}},source.cards.map(c=>({...c,level:1}))).items);
+  }
+  if(process.env.HOMEWORK_REVIEW_QA==='1'){
+    const {buildMaterialPlan}=await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
+    const source={kind:'word',id:'review-test',name:'Animals & Fruit',cards:['apple','bear','cat'].map((word,i)=>({
+      id:word,word,meaning:['사과','곰','고양이'][i],level:1,imageUrl:'/word-bank-lineart/'+word+'.webp'
+    }))};
+    const plan=buildMaterialPlan(source,{activities:['choice'],quantities:{choice:3},listenCount:2},source.cards);
+    const issue=await db.query('select hw_assign_draft($1,$2,$3,null,$4) as issue',[c,JSON.stringify({...draft,id:crypto.randomUUID(),title:'사과와 동물 복습',items:plan.items}),[students[0].id],crypto.randomUUID()]);
+    console.log('Review QA homework URL: '+origin+'/hw/'+issue.rows[0].issue.code);
   }
   const {rows}=await db.query('select hw_assign_draft($1,$2,$3,null,$4) as issue',[c,JSON.stringify(draft),[students[0].id],crypto.randomUUID()]);
   console.log('Speech QA homework URL: '+origin+'/hw/'+rows[0].issue.code);

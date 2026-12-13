@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import React, { act } from 'react';
+import { createInstance } from 'i18next';
+import { initReactI18next } from 'react-i18next';
 import { createServer } from 'vite';
 
 const app=fileURLToPath(new URL('../../',import.meta.url));
@@ -42,6 +44,7 @@ const server=await createServer({root:app,configFile:false,appType:'custom',logL
   esbuild:{jsx:'automatic'},oxc:{jsx:{runtime:'automatic'}},
   plugins:[{name:'test-speech',enforce:'pre',load(id) {
     const file=id.replaceAll('\\','/');
+    if (file.endsWith('/lib/supabase.ts')) return 'export const supabase=globalThis.testSpeech;';
     if (file.endsWith('/lib/homework/blockApi.ts')) return 'export const {recordingUrl,reviewBlock,reviewSpeech,saveSpeechNote}=globalThis.testSpeech;';
     if (file.endsWith('/components/PlainTeachingVideo.tsx')) return 'export default function MockVideo(){return null;}';
   }}]});
@@ -129,23 +132,63 @@ try {
   late({results:[segment('stale')]});
   assert.deepEqual(seen,['apple','apple apple','bus','bus ride']);
   console.log('PASS whole repeats, mixed utterances, v2 preservation, manual overrides, summary cases and final/interim/retake isolation');
+  const i18n=createInstance();
+  await i18n.use(initReactI18next).init({lng:'ko',resources:{ko:{translation:{}},en:{translation:{}}}});
+  const {SpeechPreference}=await server.ssrLoadModule('/src/components/homework/SpeechPreference.tsx');
   const {useSpeechChoice}=await server.ssrLoadModule('/src/components/homework/useSpeechChoice.tsx');
-  const starts=[], firstSession={};
+  const starts=[], firstSession={}, calls=[], records=new Map();
+  let failed=false;
+  globalThis.testSpeech.rpc=(fn,args)=>({abortSignal:async()=>{
+    calls.push({fn,args});
+    if(failed) return {error:'offline'};
+    const parent=fn==='parent_speech_preference', id=parent?'A':args.p_token;
+    const row=records.get(id)??{choice:'unset',guardian_allowed:false};
+    if(args.p_choice) {
+      row.choice=args.p_choice;
+      row.setup_seen=true;
+      if(parent)row.guardian_allowed=row.choice==='enabled';
+      records.set(id,row);
+    }
+    return {data:{...row}};
+  }});
   function Mic({api}) {
-    const consent=useSpeechChoice(api,true,allow=>starts.push(allow));
+    const consent=useSpeechChoice(api,true,async allow=>starts.push(await allow));
     return React.createElement('div',null,React.createElement('button',{onClick:consent.start},'말하기'),consent.settings);
   }
   const openMic=async(key,api)=>act(async()=>root.render(React.createElement(Mic,{key,api})));
   await openMic('first',firstSession);await click('말하기');
-  assert.deepEqual(starts,[]);
-  await click('녹음만 하기');await openMic('second',firstSession);await click('말하기');
-  assert.deepEqual(starts,[false,false]);
-  await click('음성 인식 설정');await click('음성 인식 사용');await click('말하기');
-  assert.deepEqual(starts,[false,false,true]);
+  assert.deepEqual(starts,[false]);
+  await click('음성 인식 설정');await click('녹음하고 자동 채점하기');await openMic('second',firstSession);await click('말하기');
   await openMic('other',{});await click('말하기');
-  assert.deepEqual(starts,[false,false,true]);await click('음성 인식 사용');
-  assert.deepEqual(starts,[false,false,true,true]);
-  console.log('PASS first-use speech consent, opting out, one-tap subsequent takes and session isolation');
+  assert.deepEqual(starts,[false,true,false]);assert.equal(calls.length,0);
+  const show=async(token,homework,parent=false)=>act(async()=>root.render(React.createElement(SpeechPreference,
+    {key:homework||token,token,homework,parent},homework?React.createElement(Mic,{api:{}}):null)));
+  const dialog=()=>container.querySelector('dialog[open]');
+  await act(async()=>root.render(React.createElement(SpeechPreference,{token:'A',beforeRedirect:true},'redirect')));
+  assert(!container.textContent.includes('redirect'));assert(dialog());assert(container.textContent.includes('말하기 숙제를 자동으로 채점할까요?'));
+  failed=true;await click('녹음하고 자동 채점하기');assert(dialog());assert(container.querySelector('[role=alert]'));
+  failed=false;await click('녹음하고 자동 채점하기');assert(!dialog());assert.equal(container.textContent,'redirect');
+  await show('A','word');await click('말하기');assert(!dialog());assert.equal(starts.at(-1),false);
+  await show('parent',undefined,true);await act(async()=>container.querySelector('button').click());
+  await click('녹음하고 자동 채점하기');assert(!dialog());
+  await show('A','sentence');await click('말하기');await click('말하기');
+  assert.deepEqual(starts.slice(-2),[true,true]);assert(!dialog());
+  assert.equal(calls.at(-1).args.p_homework,'sentence');
+  records.get('A').guardian_allowed=false;await click('말하기');assert.equal(starts.at(-1),false);
+  records.get('A').guardian_allowed=true;
+  failed=true;await click('말하기');assert.equal(starts.at(-1),false);
+  await show('B');assert(!dialog());assert(!container.textContent.includes('자동 채점'));
+  failed=false;await show('A');assert(!dialog());await show('B');assert(dialog());await click('닫기');
+  await show('B','word');await click('말하기');assert.equal(starts.at(-1),false);
+  await show('B');assert(!dialog());
+  await show('A','word');await click('음성 인식 설정');await click('녹음만 하기');
+  await show('A','next');await click('말하기');assert(!dialog());assert.equal(starts.at(-1),false);
+  await act(async()=>{await i18n.changeLanguage('en');});
+  await click('Speech recognition settings');
+  assert(container.textContent.includes('Automatically grade speaking homework?'));
+  await click('Record only');
+  await act(async()=>{await i18n.changeLanguage('ko');});
+  console.log('PASS preview isolation, first setup, persistence, dismissal, failures, guardian gating, revocation, device and account changes');
   function App() {
     const playback=useSpeechPlayback();
     const [,update]=React.useState(0);
