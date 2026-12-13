@@ -263,7 +263,8 @@ function PracticeCard({ item, api, preview, onSensor, onDone }: Props) {
           rec.stop();
         }} />
       {rec.take && !recordingBusy && <><SpeechFeedback take={rec.take} show={canGrade && block.showSpeech!==false}/>
-        {rec.url && <audio ref={recordedAudio} className="w-full" controls src={rec.url} aria-label="내 녹음 듣기" onPlay={() => {
+        <span className="text-sm">녹음 {rec.take.duration.toFixed(1)}초</span>
+        {rec.url && <audio key={rec.url} preload="metadata" ref={recordedAudio} className="w-full" controls src={rec.url} aria-label="내 녹음 듣기" onPlay={() => {
           stopAudio();
           setPlaying(false);
           control.current?.pause();

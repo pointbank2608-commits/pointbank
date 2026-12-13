@@ -1,4 +1,4 @@
-import { type CSSProperties, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Material } from '../../../lib/homework/materialPlan';
 import type { CatalogueMaterial, HomeworkEpisode } from '../../../lib/homework/materialSources';
@@ -25,6 +25,8 @@ type Props = {
   onChangeVideos: (source: Material, videos: string[]) => void;
   catalogue: Partial<Record<Kind, CatalogueMaterial[]>>;
   categories: Kind[];
+  counts: Record<Kind,number>;
+  onChooseMany:(sources:Material[],include:boolean)=>void;
   selected: Record<string, ContentSelection>;
   failed: Kind[];
   onCategory: (kind: Kind) => void;
@@ -75,7 +77,7 @@ function Contents({source,settings,onConfigure,onChangeVideos,en}:{source:Materi
         <input type="checkbox" aria-label={c.word} checked={chosenCards.has(c.id)} onChange={()=>toggleItem(chosenCards,c.id,'cardIds')}/>
         <span lang="en">{c.word}</span>
         <div className="hw-sentence-meaning"><input type="text" aria-label={c.word+(en?' · Korean meaning':' · 한글 뜻')}
-          placeholder={en?'Enter Korean meaning':'한글 뜻 입력'} value={meaning}
+          disabled={!chosenCards.has(c.id)} placeholder={en?'Enter Korean meaning':'한글 뜻 입력'} value={meaning}
           onChange={event=>onConfigure(source,{meanings:{...settings.meanings,[c.id]:event.target.value}})}/>
           {!meaning.trim() && <small>{en?'Meaning is missing':'뜻이 비어 있어요'}</small>}</div>
       </div>;
@@ -90,9 +92,6 @@ function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'se
 }) {
   const visible=rows.filter(row=>props.selected[sourceKey(row)] || !row.chapter);
   function toggleSource(source:Material) {
-    const key = sourceKey(source);
-    const otherExpanded = expanded.filter(value=>value!==key);
-    setExpanded(props.selected[key] ? otherExpanded : [...otherExpanded,key]);
     props.onChoose(source);
   }
   const label=en?{word:'Word list',sentence:'Sentence list',scene:'Scene',frequent:'Vocabulary range'}[kind]:
@@ -105,7 +104,7 @@ function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'se
       const sourceTotal=source.youtubeVideos?.length ?? source.cards.length+(source.scene?.lines.length ?? 0);
       const chosen=settings && selectHomeworkMaterial(source,settings);
       const count=chosen ? chosen.youtubeVideos?.length ?? chosen.cards.length+(chosen.scene?.lines.length ?? 0):0;
-      const name=kind === 'word' || kind === 'sentence' ? source.name : label+' · '+source.name;
+      const name=kind==='scene' ? label+' · '+source.name : source.topic || source.name;
       const scopeLabel=source.academyShared ? (en?'Academy-wide':'학원 전체') : '';
       function toggleOpen() {
         setExpanded(open?expanded.filter(k=>k!==key):[...expanded.filter(k=>k!==key),key]);
@@ -113,13 +112,13 @@ function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'se
       return <div className="hw-source-accordion" key={key}>
         <div className={'hw-source-head'+(settings?' is-selected':'')}>
           <button type="button" disabled={!sourceTotal && !source.scene} aria-expanded={open} onClick={toggleOpen}>
-            <span className="material-symbols-outlined" aria-hidden>{open?'expand_less':'expand_more'}</span>
+            <span className="material-symbols-outlined" aria-hidden>{open?'expand_more':'chevron_right'}</span>
             <strong>{name}</strong>{scopeLabel && <small>{scopeLabel}</small>}
-            {chosen && <small>{count}/{sourceTotal}{en?' selected':'개 선택'}</small>}</button>
-          <input aria-label={[name,scopeLabel,en?'selected':'선택'].filter(Boolean).join(' ')} value={source.id} type="checkbox" checked={!!settings} disabled={!sourceTotal && !source.scene}
+            <b className="hw-list-qty">{chosen && count!==sourceTotal ? count+' / ' : ''}{sourceTotal}{en?'':kind==='sentence'?'문장':'개'}</b></button>
+          <input aria-label={[name,scopeLabel,en?'selected':'선택'].filter(Boolean).join(' ')} value={source.id} ref={el=>{if(el) el.indeterminate=count>0 && count<sourceTotal;}} type="checkbox" checked={!!settings} disabled={!sourceTotal && !source.scene}
             onChange={()=>toggleSource(source)}/>
         </div>
-        {open && <fieldset disabled={!settings} className="min-w-0"><Contents source={source} settings={settings ?? {cardIds:[],lineIds:[]}} en={en} onConfigure={props.onConfigure} onChangeVideos={props.onChangeVideos}/></fieldset>}
+        {open && <fieldset disabled={!settings && !!source.youtubeVideos} className="min-w-0"><Contents source={source} settings={settings ?? {cardIds:[],lineIds:[]}} en={en} onConfigure={props.onConfigure} onChangeVideos={props.onChangeVideos}/></fieldset>}
       </div>;
     })}
   </div>;
@@ -128,69 +127,86 @@ function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'se
 export default function HomeworkMaterialSelection(props: Props) {
   const {t,i18n}=useTranslation('materialHomework');
   const en=i18n.language.startsWith('en');
-  const [expanded,setExpanded]=useState<string[]>(()=>Object.keys(props.selected));
-  const id = useId();
-  const scroller = useRef<HTMLDivElement>(null);
-  const requestedSection = useRef<Kind | null>(null);
-  function toggleSection(kind: Kind) {
-    requestedSection.current = props.categories.includes(kind) ? null : kind;
-    props.onCategory(kind);
+  const [expanded,setExpanded]=useState<string[]>([]);
+  const [queries,setQueries]=useState<Partial<Record<Kind,string>>>({});
+  const [youtubeOpen,setYoutubeOpen]=useState(false);
+  const id=useId();
+  const scroller=useRef<HTMLDivElement>(null);
+  const positions=useRef<Partial<Record<Kind,number>>>({});
+  const kind=props.categories[0] ?? 'word';
+  const query=queries[kind] ?? '';
+  const filter=query.trim().toLowerCase();
+  const rows=props.catalogue[kind];
+  const loading=!rows;
+  const failed=props.failed.includes(kind);
+  const match=(source:CatalogueMaterial)=>!filter || source.name.toLowerCase().includes(filter)
+    || source.cards.some(c=>c.word.toLowerCase().includes(filter)||c.meaning?.toLowerCase().includes(filter));
+  const heading=en?{word:'Word lists',sentence:'Sentence collections',scene:'Animations',frequent:'Frequent words'}:
+    {word:'단어장 목록',sentence:'문장 모음',scene:'애니메이션 목록',frequent:'빈출 단어 목록'};
+  const search=en?'Search '+heading[kind]:{word:'단어장 검색',sentence:'문장 검색',scene:'애니메이션 검색',frequent:'빈출 단어 검색'}[kind];
+  const count=kind==='scene'?props.episodes.length+props.youtubeSources.length:rows?.length;
+  useLayoutEffect(()=>{
+    if(scroller.current) scroller.current.scrollTop=positions.current[kind]??0;
+  },[kind,loading]);
+  useLayoutEffect(()=>{
+    const box=scroller.current;
+    const footer=box?.closest('.hw-studio')?.querySelector('footer');
+    if (!box || !footer || typeof ResizeObserver==='undefined') return;
+    const fit=()=>{
+      const top=box.getBoundingClientRect().top;
+      if(top>=0) box.style.height=Math.max(220,window.innerHeight-top-footer.getBoundingClientRect().height-36)+'px';
+    };
+    fit();
+    const resize=new ResizeObserver(fit);
+    resize.observe(footer);
+    if(box.previousElementSibling) resize.observe(box.previousElementSibling);
+    window.addEventListener('resize',fit);
+    return ()=>{resize.disconnect();window.removeEventListener('resize',fit);};
+  },[kind]);
+  function list(data:CatalogueMaterial[]) {
+    return <SourceGroup {...props} kind={kind} rows={data} en={en} expanded={expanded} setExpanded={setExpanded}/>;
   }
-  useLayoutEffect(() => {
-    const kind = requestedSection.current;
-    requestedSection.current = null;
-    const area = scroller.current;
-    const section = area?.querySelector<HTMLElement>(`[data-kind="${kind}"]`);
-    if (!area || !section) return;
-    // Bring the headers clear of the sticky footer on short phone screens.
-    area.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    const viewport = area.getBoundingClientRect();
-    const bounds = section.getBoundingClientRect();
-    if (bounds.top < viewport.top) area.scrollTop += bounds.top - viewport.top;
-    else if (bounds.bottom > viewport.bottom) area.scrollTop += bounds.bottom - viewport.bottom;
-  }, [props.categories]);
-  const labels = {word:t('wordLists'),sentence:t('sentenceLists'),scene:t(category.scene),frequent:t(category.frequent)};
-  function contents(kind: Kind) {
-    const rows = props.catalogue[kind];
-    const failure = props.failed.includes(kind);
-    const status = failure ? <p role="alert">{t('loadFailed')} <button type="button" onClick={props.onRetry}>{t('reload')}</button></p>
-      : !rows ? <p role="status">{t('loading')}</p> : null;
-    if (kind === 'frequent') return <FrequentWordPanel rows={rows ?? []} view={props.frequentView} onView={props.onFrequentView}
-      selected={props.selected} onChoose={props.onChoose} en={en} next={null} status={status}/>;
-    if (kind === 'scene') return <>
-      <YoutubeHomeworkSource en={en} onAdd={source=>{
-        props.onAddYoutube(source);
-        setExpanded(previous=>[...previous,sourceKey(source)]);
-      }}/>
-      {!!props.youtubeSources.length && <SourceGroup kind="scene" rows={props.youtubeSources} en={en} expanded={expanded} setExpanded={setExpanded}
-        selected={props.selected} onChoose={props.onChoose} onConfigure={props.onConfigure} onChangeVideos={props.onChangeVideos}/>}
-      {status ?? <HomeworkEpisodeBrowser episodes={props.episodes} view={props.episodeView} onView={props.onEpisodeView} next={null} en={en}
-        selected={chapter=>!!props.selected[sourceKey(chapter)]} onChoose={props.onChoose}/>}
-      {props.episodes.some(e=>e.materials.some(c=>props.selected[sourceKey(c)])) && <SourceGroup kind="scene" rows={rows ?? []} en={en}
-        expanded={expanded} setExpanded={setExpanded} selected={props.selected} onChoose={props.onChoose} onConfigure={props.onConfigure}/>}
-    </>;
-    if (status) return status;
-    return rows?.length ? <SourceGroup kind={kind} rows={rows} en={en} expanded={expanded} setExpanded={setExpanded}
-      selected={props.selected} onChoose={props.onChoose} onConfigure={props.onConfigure}/> : <p>{t(emptyMessage[kind])}</p>;
-  }
+  const visible=rows?.filter(match)??[];
+  const none=<p className="p-4">{en?'No results.':'검색 결과가 없어요.'}</p>;
   return <div className="hw-source-studio">
-    <div className="hw-category-grid">{kinds.map(kind=><label key={kind} className={'hw-category'+(props.categories.includes(kind)?' is-selected':'')}>
-      <input type="checkbox" checked={props.categories.includes(kind)} aria-controls={id+kind} onChange={()=>toggleSection(kind)}/>
-      <CategoryArt kind={kind}/><strong>{t(category[kind])}</strong></label>)}</div>
-    <div ref={scroller} className="hw-source-scroll" style={{'--open-count': Math.max(1, props.categories.length)} as CSSProperties}
-      role="region" aria-label={t('choose')} tabIndex={0}>
-      {kinds.map(kind=>{
-        const open=props.categories.includes(kind);
-        const count=kind==='scene' ? props.episodes.length : props.catalogue[kind]?.length;
-        return <section key={kind} data-kind={kind}>
-          <button className="hw-source-heading" type="button" aria-expanded={open} aria-controls={id+kind} onClick={()=>toggleSection(kind)}>
-            <span className="material-symbols-outlined" aria-hidden>{open?'expand_more':'chevron_right'}</span>
-            <strong>{labels[kind]}</strong>
-            {open && props.catalogue[kind] && !props.failed.includes(kind) && <small>{count}{en?'':'개'}</small>}
-          </button>
-          <div id={id+kind} hidden={!open} className="hw-source-section-body" role="region" aria-label={labels[kind]} tabIndex={0}>{open && contents(kind)}</div>
-        </section>;
-      })}
+    <div className="hw-category-grid" role="tablist" aria-label={t('choose')}>{kinds.map(k=>
+      <button key={k} type="button" role="tab" id={id+k} aria-selected={kind===k} aria-controls={id}
+        className={'hw-category'+(kind===k?' is-selected':'')} onClick={()=>{
+          positions.current[kind]=scroller.current?.scrollTop??0;
+          props.onCategory(k);
+        }}>
+        <CategoryArt kind={k}/><strong>{t(category[k])}</strong>
+        {props.counts[k]>0 && <span className="hw-tab-count">{props.counts[k]}</span>}
+      </button>)}</div>
+    <div className="hw-list-tools">
+      <h2>{heading[kind]} {!loading&&!failed && <>{count}{en?'':'개'}</>}</h2>
+      <div className="flex flex-wrap gap-2">
+      <input type="search" aria-label={search} placeholder={search} value={query} onChange={e=>{
+        setQueries({...queries,[kind]:e.target.value});
+        if(scroller.current) scroller.current.scrollTop=0;
+      }}/>
+      {kind==='scene' && <button type="button" aria-expanded={youtubeOpen}
+        className="rounded-lg border border-primary px-3 py-2 font-bold text-primary"
+        onClick={()=>{setYoutubeOpen(!youtubeOpen);if(scroller.current)scroller.current.scrollTop=0;}}>
+        {youtubeOpen?(en?'Close form':'입력 닫기'):(en?'+ Add YouTube video':'+ 유튜브 영상 추가')}
+      </button>}</div>
+    </div>
+    <div ref={scroller} className="hw-source-scroll" id={id} role="tabpanel" aria-labelledby={id+kind} tabIndex={0}>
+      {kind==='scene' && <>
+        {youtubeOpen && <YoutubeHomeworkSource en={en} onAdd={source=>{
+          props.onAddYoutube(source);
+          setExpanded(previous=>[...previous,sourceKey(source)]);
+          setQueries({...queries,scene:''});setYoutubeOpen(false);
+        }}/> }
+        {list(props.youtubeSources.filter(match))}
+      </>}
+      {failed?<p role="alert">{t('loadFailed')} <button type="button" onClick={props.onRetry}>{t('reload')}</button></p>:
+       !rows?<p role="status">{t('loading')}</p>:
+       kind==='frequent'?<FrequentWordPanel rows={rows} view={props.frequentView} onView={props.onFrequentView}
+        en={en} match={match} list={list} searching={!!filter}/>:
+       kind==='scene'?<HomeworkEpisodeBrowser episodes={props.episodes} view={{...props.episodeView,query}} onView={props.onEpisodeView}
+        en={en} selected={chapter=>!!props.selected[sourceKey(chapter)]} onChoose={props.onChoose} onChooseMany={props.onChooseMany} list={list}/>:
+       !rows.length?<p>{t(emptyMessage[kind])}</p>:visible.length?list(visible):none}
     </div>
   </div>;
 }

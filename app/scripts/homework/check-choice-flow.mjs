@@ -114,6 +114,18 @@ try {
     await tick(0);
   }
 
+  await render(Preview,{startImmediately:false,items:plan(1)});
+  assert.match(text(),/오늘의 숙제/);
+  assert.equal(options().length,0);
+  await click('Test시작하기');
+  await pick('길',true);
+  summary();
+  await click('제출하기');
+  await click('studentHw.goHome');
+  assert.match(text(),/오늘 할 숙제가 없어요/);
+  await click('완료한 숙제');
+  assert.match(text(),/Test.*완료/);
+  console.log('PASS preview starts at sample home, submits locally and returns to virtual history');
   for(const autoReview of [false,true])for(const right of [false,true]){
     await render(Preview,{items:plan(1,{autoReview})});
     await pick(right?'길':'버스',right);

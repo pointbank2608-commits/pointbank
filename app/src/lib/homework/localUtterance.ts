@@ -6,7 +6,7 @@ export type UtteranceCheck = 'matched' | 'different' | 'unrecognized' | 'unavail
 export function checkEvidence(expected:string, accepted:string[], evidence:SpeechEvidence):UtteranceCheck {
   return ({correct:'matched',wrong:'different',review:'unrecognized',ungraded:'unavailable'} as const)[judgeSpeech(expected,accepted,evidence)];
 }
-export function listenForSpeech(onResult:(value:Pick<SpeechEvidence,'state'|'heard'|'confidence'>)=>void) {
+export function listenForSpeech(onResult:(value:Pick<SpeechEvidence,'state'|'heard'|'confidence'|'reason'>)=>void) {
   const browser=window as Window & {SpeechRecognition?:new()=>Engine;webkitSpeechRecognition?:new()=>Engine};
   const Constructor=browser.SpeechRecognition ?? browser.webkitSpeechRecognition;
   if (!Constructor) return null;
@@ -49,12 +49,13 @@ export function listenForSpeech(onResult:(value:Pick<SpeechEvidence,'state'|'hea
     speech.onerror=({error})=>{
       if (!active) return;
       finish();
-      onResult({state:error==='no-speech'?'silent':'error',heard:'',confidence:null});
+      if (latest && error==='no-speech') return;
+      onResult({reason:error==='network'?'network':error==='not-allowed'?'denied':error==='no-speech'?'silent':'service',state:error==='no-speech'?'silent':'error',heard:'',confidence:null});
     };
     speech.onend=()=>{
       if (!active) return;
       finish();
-      if (!latest) onResult({state:'silent',heard:'',confidence:null});
+      if (!latest) onResult({reason:'silent',state:'silent',heard:'',confidence:null});
     };
     speech.start();
     const engine=speech;
@@ -62,7 +63,7 @@ export function listenForSpeech(onResult:(value:Pick<SpeechEvidence,'state'|'hea
       finished,
       stop() {
         if (!active || timeout!==undefined) return;
-        // The recording is playable immediately. Bound the wait for any last
+        // Bound the wait for any last
         // final result before the take is submitted, even if onend never fires.
         timeout=window.setTimeout(abort,1500);
         try {engine.stop();} catch {abort();}

@@ -24,6 +24,7 @@ import { answerKey, type AnswerResult, type RunnerApi, type RedoPart, type SaveS
 import ShadowingActivity from './ShadowingActivity';
 import BlockActivity from './BlockActivity';
 import KidsShadowing, { KidsFrame, KidsIntro, KidsWatch, StarFriend } from './KidsHomework';
+import {preloadWord} from './listeningAudio';
 import { StampCelebration } from './HomeworkStamp';
 import StudentStampCalendar from './StudentStampCalendar';
 import ScheduledYoutubeWatch from './ScheduledYoutubeWatch';
@@ -56,6 +57,7 @@ export default function HomeworkRunner({
   startImmediately = false,
   previewStart = 0,
   previewHidden = false,
+  onPreviewDone,
   onHome,
 }: {
   title: string;
@@ -78,6 +80,7 @@ export default function HomeworkRunner({
   /** 미리보기에서 말하기 활동을 가리고 말하기 단계부터 열기 */
   previewHidden?: boolean;
   /** 끝 화면의 "홈으로" 버튼(없으면 버튼을 숨긴다) */
+  onPreviewDone?:(answers:Map<string,AnswerResult>)=>void;
   onHome?: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -147,6 +150,8 @@ export default function HomeworkRunner({
     const linesLeft = item.kind === 'shadowing' && (shadowLinesDone.get(item.id) ?? 0) < (item.content?.lines?.length ?? 0);
     return { k: 'item', i: index, sub: linesLeft ? 'lines' : 'questions' };
   });
+  const nextAudio=phase.k==='item'?items[phase.i+1]?.config.block?.audioUrl:undefined;
+  useEffect(()=>preloadWord(nextAudio),[nextAudio]);
   const [feedback, setFeedback] = useState<(AnswerResult & { key: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const savingItem = useRef(false);
@@ -230,6 +235,7 @@ export default function HomeworkRunner({
       if ('nextRound' in r) return;
       if (r.answers) setAnswers(r.answers);
       const score=preview && answers.size===total ? [...answers.values()].filter(a=>a.correct).length : r.score;
+      if(preview)onPreviewDone?.(new Map(answers));
       playSfx(SFX_FINISH);
       setPhase({ k: 'done', score, total: r.total });
     } catch {
@@ -439,6 +445,7 @@ export default function HomeworkRunner({
       <KidsFrame>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
           <StampCelebration kids />
+          {preview && onHome && <button type="button" onClick={onHome}>{t('studentHw.goHome')}</button>}
           {playlistCompletion}
           <div className="mt-2 flex items-center gap-2">
             <StarFriend size={72} cheer />
@@ -506,7 +513,7 @@ export default function HomeworkRunner({
             {allowLegacyRetry && <p className="text-sm text-[#5b6580]">{t('studentHw.retryNote')}</p>}
           </div>
         )}
-        {onHome && !playlistCompletion && (
+        {onHome && (!playlistCompletion || preview) && (
           <button type="button" onClick={onHome} className="min-h-12 w-full max-w-md rounded-full border border-[#d9d3c3] text-lg font-bold text-[#1c2742] hover:bg-sky-50">
             {t('studentHw.goHome')}
           </button>

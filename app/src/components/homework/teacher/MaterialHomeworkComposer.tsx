@@ -116,7 +116,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     }
     setCatalogue({});
     for (const kind of ['word', 'sentence'] as const) {
-      void fetchWordLists(academyId, classId, kind, kind === 'word' ? 'includeShared' : 'classOnly').then(rows => {
+      void fetchWordLists(academyId, classId, kind, 'includeShared').then(rows => {
         if (active) setCatalogue(old => ({ ...old, [kind]: savedMaterials(rows) }));
       }).catch(() => failedKinds(kind));
     }
@@ -138,6 +138,10 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   }
   const materials = useMemo<CatalogueMaterial[]>(() => [...kinds.flatMap(kind => catalogue[kind] ?? []), ...(form.youtubeSources ?? [])], [catalogue, form.youtubeSources]);
   const selected = useMemo(() => materials.filter(m => form.selected[keyOf(m)]).map(m => selectHomeworkMaterial(m, form.selected[keyOf(m)])), [materials, form.selected]);
+  const counts = Object.fromEntries(kinds.map(kind=>[kind,new Set(selected.filter(m=>m.kind===kind).map(m=>m.episode?.id ?? m.id)).size])) as Record<Kind,number>;
+  const totalSelected = kinds.reduce((n,k)=>n+counts[k],0);
+  const selectedLabels = kinds.filter(k=>counts[k]).map(k=>en ? t(categoryLabels[k])+' '+counts[k] :
+    ({word:'단어장',sentence:'문장',scene:'애니메이션',frequent:'빈출 단어'})[k]+' '+counts[k]+'개');
   const selectedKeys = Object.keys(form.selected);
   const missing = selectedKeys.filter(key => !selected.some(m => keyOf(m) === key));
   const vocabulary = selected.some(m => m.kind === 'frequent');
@@ -206,13 +210,16 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     if (!busy) onClose();
   };
 
-  function choose(m: Material) {
-    const key = keyOf(m);
-    const next = { ...form.selected };
-    if (next[key]) delete next[key];
-    else {
-      const activities = m.kind === 'word' || m.kind === 'sentence' ? activitiesByKind[m.kind] : [];
-      next[key] = { ...defaults, activities };
+  function choose(m: Material) { chooseMany([m], !form.selected[keyOf(m)]); }
+  function chooseMany(sources: Material[], include: boolean) {
+    const next = {...form.selected};
+    for(const m of sources) {
+      const key = keyOf(m);
+      if (!include) delete next[key];
+      else if (!next[key]) {
+        const activities = m.kind === 'word' || m.kind === 'sentence' ? activitiesByKind[m.kind] : [];
+        next[key] = { ...defaults, activities };
+      }
     }
     edit({ selected: next });
   }
@@ -222,7 +229,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       selected: { ...form.selected, [keyOf(material)]: { ...defaults, activities: material.scene?.lines.length ? ['watch','shadow'] : ['watch'] } } });
   }
   function category(kind: Kind) {
-    edit({ categories: toggle(form.categories, kind) });
+    if (form.categories[0] !== kind) edit({ categories: [kind] });
   }
   function changeYoutubeVideos(source: Material, videos: string[]) {
     const key = keyOf(source);
@@ -242,7 +249,10 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   }
   function configure(m: Material, patch: Partial<Settings> & ContentSelection) {
     const key = keyOf(m);
-    const next = {...form.selected[key],...patch};
+    if (!m.scene && patch.cardIds?.length===0) return chooseMany([m],false);
+    if (!form.selected[key] && !patch.cardIds?.length) return;
+    const initial= form.selected[key] ?? {...defaults,activities:m.kind==='word'||m.kind==='sentence'?activitiesByKind[m.kind]:[]};
+    const next = {...initial,...patch};
     if (m.scene && (patch.cardIds || patch.lineIds)) {
       const filtered = selectHomeworkMaterial(m,next);
       const lines = filtered.scene?.lines ?? [];
@@ -345,7 +355,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
           youtubeSources={form.youtubeSources ?? []} onAddYoutube={addYoutube} onChangeVideos={changeYoutubeVideos}
           episodes={episodes} episodeView={episodeView} onEpisodeView={setEpisodeView}
           frequentView={frequentView} onFrequentView={setFrequentView}
-          failed={failed} onCategory={category} onChoose={choose} onConfigure={configure}
+          failed={failed} counts={counts} onCategory={category} onChoose={choose} onChooseMany={chooseMany} onConfigure={configure}
           onRetry={()=>setRevision(n=>n+1)}/>
         {!!missing.length && <p role="status">{t('missing')}</p>}
         {!!emptySources.length && <p role="status">{t('emptySelection')}</p>}
@@ -416,12 +426,12 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     {error && <p role="alert" className="hw-studio-issue">{error}</p>}
     <footer className={'hw-studio-footer' + (step === 0 ? ' hw-source-footer' : '')}>
       <button type="button" className="hw-back" disabled={busy || !!pending} onClick={()=>step ? edit({step:step-1}) : dismissal()}>{step ? t('back') : t('close')}</button>
-      {step === 0 && <strong aria-live="polite">{en ? `${selected.length} materials selected` : `자료 ${selected.length}개 선택`}</strong>}
+      {step === 0 && <strong aria-live="polite">{en ? totalSelected+' materials selected' : '자료 '+totalSelected+'개 선택'}{totalSelected>0 && ' ('+selectedLabels.join(' · ')+')'}</strong>}
       {step < 2 ? nextButton :
         <button type="button" className="hw-forward" disabled={busy || (!pending&&!ready)} onClick={()=>void send()}><span className="material-symbols-outlined" aria-hidden>send</span>{t(busy?'sending':'sendButton')}</button>}
     </footer>
     {preview && <AccessibleDialog label={t('preview')} onClose={() => setPreview(null)}><div className="hw-preview-dialog"><header><h3>{t('preview')}</h3><button type="button" onClick={() => setPreview(null)}>{t('close')}</button></header>
-      <HomeworkPreview title={assignmentTitle} items={preview}/></div></AccessibleDialog>}
+      <HomeworkPreview className={classes.find(c=>c.id===targetClass)?.name} title={assignmentTitle} items={preview}/></div></AccessibleDialog>}
   </section>;
 }
 

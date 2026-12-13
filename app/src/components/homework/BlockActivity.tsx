@@ -307,7 +307,7 @@ function LegacyBlockActivity({
           : <>
             <p className={speech.settings ? "pr-9" : undefined}>{l("이 문항의 녹음은 선생님이 확인합니다. 최대 2분 · 8MB.","Submit one recording · Up to 2 minutes / 8 MB.")}</p>
             <HomeworkMicrophone recording={recording} disabled={busy} onStart={speech.start} onStop={recording.stop} />
-            {url && <audio className="w-full" src={url} controls />}
+            {url && recording.phase==='idle' && <audio key={url} className="w-full" preload="metadata" src={url} controls />}
           </>}
           {!busy && recording.phase==='idle' && (!recording.take || speech.prompting) && speech.settings}
         </div>

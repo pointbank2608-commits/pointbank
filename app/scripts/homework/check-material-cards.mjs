@@ -162,7 +162,7 @@ try{
   rejectCommit=false;await click('다음 →');
   assert.equal(uploaded.length,2);assert.equal(uploaded[0],uploaded[1]);assert.equal(submitted.length,3);
   await render('say-retry','say');await record();heard='different';await record();
-  assert(rootElement.textContent.includes('Try again!'));await click('다음 →');
+  assert(rootElement.textContent.includes('Try again'));await click('다음 →');
   assert.equal(new Uint8Array(await uploaded.at(-1).arrayBuffer())[0],recordNumber);
   assert.equal(submitted.at(-1).recordingCheck,'different');
   assert.equal(submitted.at(-1).speech.tries,2);assert.equal(submitted.at(-1).speech.heard,'different');
@@ -170,7 +170,8 @@ try{
   deny=true;await click('눌러서 말하기');assert(rootElement.textContent.includes('권한'));assert(!button('다음 →'));deny=false;
   empty=true;await record();assert(!button('다음 →'));empty=false;
   heard='';await record();
-  assert(rootElement.textContent.includes('녹음 완료'));await click('다음 →');
+  assert(rootElement.textContent.includes('Try again'));await click('다음 →');
+  assert.deepEqual(submitted.at(-1).speech.captureIssues,['permission','file']);
   const Engine=dom.SpeechRecognition;
   await render('speech-disabled','say');const beforeOptOut=countEngines();
   await click('음성 인식 설정');await click('녹음만 하기');await record();await click('다음 →');
@@ -181,24 +182,28 @@ try{
   delete dom.SpeechRecognition;
   await render('unsupported','say');await record();await click('다음 →');assert.equal(submitted.at(-1).speech.state,'error');
   dom.SpeechRecognition=class extends Engine{start(){this.onerror({error:'network'});}};
-  await render('recognition-error','say');await record();assert(!rootElement.textContent.includes('Try again!'));await click('다음 →');
+  await render('recognition-error','say');await record();assert(!rootElement.textContent.includes('Try again'));await click('다음 →');
   assert.equal(submitted.at(-1).speech.state,'error');
   await render('recognition-failed-three','say');
   for(let n=0;n<3;n++)await record();
-  assert(rootElement.textContent.includes('Good effort!'));await click('다음 →');
+  assert(!rootElement.textContent.includes('Good effort!'));await click('다음 →');
+  assert.equal(submitted.at(-1).speech.reason,'network');
   assert.equal(submitted.at(-1).recordingCheck,'unrecognized');
   dom.SpeechRecognition=class extends Engine{
     start(){this.onresult({results:[[{transcript:'bus',confidence:.95}]]});}
     stop(){setTimeout(()=>{this.onresult?.({results:[[{transcript:'road',confidence:.98}]]});this.onend?.();},30);}
   };
-  await render('late-final','say');await record();await click('다음 →');await tick(100);
+  await render('late-final','say');await record();await tick(80);assert(rootElement.textContent.includes('Good!'));await click('다음 →');await tick(100);
   assert.equal(submitted.at(-1).speech.heard,'road');
   assert.equal(submitted.at(-1).speech.misses,0);
   assert.equal(submitted.at(-1).recordingCheck,'matched');
   dom.SpeechRecognition=Engine;heard='different';
+  await render('retake-failure','say');await record();const lastValid=recordNumber;
+  empty=true;await record();empty=false;assert(button('다음 →'));await click('다음 →');
+  assert.equal(new Uint8Array(await uploaded.at(-1).arrayBuffer())[0],lastValid);
   await render('wrong-three','say');for(let n=0;n<3;n++)await record();
   assert(rootElement.textContent.includes('Good effort!'));await click('다음 →');assert.equal(submitted.at(-1).speech.misses,3);
-  await render('pilot','say',{showSpeech:false});await record();assert(!rootElement.textContent.includes('Try again!'));await click('다음 →');
+  await render('pilot','say',{showSpeech:false});await record();assert(!rootElement.textContent.includes('Try again'));await click('다음 →');
   assert.equal(submitted.at(-1).speech.heard,'different');heard='road';
   console.log('PASS optional and unavailable recognition, network failure, three misses, hidden feedback, normalized answers and teacher grading totals');
   await render('hide','hide',{text:'We need a map.',translation:'우리는 지도가 필요해요.',hiddenWords:[3]});

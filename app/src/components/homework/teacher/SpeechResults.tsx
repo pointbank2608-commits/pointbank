@@ -1,3 +1,4 @@
+import { speechReasons } from '../../../lib/homework/speechAssessment';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {recordingUrl, reviewBlock, reviewSpeech, saveSpeechNote, type BlockResult, type RecordingOriginal} from '../../../lib/homework/blockApi';
 import {cleanSpeech, effectiveVerdict, speechSummary, speechTotals, verdictNames, type Verdict} from '../../../lib/homework/speechAssessment';
@@ -267,7 +268,9 @@ export function SpeechResults({rows,name,originals,originalsFailed,reload,playba
                 {original?.videoUrl && <OriginalClip original={original} playback={playback}/>}
               </td>
               <td data-label="인식 결과" className="p-2">
-                {speech?.state==='result' ? (speech.heard && cleanSpeech(expected)!==cleanSpeech(speech.heard)
+                {!!speech?.captureIssues?.length && <small className="block text-slate-600">녹음 중 발생 · {speech.captureIssues.map(code=>({permission:'마이크 권한 거부',file:'파일 생성 실패',silent:'무음'})[code]).join(', ')}</small>}
+                {speech?.reason==='uncertain' && <small className="block text-amber-800">{speechReasons.uncertain}</small>}
+                {speech?.reason && speech.state!=='result' ? speechReasons[speech.reason] : speech?.state==='result' ? (speech.heard && cleanSpeech(expected)!==cleanSpeech(speech.heard)
                   ? <ComparedText expected={expected} heard={speech.heard}/> : speech.heard || '인식 불가')
                   : !speech && row.meta.recordingCheck
                     ? ({matched:'일치', different:'다른 발화', unrecognized:'인식 불가', unavailable:'판정 불가'})[row.meta.recordingCheck]

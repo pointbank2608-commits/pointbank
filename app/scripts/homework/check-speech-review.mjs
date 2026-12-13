@@ -152,7 +152,7 @@ try {
     return {data:{...row}};
   }});
   function Mic({api}) {
-    const consent=useSpeechChoice(api,true,async allow=>starts.push(await allow));
+    const consent=useSpeechChoice(api,true,async allow=>starts.push((typeof allow==='function'?await allow():allow)===true));
     return React.createElement('div',null,React.createElement('button',{onClick:consent.start},'말하기'),consent.settings);
   }
   const openMic=async(key,api)=>act(async()=>root.render(React.createElement(Mic,{key,api})));
@@ -165,9 +165,11 @@ try {
     {key:homework||token,token,homework,parent},homework?React.createElement(Mic,{api:{}}):null)));
   const dialog=()=>container.querySelector('dialog[open]');
   await act(async()=>root.render(React.createElement(SpeechPreference,{token:'A',beforeRedirect:true},'redirect')));
-  assert(!container.textContent.includes('redirect'));assert(dialog());assert(container.textContent.includes('말하기 숙제를 자동으로 채점할까요?'));
-  failed=true;await click('녹음하고 자동 채점하기');assert(dialog());assert(container.querySelector('[role=alert]'));
-  failed=false;await click('녹음하고 자동 채점하기');assert(!dialog());assert.equal(container.textContent,'redirect');
+  assert(!container.textContent.includes('redirect'));assert(dialog());assert(container.textContent.includes('말하기 숙제 자동 채점 안내'));
+  await click('보호자 확인 후 자동 채점 사용하기');
+  assert.equal(container.querySelectorAll('input[type=password]').length,2);
+  failed=true;await click('녹음만 하기');assert(dialog());assert(container.querySelector('[role=alert]'));
+  failed=false;await click('녹음만 하기');assert(!dialog());assert.equal(container.textContent,'redirect');
   await show('A','word');await click('말하기');assert(!dialog());assert.equal(starts.at(-1),false);
   await show('parent',undefined,true);await act(async()=>container.querySelector('button').click());
   await click('녹음하고 자동 채점하기');assert(!dialog());

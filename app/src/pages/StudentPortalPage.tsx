@@ -1,10 +1,8 @@
 import { SpeechPreference } from '../components/homework/SpeechPreference';
-import VocabularyProgress from '../components/homework/VocabularyProgress';
-import { formatHomeworkDeadline } from '../lib/homework/deadline';
-import { useCallback, useEffect, useState } from 'react';
+import { StudentHeader, Brand, StudentNav, HomeworkHeading, StudentAssignment } from "../components/homework/StudentHomeParts";
+import { useCallback, useRef, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import BrandMark from '../components/BrandMark';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import WordMemoryPortalLinks from '../components/wordMemory/WordMemoryPortalLinks';
 import StudentStudyCards, { isStudyDetail } from '../components/solo/StudentStudyCards';
 import ReviewSection from '../components/solo/ReviewSection';
@@ -44,13 +42,15 @@ export default function StudentPortalPage() {
   const [home, setHome] = useState<PortalHome | null>(null);
   const [error, setError] = useState<PortalErrorKind | null>(null);
 
+  const sequence=useRef(0);
   const load = useCallback(async (tk: string) => {
+    const request=++sequence.current;
     setError(null);
     try {
       const next = await studentHome(tk);
-      if (savedToken() === tk) setHome(next);
+      if (savedToken() === tk && request===sequence.current) setHome(next);
     } catch (e) {
-      if (savedToken() !== tk) return;
+      if (savedToken() !== tk || request!==sequence.current) return;
       if (e instanceof PortalError && e.kind === 'expired') {
         forgetStudentToken();
         setToken(null);
@@ -66,12 +66,13 @@ export default function StudentPortalPage() {
   }, [token, load]);
   const hasDaily = home?.homework.some(h=>h.daily && !h.done);
   useEffect(() => {
-    if (!token || !hasDaily) return;
+    if (!token || homeworkCodeFromUrl()) return;
     const refresh = () => void load(token);
     const midnight = (Math.floor((Date.now()+9*3600000)/86400000)+1)*86400000-9*3600000;
-    const timer = window.setTimeout(refresh,midnight-Date.now()+100);
+    const timer = hasDaily ? window.setTimeout(refresh,midnight-Date.now()+100) : undefined;
+    window.addEventListener("pageshow",refresh);
     window.addEventListener('focus',refresh);
-    return () => { window.clearTimeout(timer); window.removeEventListener('focus',refresh); };
+    return () => { window.clearTimeout(timer); window.removeEventListener("pageshow",refresh); window.removeEventListener('focus',refresh); };
   },[token,hasDaily,load,home]);
 
   const homeworkCode = homeworkCodeFromUrl();
@@ -92,15 +93,6 @@ export default function StudentPortalPage() {
         setToken(null);
       }}
     />
-  );
-}
-
-function Brand() {
-  return (
-    <div className="flex shrink-0 items-center justify-center gap-2 whitespace-nowrap text-base text-[#5b6580]">
-      <BrandMark className="h-7 w-7" />
-      수업뚝딱
-    </div>
   );
 }
 
@@ -239,16 +231,7 @@ function HomeView({
   return (
     <div className={`${shell} gap-4 pb-[calc(5rem+env(safe-area-inset-bottom))]`}
       style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 1rem)', paddingLeft: 'max(1rem, env(safe-area-inset-left, 0px))', paddingRight: 'max(1rem, env(safe-area-inset-right, 0px))' }}>
-      <header className="mx-auto flex w-full max-w-xl items-center gap-3">
-        <Brand />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-base font-bold">{t('studentPortal.hello', { name: home.name })}</div>
-          <div className="truncate text-sm text-[#5b6580]">{[home.academy, home.class_name].filter(Boolean).join(' · ')}</div>
-        </div>
-        <button type="button" onClick={onLogout} className="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-[#d9d3c3] px-4 py-2 text-sm font-bold text-[#5b6580] hover:bg-[#efe8d4]">
-          {t('studentPortal.logout')}
-        </button>
-      </header>
+      <StudentHeader home={home} onLogout={onLogout}/>
 
       {!hwClosed && <SpeechPreference token={savedToken()} />}
       {section === 'homework' && !hwClosed && savedToken() && <StudentHomeworkPush token={savedToken()!} en={en} />}
@@ -298,11 +281,7 @@ function HomeView({
       {section === 'calendar' && savedToken() && <StudentStampCalendar token={savedToken() as string} />}
 
       {(section === 'homework' || history) && <section className="mx-auto w-full max-w-xl rounded-3xl bg-white shadow-sm ring-1 ring-[#eadfc5] p-5">
-        <h2 className="mb-3 flex flex-wrap items-center gap-2 text-xl font-bold">
-          <span className="material-symbols-outlined text-[24px] text-[#3b5bdb]">edit_note</span>
-          {history ? (en ? 'Completed homework' : '완료한 숙제') : (en ? 'Today’s homework' : '오늘의 숙제')}
-          {!history && <time className="text-sm font-normal text-slate-600">{new Date().toLocaleDateString(en ? 'en-US' : 'ko-KR', {month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'})}</time>}
-        </h2>
+        <HomeworkHeading history={history} en={en}/>
         {hwClosed && <p className="text-base text-[#5b6580]">{t('studentPortal.featureClosed')}</p>}
         {!hwClosed && (history || hasWordProject === false) && assignments.length === 0 && adaptive.length === 0 && !grammarHomework.length && !(transferToken && (transferRows.length || transferError)) && <p className="text-base text-[#5b6580]">{history ? (en ? 'Completed homework will appear here.' : '숙제를 끝내면 여기에 모여요.') : (en ? 'No homework today.' : '오늘 할 숙제가 없어요.')}</p>}
         {transferToken && transferError && <p role="status" className="mb-2 text-sm">
@@ -324,34 +303,7 @@ function HomeView({
               <span className="shrink-0 font-bold">{h.done?(en?'View':'보기'):h.path_waiting?t('studentPortal.pathSchedule',{defaultValue:'일정 보기'}):h.path_first_completed?(en?'Review':'복습하기'):t('studentPortal.start')}</span>
             </a>
           </li>)}
-          {assignments.map((h) => (
-            <li key={h.access}>
-              <Link
-                to={`/hw/p/${h.access}`}
-                state={{fromCompleted: history}}
-                className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-sky-200 bg-white px-4 py-3 text-deep-navy"
-              >
-                <span className="min-w-0 flex-[1_1_12rem]">
-                  <span className="block whitespace-pre-wrap text-lg font-bold [overflow-wrap:anywhere]">{h.title || t('studentHw.defaultTitle')}</span>
-                  {h.vocabulary && <VocabularyProgress progress={h.vocabulary} ended={h.done || h.daily?.expired} en={en}/>}
-                  {h.daily && !h.vocabulary && !h.done && <span className="block text-sm text-slate-700">
-                    {h.daily.done ? (en?'Come back here tomorrow.':'내일 이 숙제에서 이어서 연습해요.') :
-                      !h.daily.activities && !h.daily.words ? (en?'Ready to submit today’s practice':'오늘 분량 제출하기') : (en?'Today · ':'오늘 할 분량 · ')+[
-                        h.daily.activities>0 && (en?`${h.daily.activities} activities`:`활동 ${h.daily.activities}개`),
-                        h.daily.mode==='mastery' && (en?`Recall ${h.daily.words} words`:`단어 확인 ${h.daily.words}개`),
-                        h.daily.mode==='deadline' && h.daily.words>0 && (en?`${h.daily.words} words`:`단어 ${h.daily.words}개`),
-                      ].filter(Boolean).join(' · ')}
-                  </span>}
-                  {h.done && !h.vocabulary && h.daily?.mode==='mastery' && <span className="block text-sm text-slate-700">
-                    {h.daily.unconfirmed ? (en?`Deadline reached · ${h.daily.unconfirmed} words still need a check`:`마감일까지 연습 완료 · 추가 확인이 필요한 단어 ${h.daily.unconfirmed}개`) : (en?'All words recalled on two days':'모든 단어를 서로 다른 두 날에 확인했어요.')}
-                  </span>}
-                  {history && h.finished_at && <time className="block text-sm text-slate-600" dateTime={h.finished_at}>{formatHomeworkDeadline(h.finished_at, en ? 'en-US' : 'ko-KR')} {en ? 'completed' : '완료'}</time>}
-                  {!history && h.due_at && <time className="block text-sm text-slate-600" dateTime={h.due_at}>{en ? 'Due' : '마감'} {formatHomeworkDeadline(h.due_at, en ? 'en-US' : 'ko-KR')}</time>}
-                </span>
-                <span className="rounded-full bg-sky-100 px-4 py-2 font-bold">{h.vocabulary && h.daily?.expired && !h.done ? (en?'Study period ended':'학습 기간 종료') : h.daily && h.done ? (en?'Homework complete':'숙제 완료') : h.daily?.done ? (en?'Done today':'오늘 완료') : h.done ? (en ? 'Results' : '결과 보기') : h.started ? (en ? 'Continue' : '이어서 하기') : (en ? 'Start homework' : '숙제 시작하기')}</span>
-              </Link>
-            </li>
-          ))}
+          {assignments.map(h=><StudentAssignment key={h.access} h={h} history={history} en={en}/>)}
         </ul>
       </section>}
       {section === 'homework' && savedToken() && !hwClosed && <WordMemoryPortalLinks token={savedToken() as string} onAvailability={setHasWordProject} />}
@@ -359,16 +311,7 @@ function HomeView({
         {history ? (en ? 'Today’s homework' : '오늘 할 숙제') : (en ? 'Completed homework' : '완료한 숙제')}
       </button>}
       {savedToken() && <ClassNoticeBanner load={() => studentNotice(savedToken() as string)} />}
-      <nav aria-label={en ? 'Student menu' : '학생 메뉴'} className="fixed inset-x-0 bottom-0 z-20 border-t border-sky-100 bg-white pb-[env(safe-area-inset-bottom)]">
-        <div className="mx-auto grid max-w-xl grid-cols-3">
-          {([['homework', 'assignment', en ? 'Homework' : '숙제'], ['study', 'menu_book', en ? 'Study' : '학습'], ['calendar', 'bar_chart', en ? 'My record' : '내 기록']] as const).map(([key, icon, label]) => {
-            const active = section === key || (history && key === 'homework');
-            return <button key={key} type="button" aria-pressed={active} onClick={() => setSection(key)} className={`flex min-h-14 flex-col items-center justify-center font-bold ${active ? 'bg-sky-50 text-blue-700' : 'text-slate-600'}`}>
-              <span aria-hidden className="material-symbols-outlined">{icon}</span>{label}
-            </button>;
-          })}
-        </div>
-      </nav>
+      <StudentNav section={section} en={en} setSection={setSection}/>
     </div>
   );
 }

@@ -34,10 +34,14 @@ try {
   for (const file of ['093b_watch_report','164a_homework_watch_daily_limit','164b_homework_watch_completion',
     '164c_homework_watch_today','168b_youtube_watch_targets','182_daily_homework','182b_daily_homework_rounds','182c_daily_homework_portal']) await migration(file);
   await prepareSpeechFixture(db);
+  // 068 is the completed-homework part of the calendar (renamed in 164).
+  await db.exec(`create table if not exists solo_assignments(student_id uuid,lesson_id uuid,kind text,finished_at timestamptz);
+    create table if not exists solo_lessons(id uuid,name text);`);
+  await migration('068_homework_stamps');
   await db.exec('create table parent_accounts(student_id uuid primary key,login_key bytea)');
   for (const file of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner',
     '194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games',
-    '196_homework_speech_preference','197_homework_choice_review','198_homework_activity_redo']) await migration(file);
+    '196_homework_speech_preference','197_homework_choice_review','198_homework_activity_redo','199_homework_guardian_speech']) await migration(file);
   const { buildMaterialPlan } = await vite.ssrLoadModule('/src/lib/homework/materialPlan.ts');
   const words = {id:'words',kind:'word',name:'Road',cards:wordCards};
   await pupil();
@@ -112,12 +116,24 @@ try {
         }
       }
     } else await assert.rejects(review(0,'intro'),/not_found|bad_response/);
+    const sameTitle = async () => (await val('student_home($1)',[sessions[0]])).homework.filter(h=>h.title==='Review');
+    const stampCount=async()=> (await val("student_stamps($1,current_date-1,current_date+1)",[sessions[0]])).filter(s=>s.title==='Review').length;
+    const prior=await sameTitle();
+    const stamps=await stampCount();
+    assert.equal(prior.filter(h=>!h.done && h.started).length,1);
+    assert.equal(new Set(prior.map(h=>h.access)).size,prior.length);
     const ready = await state(await open(sessions[0]));
     assert.equal(ready.finished,false);
     assert.equal(ready.answers.length,10);
     assert.equal(ready.answers.filter(a=>a.correct).length,percent/10);
     assert.equal(attempt(ready,item).score,percent/10);
     const result = await finish(token);
+    assert.equal(await stampCount(),stamps+1);
+    assert.deepEqual(await finish(token),result);
+    assert.equal(await stampCount(),stamps+1);
+    const finishedHome=await sameTitle();
+    assert.equal(finishedHome.length,prior.length);
+    assert(finishedHome.length && finishedHome.every(h=>h.done && h.finished_at));
     assert.equal(result.total,10);
     assert.equal(result.score*100/result.total,percent);
     assert.deepEqual(await finish(token),result);
@@ -174,7 +190,7 @@ try {
     const old = (await reserve(part,'a')).path;
     originals.push(old);
     await upload(old);
-    await complete(token,part.id,{recording:old,duration:1,speech:{state:'off',tries:1}});
+    await complete(token,part.id,{recording:old,duration:1,speech:{state:'off',tries:1,reason:'guardian',captureIssues:['permission','file','file','invalid']}});
     await db.exec('reset role; set role service_role');
     const {path} = await reserve(part,'b');
     if (!i) await upload(path);
@@ -184,7 +200,8 @@ try {
   }
   await pupil();
   const before = await teacher();
-  assert.equal(before.filter(r=>r.meta.speech?.state==='off').length,2);
+  for(const row of before.filter(r=>r.meta.speech)) assert.deepEqual(row.meta.speech.captureIssues,['permission','file']);
+  assert.equal(before.filter(r=>r.meta.speech?.state==='off' && r.meta.speech.reason==='guardian').length,2);
   await assert.rejects(redo(peer,replacement),/incomplete/);
   await assert.rejects(redo(token,replacement.slice(0,1)),/not_found/);
   await assert.rejects(redo(token,replacement),/incomplete/);

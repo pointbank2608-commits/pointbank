@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { answerTextLocal, gradeLocal } from '../../../lib/homework/grade';
 import type { HwItem, HwItemDraft } from '../../../lib/homework/types';
 import { hintMask, type HintLevel } from '../../../lib/homework/spellingHints';
+import {PreviewSpeechSettings} from '../useSpeechChoice';
+import {PreviewHome} from '../StudentHomeParts';
 import HomeworkRunner from '../HomeworkRunner';
-import type { RunnerApi } from '../runnerTypes';
+import type { AnswerResult, RunnerApi } from '../runnerTypes';
 
 /**
  * 선생님 미리보기 — 학생 화면과 같은 HomeworkRunner 를 휴대폰 모양 안에서 그대로 돌린다.
@@ -13,8 +15,13 @@ import type { RunnerApi } from '../runnerTypes';
  * startItem: 처음 열 활동(교사용 예시의 대표 화면), startHidden: 말하기 활동을 가리고 말하기 단계부터 연다.
  * showStages: 위에서 다른 단계를 바로 골라 볼 수 있다(교사용 예시 전용).
  */
-export default function HomeworkPreview({ title, items, studentName, startImmediately = false, startItem = 0, showStages = false, startHidden = false }: { title: string; items: HwItemDraft[]; studentName?: string; startImmediately?: boolean; startItem?: number; showStages?: boolean; startHidden?: boolean }) {
+export default function HomeworkPreview({ title, items, studentName, className, startImmediately = false, startItem = 0, showStages = false, startHidden = false }: { title: string; items: HwItemDraft[]; studentName?: string; className?:string; startImmediately?: boolean; startItem?: number; showStages?: boolean; startHidden?: boolean }) {
   const { t } = useTranslation();
+  const [finished,setFinished]=useState<string>();
+  const [completed,setCompleted]=useState<Map<string,AnswerResult>>();
+  const direct=startImmediately || startItem>0 || startHidden || showStages;
+  const [screen,setScreen]=useState<'home'|'run'|'results'>(direct?'run':'home');
+  const reset=()=>{setFinished(undefined);setCompleted(undefined);setScreen(direct?'run':'home');setRound(r=>r+1);};
   const [round, setRound] = useState(0);
   const [itemIndex, setItemIndex] = useState(Math.max(0, Math.min(startItem, items.length - 1)));
   const withIds: HwItem[] = useMemo(() => items.map((it, i) => ({ ...asPracticeGame(it), id: `preview-${i}` })), [items]);
@@ -79,25 +86,27 @@ export default function HomeworkPreview({ title, items, studentName, startImmedi
       )}
       <div className="hw-student-screen relative w-full max-w-[380px] overflow-hidden rounded-[2rem] border-[10px] border-[#0e1530] bg-white text-[#1c2742] shadow-xl" style={{ height: 640 }}>
         <div className="flex h-full flex-col overflow-y-auto">
-          <HomeworkRunner
+          {screen!=='run' ? <PreviewHome className={className} title={title} completed={finished} settings={<PreviewSpeechSettings api={api}/>}
+            onReset={reset} onStart={()=>setScreen('run')}/> : <HomeworkRunner
             key={`${round}-${itemIndex}`}
             title={title}
             studentName={studentName}
             items={withIds}
-            initialAnswers={new Map()}
+            initialAnswers={completed??new Map()}
             finishedItems={new Set()}
             shadowLinesDone={new Map()}
-            alreadyFinished={false}
+            alreadyFinished={!!completed}
             api={api}
             saveState="saved"
             preview
-            startImmediately={startImmediately || startItem > 0 || startHidden || showStages}
+            startImmediately
+            onHome={()=>setScreen('results')} onPreviewDone={answers=>{setCompleted(answers);setFinished(new Date().toISOString());}}
             previewStart={itemIndex}
             previewHidden={startHidden}
-          />
+          />}
         </div>
       </div>
-      <button type="button" onClick={() => setRound((r) => r + 1)} className="flex min-h-11 items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-lowest px-4 font-label-md text-label-md text-on-surface hover:bg-surface-container-low">
+      <button type="button" onClick={reset} className="flex min-h-11 items-center gap-1.5 rounded-full border border-outline-variant bg-surface-container-lowest px-4 font-label-md text-label-md text-on-surface hover:bg-surface-container-low">
         <span className="material-symbols-outlined text-[18px]">restart_alt</span>
         {t('studentHw.previewRestart')}
       </button>

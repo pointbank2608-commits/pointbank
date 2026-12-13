@@ -1,7 +1,7 @@
 // Local browser QA: fixture teacher session and lists, real homework SQL in an ephemeral database.
 import { createGuidedServer } from './guided-server.mjs';
 import { readFileSync } from 'node:fs';
-import { fixtureIds } from './block-fixture.mjs';
+import { fixtureIds, fn } from './block-fixture.mjs';
 import { materialDatabase, wordCards, sentenceCards } from './material-fixture.mjs';
 import { installMaterialProjects, curriculumFixture } from './material-project-fixture.mjs';
 
@@ -9,6 +9,8 @@ const port=Number(process.env.HOMEWORK_QA_PORT || 5497);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid fixture port');
 const origin='http://127.0.0.1:'+port;
 const {db,students}=await materialDatabase();
+await db.exec('alter table transactions add column if not exists is_homework boolean default false');
+await db.exec(fn(readFileSync(new URL('../../../supabase/041_homework_v2.sql',import.meta.url),'utf8'),'student_learning_card'));
 await installMaterialProjects(db);
 for (const file of ['093b_watch_report.sql','164a_homework_watch_daily_limit.sql','164b_homework_watch_completion.sql','164c_homework_watch_today.sql','168b_youtube_watch_targets.sql','182_daily_homework.sql','182b_daily_homework_rounds.sql','182c_daily_homework_portal.sql']) {
   await db.exec(readFileSync(new URL('../../../supabase/'+file,import.meta.url),'utf8'));
@@ -26,6 +28,15 @@ if (process.env.HOMEWORK_REVIEW_QA==='1') {
   for(const name of ['197_homework_choice_review','198_homework_activity_redo']) {
     await db.exec(readFileSync(new URL('../../../supabase/'+name+'.sql',import.meta.url),'utf8'));
   }
+}
+if(process.env.HOMEWORK_GUARDIAN_QA==='1'){
+  const auth=readFileSync(new URL('../../../supabase/135_parent_login_updates.sql',import.meta.url),'utf8');
+  await db.exec(`create table private_config(key text,value text);
+    insert into private_config values('guardian_phone_key','fixture-only');
+    create table parent_login_failures(fail_key bytea, failed_at timestamptz default now());`);
+  await db.exec(auth.slice(auth.indexOf('create function public.parent_login_key'),auth.indexOf('$$;')+3));
+  await db.exec(readFileSync(new URL('../../../supabase/199_homework_guardian_speech.sql',import.meta.url),'utf8'));
+  await db.query("insert into parent_accounts(student_id,login_key) values($1,parent_login_key('Guardian','01000000000'))",[students[0].id]);
 }
 const bank=await curriculumFixture(db);
 if (process.env.HOMEWORK_STUDENT_QA === '1') {
@@ -61,6 +72,9 @@ const lists=[['word',studioWords],['sentence',sentenceCards]].map(([kind,cards])
   items:cards.map(card=>({id:card.id,word:card.word,meaning:card.meaning,image_url:card.imageUrl,category:null})),
   created_at:listVersion,updated_at:listVersion,created_by:fixtureIds.owner,
 }));
+if (process.env.HOMEWORK_GUARDIAN_QA==='1') lists.push({...lists[0],class_id:null,id:crypto.randomUUID(),name:'Animals & Fruit',
+  items:['apple','bear','cat'].map((word,i)=>({id:word,word,meaning:['사과','곰','고양이'][i],image_url:'',category:null}))});
+if (process.env.HOMEWORK_GUARDIAN_QA==='1') lists.push({...lists[1],class_id:null,id:crypto.randomUUID(),name:'Shared sentences'});
 if (audioModule) lists.push({...lists[0],id:crypto.randomUUID(), name:'녹음 검수 · road', items:lists[0].items.slice(0,1)});
 if (process.env.HOMEWORK_PICKER_QA==='1' || studioQA) {
   const card=sentenceCards[0];
@@ -97,6 +111,8 @@ const signatures={
   student_login_by_phone:['p_name','p_phone','p_device'],student_login_for_homework:['p_homework_code','p_name','p_phone','p_device'],
   student_logout:['p_token'],student_home:['p_token'],hw_open_personal:['p_access'],
   student_open_homework_target:['p_token','p_access'],student_open_homework:['p_token','p_code'],
+  student_confirm_guardian_speech:['p_token','p_homework','p_name','p_phone','p_version'],
+  student_learning_card:['p_student_id','p_days'],
   student_speech_preference:['p_token','p_homework','p_choice'], parent_speech_preference:['p_token','p_choice'],
   hw_choice_review:['p_token','p_item','p_idx','p_step','p_response','p_ms','p_version'],
   hw_redo_activity:['p_token','p_revision','p_parts'],

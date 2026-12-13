@@ -1,5 +1,12 @@
 export type Verdict = 'correct' | 'wrong' | 'review' | 'ungraded';
+export const speechReasons = {
+  unsupported:'인식 미지원', recording_only:'녹음만 선택', guardian:'보호자 동의 대기', setting:'설정 확인 실패',
+  network:'네트워크 오류', service:'인식 서비스 오류', denied:'인식 권한 거부', silent:'인식 결과 없음', uncertain:'판정 불확실',
+};
+export type SpeechReason = keyof typeof speechReasons;
 export type SpeechEvidence = {
+  reason?: SpeechReason;
+  captureIssues?: ('permission'|'file'|'silent')[];
   heard: string; confidence: number | null; state: 'result' | 'silent' | 'error' | 'off';
   device: string; tries: number; misses: number;
 };

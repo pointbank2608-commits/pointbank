@@ -14,48 +14,51 @@ function EpisodeImage({episode}: {episode:HomeworkEpisode}) {
     : <span className="material-symbols-outlined">movie</span>}</span>;
 }
 
-export default function HomeworkEpisodeBrowser({episodes,view,onView,selected,onChoose,next,en}: {
+export default function HomeworkEpisodeBrowser({episodes,view,onView,selected,onChoose,onChooseMany,list,en}: {
   episodes:HomeworkEpisode[]; view:EpisodeView; onView:(view:EpisodeView)=>void;
-  selected:(chapter:Chapter)=>boolean; onChoose:(chapter:Chapter)=>void; next:ReactNode; en:boolean;
+  selected:(chapter:Chapter)=>boolean; onChoose:(chapter:Chapter)=>void;
+  onChooseMany:(chapters:Chapter[],include:boolean)=>void; list:(chapters:Chapter[])=>ReactNode; en:boolean;
 }) {
-  const current = episodes.find(e=>e.id===view.id) ?? (!view.id ? episodes.find(e=>e.materials.some(selected)) : undefined);
-  const query = view.query.trim().toLocaleLowerCase();
-  const visible = episodes.filter(e=>(!view.series || view.series===e.series)
-    && e.searchTitles.some(title=>title.toLocaleLowerCase().includes(query)));
-  const count = episodes.reduce((n,e)=>n+e.materials.filter(selected).length,0);
-  const searchLabel = en?'Search episode titles':'에피소드 제목 검색';
-  return <div className="hw-episode-browser">
-    <section className="hw-episode-pane">
-      <h2>{en?'Select an episode':'에피소드 선택'}</h2>
-      <div className="hw-episode-filters">
-        <label>{en?'Series':'시리즈'}<select value={view.series} onChange={e=>onView({...view,series:e.target.value})}>
-          <option value="">{en?'All':'전체'}</option>
-          {[...new Set(episodes.map(e=>e.series).filter(Boolean))].map(series=><option key={series}>{series}</option>)}
-        </select></label>
-        <label className="hw-episode-search"><span aria-hidden="true" className="material-symbols-outlined">search</span>
-          <input type="search" aria-label={searchLabel} placeholder={searchLabel} value={view.query} onChange={e=>onView({...view,query:e.target.value})}/>
-        </label>
-      </div>
-      <div className="hw-episode-scroll" key={view.series+'|'+view.query} tabIndex={0} role="region" aria-label={en?'Episodes':'에피소드 목록'}>
-        {visible.map(episode=><button type="button" key={episode.id} aria-pressed={current?.id===episode.id}
-          onClick={()=>onView({...view,id:episode.id})}>
-          <EpisodeImage episode={episode}/><strong>{episode.title}</strong>
-        </button>)}
-        {!visible.length && <p>{en?'No results.':'검색 결과가 없어요.'}</p>}
-      </div>
-    </section>
-    <section className="hw-episode-pane hw-episode-selected">
-      <h2>{en?'Chapters for this homework':'숙제에 넣을 챕터'}</h2>
-      {current ? <>
-        <div className="hw-episode-current"><EpisodeImage key={current.id} episode={current}/><strong>{current.title}</strong></div>
-        <div className="hw-episode-chapters">{current.materials.map(chapter=><label key={chapter.id} data-checked={selected(chapter)}>
-          <input type="checkbox" checked={selected(chapter)} aria-label={chapter.chapter.title} onChange={()=>onChoose(chapter)}/>
-          <strong>{chapter.chapter.title}</strong>
-          <span>{sourceTime(chapter.scene.start-current.start)}–{sourceTime(chapter.scene.end-current.start)}</span>
-        </label>)}
-        {!current.materials.length && <p>{en?'No chapters registered.':'등록된 챕터가 없어요.'}</p>}</div>
-      </> : <p>{en?'Select an episode on the left.':'왼쪽에서 에피소드를 선택해 주세요.'}</p>}
-      <div className="hw-episode-actions"><strong aria-live="polite">{en?`${count} chapters selected`:`챕터 ${count}개 선택`}</strong>{next}</div>
-    </section>
-  </div>;
+  const query=view.query.trim().toLocaleLowerCase();
+  const visible=episodes.filter(e=>(!view.series||view.series===e.series)
+    && [...e.searchTitles,e.series,...e.materials.map(m=>m.chapter.title)].some(title=>title.toLocaleLowerCase().includes(query)));
+  return <>
+    <label className="hw-source-filter p-2">{en?'Series':'시리즈'}
+      <select value={view.series} onChange={e=>onView({...view,series:e.target.value,id:''})}>
+        <option value="">{en?'All':'전체'}</option>
+        {[...new Set(episodes.map(e=>e.series).filter(Boolean))].map(series=><option key={series}>{series}</option>)}
+      </select>
+    </label>
+    {visible.map(e=>{
+      const open=e.id===view.id;
+      const picked=e.materials.filter(selected);
+      const all=picked.length===e.materials.length && picked.length>0;
+      const duration=Math.max(0,...e.materials.map(m=>m.chapter.end-e.start));
+      return <div key={e.id} className="hw-source-accordion">
+        <div className={'hw-source-head'+(picked.length?' is-selected':'')}>
+          <button type="button" aria-expanded={open} onClick={()=>onView({...view,id:open?'':e.id})}>
+            <span className="material-symbols-outlined" aria-hidden>{open?'expand_more':'chevron_right'}</span>
+            <EpisodeImage episode={e}/><strong>{e.title}</strong>
+            <b className="hw-list-qty">{duration?sourceTime(duration):'—'}</b>
+          </button>
+          <input type="checkbox" checked={all} disabled={!e.materials.length}
+            ref={el=>{if(el) el.indeterminate=!!picked.length&&!all;}}
+            aria-label={e.title+(en?' all chapters':' 전체 챕터 선택')}
+            onChange={()=>onChooseMany(e.materials,!all)}/>
+        </div>
+        {open&&<div className="hw-episode-chapters">
+          {e.materials.map(chapter=><div key={chapter.id}>
+            <label data-checked={selected(chapter)}>
+              <input type="checkbox" checked={selected(chapter)} aria-label={chapter.chapter.title} onChange={()=>onChoose(chapter)}/>
+              <strong>{chapter.chapter.title}</strong>
+              <span>{sourceTime(chapter.scene.start-e.start)}–{sourceTime(chapter.scene.end-e.start)}</span>
+            </label>
+            {selected(chapter)&&list([chapter])}
+          </div>)}
+          {!e.materials.length && <p>{en?'No chapters registered.':'등록된 챕터가 없어요.'}</p>}
+        </div>}
+      </div>;
+    })}
+    {!visible.length && <p>{en?'No results.':'검색 결과가 없어요.'}</p>}
+  </>;
 }

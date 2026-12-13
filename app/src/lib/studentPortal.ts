@@ -135,7 +135,8 @@ export async function studentLogin(code: string, name: string, phone: string, ho
 }
 
 export async function studentHome(token: string): Promise<PortalHome> {
-  return rpc<PortalHome>('student_home_with_vocab_schedule', { p_token: token }, 'student_home');
+  const home=await rpc<PortalHome>('student_home_with_vocab_schedule', { p_token: token }, 'student_home');
+  return {...home,homework:home.homework.map(h=>h.finished_at ? {...h,done:true}:h)};
 }
 
 /** 학생이 끝낸 숙제(날짜별 도장) — 068 student_stamps */
