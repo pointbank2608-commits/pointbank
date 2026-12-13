@@ -6,6 +6,9 @@ import { createMicrophoneSession, MicrophoneSession, usable } from './homeworkMi
 import { recordedVoice, listenForSilence, voiceTiming, type VoiceMode } from './voiceTiming';
 import type { RunnerApi } from './runnerTypes';
 
+// Awaiting the browser's prompt is separate from starting MediaRecorder.
+const microphoneRequestTimeoutMs = 15_000;
+
 export type SpeechPermission = boolean | null | (()=>Promise<true | SpeechReason>);
 export type ActiveCapture = { stream: MediaStream; context: AudioContext | null; startedAt: number };
 
@@ -163,8 +166,18 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     let context: AudioContext | null = null;
     try { context = session.meter(); } catch { /* Check the completed file below. */ }
     try {
+      // getUserMedia may never settle. Closing the session invalidates this
+      // request so a late grant only stops its tracks, even during a retry.
+      timer.current = window.setTimeout(() => {
+        if (generation.current !== attempt) return;
+        releaseDevices();
+        setPhase('idle');
+        // A missing reply is not a denial in the teacher's results.
+        report.current('마이크 응답이 없어요. 마이크 사용을 허용한 뒤 다시 눌러 주세요. 계속되면 Safari나 Chrome에서 열어 주세요.');
+      }, microphoneRequestTimeoutMs);
       const stream = await session.acquire();
       if (generation.current !== attempt) return;
+      window.clearTimeout(timer.current);
       media.current = stream;
       if (!usable(stream)) throw Error('microphone');
       const mimeType = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));

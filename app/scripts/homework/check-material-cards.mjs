@@ -284,6 +284,59 @@ try{
   assert(button('다음 →'));assert.equal(countEngines(),priorEngines);
   speechAccess=null;
   console.log('PASS immediate local recording during authorization, no recognition on revocation or delayed grant after stop');
+  // Simulate a prompt with no browser response and then an out-of-order grant.
+  const getMic=dom.navigator.mediaDevices.getUserMedia;
+  const setTimer=dom.setTimeout;
+  const delayed=await getMic();
+  let answerPrompt, expire;
+  const attemptsBefore=recordNumber;
+  const enginesBefore=countEngines();
+  session=createMicrophoneSession();
+  try {
+    dom.navigator.mediaDevices.getUserMedia=()=>new Promise(resolve=>{answerPrompt=resolve;});
+    dom.setTimeout=(callback,ms,...args)=>{
+      if(ms===15000)expire=callback;
+      return setTimer.call(dom,callback,ms,...args);
+    };
+    await render('no-mic-response','say');
+    await click('눌러서 말하기');
+    assert(button('마이크 준비 중…').disabled);
+    await act(async()=>expire());
+    assert(rootElement.textContent.includes('마이크 응답이 없어요'));
+    assert.equal(button('눌러서 말하기').disabled,false);
+    assert(!button('다음 →'));
+    assert.equal(recordNumber,attemptsBefore);
+    assert.equal(countEngines(),enginesBefore);
+    dom.navigator.mediaDevices.getUserMedia=getMic;
+    await click('눌러서 말하기');
+    const activeTrack=lastTrack;
+    await act(async()=>answerPrompt(delayed));
+    assert.equal(delayed.getAudioTracks()[0].readyState,'ended');
+    assert.equal(activeTrack.readyState,'live');
+    assert(button('녹음 끝내기'));
+    assert(!rootElement.textContent.includes('마이크 응답이 없어요'));
+    await tick(540);await click('녹음 끝내기');
+    assert.equal(recordNumber,attemptsBefore+1);
+    assert(button('다음 →'));
+    session.close();
+    // Re-recording must keep the old take if the fresh prompt times out.
+    dom.navigator.mediaDevices.getUserMedia=()=>new Promise(resolve=>{answerPrompt=resolve;});
+    await click('다시 말하기');
+    await act(async()=>expire());
+    assert(rootElement.textContent.includes('마이크 응답이 없어요'));
+    assert(button('다음 →'));
+    const abandoned=await getMic();
+    await act(async()=>answerPrompt(abandoned));
+    assert.equal(abandoned.getAudioTracks()[0].readyState,'ended');
+    assert.equal(recordNumber,attemptsBefore+1);
+    await click('다음 →');
+    assert(!submitted.at(-1).speech.captureIssues?.includes('permission'));
+  } finally {
+    dom.setTimeout=setTimer;
+    dom.navigator.mediaDevices.getUserMedia=getMic;
+    session.close();session=undefined;
+  }
+  console.log('PASS unanswered microphone prompt, retry, late grant isolation and preserved previous take');
   const baseRequests=requests;
   session=createMicrophoneSession();
   const sequence=['apple','bear','cat','cat','apple','bear','bear','cat','apple','cat','cat','cat','I like cats.','I like dogs.'];
