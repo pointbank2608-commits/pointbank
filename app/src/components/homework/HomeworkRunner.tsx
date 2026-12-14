@@ -3,11 +3,11 @@ import BrandLogo from '../BrandLogo';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { playSfx } from '../../lib/gameSfx';
-import { meaningReview } from './meaningReview';
+import { pendingPractice, readPractice } from './submissionReview';
 import ChoiceReview from './ChoiceReview';
 import {choicePlan} from './choicePlan';
 import {SubmissionCard,PracticePicker} from './HomeworkMilestones';
-import { WordReview, wordActivity, reviewedVocabulary, practiceItems, type StudyMeta, type ReviewWord } from './WordReview';
+import { WordReview, practiceItems, type StudyMeta, type ReviewWord } from './WordReview';
 import { gradeLocal, answerTextLocal } from '../../lib/homework/grade';
 import type { HwItem, HwServerItemAttempt } from '../../lib/homework/types';
 import FlipDeck from './FlipDeck';
@@ -130,25 +130,22 @@ function Runner({
     const plan=choicePlan(items,completed,results,metadata.current,reviewRound);
     if(plan)return {k:'choiceReview',plan,following};
     if (!directFinish) {
-      const review = meaningReview(items,completed,results,reviewedChoices.current);
-      if (review) return {k:'retry',keys:review.keys,pos:0,meaning:{order:review.order,offset:review.offset,following}};
-    }
-    if(!directFinish && !items.some(item=>!completed.has(item.id)&&wordActivity(item))) {
-      const wrong=reviewedVocabulary(items,results,metadata.current,true).filter(w=>w.sources.length);
       const offset=reviewLog.current.length;
-      if(wrong.length>offset) return {k:'review',words:wrong.slice(offset),following,offset};
+      const pending=pendingPractice(items,completed,results,metadata.current,reviewedChoices.current,offset);
+      if(pending?.kind==='meaning') {
+        const {keys,order,offset:meaningOffset}=pending.retry;
+        return {k:'retry',keys,pos:0,meaning:{order,offset:meaningOffset,following}};
+      }
+      if(pending?.kind==='words') return {k:'review',words:pending.words,following,offset};
     }
     return following<0&&!directFinish?{k:'summary'}:null;
   }
   const [phase, setPhase] = useState<Phase>(() => {
     if (alreadyFinished) return { k: 'done', score: [...initialAnswers.values()].filter(a => a.correct).length, total: initialAnswers.size };
     if(reviewKey && finishedItems.size) {
-      try {
-        const keys:unknown=JSON.parse(localStorage.getItem(meaningKey)??'[]');
-        if(Array.isArray(keys)) reviewedChoices.current=new Set(keys.filter(key=>initialAnswers.get(key)?.correct===false));
-        const saved=JSON.parse(localStorage.getItem(reviewKey)??'null');
-        if(Array.isArray(saved)) reviewLog.current=saved;
-      } catch { /* Optional review bookmark. */ }
+      const saved=readPractice(reviewKey,initialAnswers);
+      reviewedChoices.current=saved.choices;
+      reviewLog.current=saved.log;
     }
     let index = startImmediately && !preview ? items.findIndex(item => !finishedItems.has(item.id)) : startImmediately ? first : -1;
     if (positionKey) {

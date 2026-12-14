@@ -73,7 +73,7 @@ export function StudentAssignment({h,en,history,onStart}:{h:PortalHomework;en:bo
                   {history && h.finished_at && <time className="block text-sm text-slate-600" dateTime={h.finished_at}>{formatHomeworkDeadline(h.finished_at, en ? 'en-US' : 'ko-KR')} {en ? 'completed' : '완료'}</time>}
                   {!history && h.due_at && <time className="block text-sm text-slate-600" dateTime={h.due_at}>{en ? 'Due' : '마감'} {formatHomeworkDeadline(h.due_at, en ? 'en-US' : 'ko-KR')}</time>}
                 </span>
-                <span className="rounded-full bg-sky-100 px-4 py-2 font-bold">{h.vocabulary && h.daily?.expired && !h.done ? (en?'Study period ended':'학습 기간 종료') : h.done ? (en?'Completed':'완료') : h.daily?.done ? (en?'Done today':'오늘 완료') : h.started ? (en?'Continue':'이어서 하기') : (en?'Start':'시작하기')}</span></>;
+                <span className="rounded-full bg-sky-100 px-4 py-2 font-bold">{h.vocabulary && h.daily?.expired && !h.done ? (en?'Study period ended':'학습 기간 종료') : h.done ? (en?'Completed':'완료') : h.daily?.done ? (en?'Done today':'오늘 완료') : h.readyToSubmit ? (en?'Submit':'제출하기') : h.started ? (en?'Continue':'이어서 하기') : (en?'Start':'시작하기')}</span></>;
   const style='flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-sky-200 bg-white px-4 py-3 text-deep-navy';
   return <li>{onStart ? <button type="button" className={style+' w-full text-left'} onClick={()=>{prepareListening();onStart();}}>{body}</button>:
     <Link to={'/hw/p/'+h.access} state={{fromCompleted: history}} className={style} onClick={prepareListening}>{body}</Link>}</li>;

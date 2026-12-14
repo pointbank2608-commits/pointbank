@@ -21,6 +21,7 @@ export interface PortalHomework {
   daily?: {mode:'deadline'|'mastery'|'target'; day:string; done:boolean; expired:boolean; words:number; activities:number; unconfirmed:number|null};
   activity_count?: number;
   started?: boolean;
+  readyToSubmit?: boolean;
   finished_at?: string | null;
   title: string;
   due_at: string | null;
@@ -135,8 +136,16 @@ export async function studentLogin(code: string, name: string, phone: string, ho
 }
 
 export async function studentHome(token: string): Promise<PortalHome> {
-  const home=await rpc<PortalHome>('student_home_with_vocab_schedule', { p_token: token }, 'student_home');
-  return {...home,homework:home.homework.map(h=>h.finished_at ? {...h,done:true}:h)};
+  type Row = PortalHomework & {submission?: true | import('../components/homework/submissionReview').PracticeSnapshot | null};
+  const home=await rpc<Omit<PortalHome,'homework'> & {homework:Row[]}>('student_home_with_vocab_schedule', { p_token: token }, 'student_home');
+  const homework = await Promise.all(home.homework.map(async ({submission, ...h}) => {
+    if (h.finished_at || h.done) return {...h,done:true};
+    if (!submission) return h;
+    const readyToSubmit = submission === true ||
+      await (await import('../components/homework/submissionReview')).practiceComplete(submission);
+    return {...h,readyToSubmit};
+  }));
+  return {...home,homework};
 }
 
 /** 학생이 끝낸 숙제(날짜별 도장) — 068 student_stamps */

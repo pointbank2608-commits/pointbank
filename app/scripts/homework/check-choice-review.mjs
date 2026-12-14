@@ -1,5 +1,8 @@
 // End-to-end RPC checks against an isolated PostgreSQL fixture. No live credentials or storage.
 import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createServer } from 'vite';
@@ -86,6 +89,48 @@ try {
     return {token,peer,item,questions,review,speaking,teacher,open,assigned};
   }
 
+  // Opened before the migration, still unfinished. Listing must not start another attempt.
+  const old = await start('on', 1);
+  await db.exec('reset role');
+  await migration('200_homework_submission_status');
+  const {StudentAssignment} = await vite.ssrLoadModule('/src/components/homework/StudentHomeParts.tsx');
+  const {practiceComplete} = await vite.ssrLoadModule('/src/components/homework/submissionReview.ts');
+  await pupil();
+  const cards = async session => (await val('student_home($1)',[session])).homework;
+  const pending = async () => (await cards(sessions[0])).find(h=>!h.done && h.started);
+  assert.equal((await pending()).submission,null);
+  await old.review(0,'study');
+  assert.equal((await pending()).submission,null);
+  await old.review(0,'retry',wrong(old.questions[0]));
+  const candidate = await pending();
+  assert.equal(candidate.submission,true);
+  const other = await start('on', 1);
+  const twins = (await cards(sessions[0])).filter(h=>h.title===candidate.title && !h.done);
+  assert.equal(twins.length,2);
+  const remaining = twins.find(h=>h.access!==candidate.access);
+  assert.equal(remaining.submission,null);
+  const markup = (h,en) => renderToStaticMarkup(createElement(MemoryRouter,null,
+    createElement(StudentAssignment,{h:{...h,readyToSubmit:h.submission===true},en,history:h.done})));
+  for (const [h,ko,en] of [
+    [candidate,'제출하기','Submit'],[remaining,'이어서 하기','Continue'],
+    [{...remaining,started:false},'시작하기','Start'],[{...candidate,done:true},'완료','Completed'],
+  ]) {
+    assert(markup(h,false).includes('>'+ko+'<'));
+    assert(markup(h,true).includes('>'+en+'<'));
+    assert(markup(h,true).includes('/hw/p/'+h.access));
+  }
+  console.log('PASS independent same-title links and Korean / English button priority');
+  await other.review(0,'study');
+  await other.review(0,'retry',right(other.questions[0]));
+  await finish(other.token);
+  assert.equal((await cards(sessions[1]))[0].submission,null);
+  const relogin=(await val("student_login_by_phone($1,$2,'new device')",[students[0].name,'01000000000'])).token;
+  assert.equal((await cards(relogin)).find(h=>h.access===candidate.access).submission,true);
+  assert.equal((await state(old.token)).finished,false);
+  await finish(old.token);
+  assert.equal((await cards(relogin)).find(h=>h.access===candidate.access).done,true);
+  console.log('PASS existing assignment, required review, fresh login and student isolation');
+
   for (const [mode,misses,recovered,percent] of [
     ['on',3,2,90], ['on',3,3,100], ['on',3,0,70], ['off',3,0,70], ['legacy',3,0,70],
     ['on',0,0,100], ['on',1,1,100], ['on',10,0,0],
@@ -119,6 +164,15 @@ try {
     const sameTitle = async () => (await val('student_home($1)',[sessions[0]])).homework.filter(h=>h.title==='Review');
     const stampCount=async()=> (await val("student_stamps($1,current_date-1,current_date+1)",[sessions[0]])).filter(s=>s.title==='Review').length;
     const prior=await sameTitle();
+    const candidate = prior.find(h=>!h.done).submission;
+    if (mode==='legacy') {
+      assert.equal(await practiceComplete(candidate),false);
+      assert.equal(JSON.stringify(candidate).includes(token),false);
+      const bookmarks = {['classbank.hw.position.'+token+'.practice.1.meaning']:JSON.stringify(questions.map((_,i)=>item+':'+i))};
+      globalThis.localStorage = {...bookmarks,getItem:key=>bookmarks[key]};
+      try { assert.equal(await practiceComplete(candidate),true); } finally { delete globalThis.localStorage; }
+    } else assert.equal(candidate,true);
+    assert(prior.filter(h=>h.done).every(h=>!h.submission));
     const stamps=await stampCount();
     assert.equal(prior.filter(h=>!h.done && h.started).length,1);
     assert.equal(new Set(prior.map(h=>h.access)).size,prior.length);
@@ -174,6 +228,7 @@ try {
   // A failed group replacement must roll back even changes to earlier items in the group.
   const {token,peer,item,questions,speaking,teacher,review,open} = await start('on',0,true);
   assert.equal(speaking.length,2);
+  assert.equal((await pending()).submission,null);
   const answers = questions.map((q,i)=>({response:i<2?wrong(q):right(q),ms:900}));
   const quiz = {id:item,previous:'',answers,meta:{}};
   await assert.rejects(redo(token,[quiz]),/incomplete/);
@@ -245,6 +300,7 @@ try {
   assert.equal(ready.answers.length,10);
   assert.equal(attempt(ready,item).score,9);
   assert.equal(attempt(ready,item).meta.revision,revision);
+  assert.equal((await pending()).submission,true);
   const finalRows = await teacher();
   const audio = rows => rows.filter(row=>row.requires_recording);
   assert.deepEqual(audio(finalRows),audio(protectedRows));

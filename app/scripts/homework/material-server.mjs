@@ -25,7 +25,7 @@ if (process.env.HOMEWORK_REVIEW_QA==='1') {
     await db.exec('create table parent_accounts(student_id uuid primary key,login_key bytea)');
     await db.exec(readFileSync(new URL('../../../supabase/196_homework_speech_preference.sql',import.meta.url),'utf8'));
   }
-  for(const name of ['197_homework_choice_review','198_homework_activity_redo']) {
+  for(const name of ['197_homework_choice_review','198_homework_activity_redo','200_homework_submission_status']) {
     await db.exec(readFileSync(new URL('../../../supabase/'+name+'.sql',import.meta.url),'utf8'));
   }
 }
