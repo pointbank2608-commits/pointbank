@@ -122,7 +122,7 @@ export function HomeworkSeatSendProvider({academyId,academyName,owner,children,o
         <p>{en?'Your draft and recipient list are saved.':'작성한 숙제와 받을 학생 명단은 저장됩니다.'}</p>
         {message&&<p role="alert">{message} <Link to="/settings/billing">{en?'Plan and billing':'플랜 및 결제'}</Link></p>}
         <button disabled={busy} className="mr-3 rounded border p-2" onClick={()=>done(null)}>{en?'Close':'닫기'}</button>
-        <button disabled={busy || (owner&&quote.needed>0&&quote.todayTotal===null)} className="rounded bg-primary p-2 text-white" onClick={()=>void submit()}>
+        <button disabled={busy || (owner&&quote.needed>0&&quote.todayTotal===null)} className="rounded bg-primary p-2 text-white" data-tour={quote.needed || approving ? 'seat-review' : 'seat-send'} onClick={()=>void submit()}>
           {quote.needed ? owner ? approving?(en?'Pay and approve seats':'결제하고 자리 요청 승인'):(en?'Pay and send':'결제하고 숙제 보내기'):(en?'Request seats from owner':'원장에게 자리 추가 요청')
             : approving?(en?'Assign free seats':'빈자리 배정'):(en?'Send homework':'숙제 보내기')}</button>
       </section></AccessibleDialog>}

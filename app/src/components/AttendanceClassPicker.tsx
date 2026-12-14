@@ -22,7 +22,7 @@ export default function AttendanceClassPicker({academyId, classes, selectedId, s
       <div className="flex flex-wrap items-center gap-2">
         <ClassChipRow classes={classes} selectedId={selectedId} onSelect={select} onReorder={reorder} />
         <button
-          onClick={() => void handleAddClass()}
+          data-tour="add-class" onClick={() => void handleAddClass()}
           className="flex min-h-11 items-center gap-1 rounded-full border border-dashed border-primary/60 bg-white px-5 font-label-md text-[15px] font-bold text-primary transition-colors hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
         >
           <span className="material-symbols-outlined text-[18px]">add</span>

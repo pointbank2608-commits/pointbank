@@ -1,3 +1,4 @@
+import { reportTourSuccess } from '../lib/teacherTour';
 import { activityName } from '../lib/activityNames';
 import { useRecoverableField } from '../lib/useRecoverableField';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
@@ -267,6 +268,7 @@ export function WordListEditor({ list, onChange, onTransfer, maxWords, saveItems
     void persist([...list.items, { id: uid(), word: word.trim(), meaning: meaning.trim(), image_url: null, category: null }], () => {
       setWord('');
       setMeaning('');
+      reportTourSuccess('wordSaved');
     });
   }
 
@@ -391,7 +393,7 @@ export function WordListEditor({ list, onChange, onTransfer, maxWords, saveItems
         </button>
         <button
           type="button"
-          onClick={() => setTab('manual')}
+          data-tour="manual" onClick={() => setTab('manual')}
           className={`px-3 py-1 rounded-md font-label-md text-label-md transition-all ${
             tab === 'manual' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant'
           }`}
@@ -422,14 +424,14 @@ export function WordListEditor({ list, onChange, onTransfer, maxWords, saveItems
       {tab === 'manual' ? (
         <div className="flex flex-wrap gap-2">
           <input
-            value={word}
+            data-tour="word" value={word}
             onChange={(e) => setWord(e.target.value)}
             aria-label={t('wordLists.wordPlaceholder')}
             placeholder={t('wordLists.wordPlaceholder')}
             className="w-32 bg-surface-container-lowest border border-outline-variant rounded-lg px-3 py-2 font-body-md text-sm text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
           />
           <input
-            value={meaning}
+            data-tour="meaning" value={meaning}
             onChange={(e) => setMeaning(e.target.value)}
             aria-label={t('wordLists.meaningPlaceholder')}
             placeholder={t('wordLists.meaningPlaceholder')}
@@ -440,7 +442,7 @@ export function WordListEditor({ list, onChange, onTransfer, maxWords, saveItems
           />
           <button
             type="button"
-            onClick={addManual}
+            data-tour="add-word" onClick={addManual}
             disabled={!word.trim() || !meaning.trim()}
             className="px-4 py-2 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-colors"
           >
@@ -586,8 +588,8 @@ function FreeWordList({ academyId, teacherId }: { academyId: string; teacherId: 
         <WordListEditor key={list.id} list={list} maxWords={10} onChange={items => setList({ ...list, items })} />
       </article> : <form className="flex flex-wrap gap-3" onSubmit={event => { event.preventDefault(); void create(); }}>
         <input className="rounded-lg border p-2" value={name} onChange={event => setName(event.target.value)}
-          aria-label={t('wordLists.namePlaceholder')} placeholder={t('wordLists.namePlaceholder')} />
-        <button type="submit" className="textbook-button" disabled={busy}>{t('wordLists.createButton')}</button>
+          data-tour="list-name" aria-label={t('wordLists.namePlaceholder')} placeholder={t('wordLists.namePlaceholder')} />
+        <button data-tour="create-list" type="submit" className="textbook-button" disabled={busy}>{t('wordLists.createButton')}</button>
       </form>}
   </section>;
 }
@@ -833,7 +835,7 @@ function TeachingMaterialsPage() {
               </>}
               {!textbooks && !myGrammar && (['word', 'sentence'] as const).map((kind) => (
                 <button
-                  key={kind}
+                  key={kind} data-tour={kind === 'word' ? 'new-list' : undefined}
                   type="button"
                   onClick={() => {
                     setMaterialFilter(kind);
@@ -888,7 +890,7 @@ function TeachingMaterialsPage() {
               <p className="w-full text-sm text-on-surface-variant">{t('flow.defaultNameHint',{name:activityName('',t(newKind==='sentence'?'flow.defaultSentences':'flow.defaultWords'),lists.map(list=>list.name))})}</p>
               <input
                 aria-label={t('flow.nameOptional')}
-                value={newName}
+                data-tour="list-name" value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder={t(newKind === 'sentence' ? 'wordLists.sentence.namePlaceholder' : 'wordLists.namePlaceholder')}
                 onKeyDown={(e) => {
@@ -920,7 +922,7 @@ function TeachingMaterialsPage() {
               <button
                 type="button"
                 disabled={loading || creating}
-                onClick={() => void handleCreate()}
+                data-tour="create-list" onClick={() => void handleCreate()}
                 className="px-4 py-2 rounded-lg bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-colors"
               >
                 {t(newKind === 'sentence' ? 'flow.createSentenceConfirm' : 'wordLists.createButton')}

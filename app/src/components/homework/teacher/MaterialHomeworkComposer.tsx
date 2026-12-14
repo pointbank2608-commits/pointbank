@@ -335,7 +335,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     section.rows.push({name:group.title, count:activityCountLabel(item,group.count,en)});
     summarySources.set(key,section);
   }
-  const nextButton = <button type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
+  const nextButton = <button data-tour={step===0?'configure':'recipients'} type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
     onClick={()=>{setNotice('');edit({step:step+1});}}>{t(step===0 ? 'toConfigure' : 'toStudents')} <span aria-hidden>→</span></button>;
   return <section className="hw-studio" aria-label={heading}>
     <nav className="hw-breadcrumb" aria-label={t('path')}><span>{t('ourClass')}</span><span aria-hidden>›</span>
@@ -428,7 +428,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
       <button type="button" className="hw-back" disabled={busy || !!pending} onClick={()=>step ? edit({step:step-1}) : dismissal()}>{step ? t('back') : t('close')}</button>
       {step === 0 && <strong aria-live="polite">{en ? totalSelected+' materials selected' : '자료 '+totalSelected+'개 선택'}{totalSelected>0 && ' ('+selectedLabels.join(' · ')+')'}</strong>}
       {step < 2 ? nextButton :
-        <button type="button" className="hw-forward" disabled={busy || (!pending&&!ready)} onClick={()=>void send()}><span className="material-symbols-outlined" aria-hidden>send</span>{t(busy?'sending':'sendButton')}</button>}
+        <button type="button" className="hw-forward" disabled={busy || (!pending&&!ready)} data-tour="send" onClick={()=>void send()}><span className="material-symbols-outlined" aria-hidden>send</span>{t(busy?'sending':'sendButton')}</button>}
     </footer>
     {preview && <AccessibleDialog label={t('preview')} onClose={() => setPreview(null)}><div className="hw-preview-dialog"><header><h3>{t('preview')}</h3><button type="button" onClick={() => setPreview(null)}>{t('close')}</button></header>
       <HomeworkPreview className={classes.find(c=>c.id===targetClass)?.name} title={assignmentTitle} items={preview}/></div></AccessibleDialog>}

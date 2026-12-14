@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
+import PortalLinks from '../components/PortalLinks';
 import LanguageToggle from '../components/LanguageToggle';
 import GamesDiagram from '../components/landing/GamesDiagram';
 import LandingDemo from '../components/landing/LandingDemo';
@@ -122,18 +123,19 @@ export default function LandingPage({entry, game}: {entry?:LandingEntry; game?:'
       </a>
 
       <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-[84px] w-full max-w-[1920px] items-center justify-between px-5 sm:px-8 lg:px-[4.2%]">
-          <Link to="/" className={`flex min-w-0 items-center rounded-lg ${focus}`}>
-            <BrandLogo className="h-10 w-auto md:h-12 lg:h-[3.6rem]" />
+        <div className="mx-auto flex w-full max-w-[1920px] flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-8 lg:min-h-[84px] lg:gap-x-5 lg:px-[4.2%]">
+          <Link to="/" className={`mr-auto flex min-w-0 items-center rounded-lg ${focus}`}>
+            <BrandLogo className="h-8 w-auto max-w-[35vw] object-contain max-[359px]:h-6 max-[359px]:[&>span]:text-base md:h-12 lg:h-[3.6rem] lg:max-w-[24vw]" />
           </Link>
+          <PortalLinks header />
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <LanguageToggle className="hidden bg-white/70 md:inline-flex" />
-            <Link to="/login" className={`rounded-lg px-3 py-2 text-[18px] font-semibold text-[var(--lp-navy)] hover:text-[var(--lp-blue)] ${focus}`}>
-              {t('landing.login')}
+            <Link to="/login" className={`rounded-lg py-2 text-[15px] font-semibold text-[var(--lp-navy)] hover:text-[var(--lp-blue)] sm:px-3 sm:text-[18px] ${focus}`}>
+              {t('landing.teacherLogin')}
             </Link>
             <Link
               to="/login"
-              className={`inline-flex min-h-12 items-center rounded-xl border-2 border-[var(--lp-blue)] bg-white px-4 text-[17px] font-bold text-[var(--lp-blue)] transition hover:bg-[var(--lp-sky)] sm:px-6 sm:text-[18px] ${focus}`}
+              className={`inline-flex min-h-11 items-center rounded-xl border-2 border-[var(--lp-blue)] bg-white px-2 text-[15px] font-bold text-[var(--lp-blue)] transition hover:bg-[var(--lp-sky)] sm:px-6 sm:text-[18px] ${focus}`}
             >
               {t('landing.startShort')}
             </Link>

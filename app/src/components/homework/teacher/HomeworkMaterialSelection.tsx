@@ -170,7 +170,7 @@ export default function HomeworkMaterialSelection(props: Props) {
   const none=<p className="p-4">{en?'No results.':'검색 결과가 없어요.'}</p>;
   return <div className="hw-source-studio">
     <div className="hw-category-grid" role="tablist" aria-label={t('choose')}>{kinds.map(k=>
-      <button key={k} type="button" role="tab" id={id+k} aria-selected={kind===k} aria-controls={id}
+      <button key={k} type="button" data-tour={k === 'word' ? 'hw-words' : undefined} role="tab" id={id+k} aria-selected={kind===k} aria-controls={id}
         className={'hw-category'+(kind===k?' is-selected':'')} onClick={()=>{
           positions.current[kind]=scroller.current?.scrollTop??0;
           props.onCategory(k);

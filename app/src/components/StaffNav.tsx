@@ -8,6 +8,7 @@ import { FREE_BLOCKED_PATHS } from '../lib/planLimits';
 interface Props {
   /** 링크를 누르면(모바일 서랍 닫기 등) 부른다 */
   onNavigate?: () => void;
+  onTutorial: () => void;
 }
 
 const ROW = 'flex items-center gap-3.5 px-4 py-3 rounded-[14px] font-label-md text-[17px] font-semibold transition-all';
@@ -15,7 +16,7 @@ const OFF = 'text-white/85 hover:bg-white/10';
 const ON = 'bg-primary text-white shadow-[0_6px_16px_rgb(8_102_255/35%)]';
 
 /** 선생님 메뉴(네이비 사이드바용): 묶음 5개 행 + 지금 화면이 속한 묶음만 펼친 항목 목록. NavLink 대신 Link 를 써서 같은 주소가 겹쳐 선택돼 보이지 않게 한다. */
-export default function StaffNav({ onNavigate }: Props) {
+export default function StaffNav({ onNavigate, onTutorial }: Props) {
   const { t, i18n } = useTranslation();
   const { pathname, search } = useLocation();
   const { hasFullAccess, profile } = useAuth();
@@ -40,8 +41,9 @@ export default function StaffNav({ onNavigate }: Props) {
         return (
           <li key={g.id}>
             <Link
+              data-tour={g.id}
               to={g.home ?? g.children[0].to}
-              onClick={onNavigate}
+              onClick={g.id === 'more' ? undefined : onNavigate}
               aria-expanded={single ? undefined : isActive}
               aria-current={single && isActive ? 'page' : undefined}
               className={`${ROW} ${isActive ? ON : OFF}`}
@@ -59,6 +61,13 @@ export default function StaffNav({ onNavigate }: Props) {
             </Link>
             {!single && isActive && (
               <ul className="mb-1 mt-1.5 flex flex-col gap-0.5">
+                {g.id === 'more' && <li>
+                  <button type="button" onClick={onTutorial} aria-haspopup="dialog"
+                    className="flex min-h-11 w-full items-center gap-2.5 rounded-xl py-2.5 pl-12 pr-4 text-[15px] font-semibold text-white/85 hover:bg-white/10 hover:text-white">
+                    <span className="material-symbols-outlined text-[19px]" aria-hidden>explore</span>
+                    {i18n.language.startsWith('en') ? 'Tutorial' : '튜토리얼'}
+                  </button>
+                </li>}
                 {pathname === '/homework' && g.id === 'class' && <li>
                   <Link className="flex items-center gap-2.5 rounded-lg py-2.5 pl-12 pr-4 text-[15px] font-semibold" to="/board" state={{openClassManagement:true}} onClick={onNavigate}>
                     <span className="material-symbols-outlined text-[19px]" aria-hidden>groups</span>{t('settings.classManageTitle')}

@@ -148,7 +148,7 @@ export default function AddStudentModal({
         </div>
         <label className="block space-y-1">
           <span className="text-sm font-bold">{t('addStudent.name')}</span>
-          <input autoFocus value={name} maxLength={100} onChange={(event) => setName(event.target.value)} disabled={busy} className={inputStyle} />
+          <input data-tour={student ? undefined : 'student-name'} autoFocus value={name} maxLength={100} onChange={(event) => setName(event.target.value)} disabled={busy} className={inputStyle} />
         </label>
         {pricedOwner && !quote && <p role="status">{t(priceError ? 'billing.quoteFailed' : 'billing.quoteLoading')}
           {priceError && <button type="button" className="ml-2 underline" onClick={() => setQuoteAttempt(v => v+1)}>{t('billing.retryQuote')}</button>}</p>}
@@ -169,12 +169,12 @@ export default function AddStudentModal({
         </div>}
         {!loading && !loadFailed && (!loginLast4 || changeLogin) && <label className="block space-y-1">
           <span className="text-sm font-bold">{t(student && loginLast4 ? 'parentPortal.studentLoginEdit' : 'addStudent.phone')}</span>
-          <input type="tel" inputMode="numeric" value={phone} disabled={busy} className={inputStyle}
+          <input data-tour="student-phone" type="tel" inputMode="numeric" value={phone} disabled={busy} className={inputStyle}
             onChange={(event) => setPhone(formatPhone(event.target.value))} />
           <span className="text-sm text-on-surface-variant">{t(student && loginLast4 ? 'parentPortal.keepStudentPhone' : 'addStudent.phoneHint')}</span>
         </label>}
         {wantsPhone && <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={consent} disabled={busy} onChange={(event) => setConsent(event.target.checked)} className="mt-1" />
+          <input data-tour="student-consent" type="checkbox" checked={consent} disabled={busy} onChange={(event) => setConsent(event.target.checked)} className="mt-1" />
           <span>{t('studentLogin.consent')}</span>
         </label>}
         <section className="space-y-3 rounded-xl border border-outline-variant p-3">
@@ -218,7 +218,7 @@ export default function AddStudentModal({
         </section>
         {error && <p role="alert" className="text-sm text-error">{error==='paid_student_seat_required'?<>등록할 학생 자리가 필요해요. 원장님이 <Link className="underline" to="/settings/billing">플랜 및 결제에서 학생 자리와 일할 금액을 확인</Link>해 주세요.</>:error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="submit" disabled={!ready || busy} className="min-h-11 rounded-full bg-primary px-5 py-2 font-bold text-white disabled:opacity-40">
+          <button data-tour={seatQuote ? 'paid-student' : 'student-submit'} type="submit" disabled={!ready || busy} className="min-h-11 rounded-full bg-primary px-5 py-2 font-bold text-white disabled:opacity-40">
             {seatQuote?'일할 금액에 동의하고 카드 결제 후 등록':t(student ? 'common.save' : 'addStudent.add')}
           </button>
           <button type="button" disabled={busy} onClick={onClose} className="min-h-11 rounded-full px-4 py-2">{t('common.cancel')}</button>

@@ -53,7 +53,7 @@ export default function StartCheck({ lessonName, onStart, onClose }: { lessonNam
           {t('startCheck.skip')}
         </label>
         <div className="flex gap-2">
-          <button type="button" onClick={go} className="min-h-12 flex-1 rounded-full bg-primary px-6 font-label-md text-label-md text-on-primary hover:bg-primary-container">
+          <button type="button" data-tour="confirm-start" onClick={go} className="min-h-12 flex-1 rounded-full bg-primary px-6 font-label-md text-label-md text-on-primary hover:bg-primary-container">
             ▶ {t('startCheck.start')}
           </button>
           <button type="button" onClick={onClose} className="min-h-12 rounded-full border border-outline-variant px-5 font-label-md text-label-md text-on-surface-variant">

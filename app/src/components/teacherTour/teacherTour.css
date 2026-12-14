@@ -1,0 +1,62 @@
+[data-tour-highlight] {
+  outline: 3px solid #ed304c !important;
+  outline-offset: 3px !important;
+  animation: teacher-tour-pulse 1.65s ease-in-out infinite !important;
+}
+@keyframes teacher-tour-pulse {
+  0%, 100% { box-shadow: 0 0 0 5px #ff485550; }
+  60% { box-shadow: 0 0 0 11px #ff485500; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-tour-highlight] { animation: none !important; }
+}
+dialog.teacher-tour-menu, .teacher-tour-coach {
+  background: white;
+  color: #122d50;
+  font: 500 15px/1.5 Pretendard, system-ui, sans-serif;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  letter-spacing: normal;
+  box-shadow: 0 10px 48px #09264a33, 0 2px 8px #09264a1c;
+  border-radius: 22px;
+}
+dialog.teacher-tour-menu { width: min(760px, 94vw); padding: 0; }
+.teacher-tour-menu header, .teacher-tour-menu footer, .teacher-tour-menu button, .teacher-tour-coach, .tour-actions {
+  display: flex; gap: 12px; align-items: center;
+}
+.teacher-tour-menu header { background: linear-gradient(125deg,#fff4db,#fffaf3); padding: 24px; }
+.teacher-tour-menu header img { width: clamp(64px, 12vw, 98px); }
+.teacher-tour-menu h2 { font-size: clamp(19px, 4vw, 24px); font-weight: 850; margin: 0 0 6px; }
+.teacher-tour-menu p { margin: 0; color: #475874; }
+.teacher-tour-menu ol { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); list-style: none; padding: 20px 22px 8px; gap: 10px; margin: 0; }
+.teacher-tour-menu button, .teacher-tour-coach button {
+  background: #f0f5fd; color: #234977; padding: 6px 12px; min-height: 36px;
+  font: inherit; font-weight: 700; border: 0; border-radius: 10px; cursor: pointer;
+}
+.teacher-tour-menu li button { padding: 13px; border: 1px solid #dbe4f1; border-radius: 14px; color: #122d50; background: white; text-align: left; width: 100%; height: 100%; }
+.teacher-tour-menu .tour-number { flex: none; display: grid; place-items: center; width: 36px; height: 36px; background: #eaf2ff; color: #1758ec; border-radius: 12px; font-size: 17px; font-weight: 850; }
+.teacher-tour-menu small { margin-left: auto; color: #00745d; white-space: nowrap; }
+.teacher-tour-menu button:hover, .teacher-tour-coach .tour-actions button:hover { background: #eaf3ff; color: #054acf; border-color: #4884ff; }
+.teacher-tour-menu footer { padding: 10px 22px 18px; justify-content: space-between; color: #49617f; }
+.teacher-tour-coach {
+  position: fixed; z-index: 2147483646; margin: 0; padding: 14px; width: min(346px, calc(100vw - 16px));
+  max-height: 90dvh; overflow: auto; border: 1px solid #d3dfee; align-items: start; gap: 9px;
+}
+.teacher-tour-coach .tour-mascot { display: block; padding: 0; width: 56px; flex: none; background: transparent; }
+.teacher-tour-coach .tour-mascot img { width: 100%; height: auto; }
+.teacher-tour-coach.tour-mini { padding: 5px; width: auto; border-radius: 50%; }
+.teacher-tour-coach strong { color: #134aca; font-size: 14px; font-weight: 800; }
+.teacher-tour-coach p { margin: 4px 0 10px; line-height: 1.45; }
+.teacher-tour-coach .tour-actions { gap: 6px; flex-wrap: wrap; }
+.teacher-tour-coach .tour-actions button { font-size: 14px; padding: 5px 10px; }
+.teacher-tour-coach .tour-actions .tour-next { background: #1356e8; color: white; order: -1; width: 100%; }
+@media (max-width: 700px) {
+  .teacher-tour-menu ol { grid-template-columns: 1fr; padding: 12px; gap: 6px; }
+  .teacher-tour-menu header, .teacher-tour-menu footer { padding: 12px; }
+  .teacher-tour-menu li button { padding: 8px; gap: 8px; }
+  .teacher-tour-menu .tour-number { width: 32px; height: 32px; }
+  .teacher-tour-coach { padding: 10px; }
+  .teacher-tour-coach .tour-mascot { width: 44px; }
+}
+@media print { .teacher-tour-coach { display: none; } }

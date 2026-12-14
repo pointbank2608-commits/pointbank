@@ -7982,6 +7982,10 @@ const ko = {
     checkout: '숙제 자리 추가 결제 화면 열기',
   },
   landing: {
+    portals: '학생·학부모 바로가기',
+    studentEntry: '학생 입장',
+    parentEntry: '학부모 입장',
+    teacherLogin: '선생님 로그인',
     login: '로그인',
     startFree: '14일 무료로 시작하기',
     heroEyebrow: '초등 영어 학원 · 공부방 · 교습소 선생님을 위한',

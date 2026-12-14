@@ -1,3 +1,4 @@
+import { reportTourSuccess } from '../lib/teacherTour';
 import { useClassWordLists } from '../lib/useClassWordLists';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -321,6 +322,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
         playlist: slides,
         teacherId,
       });
+      reportTourSuccess('lessonSaved', lesson.id);
       onDone(lesson, created, action);
     } catch {
       notify(t('quickLesson.failed'), 'error');
@@ -386,7 +388,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
                 key={k.id}
                 type="button"
                 aria-pressed={kind === k.id}
-                onClick={() => setKind(k.id)}
+                data-tour={k.id === 'vocab' ? 'vocab' : undefined} onClick={() => setKind(k.id)}
                 className={`flex min-h-[84px] flex-col items-start gap-0.5 rounded-2xl border p-3 text-left transition ${
                   kind === k.id ? 'border-primary bg-primary-fixed/40' : 'border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low'
                 }`}
@@ -406,7 +408,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
             <div className="space-y-2 rounded-xl bg-surface-container-low p-3">
               <div className="flex flex-wrap gap-2">
                 {(['paste', 'mine', 'topic'] as const).map((s) => (
-                  <button key={s} type="button" aria-pressed={source === s} onClick={() => setSource(s)} className={chip(source === s)}>
+                  <button key={s} type="button" data-tour={`source-${s}`} aria-pressed={source === s} onClick={() => setSource(s)} className={chip(source === s)}>
                     {t(`quickLesson.source_${s}`)}
                   </button>
                 ))}
@@ -414,7 +416,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
               {source === 'paste' && (
                 <div className="space-y-1">
                   <textarea
-                    value={pasted}
+                    data-tour="lesson-paste" value={pasted}
                     onChange={(e) => setPasted(e.target.value)}
                     rows={5}
                     placeholder={t('quickLesson.pastePlaceholder')}
@@ -427,7 +429,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
                 (listsLoading ? <p role="status">{t('lessonUx.loading')}</p> : listsError ? <div role="alert">{t('lessonUx.failed')} <button type="button" className="min-h-11 rounded-xl border px-4 text-primary" onClick={reloadLists}>{t('lessonUx.retry')}</button></div> : myLists.length === 0 ? (
                   <p className="font-body-md text-body-md text-on-surface-variant">{t('quickLesson.noLists')}</p>
                 ) : (
-                  <select value={listId} onChange={(e) => {setListId(e.target.value);setWordRoles({});}} className="min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3">
+                  <select data-tour="lesson-list" value={listId} onChange={(e) => {setListId(e.target.value);setWordRoles({});}} className="min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3">
                     <option value="">{t('quickLesson.pickList')}</option>
                     {myLists.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -450,7 +452,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
               {source === 'topic' && (
                 <div className="flex flex-wrap gap-2">
                   {wordSets.map((s) => (
-                    <button key={s.id} type="button" aria-pressed={setId === s.id} onClick={() => setSetId(s.id)} className={chip(setId === s.id)}>
+                    <button key={s.id} type="button" aria-pressed={setId === s.id} data-tour="topic-choice" onClick={() => setSetId(s.id)} className={chip(setId === s.id)}>
                       {lessonSetName(s, i18n.language)}
                     </button>
                   ))}
@@ -643,7 +645,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
               <h3 className="font-title-md text-title-md text-on-surface">3. {t('quickLesson.q3')}</h3>
               <div className="flex flex-wrap gap-2">
                 {([20, 40, 50] as const).map((m) => (
-                  <button key={m} type="button" aria-pressed={minutes === m} onClick={() => chooseMinutes(m)} className={chip(minutes === m)}>
+                  <button key={m} type="button" aria-pressed={minutes === m} data-tour="minutes" data-minutes={m} onClick={() => chooseMinutes(m)} className={chip(minutes === m)}>
                     {m}
                     {t('quickLesson.min')}
                   </button>
@@ -673,7 +675,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
                     {!reviewTimeline && r.games.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setSwapRow(i)}
+                        data-tour="swap" onClick={() => setSwapRow(i)}
                         className="min-h-11 rounded-full border border-outline-variant px-3 font-label-md text-label-md text-primary hover:bg-primary/10"
                       >
                         {t('quickLesson.swap')}
@@ -697,7 +699,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
                           <button
                             type="button"
                             aria-pressed={current}
-                            onClick={() => { setRows((cur) => cur.map((x, j) => (j === swapRow ? setQuickGame(x, x.games.length - 1, g) : x))); setSwapRow(null); }}
+                            data-tour="pick-game" onClick={() => { setRows((cur) => cur.map((x, j) => (j === swapRow ? setQuickGame(x, x.games.length - 1, g) : x))); setSwapRow(null); }}
                             className={`h-full w-full overflow-hidden rounded-xl border-2 text-left ${current ? 'border-primary bg-primary/5' : 'border-outline-variant hover:border-primary/50'}`}
                           >
                             {entry?.cover && <img src={entry.cover} alt="" loading="lazy" className="h-28 w-full object-cover" />}
@@ -730,7 +732,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
           <button type="button" disabled={!ready || busy} onClick={() => void make('start')} className="min-h-12 rounded-full bg-primary px-6 font-label-md text-label-md text-on-primary hover:bg-primary-container disabled:opacity-50">
             {busy ? t('quickLesson.making') : `▶ ${t('quickLesson.startNow')}`}
           </button>
-          <button type="button" disabled={!ready || busy} onClick={() => void make('save')} className="min-h-12 rounded-full border border-primary px-6 font-label-md text-label-md text-primary hover:bg-primary/10 disabled:opacity-50">
+          <button type="button" disabled={!ready || busy} data-tour="save-lesson" onClick={() => void make('save')} className="min-h-12 rounded-full border border-primary px-6 font-label-md text-label-md text-primary hover:bg-primary/10 disabled:opacity-50">
             {t('quickLesson.saveOnly')}
           </button>
           <button type="button" disabled={!ready || busy} onClick={() => void make('edit')} className="min-h-12 rounded-full border border-outline-variant px-6 font-label-md text-label-md text-on-surface-variant disabled:opacity-50">

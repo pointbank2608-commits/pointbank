@@ -871,7 +871,7 @@ export default function CurriculumPage() {
         <div className="lesson-create-actions grid gap-4">
           <button
             type="button"
-            onClick={() => setQuickOpen(true)}
+            data-tour="quick" onClick={() => setQuickOpen(true)}
             disabled={!staffClassId}
             className="relative flex min-h-[132px] items-center gap-5 overflow-hidden rounded-[22px] bg-gradient-to-r from-[#0b6bff] to-[#0a54e6] px-6 py-5 text-left text-white shadow-card transition hover:-translate-y-0.5 disabled:opacity-50"
           >
@@ -918,7 +918,7 @@ export default function CurriculumPage() {
               type="button"
               role="tab"
               aria-selected={mode === m}
-              onClick={() => changeMode(m)}
+              data-tour={m === 'group' ? 'group-mode' : undefined} onClick={() => changeMode(m)}
               className={`flex items-center gap-1.5 rounded-full px-5 py-2 font-label-md text-label-md transition-colors ${mode === m ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'}`}
             >
               <span className="material-symbols-outlined text-[18px]">{m === 'group' ? 'co_present' : 'person'}</span>
@@ -1416,7 +1416,7 @@ export default function CurriculumPage() {
                 <div className="lesson-card-actions mt-auto grid grid-cols-[1fr_1fr_48px] gap-2 pt-1">
                   <button
                     type="button"
-                    onClick={() => requestStart(lesson)}
+                    data-tour="present" data-lesson={lesson.id} onClick={() => requestStart(lesson)}
                     className="col-span-3 flex min-h-12 w-full whitespace-nowrap items-center justify-center gap-1.5 rounded-[10px] bg-primary px-3 font-label-md text-[15px] font-bold text-on-primary transition-colors hover:bg-primary-container"
                   >
                     <span className="material-symbols-outlined text-[20px]" aria-hidden style={{ fontVariationSettings: "'FILL' 1" }}>play_arrow</span>

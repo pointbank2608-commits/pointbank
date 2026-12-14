@@ -108,7 +108,7 @@ export default function HomeworkResults({
   const stat = 'rounded-xl bg-white px-4 py-2 text-center';
 
   return (
-    <div className="space-y-4 border-t border-outline-variant/40 p-4">
+    <div data-tour="report" data-assignment={hw.id} className="space-y-4 border-t border-outline-variant/40 p-4">
       {/* 1. 반 전체 피드백 */}
       <section className="space-y-3 rounded-2xl bg-primary/5 p-4" aria-label="반 전체 피드백">
         <div className="flex flex-wrap items-center justify-between gap-2">

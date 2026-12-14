@@ -24,6 +24,8 @@ import PrintWatermark from '../components/PrintWatermark';
 import { useAuth } from '../context/AuthContext';
 import { LessonRunnerProvider, useLessonRunner } from '../context/LessonRunnerContext';
 import StaffNav from '../components/StaffNav';
+import TeacherTour from '../components/teacherTour/TeacherTour';
+import { takeTourInvitation } from '../lib/teacherTour';
 import '../styles/homework-navigation.css';
 
 interface NavItem {
@@ -35,14 +37,24 @@ interface NavItem {
 /** 레슨 러너(수업 진행바)가 화면 전환과 무관하게 살아있어야 해서, AppLayout 전체를
  * LessonRunnerProvider로 한 번 감싸고 실제 레이아웃은 안쪽 컴포넌트에서 그린다. */
 export default function AppLayout() {
+  const { profile, isStaff } = useAuth();
+  const { pathname } = useLocation();
+  const [tourUser, setTourUser] = useState<string | null>(null);
+  const showTour = isStaff && profile && tourUser === profile.id;
+  useEffect(() => {
+    if (isStaff && profile && (pathname === '/dashboard' || pathname === '/games') && takeTourInvitation(profile.id)) {
+      setTourUser(profile.id);
+    }
+  }, [isStaff, profile, pathname]);
   return (
     <LessonRunnerProvider>
-      <AppLayoutInner />
+      <AppLayoutInner touring={!!showTour} openTour={() => setTourUser(profile?.id ?? null)} />
+      {showTour && <TeacherTour key={profile.id} teacherId={profile.id} onClose={() => setTourUser(null)} />}
     </LessonRunnerProvider>
   );
 }
 
-function AppLayoutInner() {
+function AppLayoutInner({ touring, openTour }: { touring: boolean; openTour: () => void }) {
   const { academy, profile, session, pointUnit, isStaff, isPaid, trial, hasFullAccess, signOut } = useAuth();
   useTrafficVisit('member', isStaff ? profile?.id : undefined, session?.access_token);
   const { t } = useTranslation();
@@ -107,7 +119,10 @@ function AppLayoutInner() {
       </Link>
 
       {isStaff ? (
-        <StaffNav onNavigate={() => setMobileOpen(false)} />
+        <StaffNav onNavigate={() => setMobileOpen(false)} onTutorial={() => {
+          setMobileOpen(false);
+          openTour();
+        }} />
       ) : (
         <ul className="flex flex-1 flex-col gap-1.5 px-4">
           {studentNavItems.filter(item => hasFullAccess || item.to === '/games').map((item) => (
@@ -209,6 +224,7 @@ function AppLayoutInner() {
       >
         <button
           type="button"
+          data-tour="menu"
           onClick={() => setMobileOpen(true)}
           className="p-2 text-on-surface-variant"
           aria-label={t('nav.openMenu')}
@@ -268,9 +284,9 @@ function AppLayoutInner() {
 
           {isStaff && <DeletionBanner />}
           {isStaff && <TrialBanner />}
-          {isStaff && <CoachTip />}
+          {isStaff && !touring && <CoachTip />}
           {isStaff && <TrialModal />}
-          {isStaff && profile && !hasFullAccess && !pathname.startsWith('/games/') && pathname !== '/settings/billing' && <FreeUpgradePrompt key={profile.id} teacherId={profile.id} />}
+          {isStaff && !touring && profile && !hasFullAccess && !pathname.startsWith('/games/') && pathname !== '/settings/billing' && <FreeUpgradePrompt key={profile.id} teacherId={profile.id} />}
           </div>
           <PlanRouteGuard><Suspense fallback={<PageLoading />}><Outlet /></Suspense></PlanRouteGuard>
         </div>

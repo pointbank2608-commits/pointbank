@@ -229,6 +229,6 @@ export default function GameSetupGuide({info,active,canStart,busy,run,complete,e
       {native&&<p>{t('guide.nativeReview')}</p>}
     </>}
     {error&&step===1&&<p role="alert" className="rounded-xl bg-error-container p-3 font-bold" data-guide-error>{error}</p>}
-    <footer className="flex flex-wrap gap-3 border-t pt-4">{step>0&&<button className={button} disabled={busy} onClick={()=>{setStep(0);setError('');}}>{t('guide.back')}</button>}{step===1&&<button className={`${button} bg-primary! text-white!`} disabled={busy||info.loading} onClick={()=>void next()}>{t('launchUx.done')}</button>}</footer>
+    <footer className="flex flex-wrap gap-3 border-t pt-4">{step>0&&<button className={button} disabled={busy} onClick={()=>{setStep(0);setError('');}}>{t('guide.back')}</button>}{step===1&&<button className={`${button} bg-primary! text-white!`} disabled={busy||info.loading} data-tour="guide-done" onClick={()=>void next()}>{t('launchUx.done')}</button>}</footer>
   </section>;
 }

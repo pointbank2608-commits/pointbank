@@ -7987,6 +7987,10 @@ const en: Ko = {
     checkout: 'Open homework seat checkout',
   },
   landing: {
+    portals: 'Student and parent portals',
+    studentEntry: 'Students',
+    parentEntry: 'Parents',
+    teacherLogin: 'Teacher login',
     login: 'Log in',
     startFree: 'Start your 14-day free trial',
     heroEyebrow: 'For elementary English academy and tutoring teachers',

@@ -109,7 +109,7 @@ export default function LessonWrapUp({ info, onClose }: { info: WrapUpInfo; onCl
           <button type="button" onClick={() => void copy()} className="min-h-12 rounded-full bg-primary px-6 font-label-md text-label-md text-on-primary hover:bg-primary-container">
             {t('wrapUp.copy')}
           </button>
-          <button type="button" onClick={onClose} className="min-h-12 rounded-full border border-outline-variant px-6 font-label-md text-label-md text-on-surface-variant">
+          <button type="button" data-tour="wrap-close" onClick={onClose} className="min-h-12 rounded-full border border-outline-variant px-6 font-label-md text-label-md text-on-surface-variant">
             {t('wrapUp.close')}
           </button>
         </div>

@@ -81,7 +81,7 @@ export default function LessonRunnerBar() {
         <button
           type="button"
           disabled={runner.stepIndex === runner.steps.length - 1}
-          onClick={next}
+          data-tour="next-slide" onClick={next}
           className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-30"
           aria-label={t('curriculum.play.next')}
         >
@@ -215,7 +215,7 @@ export default function LessonRunnerBar() {
       </div>
       <button
         type="button"
-        onClick={exit}
+        data-tour="end-lesson" onClick={exit}
         className="shrink-0 rounded-full bg-white/10 px-3 py-1.5 font-label-md text-label-md transition-colors hover:bg-white/20"
       >
         {t('curriculum.play.finish')}

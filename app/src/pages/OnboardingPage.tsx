@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { createSampleStarter } from '../lib/sampleStarter';
+import { inviteToTour } from '../lib/teacherTour';
 import { useTranslation } from 'react-i18next';
 import BrandMark from '../components/BrandMark';
 import { useAuth } from '../context/AuthContext';
@@ -48,6 +49,7 @@ export default function OnboardingPage() {
       if(joining){
         const {error}=await supabase.rpc('accept_teacher_seat_invite',{p_code:inviteCode.trim(),p_name:ownerName.trim()});
         if(error)throw Error(en?'Check the code, its expiry, and your verified email.':'초대 코드와 만료일, 인증한 이메일이 초대받은 주소와 같은지 확인해 주세요.');
+        if (session?.user.id) inviteToTour(session.user.id);
         await refresh();return;
       }
       const academyId = await createAcademy(academyName, pointUnit, ownerName);
@@ -57,6 +59,7 @@ export default function OnboardingPage() {
       } catch {
         /* 샘플은 덤이라 못 만들어도 괜찮다 */
       }
+      if (session?.user.id) inviteToTour(session.user.id);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

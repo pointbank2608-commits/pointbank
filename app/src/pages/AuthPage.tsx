@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
+import PortalLinks from '../components/PortalLinks';
 import BrandMark from '../components/BrandMark';
 import LanguageToggle from '../components/LanguageToggle';
 import { useAuth } from '../context/AuthContext';
@@ -230,6 +231,7 @@ export default function AuthPage() {
                   {busy ? t('auth.processing') : mode === 'login' ? t('auth.submitLogin') : t('auth.submitSignup')}
                 </button>
               </form>
+              {mode === 'login' && <PortalLinks />}
 
               <p className="mt-8 max-w-[30rem] font-body-md text-[16px] leading-relaxed text-deep-navy [word-break:keep-all]">
                 {t('auth.footnote')}

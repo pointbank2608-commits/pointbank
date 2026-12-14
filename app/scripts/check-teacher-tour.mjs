@@ -1,0 +1,167 @@
+// Local Chrome UI test. All remote HTTP requests are mocked or blocked. Use 0 for signup, 1–8 for lessons and append m for phone width.
+import { chromium } from '../node_modules/homework-test-tools/node_modules/@playwright/test/index.mjs';
+import { createServer } from '../node_modules/vite/dist/node/index.js';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+const root = fileURLToPath(new URL('..', import.meta.url));
+import { randomUUID } from 'node:crypto';
+process.env.VITE_SUPABASE_URL = 'https://teacherqa.supabase.co';
+process.env.VITE_SUPABASE_ANON_KEY = 'qa-demo';
+const server = await createServer({ root, server: { host: '127.0.0.1', port: 5643 }, logLevel: 'error' });
+const uid = randomUUID(), aid = randomUUID(), cid = randomUUID(), lid = randomUUID(), sid = randomUUID(), now = new Date().toISOString();
+const user = { id: uid, aud: 'authenticated', role: 'authenticated', email: 'demo@example.invalid', app_metadata: {}, user_metadata: {}, created_at: now };
+const exp = Math.floor(Date.now() / 1000) + 86000, b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+const session = { access_token: b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub: uid, role: 'authenticated', exp }) + '.qa', refresh_token: 'r', expires_at: exp, expires_in: 86400, token_type: 'bearer', user };
+const words = ['apple', 'banana', 'orange', 'mango', 'kiwi', 'grape', 'berry', 'cherry'].map((word, i) => ({ id: randomUUID(), word, meaning: ['사과', '바나나', '오렌지', '망고', '키위', '포도', '열매', '체리'][i] }));
+const base = { created_at: now, updated_at: now, academy_id: aid, created_by: uid, class_id: cid };
+const fixture = { profiles: [{ id: uid, academy_id: aid, display_name: '선생님', role: 'owner', created_at: now }], academies: [{ id: aid, name: '연습 교실', plan: 'paid', features: { group: true, solo: true, homework: true }, plan_status: 'active', created_at: now, point_unit: '별' }], classes: [{ ...base, id: cid, name: '햇살반', sort_order: 0 }], students: [{ ...base, id: sid, name: '테스트', status: 'active' }], word_lists: [{ ...base, id: lid, name: '과일', items: words }], curriculum_lessons: [{ ...base, id: randomUUID(), name: '과일 복습', playlist: [{ id: 'one', kind: 'wordshow' }, { id: 'two', kind: 'game', gameType: 'wheel' }], word_list_id: lid }] };
+let browser;
+try {
+  await server.listen();
+  const origin = server.resolvedUrls.local[0];
+  browser = await chromium.launch({ channel: 'chrome', headless: true });
+  const tasks = process.argv.slice(2);
+  for (const n of tasks.length ? tasks : ['0', '1', '2', '3', '4', '5', '6', '7', '8', '1m']) {
+    assert.match(n, /^[0-8]m?$/);
+    const tables = structuredClone(fixture);
+    let gameWords, completed = false;
+    const width = n.endsWith('m') ? 390 : 1360;
+    const page = await browser.newPage({ viewport: { width, height: 850 }, locale: 'ko-KR', serviceWorkers: 'block' });
+    page.setDefaultTimeout(3500);
+    page.on('pageerror', e => console.log('ERR', e.message.slice(0, 160)));
+    page.on('dialog', d => d.accept('연습반'));
+    const calls = new Set();
+    let sent = false, register = n.startsWith('0');
+    const hw = { id: randomUUID(), title: '복습', code: '000000', kind: 'class', group_id: null, due_at: null, closed_at: null, created_at: now, target_count: 1, done: 0, doing: 0, avg_pct: null, kinds: null, question_count: 8, custom_student: null };
+    await page.addInitScript(session => localStorage.setItem('sb-teacherqa-auth-token', JSON.stringify(session)), session);
+    await page.route('**/*', async (route) => {
+      const req = route.request(), url = new URL(req.url());
+      if (req.url().startsWith(origin))
+        return route.continue();
+      if (url.host !== 'teacherqa.supabase.co')
+        return route.abort();
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': '*', 'access-control-allow-headers': '*' };
+      if (req.method() === 'OPTIONS')
+        return route.fulfill({ status: 204, headers });
+      const table = url.pathname.split('/').at(-1), single = req.headers().accept?.includes('vnd.pgrst.object');
+      calls.add(req.method() + ' ' + table);
+      let rows = tables[table] || [];
+      if (req.method() === 'POST' && !url.pathname.includes('rpc/')) {
+        const body = req.postDataJSON(), row = { ...base, id: randomUUID(), ...(Array.isArray(body) ? body[0] : body) };
+        (tables[table] ??= []).unshift(row);
+        rows = [row];
+      }
+      if (url.searchParams.get('id')?.startsWith('eq.'))
+        rows = rows.filter(r => r.id === url.searchParams.get('id').slice(3));
+      if (table === 'profiles' && register)
+        rows = [];
+      if (table === 'create_academy') {
+        register = false;
+        rows = aid;
+      }
+      if (table === 'hw_send_with_seats') {
+        if (!calls.has('quote')) {
+          calls.add('quote');
+          rows = { id: hw.id, title: hw.title, count: 1, held: 1, free: 0, needed: 0, state: 'ready' };
+        }
+        else {
+          sent = true;
+          rows = { result: { id: hw.id, code: hw.code } };
+        }
+      }
+      if (table === 'hw_class_overview' && sent)
+        rows = [hw];
+      if (table === 'hw_assignment_summary')
+        rows = { items: [], students: [], class_wrong_words: [], title: hw.title };
+      if (table === 'game_templates' && req.method() === 'POST')
+        gameWords = rows[0].items?.map(i => i.label);
+      const json = table === 'student_save_info' ? { student_id: sid } : table === 'learning_homework_summary' ? { plans: [] } : table === 'my_deletion_request' ? null : url.pathname.includes('/auth/') ? user : single ? rows[0] || {} : rows;
+      await route.fulfill({ headers, json });
+    });
+    const shot = tag => process.env.TOUR_SHOTS ? (tag === 'welcome' || tag === 'menu' ? page.locator('.teacher-tour-menu') : page).screenshot({ path: process.env.TOUR_SHOTS + '/' + n + '-' + tag + '.png', timeout: 6000 }) : Promise.resolve();
+    try {
+      await page.goto(origin + 'dashboard', { timeout: 28000, waitUntil: 'domcontentloaded' });
+      if (register) {
+        await page.locator('#aname').fill('연습 교실', { timeout: 18000 });
+        await page.locator('#oname').fill('선생님');
+        await page.locator('form button[type=submit]').click();
+        await page.locator('.teacher-tour-menu').waitFor({ timeout: 13000 });
+        await shot('welcome');
+        await page.locator('.teacher-tour-menu footer button').click();
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.locator('[data-tour=more]:visible').waitFor({ timeout: 15000 });
+        if (await page.locator('.teacher-tour-menu').count())
+          throw Error('duplicate welcome');
+        console.log('DONE welcome');
+      }
+      if (width < 500)
+        await page.locator('[data-tour=menu]').click({ timeout: 15000 });
+      await page.locator('[data-tour=more]:visible').click({ timeout: 16000 });
+      await page.getByRole('button', { name: '튜토리얼', exact: true }).click();
+      await page.locator('.teacher-tour-menu li').first().waitFor();
+      assert.equal(await page.locator('.teacher-tour-menu li').count(), 8);
+      if (n.startsWith('1') || n.startsWith('0'))
+        await shot('menu');
+      if (n.startsWith('0')) {
+        await page.close();
+        continue;
+      }
+      await page.locator('.teacher-tour-menu li button').nth(parseInt(n) - 1).click();
+      let last = '';
+      for (let i = 0; i < 23; i++) {
+        await page.waitForTimeout(540);
+        if ((await page.locator('.teacher-tour-coach strong').textContent())?.includes('✓')) {
+          completed = true;
+          await shot('done');
+          break;
+        }
+        const target = page.locator('[data-tour-highlight]');
+        await target.waitFor({ timeout: 8000 });
+        const action = await target.evaluate(el => el.dataset.tour || el.className || el.tagName);
+        if (i === 0 || ['spin', 'swap', 'lesson-list', 'kind-sample', 'hw-words', 'new-list', 'send'].includes(action))
+          await shot(i);
+        if (action === last && action !== 'menu') {
+          await page.waitForTimeout(450);
+          continue;
+        }
+        last = action;
+        if (action === 'add-class') {
+          await target.click();
+          await page.locator('[data-class-chip-row] button').filter({ hasText: '연습반' }).last().click({ timeout: 5000 });
+          continue;
+        }
+        const input = { 'game-text': 'apple\nbanana\ncat\ndog', 'list-name': '동물 친구들', word: 'cat', meaning: '고양이', 'student-name': '연습생', 'student-phone': '010' + '0'.repeat(8) };
+        if (input[action])
+          await target.fill(input[action]);
+        else if (action === 'lesson-list')
+          await target.selectOption({ index: 1 });
+        else if (await target.evaluate(el => el.getAttribute('maxlength') === '120'))
+          await target.fill('단어 복습');
+        else
+          await target.click({ timeout: 2500 });
+        if (action === 'spin')
+          await page.waitForFunction(() => document.querySelector('[data-tour=spin]')?.dataset.spun === 'true', null, { timeout: 18000, polling: 300 });
+      }
+      assert.ok(completed, 'Tutorial ' + n + ' did not finish');
+      if (parseInt(n) === 2)
+        assert.deepEqual(gameWords, ['apple', 'banana', 'cat', 'dog']);
+      if (parseInt(n) === 7)
+        assert.ok(!calls.has('quote') && !sent);
+      if (parseInt(n) === 8)
+        assert.ok(sent);
+      await page.locator('.teacher-tour-coach .tour-actions button').first().click();
+      await page.locator('.teacher-tour-menu li small').waitFor();
+      assert.equal(await page.locator('.teacher-tour-menu li small').innerText(), '완료');
+      console.log('DONE', n);
+    }
+    catch (e) {
+      await shot('stop').catch(() => { });
+      throw e;
+    }
+    await page.close();
+  }
+}
+finally {
+  await browser?.close();
+  await server.close();
+}

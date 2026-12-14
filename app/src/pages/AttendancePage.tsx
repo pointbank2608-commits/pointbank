@@ -1,3 +1,4 @@
+import { reportTourSuccess } from '../lib/teacherTour';
 import { useFeature } from '../lib/features';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -150,6 +151,7 @@ export default function AttendancePage() {
 
   async function handleStudentAdded(name: string, phoneProblem: string | null) {
     setAddingStudent(false);
+    reportTourSuccess('studentAdded');
     setStudentInfoRevision((value) => value + 1);
     notify(t('board.addStudentToast', { name }));
     if (phoneProblem) notify(phoneProblem, 'error');
@@ -351,7 +353,7 @@ export default function AttendancePage() {
             {selectedId && (
               <>
                 <button
-                  onClick={() => void handleAddStudent()}
+                  data-tour="add-student" onClick={() => void handleAddStudent()}
                   className="flex min-h-11 items-center gap-1 rounded-[12px] border border-primary px-4 font-label-md text-[15px] font-bold text-primary transition-colors hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {t('board.addStudent')}
@@ -368,7 +370,7 @@ export default function AttendancePage() {
           <p className="font-body-md text-on-surface-variant">{t('attendance.noStudents')}</p>
           {selectedId && (
             <button
-              onClick={() => void handleAddStudent()}
+              data-tour="add-student" onClick={() => void handleAddStudent()}
               className="inline-flex items-center px-4 py-2 rounded-full font-label-md text-label-md bg-primary text-on-primary shadow-sm hover:opacity-90 transition-opacity"
             >
               {t('board.addStudent')}

@@ -1,3 +1,4 @@
+import { reportTourSuccess } from '../lib/teacherTour';
 import { formatHomeworkDeadline } from '../lib/homework/deadline';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import WordMemoryResults from '../components/wordMemory/WordMemoryResults';
@@ -217,7 +218,7 @@ export default function HomeworkPage() {
       {!materialComposer && <>
         <nav className="hw-breadcrumb" aria-label={en?'Breadcrumb':'현재 위치'}><span>{en?'My classes':'우리 반'}</span><span aria-hidden>›</span><span>{en?'Homework':'숙제'}</span></nav>
         <div className="hw-management-heading"><h1>{en?'Homework':'숙제'}</h1>
-          {panel.k==='none' && <button type="button" className="hw-forward" disabled={!classId} onClick={()=>setPanel({k:'compose'})}><span aria-hidden>＋</span>{en?'New homework':'새 숙제 내기'}</button>}</div>
+          {panel.k==='none' && <button type="button" className="hw-forward" data-tour="new-homework" disabled={!classId} onClick={()=>setPanel({k:'compose'})}><span aria-hidden>＋</span>{en?'New homework':'새 숙제 내기'}</button>}</div>
         {classes.length>0 && <ClassChipRow classes={classes} selectedId={classId} onSelect={select} onReorder={reorder}/>}
       </>}
       {panel.k==='none' && sent?.classId===classId && (sentCount!=null || sent.existing) && <div className="hw-sent-toast" role="status"><span aria-hidden>✓</span>
@@ -240,6 +241,7 @@ export default function HomeworkPage() {
         key={classId} classId={classId} classes={classes} academyId={academy.id} ownerId={profile.id}
         students={classId === loadedClass ? students : []} onClose={() => setPanel({ k: 'none' })}
         onCreated={async (result,targetClass)=>{
+          if (result.assignment) reportTourSuccess('homeworkSent', result.assignment.id);
           setPanel({k:'none'}); setShareId(null); setOpenId(null);
           setSent({classId:targetClass,id:result.assignment?.id,count:result.project?.created,existing:!result.assignment&&!result.project?.created});
           if(result.project) setWordProjectRevision(n=>n+1);
@@ -288,14 +290,14 @@ export default function HomeworkPage() {
       {panel.k==='none' && <>
         {classId && <nav aria-label={en?'Homework view':'숙제 보기 방식'} className="mb-3 flex gap-2">
           {[false,true].map(value=><button key={String(value)} type="button" aria-pressed={calendar===value}
-            className={headerBtn+(calendar===value?' bg-primary text-white':' border bg-white')} onClick={()=>setCalendar(value)}>
+            className={headerBtn+(calendar===value?' bg-primary text-white':' border bg-white')} data-tour={value ? undefined : 'hw-list'} onClick={()=>setCalendar(value)}>
             {value?(en?'Class calendar':'반 캘린더'):(en?'Homework list':'숙제 목록')}</button>)}</nav>}
         {calendar && classId ? <ClassHomeworkCalendar key={classId} classId={classId} onChanged={()=>void reload()}/> : <>
         {wordPlans?.classId===classId && wordPlans?.error && <p role="alert">{en?'Could not load vocabulary homework.':'단어 프로젝트를 불러오지 못했어요.'} <button type="button" onClick={()=>void reload()}>{en?'Retry':'다시 불러오기'}</button></p>}
         {classesLoading || (classId && !error && (list===null || loadedClass!==classId || wordPlans?.classId!==classId)) ? <p role="status">{t('common.loading')}</p> :
         !register.length ? (!classesError && !error && !wordPlans?.error && (!classId || adaptiveState[classId]==='empty') && <div className="hw-empty"><span className="material-symbols-outlined" aria-hidden>assignment</span>
           <strong>{en?'No homework yet.':'아직 등록된 숙제가 없습니다.'}</strong><p>{en?'Create homework and send it to your students.':'새 숙제를 만들어 학생들에게 보내보세요.'}</p>
-          <button type="button" className="hw-forward" disabled={!classId} onClick={()=>setPanel({k:'compose'})}>＋ {en?'New homework':'새 숙제 내기'}</button></div>) :
+          <button type="button" className="hw-forward" data-tour="new-homework" disabled={!classId} onClick={()=>setPanel({k:'compose'})}>＋ {en?'New homework':'새 숙제 내기'}</button></div>) :
           <div className="hw-table-wrap"><table className="hw-register"><colgroup><col/><col/><col/><col/></colgroup>
             <thead><tr><th>{en?'Homework title':'숙제명'}</th><th>{en?'Due':'마감'}</th><th>{en?'Completion':'완료 현황'}</th><th>{en?'Results':'결과'}</th></tr></thead>
             <tbody>{register.map(({group:g,plan})=>g ? (g.rows.length>1 ? <CustomGroup key={g.key} rows={g.rows} onChanged={publicationChanged} shareId={shareId} openId={openId} setShareId={setShareId} setOpenId={setOpenId} renderOpen={renderPanels}/> :
@@ -395,7 +397,7 @@ function HomeworkCard({
       <td><DueStatus due={hw.due_at} en={en}/></td>
       <td>{en?'Done':'완료'} {hw.done}/{hw.target_count}</td>
       <td><div className="hw-table-actions">
-        <button type="button" className="hw-result" aria-expanded={resultsOpen} onClick={onResults}>{en?'Results':'결과'}</button>
+        <button type="button" className="hw-result" data-tour="results" data-assignment={hw.id} aria-expanded={resultsOpen} onClick={onResults}>{en?'Results':'결과'}</button>
         <details className="hw-row-menu"><summary aria-label={en?'More homework actions':'숙제 더보기'}>⋮</summary><div>
           <p>{t('studentHw.code')} {hw.code} · {t('studentHw.avgScore')} {hw.avg_pct==null?'–':Math.round(hw.avg_pct)+'%'}</p>
           <p>{hw.material_workload ? materialWorkloadLabel(hw.material_workload,en) : t('studentHw.questionCount',{count:hw.question_count})}</p>

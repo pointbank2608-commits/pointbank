@@ -1,3 +1,4 @@
+import { reportTourSuccess } from '../lib/teacherTour';
 import { configuredContestQuestions } from '../lib/liveQuiz';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -817,6 +818,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
       await info.saveSettings(copy ? name.trim() || undefined : undefined, copy);
       setName('');
       setSavedMsg(text('저장했어요.', 'Saved.'));
+      if (!lesson?.slideId) reportTourSuccess('gameSaved');
       notify(text('저장했어요.', 'Saved.'));
     } catch (err) {
       notify(err instanceof Error ? err.message : text('저장하지 못했어요.', 'Could not save.'), 'error');
@@ -850,7 +852,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
           {hasContentButton && <button ref={contentButton} className={tab(open === 'content')} disabled={!!info?.sharedView} aria-expanded={open==='content'} onClick={event => toggle('content',event.currentTarget)}>{isGrammar && !unified ? text('문법', 'Grammar') : text('내 단어/문장', 'My words')}</button>}
           <button className={`${tab(open === 'class')} disabled:cursor-not-allowed disabled:opacity-40`} disabled={!!info?.sharedView || type === 'quizshow'} title={type === 'quizshow' ? text('학생은 QR코드나 입장번호로 참여해요.', 'Students join using the QR code or entry code.') : undefined} aria-expanded={open === 'class'} onClick={event => toggle('class',event.currentTarget)}>{text('반 설정', 'Class')}</button>
           <button ref={settingsButton} className={tab(open === 'settings' || workspace.panel === 'settings')} disabled={!!info?.sharedView} aria-expanded={open === 'settings' || workspace.panel === 'settings'} onClick={event => (unified || pictureKind || isGrammar || itemSettings || splitGame || isPopcorn || isPassBall || simpleOpts.length > 0 ? toggle('settings',event.currentTarget) : (close(), workspace.open('settings',event.currentTarget)))}>{text('게임설정', 'Settings')}</button>
-          <button className={tab(open === 'saves')} aria-expanded={open === 'saves'} onClick={event => toggle('saves',event.currentTarget)}>{text('저장/불러오기', 'Save / Load')}</button>
+          <button data-tour="saves" className={tab(open === 'saves')} aria-expanded={open === 'saves'} onClick={event => toggle('saves',event.currentTarget)}>{text('저장/불러오기', 'Save / Load')}</button>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <GameHistoryButtons/>
@@ -859,7 +861,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
           </button>}
           {onRestart && <button className={util} onClick={onRestart} data-frame-restart>{text('다시하기', 'Restart')}</button>}
           <button className={util} onClick={fullscreen ? onExitFullscreen : onFullscreen}>{text(fullscreen ? '전체화면 끄기' : '전체화면', fullscreen ? 'Exit fullscreen' : 'Fullscreen')}</button>
-          <button className={`${util} text-error`} onClick={() => {
+          <button data-tour="exit-game" className={`${util} text-error`} onClick={() => {
             if (presenting && !window.confirm(text('게임에서 나가고 수업 진행을 끝낼까요?', 'Leave the game and end the lesson?'))) return;
             close();
             workspace.exitPlay();
@@ -1322,7 +1324,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
           <p className="font-bold">{text('저장하기', 'Save')}</p>
           <p className="text-xs text-on-surface-variant">{lesson?.slideId ? t('curriculum.ownWords.localHint') : isGrammar ? text('지금 문법과 참여 방식이 함께 저장돼요.', 'The grammar point and play mode are saved together.') : text('지금 자료와 설정이 "내 게임"으로 저장돼요.', 'Your current content and settings are saved as "My games".')}</p>
           {!lesson?.slideId && <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder={status || text('게임 이름', 'Game name')} aria-label={text('저장할 이름', 'Name')} />}
-          <button className={primaryBtn} disabled={busy || !info?.selected} onClick={() => void save()}>{lesson?.slideId ? text('이 슬라이드에 저장', 'Save to this slide') : text('저장하기', 'Save')}</button>
+          <button className={primaryBtn} disabled={busy || !info?.selected} data-tour="save-game" onClick={() => void save()}>{lesson?.slideId ? text('이 슬라이드에 저장', 'Save to this slide') : text('저장하기', 'Save')}</button>
           {lesson?.slideId && <details className="space-y-2">
             <summary className="cursor-pointer text-sm">{text('내 게임에 사본 저장', 'Save a copy to My games')}</summary>
             <input className={field} value={name} onChange={(e) => setName(e.target.value)} placeholder={status || text('게임 이름', 'Game name')} aria-label={text('저장할 이름', 'Name')} />

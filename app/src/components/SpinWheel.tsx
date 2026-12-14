@@ -479,7 +479,7 @@ export default function SpinWheel({
           </div>
 
           <button
-            onClick={spin}
+            data-tour="spin" data-spun={!!result} onClick={spin}
             disabled={spinning}
             className="mt-5 px-10 py-3 rounded-full bg-secondary hover:bg-on-secondary-container disabled:opacity-60 text-on-secondary font-title-md text-title-md shadow-sm transition-colors"
           >
