@@ -39,6 +39,12 @@ dialog.teacher-tour-menu { width: min(760px, 94vw); padding: 0; }
 .teacher-tour-menu small { margin-left: auto; color: #00745d; white-space: nowrap; }
 .teacher-tour-menu button:hover, .teacher-tour-coach .tour-actions button:hover { background: #eaf3ff; color: #054acf; border-color: #4884ff; }
 .teacher-tour-menu footer { padding: 10px 22px 18px; justify-content: space-between; color: #49617f; }
+.teacher-tour-menu footer.tour-welcome-actions {
+  position: sticky; bottom: 0; background: white; border-top: 1px solid #e5edf8; padding-top: 14px;
+}
+.teacher-tour-menu .tour-welcome-actions button { min-height: 44px; justify-content: center; }
+.teacher-tour-menu button.tour-start { background: #1356e8; color: white; flex: 1; max-width: 230px; }
+.teacher-tour-menu button.tour-start:hover { background: #0d42bc; }
 .teacher-tour-coach {
   position: fixed; z-index: 2147483646; margin: 0; padding: 14px; width: min(346px, calc(100vw - 16px));
   max-height: 90dvh; overflow: auto; border: 1px solid #d3dfee; align-items: start; gap: 9px;

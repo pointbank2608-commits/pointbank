@@ -5,7 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLessonRunner } from '../../context/LessonRunnerContext';
 import { useFeature } from '../../lib/features';
-import { TOUR_EVENT, type TourEvent } from '../../lib/teacherTour';
+import { tourProgressKey, TOUR_EVENT, type TourEvent } from '../../lib/teacherTour';
 import AccessibleDialog from '../AccessibleDialog';
 import { currentStep, lessons, topics, type Checkpoints, type Step, type Topic } from './steps';
 import './teacherTour.css';
@@ -33,7 +33,7 @@ const successes: Partial<Record<TourEvent, [Topic, string, string]>> = {
 
 const mascot = <img src="/ui2/m-pencil.webp" alt="" draggable={false} />;
 
-export default function TeacherTour({ teacherId, onClose }: {teacherId: string; onClose: () => void}) {
+export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId: string; welcome: boolean; onClose: () => void}) {
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
   const { hasFullAccess } = useAuth();
@@ -44,7 +44,7 @@ export default function TeacherTour({ teacherId, onClose }: {teacherId: string; 
     if (t === 'preview' || t === 'send') return hasFullAccess && homework;
     return t !== 'roster' || hasFullAccess;
   });
-  const key = 'classbank.teacherTour.v1.' + teacherId;
+  const key = tourProgressKey(teacherId);
   const [progress, setProgress] = useState(() => read(key));
   const [active, setActive] = useState<Topic | null>(null);
   const [step, setStep] = useState<Step | null>(null);
@@ -166,8 +166,13 @@ export default function TeacherTour({ teacherId, onClose }: {teacherId: string; 
         {progress.last === t ? <small>{en ? 'Resume' : '이어서'}</small> : progress.done.includes(t) && <small>{en ? 'Done' : '완료'}</small>}
       </button>
     </li>)}</ol>
-    <footer><span>{available.filter(t => progress.done.includes(t)).length} / {available.length} {en ? 'completed' : '완료'}</span>
-      <button type="button" onClick={onClose}>{en ? 'Maybe later' : '나중에 할게요'}</button></footer>
+    {welcome && !progress.last && !progress.done.length
+      ? <footer className="tour-welcome-actions">
+          <button type="button" onClick={onClose}>{en ? 'Maybe later' : '나중에 하기'}</button>
+          <button type="button" className="tour-start" onClick={() => start('sample')}>{en ? 'Start now' : '지금 시작하기'} →</button>
+        </footer>
+      : <footer><span>{available.filter(t => progress.done.includes(t)).length} / {available.length} {en ? 'completed' : '완료'}</span>
+          <button type="button" onClick={onClose}>{en ? 'Close' : '닫기'}</button></footer>}
   </AccessibleDialog>;
   const next = available[available.indexOf(active)+1];
   if (!step) return null;

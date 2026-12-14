@@ -21,11 +21,22 @@ try {
   const origin = server.resolvedUrls.local[0];
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const tasks = process.argv.slice(2);
-  for (const n of tasks.length ? tasks : ['0', '1', '2', '3', '4', '5', '6', '7', '8', '1m']) {
-    assert.match(n, /^[0-8]m?$/);
+  const trialCases = ['trial', 'trial-start', 'trial-done', 'trial-last', 'trial-seen', 'expired', 'free', 'paid'];
+  for (const n of tasks.length ? tasks : ['0', '1', '2', '3', '4', '5', '6', '7', '8', '1m', ...trialCases]) {
+    assert.ok(/^[0-8]m?$/.test(n) || trialCases.includes(n));
     const tables = structuredClone(fixture);
+    const account = structuredClone(user);
+    const trialCase = trialCases.includes(n);
+    let preferenceWrites = 0;
+    if (trialCase || n === '0') {
+      const days = n === 'expired' ? -10 : n === 'trial-start' ? 0 : 6;
+      const date = new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
+      Object.assign(tables.academies[0], {plan: n === 'paid' ? 'paid' : 'free', trial_ends_at: n === 'free' ? null : date});
+      if (n === 'trial-start') tables.profiles[0].role = 'teacher';
+      if (n === 'trial-seen') account.user_metadata.teacher_tour_welcome_v1 = true;
+    }
     let gameWords, completed = false;
-    const width = n.endsWith('m') ? 390 : 1360;
+    const width = n.endsWith('m') || n === 'trial-start' ? 390 : 1360;
     const page = await browser.newPage({ viewport: { width, height: 850 }, locale: 'ko-KR', serviceWorkers: 'block' });
     page.setDefaultTimeout(3500);
     page.on('pageerror', e => console.log('ERR', e.message.slice(0, 160)));
@@ -34,6 +45,17 @@ try {
     let sent = false, register = n.startsWith('0');
     const hw = { id: randomUUID(), title: '복습', code: '000000', kind: 'class', group_id: null, due_at: null, closed_at: null, created_at: now, target_count: 1, done: 0, doing: 0, avg_pct: null, kinds: null, question_count: 8, custom_student: null };
     await page.addInitScript(session => localStorage.setItem('sb-teacherqa-auth-token', JSON.stringify(session)), session);
+    if (n === 'trial-start') {
+      await page.addInitScript(() => {
+        new MutationObserver(() => {
+          if (document.querySelector('[role=dialog][aria-modal=true]')) window.trialReminderShown = true;
+        }).observe(document, { childList: true, subtree: true });
+      });
+    }
+    if (n === 'trial-done' || n === 'trial-last') {
+      await page.addInitScript(({ uid, n }) => localStorage.setItem('classbank.teacherTour.v1.' + uid,
+        JSON.stringify(n === 'trial-last' ? {last: 'lesson', done: []} : {done: ['words']})), {uid, n});
+    }
     await page.route('**/*', async (route) => {
       const req = route.request(), url = new URL(req.url());
       if (req.url().startsWith(origin))
@@ -45,6 +67,14 @@ try {
         return route.fulfill({ status: 204, headers });
       const table = url.pathname.split('/').at(-1), single = req.headers().accept?.includes('vnd.pgrst.object');
       calls.add(req.method() + ' ' + table);
+      if (url.pathname === '/auth/v1/user') {
+        if (req.method() === 'PUT') {
+          assert.deepEqual(req.postDataJSON().data, {teacher_tour_welcome_v1: true});
+          preferenceWrites++;
+          account.user_metadata.teacher_tour_welcome_v1 = true;
+        }
+        return route.fulfill({headers, json:account});
+      }
       let rows = tables[table] || [];
       if (req.method() === 'POST' && !url.pathname.includes('rpc/')) {
         const body = req.postDataJSON(), row = { ...base, id: randomUUID(), ...(Array.isArray(body) ? body[0] : body) };
@@ -80,14 +110,48 @@ try {
     });
     const shot = tag => process.env.TOUR_SHOTS ? (tag === 'welcome' || tag === 'menu' ? page.locator('.teacher-tour-menu') : page).screenshot({ path: process.env.TOUR_SHOTS + '/' + n + '-' + tag + '.png', timeout: 6000 }) : Promise.resolve();
     try {
-      await page.goto(origin + 'dashboard', { timeout: 28000, waitUntil: 'domcontentloaded' });
+      await page.goto(origin + (n === 'trial-start' ? 'games' : 'dashboard'), { timeout: 35000, waitUntil: 'domcontentloaded' });
+      if (trialCase) {
+        const dialog = page.locator('.teacher-tour-menu');
+        const firstVisit = n === 'trial' || n === 'trial-start';
+        if (firstVisit) {
+          await dialog.waitFor({timeout: 16000});
+          await shot('welcome');
+          assert.equal(await page.locator('[role=dialog][aria-modal=true]').count(), 0);
+          if (n === 'trial-start') {
+            assert.ok(!await page.evaluate(() => window.trialReminderShown));
+            await dialog.getByRole('button', {name:'지금 시작하기'}).click();
+            await page.locator('[data-tour-highlight][data-tour=create-game]').waitFor();
+          } else {
+            await dialog.getByRole('button', {name:'나중에 하기'}).click();
+          }
+          await dialog.waitFor({state:'detached'});
+          assert.equal(preferenceWrites, 1);
+          // Simulate a separate browser with a restored pre-dismissal session.
+          await page.evaluate(() => localStorage.clear());
+          await page.reload({waitUntil:'domcontentloaded',timeout:20000});
+        }
+        await page.locator(width < 500 ? '[data-tour=menu]' : '[data-tour=more]:visible').waitFor({ timeout: 16000 });
+        await page.waitForTimeout(600);
+        assert.equal(await dialog.count(), 0, n);
+        assert.equal(preferenceWrites, firstVisit || ['trial-last', 'trial-done'].includes(n) ? 1 : 0);
+        if (n === 'trial') {
+          await page.locator('[data-tour=more]:visible').click();
+          await page.getByRole('button',{name:'튜토리얼',exact:true}).click();
+          await dialog.waitFor();
+          assert.equal(await dialog.locator('li').count(), 8);
+        }
+        console.log('DONE', n);
+        await page.close();
+        continue;
+      }
       if (register) {
         await page.locator('#aname').fill('연습 교실', { timeout: 18000 });
         await page.locator('#oname').fill('선생님');
         await page.locator('form button[type=submit]').click();
         await page.locator('.teacher-tour-menu').waitFor({ timeout: 13000 });
         await shot('welcome');
-        await page.locator('.teacher-tour-menu footer button').click();
+        await page.locator('.teacher-tour-menu').getByRole('button', {name:'나중에 하기'}).click();
         await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.locator('[data-tour=more]:visible').waitFor({ timeout: 15000 });
         if (await page.locator('.teacher-tour-menu').count())
