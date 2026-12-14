@@ -143,7 +143,12 @@ export interface HwServerItemAttempt {
   meta: { revision?:string; choiceReview?: Record<string,{studied?:boolean;correct?:boolean}>; listens?: number; repeats?: number; lines?: number; recording?: string | null; response?: string | null; recordingCheck?: string };
 }
 
+export interface WatchReward {
+  views:number; goal:number; videos:number; stamps:number; regular:boolean; final:boolean;
+}
+export interface WatchReceipt { score:number; total:number; reward:WatchReward }
 export interface HwStudentState {
+  watchDay?: { day:string; serverTime:string; capped:string[]; regularDone:boolean; receipt:WatchReceipt|null };
   vocabulary?: import('./vocabularySchedule').VocabularyProgress;
   daily?: {day:string; done:boolean; renew:boolean};
   finished_at?: string;

@@ -1,3 +1,4 @@
+import type { WatchReward } from '../../lib/homework/types';
 import type { SensorContext } from '../../lib/learningSensors/core';
 import type { WatchItemState, WatchReport } from '../../lib/homework/studentApi';
 import type { HintLevel, SpellingHint } from '../../lib/homework/spellingHints';
@@ -29,7 +30,7 @@ export interface RunnerApi {
   /** 철자 힌트 요청(안내형 철자 문제). level 0=현재 상태 조회 */
   spellingHint?: (itemId: string, qIndex: number, level: HintLevel) => Promise<SpellingHint>;
   /** 끝내기. answers 가 오면(서버가 다시 채점한 결과) 결과 화면이 그걸 쓴다 */
-  finish: () => Promise<{ score: number; total: number; answers?: Map<string, AnswerResult> } | { nextRound: true }>;
+  finish: () => Promise<{ score: number; total: number; reward?: WatchReward; answers?: Map<string, AnswerResult> } | { nextRound: true }>;
 }
 
 export type SaveState = 'saved' | 'saving' | 'offline' | 'error';

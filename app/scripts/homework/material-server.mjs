@@ -12,7 +12,7 @@ const {db,students}=await materialDatabase();
 await db.exec('alter table transactions add column if not exists is_homework boolean default false');
 await db.exec(fn(readFileSync(new URL('../../../supabase/041_homework_v2.sql',import.meta.url),'utf8'),'student_learning_card'));
 await installMaterialProjects(db);
-for (const file of ['093b_watch_report.sql','164a_homework_watch_daily_limit.sql','164b_homework_watch_completion.sql','164c_homework_watch_today.sql','168b_youtube_watch_targets.sql','182_daily_homework.sql','182b_daily_homework_rounds.sql','182c_daily_homework_portal.sql']) {
+for (const file of ['093b_watch_report.sql','093d_watch_summary.sql','164a_homework_watch_daily_limit.sql','164b_homework_watch_completion.sql','164c_homework_watch_today.sql','168b_youtube_watch_targets.sql','182_daily_homework.sql','182b_daily_homework_rounds.sql','182c_daily_homework_portal.sql']) {
   await db.exec(readFileSync(new URL('../../../supabase/'+file,import.meta.url),'utf8'));
 }
 const speechQA=process.env.HOMEWORK_SPEECH_QA==='1';
@@ -116,6 +116,8 @@ const signatures={
   student_speech_preference:['p_token','p_homework','p_choice'], parent_speech_preference:['p_token','p_choice'],
   hw_choice_review:['p_token','p_item','p_idx','p_step','p_response','p_ms','p_version'],
   hw_redo_activity:['p_token','p_revision','p_parts'],
+  hw_submit_watch_day:['p_token','p_day'],hw_watch_state:['p_token'],hw_watch_report:['p_token','p_item_id','p_view','p_duration','p_watched'],
+  hw_watch_summary:['p_assignment_id'],student_stamps:['p_token','p_from','p_to'],
   hw_state:['p_token'],hw_finish:['p_token'],hw_daily_roll:['p_token'],hw_progress:['p_token','p_item_id','p_event','p_meta','p_client_id'],
   hw_submit:['p_token','p_item_id','p_q_index','p_response','p_client_id','p_ms'],
 };
@@ -259,6 +261,22 @@ if (process.env.HOMEWORK_RESULTS_QA==='1' && handleAudio && speechQA) {
   const wrong=results.find(row=>row.mistakes)?.mistakes?.[0];
   if(!wrong?.answer || !wrong?.response || wrong.answer===wrong.response) throw Error('Wrong answer mismatch');
   console.log('Result fixture:',wrong,results.slice(0,6).map(r=>[r.title,r.finished,r.method,r.group_key]));
+}
+if(process.env.HOMEWORK_WATCH_DAY_QA==='1') {
+  const {installWatchDays,issueWatch,credit}=await import('./watch-day-fixture.mjs');
+  const {buildMaterialPlan}=await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
+  await db.exec('reset role');
+  await installWatchDays(db);
+  const val=async(sql,args)=>(await db.query('select '+sql+' as v',args)).rows[0].v;
+  const session=await val("student_login_by_phone($1,'01000000000','watch')",[students[0].name]);
+  for(const goal of [4,1]){
+    await db.exec(`reset role;set test.academy='${a}';set "test.user"='${fixtureIds.owner}'`);
+    const hw=await issueWatch(db,buildMaterialPlan,students[0].id,c,[goal],1,[],'반복 영상 '+goal+'회');
+    const {token}=await val('student_open_homework($1,$2)',[session.token,hw.code]);
+    const {items}=await val('hw_state($1)',[token]);
+    await credit(db,token,items[0].id);
+  }
+  await db.exec('reset role');
 }
 await server.listen();
 console.log('Local homework QA at '+origin+'/homework'+(handleAudio?' (synthetic microphone)':''));

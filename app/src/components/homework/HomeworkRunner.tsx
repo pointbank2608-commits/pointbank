@@ -1,3 +1,4 @@
+import type { HwStudentState, WatchReward } from '../../lib/homework/types';
 import { speakVerified } from '../../lib/speech';
 import BrandLogo from '../BrandLogo';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -37,7 +38,7 @@ const SFX_CORRECT = 4015;
 const SFX_WRONG = 4025;
 const SFX_FINISH = 5037;
 
-type Phase = {k:'choiceReview';plan:NonNullable<ReturnType<typeof choicePlan>>;following:number} | {k:'picker'} | { k:'review'; words:ReviewWord[]; following:number; offset:number } | { k:'summary' } | { k:'practice'; items:HwItem[] } | { k: 'intro' } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number } | { k: 'retry'; keys: string[]; pos: number; meaning?: {order:number[][]; offset:number; following:number} };
+type Phase = {k:'choiceReview';plan:NonNullable<ReturnType<typeof choicePlan>>;following:number} | {k:'picker'} | { k:'review'; words:ReviewWord[]; following:number; offset:number } | { k:'summary' } | { k:'practice'; items:HwItem[] } | { k: 'intro' } | { k: 'item'; i: number; sub: 'lines' | 'questions' } | { k: 'finishing'; error?: boolean } | { k: 'done'; score: number; total: number; reward?:WatchReward } | { k: 'retry'; keys: string[]; pos: number; meaning?: {order:number[][]; offset:number; following:number} };
 
 /** Student attempts and isolated teacher previews share this activity sequence. */
 export default function HomeworkRunner(props: RunnerProps) {
@@ -71,6 +72,7 @@ function Runner({
   initialMeta=[],
   reviewRound='1',
   finishedItems,
+  watchDay,
   shadowLinesDone,
   alreadyFinished,
   api,
@@ -92,6 +94,7 @@ function Runner({
   reviewRound?:string;
   initialAnswers: Map<string, AnswerResult>;
   finishedItems: Set<string>;
+  watchDay?: HwStudentState['watchDay'];
   shadowLinesDone: Map<string, number>;
   alreadyFinished: boolean;
   api: RunnerApi;
@@ -123,8 +126,9 @@ function Runner({
   const meaningKey=reviewKey && reviewKey+'.meaning';
   const reviewedChoices=useRef(new Set<string>());
   const reviewLog=useRef<{sources:string[];right:boolean|null}[]>([]);
-  const directFinish=practice || embeddedGame || items.every(it=>it.config.watch || (it.config.kids && it.kind==='shadowing'));
+  const directFinish=practice || embeddedGame || (!watchDay && !(preview && items.some(it=>it.config.watch)) && items.every(it=>it.config.watch || (it.config.kids && it.kind==='shadowing')));
   function nextPhase(completed:Set<string>,following:number,results=answers):Phase|null {
+    if(watchDay?.regularDone) return following<0?{k:'summary'}:null;
     // Continue studying offline, but wait for the first-attempt grades before building the review.
     if(api.syncAnswers && [...results.values()].some(a=>a.correct===null)) return following<0?{k:'summary'}:null;
     const plan=choicePlan(items,completed,results,metadata.current,reviewRound);
@@ -141,6 +145,7 @@ function Runner({
     return following<0&&!directFinish?{k:'summary'}:null;
   }
   const [phase, setPhase] = useState<Phase>(() => {
+    if (watchDay?.receipt) return {k:'done', ...watchDay.receipt};
     if (alreadyFinished) return { k: 'done', score: [...initialAnswers.values()].filter(a => a.correct).length, total: initialAnswers.size };
     if(reviewKey && finishedItems.size) {
       const saved=readPractice(reviewKey,initialAnswers);
@@ -244,6 +249,11 @@ function Runner({
       setBusy(false);
     }
     metadata.current.set(it.id,meta);
+    advanceItem(i);
+  }
+
+  function advanceItem(i:number) {
+    const it = items[i];
     const next = new Set(doneItems).add(it.id);
     setDoneItems(next);
     const following = nextActivityCard(items, groups, next, i);
@@ -265,7 +275,7 @@ function Runner({
       const score=preview && answers.size===total ? [...answers.values()].filter(a=>a.correct).length : r.score;
       if(preview)onPreviewDone?.(new Map(answers));
       playSfx(SFX_FINISH);
-      setPhase({ k: 'done', score, total: r.total });
+      setPhase({ k: 'done', score, total: r.total, reward:r.reward });
     } catch {
       setPhase({ k: 'finishing', error: true });
     } finally {
@@ -382,9 +392,9 @@ function Runner({
   if(phase.k==='summary') return <SubmissionCard onSubmit={()=>void doFinish()} onRetry={()=>setPhase({k:'picker'})}/>;
   if(phase.k==='picker')return <PracticePicker groups={groups} onSubmit={()=>void doFinish()} onRetry={()=>setPhase({k:'summary'})}
     onPick={i=>setPhase({k:'practice',items:practiceItems(groups[i].indices.map(index=>items[index]),answers)})}/>;
-  if(phase.k==='practice') return <RedoActivity title={title} preview={preview} items={phase.items} originals={items} parent={api}
-    meta={metadata.current} onCancel={()=>setPhase({k:'picker'})} onComplete={grades=>{
-      setAnswers(old=>new Map([...old,...grades]));
+  if(phase.k==='practice') return <RedoActivity title={title} preview={preview} items={phase.items} originals={items} parent={watchDay ? {...api,redo:undefined} : api}
+    meta={watchDay ? new Map(metadata.current) : metadata.current} onCancel={()=>setPhase({k:'picker'})} onComplete={grades=>{
+      if (!watchDay) setAnswers(old=>new Map([...old,...grades]));
       setPhase({k:'summary'});
     }}/>;
   if (kids && phase.k === 'intro') {
@@ -460,7 +470,7 @@ function Runner({
     );
   }
 
-  const playlistCompletion = items.some(item => item.config.youtubePlaylist) && <>
+  const playlistCompletion = !watchDay && items.some(item => item.config.youtubePlaylist) && <>
     <p role="status" className="text-xl font-bold">{i18n.language.startsWith('en') ? 'You watched every video! Homework completed.' : '영상을 모두 봤어요! 숙제를 완료했어요.'}</p>
     {!preview && <a href="/s" className="inline-flex min-h-12 w-full max-w-md items-center justify-center gap-2 rounded-full bg-[#174acb] px-5 text-lg font-bold text-white">
       <span className="material-symbols-outlined" aria-hidden="true">home</span>
@@ -468,7 +478,7 @@ function Runner({
     </a>}
     {!preview && savedToken() && <StudentStampCalendar token={savedToken()!}/>}
   </>;
-  if (kids && phase.k === 'done') {
+  if (kids && phase.k === 'done' && !phase.reward) {
     return (
       <KidsFrame>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
@@ -486,7 +496,8 @@ function Runner({
 
   if (phase.k === 'done') {
     const ratio = phase.total ? phase.score / phase.total : 1;
-    const stars = ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : 1;
+    const reward=phase.reward;
+    const stars = reward ? 3 : ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : 1;
     const wrongKeys = items.flatMap((it) => it.content.questions.map((_, qi) => answerKey(it.id, qi)).filter((k) => answers.get(k)?.correct === false));
     const allowLegacyRetry = !alreadyFinished && !items.some(item => item.config.block?.groupKey);
     const qOf = (k: string) => {
@@ -497,20 +508,25 @@ function Runner({
       <div className="flex flex-1 flex-col items-center gap-4 p-5 text-center">
         <StampCelebration />
         {playlistCompletion}
-        {phase.total > 0 && <div className="flex gap-2 pt-2" aria-label={t('studentHw.starsN', { n: stars })}>
+        {(reward || phase.total > 0) && <div className="flex gap-2 pt-2" aria-label={t('studentHw.starsN', { n: stars })}>
           {[1, 2, 3].map((s) => (
             <span key={s} className="material-symbols-outlined text-[52px]" style={{ color: s <= stars ? '#fcd34d' : 'rgba(255,255,255,0.2)', fontVariationSettings: "'FILL' 1" }}>
               star
             </span>
           ))}
         </div>}
-        <div className="text-2xl font-bold">{t('studentHw.doneTitle')}</div>
-        {phase.total > 0 && (
+        {reward ? <div className="space-y-2 text-xl font-bold tabular-nums">
+          <div className="text-2xl">{reward.final ? (en?'All homework done!':'모든 숙제 끝!') : (en?'Done for today!':'오늘 숙제 끝!')}</div>
+          <div>{en ? 'Video views' : reward.videos>1?'전체 영상 시청':'영상 시청'} {reward.views} / {reward.goal}{!en && '회'}</div>
+          <div>{en?'Stamps today':'오늘 받은 스탬프'} +{reward.stamps}</div>
+          {reward.regular && phase.total>0 && <div>{en?'Score':'학습 점수'} {phase.score} / {phase.total}</div>}
+        </div> : <div className="text-2xl font-bold">{t('studentHw.doneTitle')}</div>}
+        {!reward && phase.total > 0 && (
           <div className="text-5xl font-bold tabular-nums">
             {phase.score} <span className="text-2xl text-[#5b6580]">/ {phase.total}</span>
           </div>
         )}
-        {wrongKeys.length > 0 && (
+        {!reward && wrongKeys.length > 0 && (
           <div className="w-full max-w-md space-y-2 rounded-2xl bg-white shadow-sm ring-1 ring-sky-200 p-4 text-left">
             <div className="flex items-center justify-between gap-2">
               <div className="text-lg font-bold">{t('studentHw.wrongCount', { count: wrongKeys.length })}</div>
@@ -582,7 +598,7 @@ function Runner({
       if (finalCheck) content = <StudioCard label={it.title}>{content}</StudioCard>;
     } else if (it.config.youtubePlaylist && it.config.watchDailyMax) {
       content = <ScheduledYoutubeWatch key={it.id} items={items} index={phase.i} doneItems={doneItems} openItem={openItem}
-        watchApi={api.watch} onDone={() => completeItem(phase.i, {}, true)} onHome={onHome}/>;
+        watchApi={api.watch} onDone={() => completeItem(phase.i, {}, true)} onCapped={() => advanceItem(phase.i)}/>;
     } else if (it.config.watch) {
       content = <KidsWatch key={it.id} item={it} index={phase.i} total={items.length} watchApi={api.watch} onDone={() => completeItem(phase.i, {}, !!it.config.youtubePlaylist)} />;
     } else if (it.kind === 'shadowing' && phase.sub === 'lines') {

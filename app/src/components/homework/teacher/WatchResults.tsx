@@ -9,7 +9,7 @@ const POLL_MS = 15000;
  * 영상 숙제가 아니거나 093 전이면 아무것도 그리지 않는다. 화면이 보일 때만 15초마다 다시 읽는다.
  */
 export default function WatchResults({ assignmentId, itemTitles }: { assignmentId: string; itemTitles: Map<string, string> }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [rows, setRows] = useState<WatchSummaryRow[] | null>(null);
 
   useEffect(() => {
@@ -62,7 +62,7 @@ export default function WatchResults({ assignmentId, itemTitles }: { assignmentI
           </thead>
           <tbody>
             {byStudent.map((s) => (
-              <tr key={s.name} className="border-t border-outline-variant/30 align-top">
+              <tr key={s.cells[0].student_id} className="border-t border-outline-variant/30 align-top">
                 <td className="py-2 pr-3 font-bold text-on-surface">{s.name}</td>
                 {itemIds.map((id) => {
                   const c = s.cells.find((x) => x.item_id === id);
@@ -74,6 +74,7 @@ export default function WatchResults({ assignmentId, itemTitles }: { assignmentI
                         {c.views} / {c.target}
                       </span>
                       <div className="mt-0.5 text-xs text-on-surface-variant">
+                        {c.today_views != null && (i18n.language.startsWith('en') ? `Today ${c.today_views} · ` : `오늘 ${c.today_views}회 · `)}
                         {c.last_at ? `${t('studentHw.watchColLast')} ${day(c.last_at)}` : t('studentHw.watchNone')}
                         {!done && c.partial_pct ? ` · ${t('studentHw.watchColNow')} ${c.partial_pct}%` : ''}
                       </div>

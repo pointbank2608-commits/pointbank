@@ -22,6 +22,7 @@ export interface PortalHomework {
   activity_count?: number;
   started?: boolean;
   readyToSubmit?: boolean;
+  watchSubmitted?: boolean;
   finished_at?: string | null;
   title: string;
   due_at: string | null;

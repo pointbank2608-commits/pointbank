@@ -6,7 +6,7 @@
 import { supabase } from '../supabase';
 import { PortalError } from '../studentPortal';
 import { openDelivery, deliveryAction } from '../learningSensors/delivery';
-import type { HwErrorKind, HwOpenInfo, HwStudentState, HwSubmitResult } from './types';
+import type { HwErrorKind, HwOpenInfo, HwStudentState, WatchReceipt, HwSubmitResult } from './types';
 
 const tokenKey = (code: string) => `classbank.hw.${code}`;
 const queueKey = (token: string) => `classbank.hwq.${token}`;
@@ -104,7 +104,7 @@ export async function syncHomeworkAnswers(token:string) {
 export async function hwState(token: string): Promise<HwStudentState> {
   const state = await rpc<HwStudentState>('hw_state', { p_token: token });
   // Reopening a submitted assignment must not register a new learning run.
-  if (state.finished || state.daily?.done || state.daily?.renew) return state;
+  if (state.finished || state.watchDay?.receipt || state.daily?.done || state.daily?.renew) return state;
   return openDelivery('homework', token, null, () => Promise.resolve(state)).catch(e => { throw toError(e); });
 }
 
@@ -217,9 +217,10 @@ export const pendingOps = (token: string) => readQueue(token);
 export const hwShortResume = (token: string) => rpc<string | null>('hw_short_resume', { p_token: token });
 export const hwDailyRoll = (token: string) => rpc<string>('hw_daily_roll', {p_token:token});
 
-export async function hwFinish(token: string, shortRepeat = false) {
+export async function hwFinish(token: string, shortRepeat = false, watchDay?:string) {
   const f = await flush(token);
   if (!f.ok) throw f.error ?? new HwError('network');
+  if (watchDay) return rpc<WatchReceipt>('hw_submit_watch_day',{p_token:token,p_day:watchDay});
   return rpc<{ score: number; total: number } | { next_token: string } | {today_done:true}>(shortRepeat ? 'hw_short_finish' : 'hw_finish', { p_token: token });
 }
 

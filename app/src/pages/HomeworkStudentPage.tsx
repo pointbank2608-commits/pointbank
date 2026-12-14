@@ -153,21 +153,24 @@ export default function HomeworkStudentPage() {
     void start();
   }, [start]);
 
-  const practiceDay = screen.k==='play' ? screen.state.daily?.day : undefined;
+  const practiceDay = screen.k==='play' ? screen.state.daily?.day ?? screen.state.watchDay?.day : undefined;
+  const watchClock=screen.k==='play' ? screen.state.watchDay?.serverTime : undefined;
   useEffect(() => {
     if (!practiceDay) return;
-    const refresh = () => {
-      if (new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}) !== practiceDay) void start();
-    };
     const midnight = Date.parse(practiceDay+'T00:00:00+09:00')+86400000;
-    const timer=window.setTimeout(refresh,Math.max(0,midnight-Date.now()+100));
+    const remaining = midnight-(watchClock ? Date.parse(watchClock) : Date.now());
+    const refreshAt = Date.now()+remaining;
+    const refresh = () => {
+      if (Date.now() >= refreshAt) void start();
+    };
+    const timer=window.setTimeout(refresh,Math.max(0,remaining+100));
     window.addEventListener('focus',refresh);
     return () => {window.clearTimeout(timer);window.removeEventListener('focus',refresh);};
-  },[practiceDay,start]);
+  },[practiceDay,watchClock,start]);
 
   if (screen.k === 'loading') return <div className={`${shell} items-center justify-center text-lg text-[#5b6580]`}>{t('studentHw.loading')}</div>;
   if (screen.k === 'error') return <ErrorScreen kind={screen.kind} onRetry={screen.retry} onHome={() => navigate('/hw')} />;
-  if (screen.state.finished) return <div className={shell}><CompletedHomework token={screen.token} state={screen.state} onHome={() => fromCompleted ? navigate(-1) : navigate('/s?tab=history', {replace:true})} /></div>;
+  if (screen.state.finished && (fromCompleted || !screen.state.watchDay?.receipt)) return <div className={shell}><CompletedHomework token={screen.token} state={screen.state} onHome={() => fromCompleted ? navigate(-1) : navigate('/s?tab=history', {replace:true})} /></div>;
   if (screen.state.daily?.done) return <div className={shell+' items-center justify-center gap-4 p-6 text-center'}>
     <h1 className="text-3xl font-bold">{t('materialHomework:todayComplete',{defaultValue:'오늘 완료'})}</h1>
     <p>{t('materialHomework:tomorrow',{defaultValue:'오늘 분량을 마쳤어요. 내일 이 숙제에서 이어서 연습해요.'})}</p>
@@ -175,7 +178,7 @@ export default function HomeworkStudentPage() {
   </div>;
   return (
     <PlayScreen
-      key={screen.token}
+      key={screen.token+(practiceDay??'')}
       token={screen.token}
       state={screen.state}
       onNextRound={async next => { saveToken(code, next); await enter(next); }}
@@ -234,7 +237,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
     for (const op of pendingOps(token)) if (op.op === 'submit' && !m.has(answerKey(op.itemId, op.qIndex))) m.set(answerKey(op.itemId, op.qIndex), { correct: null, answer: null });
     return m;
   }, [state, token]);
-  const finishedItems = useMemo(() => new Set(state.item_attempts.filter((x) => x.finished).map((x) => x.item_id)), [state]);
+  const finishedItems = useMemo(() => new Set([...state.item_attempts.filter((x) => x.finished).map((x) => x.item_id), ...(state.watchDay?.capped ?? [])]), [state]);
   const shadowLinesDone = useMemo(() => new Map(state.item_attempts.map((x) => [x.item_id, x.meta?.lines ?? 0])), [state]);
 
   const syncState = useCallback(() => setSaveState(pendingCount(token) ? (navigator.onLine === false ? 'offline' : 'saving') : 'saved'), [token]);
@@ -329,7 +332,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
       finish: async () => {
         setSaveState('saving');
         try {
-          const r = await hwFinish(token, !!state.shortRepeat);
+          const r = await hwFinish(token, !!state.shortRepeat, state.watchDay?.day);
           if ('today_done' in r) {
             await onNextRound(token);
             return {nextRound:true};
@@ -351,7 +354,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
         }
       },
     }),
-    [token, run, onFatal, onNextRound, state.shortRepeat, state.sensor_runs, state.items, notify, i18n],
+    [token, run, onFatal, onNextRound, state.shortRepeat, state.watchDay, state.sensor_runs, state.items, notify, i18n],
   );
 
   return (
@@ -375,12 +378,13 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
           initialAnswers={initialAnswers}
           initialMeta={state.item_attempts}
           reviewRound={state.daily?.day??String(state.shortRepeat?.round??1)}
+          watchDay={state.watchDay}
           finishedItems={finishedItems}
           shadowLinesDone={shadowLinesDone}
           alreadyFinished={state.finished}
           api={api}
           saveState={saveState}
-          onHome={onHome}
+          onHome={onHome ?? (state.watchDay ? () => window.location.assign('/s') : undefined)}
         />
         </SpeechPreference>
       </div>

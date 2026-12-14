@@ -34,7 +34,7 @@ const redo = (token,parts,revision=id()) => val('hw_redo_activity($1,$2,$3)',[to
 
 try {
   await installMaterialProjects(db);
-  for (const file of ['093b_watch_report','164a_homework_watch_daily_limit','164b_homework_watch_completion',
+  for (const file of ['093b_watch_report','093d_watch_summary','164a_homework_watch_daily_limit','164b_homework_watch_completion',
     '164c_homework_watch_today','168b_youtube_watch_targets','182_daily_homework','182b_daily_homework_rounds','182c_daily_homework_portal']) await migration(file);
   await prepareSpeechFixture(db);
   // 068 is the completed-homework part of the calendar (renamed in 164).
@@ -93,11 +93,33 @@ try {
   const old = await start('on', 1);
   await db.exec('reset role');
   await migration('200_homework_submission_status');
+  const {installWatchDays,issueWatch,credit}=await import('./watch-day-fixture.mjs');
+  let priorWatch;
+  await installWatchDays(db,async()=>{
+    await staff();
+    const assigned=await issueWatch(db,buildMaterialPlan,students[0].id,fixtureIds.c,[4],1,[],'Prior watch');
+    await pupil();
+    const t=(await val('student_open_homework($1,$2)',[sessions[0],assigned.code])).token;
+    const film=(await state(t)).items[0].id;
+    for(let n=0;n<2;n++){
+      await credit(db,t,film);
+      await db.exec('reset role');
+      await db.query("update homework_watch_views set started_at=started_at-interval '1 day',completed_at=completed_at-interval '1 day' where item_id=$1",[film]);
+      await db.query("update homework_watch_stamps set earned_at=earned_at-interval '1 day' where item_id=$1",[film]);
+      await pupil();
+    }
+    priorWatch={t,film};
+  });
+  await pupil();
+  assert.equal((await state(priorWatch.t)).watchDay.views,2);
+  const third=await credit(db,priorWatch.t,priorWatch.film);
+  assert.equal(third.views,3);assert.equal(third.stampTotal,3);
+  console.log('PASS pre-201 watch 2/4 to 3/4, two preserved stamps + one new');
   const {StudentAssignment} = await vite.ssrLoadModule('/src/components/homework/StudentHomeParts.tsx');
   const {practiceComplete} = await vite.ssrLoadModule('/src/components/homework/submissionReview.ts');
   await pupil();
   const cards = async session => (await val('student_home($1)',[session])).homework;
-  const pending = async () => (await cards(sessions[0])).find(h=>!h.done && h.started);
+  const pending = async () => (await cards(sessions[0])).find(h=>h.title==='Review' && !h.done && h.started);
   assert.equal((await pending()).submission,null);
   await old.review(0,'study');
   assert.equal((await pending()).submission,null);
@@ -331,6 +353,7 @@ try {
   assert.equal((await state(peer)).finished,false);
   assert.equal((await state(token)).finished,true);
   console.log('PASS SQL redo rollback, single revision, history, cleanup, peer isolation, one submission, closed writes');
+  await (await import('./check-watch-days.mjs')).checkWatchDays({db,students,staff,pupil,val,state,complete,finish,sessions,buildMaterialPlan,words});
 } finally {
   await vite.close();
   await db.close();

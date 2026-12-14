@@ -126,6 +126,7 @@ export const fetchHomeworkOverview = (classId: string) => rpc<HomeworkOverviewRo
 export const fetchHomeworkSummary = (assignmentId: string) => rpc<HomeworkSummary>('hw_assignment_summary', { p_assignment_id: assignmentId });
 /** 영상 숙제 시청 현황(093): 대상 학생 × 영상별 본 횟수·마지막 날·지금 본 정도 */
 export interface WatchSummaryRow {
+  today_views?: number;
   student_id: string;
   name: string;
   item_id: string;

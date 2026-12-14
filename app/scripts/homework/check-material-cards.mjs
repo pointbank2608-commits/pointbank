@@ -59,6 +59,7 @@ const server=await createServer({
   esbuild:{jsx:'automatic'},oxc:{jsx:{runtime:'automatic'}},
   plugins:[{name:'test-media',enforce:'pre',load(id){
     const file=id.replaceAll('\\','/');
+    if(file.endsWith('/src/lib/useYoutubeWatch.ts'))return 'export function useYoutubeWatch(id,end){globalThis.watchEnd=end;return {ready:true,play(){},snapshot:()=>({durationSec:100,watchedSec:100})}}';
     if(file.endsWith('/src/lib/supabase.ts'))return 'export const supabase={};';
     if(file.endsWith('/src/lib/speech.ts'))return 'export const speakVerified = (...args) => globalThis.testMaterialAudio(...args);';
     if(file.endsWith('/src/components/PlainTeachingVideo.tsx'))return 'export default function Video(props){return globalThis.testMaterialVideo(props);}';
@@ -514,6 +515,35 @@ try{
   await click('저장 다시 시도');
   assert.match(rootElement.textContent,/틀린 단어 복습/);assert.equal(syncCalls,2);
   console.log('PASS missing offline grade recovered before review and final submission');
+
+  const watchItem={id:'film',title:'영상 연습',kind:'shadowing',content:{questions:[],videoId:'abcdefghijk'},
+    config:{kids:true,watch:true,youtubePlaylist:true,watchDailyMax:1,targetViews:4}};
+  let submits=0,keys=[],seen=0;
+  const watchProps={key:'watch',title:'영상',items:[items[0],watchItem],initialAnswers:new Map(),startImmediately:true,
+    finishedItems:new Set([items[0].id]),shadowLinesDone:new Map(),alreadyFinished:false,saveState:'saved',
+    watchDay:{day:'2026-12-14',regularDone:true,capped:[]},onHome:()=>{},
+    api:{watch:{
+      state:async()=>[{item_id:'film',today:'2026-12-14',target:4,days:seen?['2026-12-13','2026-12-14']:['2026-12-13']}],
+      report:async(_,key)=>{keys.push(key);if(keys.length===1)throw Error('offline');seen=1;return {completed:true,views:2,target:4,stamped:true};}
+    },progress:async()=>assert.fail('day cap is not item completion'),finish:async()=>{submits++;return {score:0,total:0,reward:{views:2,goal:4,stamps:1,final:false,regular:false}};}}};
+  await act(async()=>root.render(React.createElement(I18nextProvider,{i18n},React.createElement(Runner,watchProps))));
+  assert.match(rootElement.textContent,/영상 연습/);
+  await act(async()=>{globalThis.watchEnd();globalThis.watchEnd();});
+  assert.equal(keys.length,1);
+  await act(async()=>rootElement.querySelector('[role="alert"] button').click());
+  assert.equal(keys.length,2);assert.equal(keys[0],keys[1]);
+  assert.match(rootElement.textContent,/오늘 숙제를 다 했어요/);assert.equal(submits,0);
+  await click('다시하기');
+  const replay=[...rootElement.querySelectorAll('button')].find(b=>b.textContent.includes('영상 연습'));
+  assert(replay);await act(async()=>replay.click());
+  await act(async()=>globalThis.watchEnd());await tick(1050);
+  assert.equal(keys.length,2);assert.equal(submits,0);assert(button('제출하기'));
+  await click('제출하기');
+  assert.equal(submits,1);assert.match(rootElement.textContent,/오늘 숙제 끝!/);
+  assert.match(rootElement.textContent,/영상 시청 2 \/ 4회/);
+  assert.match(rootElement.textContent,/오늘 받은 스탬프 \+1/);
+  assert(rootElement.querySelector('.hw-stamp-drop'));
+  console.log('PASS next day skip regular, ENDED dedupe, same-key retry, capped practice, explicit submission and animated stamp');
 } finally {
   await act(async()=>root.unmount());
   await server.close();await dom.happyDOM.close();

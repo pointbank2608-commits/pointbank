@@ -346,8 +346,16 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, i
   }
 
   /** 영상이 끝났다 — 서버가 본 구간을 확인해 "한 번 봤다"로 인정하면 횟수가 오른다 */
+  // Retry the same snapshot and view key after a lost response, even if
+  // YouTube has since reset its playhead. Ignore duplicate ENDED callbacks.
+  const ending = useRef(false);
+  const lastSnapshot = useRef<ReturnType<typeof w.snapshot> | null>(null);
+  const transitionTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(transitionTimer.current), []);
   async function handleEnded() {
-    const { watchedSec, durationSec } = wRef.current.snapshot();
+    if (ending.current) return;
+    ending.current = true;
+    const { watchedSec, durationSec } = lastSnapshot.current ??= wRef.current.snapshot();
     let count: number | null = null;
     let ok = true;
     try {
@@ -359,6 +367,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, i
         setTarget(r.target);
       }
     } catch {
+      ending.current = false;
       setReportFailed(true);
       return;
     }
@@ -373,7 +382,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, i
     playSfx(4015);
     if (next >= targetRef.current) {
       setFinished(true);
-      window.setTimeout(() => void saveCompletedVideo(), 900);
+      transitionTimer.current = window.setTimeout(() => void saveCompletedVideo(), 900);
     } else {
       setBetween('again');
       onRefresh?.(true);
@@ -381,6 +390,8 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, i
   }
 
   function again() {
+    lastSnapshot.current = null;
+    ending.current = false;
     viewKey.current = crypto.randomUUID();
     setBetween(null);
     w.replay();
