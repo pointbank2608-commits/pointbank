@@ -25,7 +25,16 @@ function pacificMidnight(day: string) {
 
 async function api(url: URL | string, init: RequestInit) {
   const response = await fetch(url,{...init,signal:AbortSignal.timeout(12000)});
-  if (!response.ok) throw Error('provider_error');
+  if (!response.ok) {
+    if(new URL(url).hostname==='graph.facebook.com') {
+      const code=(await response.json().catch(()=>null))?.error?.code;
+      if(response.status===429 || [4,17,32,613,80004].includes(code)) throw Error('rate_limit');
+      if(code===368) throw Error('blocked');
+      if([401,403].includes(response.status) || [10,102,190,200].includes(code)) throw Error('auth');
+      if(response.status<500) throw Error('meta_request');
+    }
+    throw Error('provider_error');
+  }
   return response.json();
 }
 
@@ -60,20 +69,26 @@ export async function fetchChannelViews(channel: Channel, get: Config, now = new
     return report.data.metrics.filter((m:{video_views?:unknown})=>m.video_views!=null)
       .map((m:{date:string;video_views:number})=>row(m.date,m.video_views,first,last));
   }
-  const account=requireConfig(get,'SOCIAL_INSTAGRAM_ACCOUNT_ID'), access=requireConfig(get,'SOCIAL_INSTAGRAM_ACCESS_TOKEN');
+  // No fallback to the retired account's secrets.
+  const account=requireConfig(get,'SOCIAL_INSTAGRAM_ENGLISH_ACCOUNT_ID');
+  const access=requireConfig(get,'SOCIAL_INSTAGRAM_ENGLISH_ACCESS_TOKEN');
+  if(!/^[0-9]+$/.test(account)) throw Error('wrong_account');
+  const endpoint='https://graph.facebook.com/v24.0/'+account;
+  const headers={Authorization:'Bearer '+access};
+  const identity=await api(endpoint+'?fields=id,username',{headers});
+  if(identity?.id!==account || identity?.username?.toLowerCase()!=='classddak_english') throw Error('wrong_account');
   const days=Array.from({length:30},(_,i)=>shiftDay(first,i));
   const result: DailyViews[]=[];
-  for(let i=0;i<days.length;i+=5) {
-    const batch=await Promise.all(days.slice(i,i+5).map(async day=>{
-      const url=new URL('https://graph.facebook.com/v24.0/'+encodeURIComponent(account)+'/insights');
-      url.search=new URLSearchParams({metric:'views',period:'day',metric_type:'total_value',
-        since:String(pacificMidnight(day)),until:String(pacificMidnight(shiftDay(day,1)))}).toString();
-      const report=await api(url,{headers:{Authorization:'Bearer '+access}});
-      if (!Array.isArray(report.data)) throw Error('invalid_provider_data');
-      const value=report.data.find((m:{name:string})=>m.name==='views')?.total_value?.value;
-      return value==null ? null : row(day,value,first,last);
-    }));
-    for(const item of batch) if(item) result.push(item);
+  // Stop at the first error. Never backfill the previous account's period.
+  for(const day of days) {
+    if(day<'2026-12-10') continue;
+    const url=new URL(endpoint+'/insights');
+    url.search=new URLSearchParams({metric:'views',period:'day',metric_type:'total_value',
+      since:String(pacificMidnight(day)),until:String(pacificMidnight(shiftDay(day,1)))}).toString();
+    const report=await api(url,{headers});
+    if (!Array.isArray(report.data)) throw Error('invalid_provider_data');
+    const value=report.data.find((m:{name:string})=>m.name==='views')?.total_value?.value;
+    if(value!=null) result.push(row(day,value,first,last));
   }
   return result;
 }

@@ -10,7 +10,7 @@ import PostPublication from './PostPublication';
 type Counts = { visitors: number; signups: number; games: number };
 type Metric = keyof Counts;
 type Post = Counts & { channel: SocialChannel; post_key: string | null; title: string | null; published_at: string | null; profile_visitors: number };
-type ViewStats = {views:number|null; days:number; first_day:string|null; last_day:string|null; zone:string;
+type ViewStats = {target?:string; verified?:boolean; last_success_at?:string|null; issue?:string|null; legacy_views?:number|null; views:number|null; days:number; first_day:string|null; last_day:string|null; zone:string;
   paired_views:number|null; paired_visitors:number; paired_days:number; status:'ok'|'error'|'not_connected'|null};
 type Report = { sources: Record<string, Counts>; posts: Post[]; social_views:Record<string,ViewStats> };
 type Row = Counts & { id: string; name: ReactNode };
@@ -80,6 +80,30 @@ function SocialViewCells({stats:s,en}:{stats:ViewStats;en:boolean}) {
         {s.paired_visitors.toLocaleString()} / {s.paired_views.toLocaleString()} · {s.paired_days}{tr('일','d')}</small>}
     </td>
   </>;
+}
+
+function InstagramStatus({stats:s,en}:{stats:ViewStats;en:boolean}) {
+  const tr=(ko:string,eng:string)=>en?eng:ko;
+  if(!s.target) return null;
+  const issues:Record<string,string>={
+    setup:tr('새 계정의 ID와 인사이트 읽기 토큰을 서버에 등록해 주세요.','Set the new account ID and Insights token on the server.'),
+    wrong_account:tr('계정이 달라 수집을 중지했습니다. ID와 사용자 이름을 확인해 주세요.','Account mismatch. Verify the ID and username.'),
+    auth:tr('인증 중단 · 새 토큰과 인사이트 권한을 확인해 주세요.','Paused. Check the new token and Insights permissions.'),
+    rate_limit:tr('요청 한도 초과 · 최소 24시간 중단','Rate limited. Pause for at least 24 hours.'),
+    blocked:tr('Meta 제한 · 최소 48시간 중단','Meta restriction. Pause for at least 48 hours.'),
+    meta_request:tr('Meta 요청 거절 · 계정 설정과 API 권한을 확인해 주세요.','Meta rejected the request. Check configuration and permissions.'),
+    write_failed:tr('조회수 저장에 실패했습니다.','Unable to save views.'),
+    invalid_provider_data:tr('조회수 응답 형식을 확인해 주세요.','Unexpected Insights response.'),
+  };
+  const held=['auth','blocked','rate_limit','wrong_account','meta_request'].includes(s.issue??'');
+  return <aside className="my-3 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+    <p><strong>Instagram · @{s.target}</strong> · {s.verified?tr('계정 확인됨','Verified identity'):tr('연결 대기','Pending connection')}
+      {s.last_success_at && <> · {tr('최근 동기화 성공','Last successful sync')} {new Date(s.last_success_at).toLocaleString(en?'en-US':'ko-KR',{timeZone:'Asia/Seoul'})} KST</>}</p>
+    {s.issue && <p className="mt-1 text-amber-900">{issues[s.issue]??tr('조회수 수집 오류 · 서버 상태를 확인해 주세요.','Sync error. Check server status.')}
+      {held && tr(' 자동 재개되지 않습니다.',' Manual review required.')}</p>}
+    <p className="mt-1">{tr('방문·가입은 인스타그램 전체 유입입니다. 조회수와 방문률은 새 계정의 집계일만 사용합니다.','Visits and signups cover Instagram as a whole. Views and rates use only the new account’s reported days.')}</p>
+    {s.legacy_views!=null && <p>{tr('선택 기간의 이전 계정 @classddak 조회수','Previous @classddak views in this period')} · {s.legacy_views.toLocaleString()}</p>}
+  </aside>;
 }
 
 export default function AcquisitionTraffic({ days, asOf, children }: { days: number; asOf: string; children: ReactNode }) {
@@ -205,6 +229,7 @@ export default function AcquisitionTraffic({ days, asOf, children }: { days: num
       return <div className="space-y-4">
         <section className={section}><h2 className="text-xl font-bold">{tr('SNS별 유입','Social traffic')}</h2>
           <p className="font-semibold">{summary(socialTotal)}</p>
+          <InstagramStatus stats={social_views.instagram} en={en}/>
           <TrafficTable rows={socialRows} total={socialTotal} social={{stats:social_views,en}} caption={tr('SNS별 유입과 전환','Social acquisition and conversion')}
             headers={headers(tr('SNS','Channel'), tr('SNS 내 비중','Share of social'))}/>
           <p className="text-sm text-on-surface-variant">{tr('조회 대비 방문률은 같은 기간의 첫 유입 브라우저 수 ÷ 채널 콘텐츠 조회수입니다. 반복 조회가 포함됩니다. 선택 기간에 들어가는 플랫폼 일별 자료 중 방문 기록도 온전히 있는 날만 비율에 씁니다. 오늘처럼 아직 확정된 일계가 없는 기간은 —로 표시합니다.',

@@ -139,6 +139,14 @@ try {
   assert.deepEqual([metrics.youtube.paired_visitors,metrics.youtube.paired_views,metrics.youtube.days],[1,1000,1]);
   assert.equal(metrics.tiktok.paired_views,0);
   assert.equal(metrics.instagram.views,null);
+  await db.exec("insert into social_channel_view_days values ('instagram',current_date-2,456)");
+  await db.exec(readFileSync(new URL('../../../supabase/202_instagram_insights_account.sql',import.meta.url),'utf8'));
+  const waiting=(await viewReport()).instagram;
+  assert.deepEqual([waiting.status,waiting.verified,waiting.views,waiting.legacy_views],['not_connected',false,null,456]);
+  await db.exec("insert into social_channel_view_days(channel,account_key,day,views) values ('instagram','123',current_date-2,42); update social_channel_view_sync set account_key='123',status='ok',issue=null where channel='instagram'");
+  const active=await viewReport();
+  assert.deepEqual([active.instagram.verified,active.instagram.views,active.instagram.legacy_views,active.youtube.views],[true,42,456,1000]);
+  console.log('PASS Instagram account isolation, historical views and channel stability.');
   assert.equal((await value('select admin_acquisition_with_views(1)')).social_views.youtube.views,null);
   await db.exec("set test.admin='no'; set role authenticated");
   await assert.rejects(setPublication(published),/privilege|permission/);
