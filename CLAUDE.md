@@ -1,3 +1,5 @@
+> **무료 수업자료 (2026-12-15):** 랜딩 머리글 "무료 수업자료" 팝업과 `/free/<slug>` 바로 열기, 회원용 `/materials/free/<slug>`, 관리자 `/admin/free-materials`(표 `supabase/204_free_materials.sql`). 설명은 [docs/free-materials.md](docs/free-materials.md). 커밋·배포는 사용자 요청 시에만.
+
 > **학원별 AI 기능 권한** — 어드민의 AI 기능 허용 스위치(`academy_scan_access.enabled`) 하나로 관리한다. 새 AI 기능의 교사용 진입점은 `useAcademyAi`를 쓰고, 대화형 Edge Function은 모델 요청 전에 호출자 JWT로 `_shared/academyAi.ts`의 `reserveAcademyAi`를 통과해야 한다. 백그라운드 작업도 전송할 각 학원의 허용 상태를 확인한다. 저장한 문법·교재를 열거나 수업에서 재사용하는 동작은 모델을 호출하지 않는다.
 
 > **게임 조작 취소·다시 실행 (2026-11-22):** 기본 게임·파닉스 게임의 공통 상단에 사이트 스타일의 곡선 화살표를 추가했다. 로컬 보드·점수·차례·무작위 결과와 타이머를 복원하며 원본 자료의 저장 버전을 바꾸지 않는다. 범위·구현·검증·실제 퀴즈쇼 경계는 [인수인계](docs/game-history-handoff.md)를 확인한다.

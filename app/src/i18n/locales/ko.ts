@@ -14,6 +14,7 @@ import { phonicsStage1Ko } from '../phonicsStage1Locales';
 import { bombSoundKo } from '../bombSoundLocales';
 import { turnDisplayKo } from '../turnDisplayLocales';
 import { materialBrowserKo } from '../materialBrowserLocales';
+import { freeMaterialsKo } from '../freeMaterialsLocales';
 import { homeKo } from '../homeLocales';
 import { sourceKo } from '../sourceLocales';
 import { guideKo } from '../guideLocales';
@@ -51,6 +52,7 @@ const ko = {
   bombSound: bombSoundKo,
   turnDisplay: turnDisplayKo,
   materialBrowser: materialBrowserKo,
+  freeMaterials: freeMaterialsKo,
   home: homeKo,
   guide: guideKo,
   source: sourceKo,
@@ -5736,6 +5738,7 @@ const ko = {
       system: "시스템 상태",
       notices: "공지",
       content: "콘텐츠",
+      freeMaterials: "무료 수업자료",
       settings: "설정",
     },
     common: {

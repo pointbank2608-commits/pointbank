@@ -2,7 +2,7 @@ import MyGamesPage from './pages/MyGamesPage';
 import GameWorkspace from './components/GameWorkspace';
 import { useTranslation } from 'react-i18next';
 import { NoticeProvider } from './components/NoticeCenter';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import AdminLayout from './pages/AdminLayout';
 import AppLayout from './pages/AppLayout';
@@ -27,6 +27,7 @@ const AdminSystemPage = lazyPage(() => import('./pages/AdminSystemPage'));
 const AdminSettingsPage = lazyPage(() => import('./pages/AdminSettingsPage'));
 const AdminNoticesPage = lazyPage(() => import('./pages/AdminNoticesPage'));
 const AdminVideosPage = lazyPage(() => import('./pages/AdminVideosPage'));
+const AdminFreeMaterialsPage = lazyPage(() => import('./pages/AdminFreeMaterialsPage'));
 const AdminBrandPage = lazyPage(() => import('./pages/AdminBrandPage'));
 const VideoLibraryPage = lazyPage(() => import('./pages/VideoLibraryPage'));
 const AnimationSoloPage = lazyPage(() => import('./pages/AnimationSoloPage'));
@@ -80,6 +81,7 @@ const MatchupPage = lazyPage(() => import('./pages/MatchupPage'));
 const MathGeneratorPage = lazyPage(() => import('./pages/MathGeneratorPage'));
 const Elementary800WorkbookPage = lazyPage(() => import('./pages/Elementary800WorkbookPage'));
 const MaterialsPage = lazyPage(() => import('./pages/MaterialsPage'));
+const FreeMaterialPage = lazyPage(() => import('./pages/FreeMaterialPage'));
 const WhiteboardPage = lazyPage(() => import('./pages/WhiteboardPage'));
 const ResourcesHomePage = lazyPage(() => import('./pages/ResourcesHomePage'));
 const MazeChasePage = lazyPage(() => import('./pages/MazeChasePage'));
@@ -260,10 +262,15 @@ function AppRoutes() {
   if (/^\/go\//.test(pathname)) {
     return <Routes><Route path="/go/:platform/:code?" element={<PostLandingPage key={pathname+search}/>} /></Routes>;
   }
+  // 무료 수업자료 바로 열기(/free/:slug) — 로그인 전에는 랜딩 위 팝업, 로그인 뒤에는 수업 자료실 화면
+  const freeMatch = /^\/free(?:\/([A-Za-z0-9_-]{1,64}))?\/?$/.exec(pathname);
+  if (freeMatch && session) return <Navigate to={freeMatch[1] ? `/materials/free/${freeMatch[1]}` : '/materials#materials-free'} replace />;
   if (!session) {
     return (
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/free" element={<LandingPage key="free" freeSlug="" />} />
+        <Route path="/free/:slug" element={<FreeLanding />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
@@ -300,6 +307,7 @@ function AppRoutes() {
           <Route path="/admin/support" element={<AdminSupportPage />} />
           <Route path="/admin/notices" element={<AdminNoticesPage />} />
           <Route path="/admin/videos" element={<AdminVideosPage />} />
+          <Route path="/admin/free-materials" element={<AdminFreeMaterialsPage />} />
           <Route path="/admin/phonics-songs" element={<PhonicsSongsAdminPage />} />
           <Route path="/admin/brand" element={<AdminBrandPage />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
@@ -358,6 +366,7 @@ function AppRoutes() {
             <Route path="/voca" element={<TtukttakVocaPage />} />
             <Route path="/resources" element={<ResourcesHomePage />} />
             <Route path="/materials" element={<MaterialsPage />} />
+            <Route path="/materials/free/:slug" element={<FreeMaterialPage />} />
             <Route path="/materials/elementary-800" element={<Elementary800WorkbookPage />} />
             <Route path="/my-games" element={<MyGamesPage />} />
             <Route path="/whiteboard" element={<WhiteboardPage />} />
@@ -553,4 +562,9 @@ export default function App() {
       <AppRoutes />
     </Suspense>
   );
+}
+
+function FreeLanding() {
+  const { slug } = useParams();
+  return <LandingPage key={'free-' + slug} freeSlug={slug} />;
 }

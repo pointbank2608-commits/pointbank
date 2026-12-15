@@ -14,6 +14,7 @@ import { phonicsStage1En } from '../phonicsStage1Locales';
 import { bombSoundEn } from '../bombSoundLocales';
 import { turnDisplayEn } from '../turnDisplayLocales';
 import { materialBrowserEn } from '../materialBrowserLocales';
+import { freeMaterialsEn } from '../freeMaterialsLocales';
 import { homeEn } from '../homeLocales';
 import { sourceEn } from '../sourceLocales';
 import { guideEn } from '../guideLocales';
@@ -53,6 +54,7 @@ const en: Ko = {
   bombSound: bombSoundEn,
   turnDisplay: turnDisplayEn,
   materialBrowser: materialBrowserEn,
+  freeMaterials: freeMaterialsEn,
   home: homeEn,
   guide: guideEn,
   source: sourceEn,
@@ -5739,6 +5741,7 @@ const en: Ko = {
       system: "System",
       notices: "Notices",
       content: "Content",
+      freeMaterials: "Free resources",
       settings: "Settings",
     },
     common: {

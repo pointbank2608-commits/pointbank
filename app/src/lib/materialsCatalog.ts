@@ -1,5 +1,6 @@
 export type MaterialCategory = 'words' | 'phonics' | 'gamecards' | 'roleplay' | 'elementary800' | 'other';
-export type MaterialPreparation = 'topic' | 'words' | 'rule' | 'unit' | 'options' | 'phonicsRules' | 'workbook';
+export type MaterialPreparation = 'topic' | 'words' | 'rule' | 'unit' | 'options' | 'phonicsRules' | 'workbook' | 'ready';
+// 'ready' = 바로 인쇄하는 완성 자료(무료 수업자료 — lib/freeMaterials.ts, MaterialsPage 맨 위 묶음)
 
 export interface MaterialCatalogEntry {
   id: string;
@@ -199,8 +200,9 @@ export const MATERIAL_CATEGORIES: {key: MaterialCategory; icon: string}[] = [
 export function materialSections(catalog = MATERIALS_CATALOG) {
   return MATERIAL_CATEGORIES.map(category => ({...category, items: catalog.filter(item => (item.category ?? 'other') === category.key).sort((a,b) => (a.displayOrder ?? Infinity) - (b.displayOrder ?? Infinity))})).filter(section => section.items.length > 0);
 }
-export const MATERIAL_PREPARATIONS: Record<MaterialPreparation, {action: 'create' | 'units' | 'settings' | 'createWorksheet'; tone: string}> = {
+export const MATERIAL_PREPARATIONS: Record<MaterialPreparation, {action: 'create' | 'units' | 'settings' | 'createWorksheet' | 'download'; tone: string}> = {
   topic: {action:'create',tone:'yellow'}, words: {action:'create',tone:'blue'},
   rule: {action:'create',tone:'purple'}, unit: {action:'units',tone:'mint'}, options: {action:'settings',tone:'purple'},
   phonicsRules: {action:'createWorksheet',tone:'purple'}, workbook: {action:'units',tone:'mint'},
+  ready: {action:'download',tone:'mint'},
 };

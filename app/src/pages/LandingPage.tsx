@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
@@ -9,6 +9,7 @@ import LandingDemo from '../components/landing/LandingDemo';
 import WorksheetCollage from '../components/landing/WorksheetCollage';
 import { GAME_CATALOG } from '../lib/gameCatalog';
 import { useTrafficVisit, type LandingEntry } from '../lib/traffic';
+import FreeMaterialsDialog from '../components/landing/FreeMaterialsDialog';
 
 /**
  * 공개 랜딩(2026-10-17) — 외부 디자인 시안(docs/landing-pack)을 따라 다시 만들었다.
@@ -76,7 +77,10 @@ const typeIcons = [
   <svg key="d" viewBox="0 0 32 32" className="h-9 w-9" fill="currentColor" aria-hidden="true"><path d="M18 2L6 18h8l-2 12 14-18h-8z" /></svg>,
 ];
 
-export default function LandingPage({entry, game}: {entry?:LandingEntry; game?:'wheel'|'matchup'|'quiz'} = {}) {
+export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntry; game?:'wheel'|'matchup'|'quiz'; freeSlug?:string} = {}) {
+  // 무료 수업자료 팝업 — /free/:slug 로 들어오면 그 자료가 바로 열린다(인스타 DM·고정 댓글 링크)
+  const [freeOpen, setFreeOpen] = useState(freeSlug !== undefined);
+  const closeFree = useCallback(() => { setFreeOpen(false); if (location.pathname.startsWith('/free')) history.replaceState(null, '', '/'); }, []);
   useTrafficVisit('landing',undefined,undefined,entry);
   useEffect(()=>{ if(game) document.getElementById('try')?.scrollIntoView(); },[game]);
   const { t } = useTranslation();
@@ -130,6 +134,14 @@ export default function LandingPage({entry, game}: {entry?:LandingEntry; game?:'
           <PortalLinks header />
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <LanguageToggle className="hidden bg-white/70 md:inline-flex" />
+            <button
+              type="button"
+              onClick={() => setFreeOpen(true)}
+              className={`hidden min-h-11 items-center gap-1 rounded-xl bg-[#ffd23f] px-5 text-[18px] font-extrabold text-[var(--lp-navy)] shadow-[0_8px_18px_-10px_rgba(180,130,0,.9)] transition hover:bg-[#ffc61a] sm:inline-flex ${focus}`}
+            >
+              <span aria-hidden="true">🎁</span>
+              <span>{t('freeMaterials.button')}</span>
+            </button>
             <Link to="/login" className={`rounded-lg py-2 text-[15px] font-semibold text-[var(--lp-navy)] hover:text-[var(--lp-blue)] sm:px-3 sm:text-[18px] ${focus}`}>
               {t('landing.teacherLogin')}
             </Link>
@@ -144,6 +156,10 @@ export default function LandingPage({entry, game}: {entry?:LandingEntry; game?:'
       </header>
 
       <main id="main">
+        {/* 좁은 화면은 머리글이 두 줄이라 무료 수업자료 입구를 본문 맨 위 띠로 둔다(스크롤하면 사라짐) */}
+        <button type="button" onClick={() => setFreeOpen(true)} className={`flex min-h-12 w-full items-center justify-center gap-2 bg-[#ffd23f] px-4 text-[16px] font-extrabold text-[var(--lp-navy)] sm:hidden ${focus}`}>
+          <span aria-hidden="true">🎁</span>{t('freeMaterials.button')} <span aria-hidden="true">→</span>
+        </button>
         {/* A. 첫 화면 — 시안(01_hero)의 그림판 위에 글자를 실제 HTML 로 얹는다. 데스크톱은 시안과 같은 비율(cqw)로 배치하고, 좁은 화면은 세로로 쌓는다 */}
         <section className="relative bg-white">
           <div className="relative mx-auto w-full max-w-[1920px] [container-type:inline-size]">
@@ -521,6 +537,7 @@ export default function LandingPage({entry, game}: {entry?:LandingEntry; game?:'
           <p className="pt-2">{t('landing.bizCopyright')}</p>
         </div>
       </footer>
+      {freeOpen && <FreeMaterialsDialog initialSlug={freeSlug || undefined} onClose={closeFree} />}
     </div>
   );
 }

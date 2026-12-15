@@ -1,0 +1,26 @@
+export const freeMaterialsKo = {
+  button: '무료 수업자료', buttonShort: '무료자료',
+  title: '무료 수업자료', desc: '수업에 바로 쓰는 인쇄 자료예요. 기간 안에는 가입 없이 받아 가세요.',
+  close: '닫기', back: '목록으로', pages: 'A4 {{count}}쪽',
+  freeUntil: '{{date}}까지 가입 없이 무료', freeAlways: '가입 없이 무료', ended: '무료 배포 기간이 끝났어요',
+  endedDesc: '가입하면 14일 무료 체험 동안 수업 자료실에서 바로 받을 수 있어요.',
+  download: 'PDF 받기', preview: '미리보기',
+  inAppHint: '인스타그램 같은 앱 안에서 파일이 열리지 않으면 오른쪽 위 메뉴에서 "외부 브라우저로 열기"를 눌러 주세요.',
+  trialTitle: '신규 가입 혜택', trialDesc: '가입하면 14일 동안 모든 기능을 무료로 써 볼 수 있어요. 카드 등록은 필요 없어요.',
+  trialCta: '14일 무료로 시작하기', memberNote: '회원은 기간과 관계없이 언제든 받을 수 있어요.',
+  notFound: '찾는 자료가 없어요. 다른 무료 자료를 둘러보세요.',
+  memberTitle: '바로 인쇄하는 완성 자료', print: 'A4로 인쇄해서 쓰세요. 마지막 쪽 정답은 거꾸로 인쇄돼 있어요.',
+};
+export const freeMaterialsEn = {
+  button: 'Free classroom resources', buttonShort: 'Free',
+  title: 'Free classroom resources', desc: 'Printable resources for your next class. Download without signing up while they are free.',
+  close: 'Close', back: 'Back to list', pages: '{{count}} A4 pages',
+  freeUntil: 'Free without sign-up until {{date}}', freeAlways: 'Free without sign-up', ended: 'The free period has ended',
+  endedDesc: 'Sign up and download it from the resource library during your 14-day free trial.',
+  download: 'Download PDF', preview: 'Preview',
+  inAppHint: 'If the file does not open inside an app such as Instagram, tap the top-right menu and choose "Open in browser".',
+  trialTitle: 'New member offer', trialDesc: 'Try every feature free for 14 days. No card required.',
+  trialCta: 'Start your 14-day free trial', memberNote: 'Members can download it any time.',
+  notFound: 'We could not find that resource. Browse the other free resources.',
+  memberTitle: 'Ready-to-print resource', print: 'Print on A4. The answer key on the last page is printed upside down.',
+};
