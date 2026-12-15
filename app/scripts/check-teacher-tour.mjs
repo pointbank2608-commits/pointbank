@@ -22,9 +22,11 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const tasks = process.argv.slice(2);
   const trialCases = ['trial', 'trial-start', 'trial-done', 'trial-last', 'trial-seen', 'expired', 'free', 'paid'];
-  for (const n of tasks.length ? tasks : ['0', '1', '2', '3', '4', '5', '6', '7', '8', '1m', ...trialCases]) {
-    assert.ok(/^[0-8]m?$/.test(n) || trialCases.includes(n));
+  for (const n of tasks.length ? tasks : ['0', '1', '2', '3', '4', '5', '6', '7', '8', '1m', ...trialCases, 'admin']) {
+    assert.ok(/^[0-8]m?$/.test(n) || trialCases.includes(n) || n === 'admin');
     const tables = structuredClone(fixture);
+    const events = [], queries = [];
+    if (n === 'admin') tables.profiles[0].role = 'admin';
     const account = structuredClone(user);
     const trialCase = trialCases.includes(n);
     let preferenceWrites = 0;
@@ -67,6 +69,24 @@ try {
         return route.fulfill({ status: 204, headers });
       const table = url.pathname.split('/').at(-1), single = req.headers().accept?.includes('vnd.pgrst.object');
       calls.add(req.method() + ' ' + table);
+      if (table === 'record_teacher_tour') {
+        const payload = req.postDataJSON();
+        assert.deepEqual(Object.keys(payload).sort(), ['p_action','p_topic']);
+        events.push(payload);
+        return route.fulfill({headers,status:204});
+      }
+      if (table === 'admin_teacher_tour') {
+        queries.push(req.postDataJSON());
+        const topics = ['sample','game','words','roster','lesson','present','preview','send']
+          .map((topic,i)=>({topic,started:[18,14,11,9,8,8,7,5][i],completed:[15,11,9,7,7,6,6,3][i]}));
+        const row = {display_name:'선생님 A',academy:'연습 교실',joined:now,opened:now,started:now,
+          attempted:['sample','preview','send'],completed:['sample','preview'],topic:'send',action:'recipients',last_at:now};
+        const rows = [row,{...row,display_name:'선생님 B',action:'complete',first_send:now,after_start:now,after_preview:now,
+          completed:['sample','preview','send']}].slice(0,req.postDataJSON().p_filter==='waiting'?1:2);
+        return route.fulfill({headers,json:{asOf:now,since:now,total:30,partial:5,opened:25,welcome:22,later:4,started:20,
+          lastHints:[{topic:'send',action:'recipients',people:2},{topic:'lesson',action:'save',people:1},{topic:'game',action:'input',people:1}],
+          completed:16,allDone:2,sent:10,converted:7,firstAfter:6,afterPreview:4,withoutStart:2,topics,matching:rows.length,rows}});
+      }
       if (url.pathname === '/auth/v1/user') {
         if (req.method() === 'PUT') {
           assert.deepEqual(req.postDataJSON().data, {teacher_tour_welcome_v1: true});
@@ -110,6 +130,30 @@ try {
     });
     const shot = tag => process.env.TOUR_SHOTS ? (tag === 'welcome' || tag === 'menu' ? page.locator('.teacher-tour-menu') : page).screenshot({ path: process.env.TOUR_SHOTS + '/' + n + '-' + tag + '.png', timeout: 6000 }) : Promise.resolve();
     try {
+      if (n === 'admin') {
+        await page.goto(origin+'admin/traffic?view=tutorial',{timeout:35000,waitUntil:'domcontentloaded'});
+        await page.getByText('신규 가입자의 튜토리얼 이용').waitFor({timeout:18000});
+        assert.equal(await page.locator('main details').count(),2);
+        assert.equal(await page.locator('main section > ol > li').count(),8);
+        await page.locator('main summary').first().click();
+        await page.getByText('시작 후 실제 발송').waitFor();
+        await page.getByText('완료 전 마지막으로 본 안내').waitFor();
+        if (process.env.TOUR_SHOTS) await page.locator('main .space-y-5.text-deep-navy').screenshot({path:process.env.TOUR_SHOTS+'/admin-overview.png'});
+        await page.getByRole('button',{name:'최근 30일'}).click();
+        await page.getByLabel('진행 상황 필터').selectOption('waiting');
+        await page.getByText('선생님 B').waitFor({state:'detached'});
+        assert.deepEqual(queries.at(-1),{p_days:30,p_filter:'waiting',p_page:0});
+        await page.setViewportSize({width:390,height:844});
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        if (process.env.TOUR_SHOTS) {
+          await page.setViewportSize({width:390,height:3000});
+          await page.locator('main .space-y-5.text-deep-navy').screenshot({path:process.env.TOUR_SHOTS+'/admin-phone.png'});
+        }
+        assert.equal(events.length,0);
+        await page.close();
+        console.log('DONE admin');
+        continue;
+      }
       await page.goto(origin + (n === 'trial-start' ? 'games' : 'dashboard'), { timeout: 35000, waitUntil: 'domcontentloaded' });
       if (trialCase) {
         const dialog = page.locator('.teacher-tour-menu');
@@ -127,6 +171,10 @@ try {
           }
           await dialog.waitFor({state:'detached'});
           assert.equal(preferenceWrites, 1);
+          if (n==='trial') {
+            await page.waitForTimeout(250);
+            assert.deepEqual(events.map(e=>e.p_action),['welcome','later']);
+          }
           // Simulate a separate browser with a restored pre-dismissal session.
           await page.evaluate(() => localStorage.clear());
           await page.reload({waitUntil:'domcontentloaded',timeout:20000});
@@ -207,13 +255,31 @@ try {
           await page.waitForFunction(() => document.querySelector('[data-tour=spin]')?.dataset.spun === 'true', null, { timeout: 18000, polling: 300 });
       }
       assert.ok(completed, 'Tutorial ' + n + ' did not finish');
+      const topic=['sample','game','words','roster','lesson','present','preview','send'][parseInt(n)-1];
+      assert.ok(events.some(e=>e.p_action==='menu'));
+      for (const action of ['start','complete'])
+        assert.equal(events.filter(e=>e.p_topic===topic && e.p_action===action).length,1);
+      assert.ok(events.some(e=>e.p_topic===topic && !['start','complete'].includes(e.p_action)));
       if (parseInt(n) === 2)
         assert.deepEqual(gameWords, ['apple', 'banana', 'cat', 'dog']);
       if (parseInt(n) === 7)
         assert.ok(!calls.has('quote') && !sent);
       if (parseInt(n) === 8)
         assert.ok(sent);
-      await page.locator('.teacher-tour-coach .tour-actions button').first().click();
+      await page.getByText('메뉴 → 더보기 → 튜토리얼', {exact:true}).waitFor({timeout:4000});
+      if (['words','preview','send'].includes(topic)) {
+        const here = page.url();
+        if (width < 500) await page.locator('[data-tour=menu][data-tour-highlight]').click({timeout:4000});
+        await page.locator('[data-tour=more][data-tour-highlight]').click({timeout:4000});
+        await page.getByText('다시 해 보고 싶을 때는 여기를 누르세요.').waitFor({timeout:4000});
+        await shot('return');
+        await page.locator('[data-tour=tutorial][data-tour-highlight]').click({timeout:4000});
+        assert.equal(page.url(),here);
+        if (topic==='preview') {
+          assert.equal(await page.locator('.material-review-selected').count(),1);
+          assert.ok(!sent);
+        }
+      } else await page.locator('.teacher-tour-coach .tour-actions button').first().click();
       await page.locator('.teacher-tour-menu li small').waitFor();
       assert.equal(await page.locator('.teacher-tour-menu li small').innerText(), '완료');
       console.log('DONE', n);

@@ -1,3 +1,5 @@
+import type { Hint } from './analytics';
+
 export const lessons = {
   sample: ['게임 바로 해보기', 'Play a sample game'],
   game: ['내 단어로 게임 만들기', 'Create and save a game'],
@@ -11,7 +13,7 @@ export const lessons = {
 
 export type Topic = keyof typeof lessons;
 export const topics = Object.keys(lessons) as Topic[];
-export type Step = { target: HTMLElement | null; ko: string; en: string; complete?: boolean };
+export type Step = { target: HTMLElement | null; ko: string; en: string; complete?: boolean; hintCode?: Hint };
 export type Checkpoints = {
   lessonId?: string;
   assignmentId?: string;
@@ -31,9 +33,12 @@ function find(selector: string) {
 }
 
 const control = (name: string) => find(`[data-tour="${name}"]`);
+export function returnToTourTarget() {
+  return control('tutorial') ?? control('more') ?? control('menu');
+}
 const value = (el: HTMLElement | null) => (el as HTMLInputElement | null)?.value?.trim() ?? '';
 const disabled = (el: HTMLElement | null) => !!el?.matches(':disabled');
-const hint = (target: HTMLElement | null, ko: string, en: string): Step => ({target, ko, en});
+const hint = (target: HTMLElement | null, ko: string, en: string, hintCode?: Hint): Step => ({target, ko, en, hintCode});
 const done = (ko: string, en: string): Step => ({target: null, ko, en, complete: true});
 
 function menu(group: string, ko: string, en: string, child?: string) {
@@ -102,7 +107,7 @@ function rosterStep(flags: Checkpoints) {
   if (phone && value(phone).replace(/\D/g,'').length < 10) return hint(phone, '학생 로그인에 쓸 번호를 넣어 주세요. 나중에 입력하려면 빈칸으로 두고 아래 등록 버튼을 누르세요.', 'Add a login phone or leave it blank and register below to add it later.');
   const consent = control('student-consent');
   if (consent?.matches(':not(:checked)')) return hint(consent, '동의 내용을 확인한 후 해당할 때만 체크해 주세요.', 'Read the consent text and check it only if applicable.');
-  if (control('paid-student')) return hint(null, '유료 등록입니다. 금액을 확인하고 실제 등록할 때만 결제하세요.', 'This registration is paid. Review the amount before deciding.');
+  if (control('paid-student')) return hint(null, '유료 등록입니다. 금액을 확인하고 실제 등록할 때만 결제하세요.', 'This registration is paid. Review the amount before deciding.', 'seats');
   return hint(control('student-submit'), '등록 정보와 학생 자리를 확인하고 실제 등록할 때만 눌러 주세요.', 'Check the details and seat before registering this student.');
 }
 
@@ -162,8 +167,8 @@ function homeworkStep(preview: boolean, flags: Checkpoints) {
     return choice ? hint(choice, '사용 가능한 복습 게임 중 하나를 골라 주세요.', 'Choose an available review game.')
       : hint(find('.hw-review-picker footer button'), '게임에 필요한 단어 수와 뜻을 확인하고 자료를 더 선택해 주세요.', 'Check the game requirements and add more suitable words.');
   }
-  if (find('dialog.hw-deadline-dialog[open]')) return hint(null, '마감일을 고르고 확인해 주세요.', 'Select and confirm the due date.');
-  if (control('seat-review')) return hint(null, '추가 자리나 결제가 필요할 수 있어요. 비용과 승인 내용을 확인한 후 결정하세요.', 'Extra seats or payment may be required. Review the details before deciding.');
+  if (find('dialog.hw-deadline-dialog[open]')) return hint(null, '마감일을 고르고 확인해 주세요.', 'Select and confirm the due date.', 'schedule');
+  if (control('seat-review')) return hint(null, '추가 자리나 결제가 필요할 수 있어요. 비용과 승인 내용을 확인한 후 결정하세요.', 'Extra seats or payment may be required. Review the details before deciding.', 'seats');
   if (control('seat-send')) return hint(control('seat-send'), '받을 학생 수와 자리를 확인하고 실제로 보낼 때만 눌러 주세요.', 'Check the recipient and seat counts. Only click to send for real.');
   const send = control('send');
   if (send) {
@@ -175,7 +180,7 @@ function homeworkStep(preview: boolean, flags: Checkpoints) {
         : hint(find('.hw-form-row select'), '학생이 등록된 반을 골라 주세요.', 'Select a class with students.');
     }
     if (preview) return hint(find('.hw-studio-footer .hw-back'), '이전 단계로 돌아가서 학생 화면을 열어 보세요.', 'Go back to preview the assignment.');
-    return disabled(send) ? hint(null, '숙제 일정과 마감일, 화면에 표시된 안내를 확인해 주세요.', 'Check the schedule, due date and any messages.')
+    return disabled(send) ? hint(null, '숙제 일정과 마감일, 화면에 표시된 안내를 확인해 주세요.', 'Check the schedule, due date and any messages.', 'schedule')
       : hint(send, '실제로 발송돼요. 반, 학생과 마감일을 확인하고 보낼 때만 눌러 주세요.', 'This sends real homework. Verify the class, recipients and due date first.');
   }
   const next = control('recipients');
@@ -192,10 +197,10 @@ function homeworkStep(preview: boolean, flags: Checkpoints) {
     if (control('hw-words')?.matches('[aria-selected=false]')) return hint(control('hw-words'), '‘단어’를 선택하세요.', 'Choose Words.');
     const source = find('.hw-source-head input:enabled');
     return source ? hint(source, '단어장 오른쪽에 체크하세요. 뜻이 있는 단어가 충분한 자료를 추천해요.', 'Check a list with several words and meanings.')
-      : hint(null, '단어장이 필요해요. 튜토리얼 목록에서 단어장 만들기를 먼저 해 보세요.', 'Create a word list with the word list tutorial first.');
+      : hint(null, '단어장이 필요해요. 튜토리얼 목록에서 단어장 만들기를 먼저 해 보세요.', 'Create a word list with the word list tutorial first.', 'need_words');
   }
   const start = control('new-homework');
-  return !start || disabled(start) ? hint(null, '숙제 목록에서 반을 선택하세요. 반이 없다면 먼저 등록해 주세요.', 'Choose a class on the homework page or create a class first.')
+  return !start || disabled(start) ? hint(null, '숙제 목록에서 반을 선택하세요. 반이 없다면 먼저 등록해 주세요.', 'Choose a class on the homework page or create a class first.', 'class')
     : hint(start, '‘새 숙제 내기’를 눌러 주세요.', 'Select New homework.');
 }
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +20,8 @@ const ON = 'bg-primary text-white shadow-[0_6px_16px_rgb(8_102_255/35%)]';
 export default function StaffNav({ onNavigate, onTutorial }: Props) {
   const { t, i18n } = useTranslation();
   const { pathname, search } = useLocation();
+  const [showTutorial, setShowTutorial] = useState(false);
+  useEffect(() => { setShowTutorial(false); }, [pathname, search]);
   const { hasFullAccess, profile } = useAuth();
   const groupOpen = useFeature('group');
   const homeworkOpen = useFeature('homework');
@@ -37,14 +40,21 @@ export default function StaffNav({ onNavigate, onTutorial }: Props) {
     <ul className="flex flex-1 flex-col gap-1.5 px-4">
       {groups.map((g) => {
         const isActive = active?.group.id === g.id;
+        const expanded = isActive || (g.id === 'more' && showTutorial);
         const single = g.children.length === 1;
         return (
           <li key={g.id}>
             <Link
               data-tour={g.id}
               to={g.home ?? g.children[0].to}
-              onClick={g.id === 'more' ? undefined : onNavigate}
-              aria-expanded={single ? undefined : isActive}
+              onClick={g.id === 'more' ? e => {
+                // Reveal the tutorial in place so following the final hint preserves unsaved work.
+                if (!isActive && (showTutorial || e.currentTarget.hasAttribute('data-tour-highlight'))) {
+                  e.preventDefault();
+                  setShowTutorial(!showTutorial);
+                } else setShowTutorial(false);
+              } : onNavigate}
+              aria-expanded={single ? undefined : expanded}
               aria-current={single && isActive ? 'page' : undefined}
               className={`${ROW} ${isActive ? ON : OFF}`}
             >
@@ -53,16 +63,16 @@ export default function StaffNav({ onNavigate, onTutorial }: Props) {
               </span>
               <span className="flex-1 truncate">{t(g.labelKey)}</span>
               {single && lockedPath(g.children[0].to) && lock}
-              {isActive && (
+              {expanded && (
                 <span className="material-symbols-outlined shrink-0 text-[22px]" aria-hidden>
                   {single ? 'chevron_right' : 'expand_more'}
                 </span>
               )}
             </Link>
-            {!single && isActive && (
+            {!single && expanded && (
               <ul className="mb-1 mt-1.5 flex flex-col gap-0.5">
                 {g.id === 'more' && <li>
-                  <button type="button" onClick={onTutorial} aria-haspopup="dialog"
+                  <button type="button" data-tour="tutorial" onClick={() => { setShowTutorial(false); onTutorial(); }} aria-haspopup="dialog"
                     className="flex min-h-11 w-full items-center gap-2.5 rounded-xl py-2.5 pl-12 pr-4 text-[15px] font-semibold text-white/85 hover:bg-white/10 hover:text-white">
                     <span className="material-symbols-outlined text-[19px]" aria-hidden>explore</span>
                     {i18n.language.startsWith('en') ? 'Tutorial' : '튜토리얼'}

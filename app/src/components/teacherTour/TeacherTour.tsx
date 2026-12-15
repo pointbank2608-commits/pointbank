@@ -7,7 +7,8 @@ import { useLessonRunner } from '../../context/LessonRunnerContext';
 import { useFeature } from '../../lib/features';
 import { tourProgressKey, TOUR_EVENT, type TourEvent } from '../../lib/teacherTour';
 import AccessibleDialog from '../AccessibleDialog';
-import { currentStep, lessons, topics, type Checkpoints, type Step, type Topic } from './steps';
+import { currentStep, lessons, returnToTourTarget, topics, type Checkpoints, type Step, type Topic } from './steps';
+import { trackTour, visibleHint } from './analytics';
 import './teacherTour.css';
 
 type Progress = { done: Topic[]; last?: Topic; lessonId?: string; assignmentId?: string };
@@ -48,6 +49,20 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
   const [progress, setProgress] = useState(() => read(key));
   const [active, setActive] = useState<Topic | null>(null);
   const [step, setStep] = useState<Step | null>(null);
+  const opened = useRef(false);
+  const lastHint = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    trackTour('', welcome ? 'welcome' : 'menu');
+  }, [welcome]);
+  useEffect(() => {
+    if (!active || !step || step.complete) return;
+    const hint = step.hintCode ?? (step.target && visibleHint(step.target));
+    if (!hint || hint === lastHint.current) return;
+    lastHint.current = hint;
+    trackTour(active, hint);
+  }, [active, step]);
   const [host, setHost] = useState<Element>(document.body);
   const flags = useRef<Checkpoints>({});
   const { pathname } = useLocation();
@@ -57,6 +72,8 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
   }, [key, progress]);
 
   function start(topic: Topic) {
+    lastHint.current = undefined;
+    trackTour(topic, 'start');
     flags.current = {lessonId: progress.lessonId, assignmentId: progress.assignmentId};
     setStep(null);
     setActive(topic);
@@ -75,6 +92,7 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
     function finish(result: Step) {
       if (finished || !active) return;
       finished = true;
+      trackTour(active, 'complete');
       setStep(result);
       setProgress(p => ({...p, last: undefined, done: p.done.includes(active) ? p.done : [...p.done, active],
         lessonId: f.lessonId, assignmentId: active === 'send' ? undefined : p.assignmentId}));
@@ -85,7 +103,11 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
       const modal = document.querySelectorAll('dialog[open]:modal');
       const top = modal[modal.length - 1] ?? document.fullscreenElement ?? document.body;
       setHost(top);
-      if (finished) return;
+      if (finished) {
+        const target = top === document.body ? returnToTourTarget() : null;
+        setStep(prev => prev?.complete && prev.target !== target ? {...prev, target} : prev);
+        return;
+      }
       if (active === 'preview' && document.querySelector('.hw-preview-dialog') && document.querySelector('.material-review-selected')) f.previewed = true;
       if (active === 'game' && f.launched && document.querySelector('[data-tour="spin"][data-spun=true]')) f.played = true;
       const s = currentStep(active, pathname, f);
@@ -107,6 +129,11 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
       const el = e.target;
       if (!(el instanceof Element)) return;
       const action = el.closest<HTMLElement>('[data-tour]')?.dataset.tour;
+      if (action === 'tutorial') {
+        setActive(null);
+        trackTour('', 'menu');
+        return;
+      }
       if (action === 'wheel') {
         f.launched = el.closest<HTMLElement>('[data-kind]')?.dataset.kind === (active === 'sample' ? 'sample' : 'word');
         f.played = false;
@@ -168,7 +195,7 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
     </li>)}</ol>
     {welcome && !progress.last && !progress.done.length
       ? <footer className="tour-welcome-actions">
-          <button type="button" onClick={onClose}>{en ? 'Maybe later' : '나중에 하기'}</button>
+          <button type="button" onClick={() => { trackTour('', 'later'); onClose(); }}>{en ? 'Maybe later' : '나중에 하기'}</button>
           <button type="button" className="tour-start" onClick={() => start('sample')}>{en ? 'Start now' : '지금 시작하기'} →</button>
         </footer>
       : <footer><span>{available.filter(t => progress.done.includes(t)).length} / {available.length} {en ? 'completed' : '완료'}</span>
@@ -229,6 +256,16 @@ function Coach({step, title, en, children}: {step: Step; title: string; en: bool
       aria-label={en ? 'Toggle instructions' : '안내 접기 또는 펼치기'}>{mascot}</button>
     {!mini && <div><strong>{step.complete ? (en ? '✓ Complete' : '✓ 완료') : title}</strong>
       <p role="status">{en ? step.en : step.ko}</p>
+      {step.complete && <div className="tour-return" role="note">
+        <b>{en ? 'Menu → More → Tutorial' : '메뉴 → 더보기 → 튜토리얼'}</b>
+        {step.target?.dataset.tour === 'tutorial'
+          ? (en ? 'Tap here to try any tutorial again.' : '다시 해 보고 싶을 때는 여기를 누르세요.')
+          : step.target?.dataset.tour === 'menu'
+          ? (en ? 'Open the top-left menu, then More to find Tutorial again.' : '다시 보려면 왼쪽 위 메뉴를 열고 더보기에서 튜토리얼을 누르세요.')
+          : step.target
+          ? (en ? 'To come back, open More on the left and select Tutorial.' : '다시 보려면 왼쪽 더보기를 열고 튜토리얼을 누르세요.')
+          : (en ? 'Back on the main screen, open More and select Tutorial anytime.' : '기본 화면으로 돌아가면 더보기에서 튜토리얼을 다시 열 수 있어요.')}
+      </div>}
       <div className="tour-actions">{children}</div>
     </div>}
   </aside>;

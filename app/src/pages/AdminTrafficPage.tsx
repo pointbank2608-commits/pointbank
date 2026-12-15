@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import TeacherTourReport from '../components/admin/TeacherTourReport';
 import TrafficTrend, { type TrafficDay } from '../components/admin/TrafficTrend';
 import AcquisitionTraffic from '../components/admin/AcquisitionTraffic';
 import TrafficAdvisor from '../components/admin/TrafficAdvisor';
@@ -19,16 +21,40 @@ export default function AdminTrafficPage() {
   const en=i18n.language.startsWith('en');
   const label=(ko:string,eng:string)=>en?eng:ko;
   const [days,setDays]=useState(7);
+  const [params,setParams]=useSearchParams();
+  const tutorial=params.get('view')==='tutorial';
+  const [revision,refresh]=useState(0);
+  return <div className="space-y-5">
+    <PageHead title={t('adminV2.nav.traffic')} right={<button type="button" onClick={()=>refresh(n=>n+1)}
+      className="rounded-full border bg-white px-4 py-2">{label('새로고침','Refresh')}</button>}/>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap gap-1 rounded-2xl bg-surface-container p-1">
+        {[false,true].map(tour=><button type="button" key={String(tour)} aria-pressed={tutorial===tour}
+          className={'rounded-xl px-3 py-2 font-bold '+(tutorial===tour?'bg-white text-primary shadow-sm':'text-on-surface-variant')}
+          onClick={()=>setParams(prev=>{if(tour)prev.set('view','tutorial');else prev.delete('view');return prev;})}>
+          {tour?label('튜토리얼 · 숙제 발송','Tutorials & homework'):label('유입·이용','Traffic and usage')}</button>)}
+      </div>
+      <div className="flex flex-wrap gap-1" role="group" aria-label={label('분석 기간','Analysis period')}>
+        {[1,7,30].map(n=><button key={n} type="button" aria-pressed={days===n} onClick={()=>setDays(n)}
+          className={'rounded-full border px-4 py-1.5 text-sm '+(days===n?'bg-deep-navy text-white':'bg-white')}>
+          {n===1?label('오늘','Today'):label('최근 '+n+'일','Last '+n+' days')}</button>)}
+      </div>
+    </div>
+    {tutorial ? <TeacherTourReport key={days} days={days} en={en} revision={revision}/>
+      : <TrafficReport days={days} revision={revision} en={en}/>}
+  </div>;
+}
+
+function TrafficReport({days,revision,en}:{days:number;revision:number;en:boolean}) {
+  const label=(ko:string,eng:string)=>en?eng:ko;
   const report=useAdminQuery(async()=>{
     const {data,error}=await supabase.rpc('admin_traffic_overview',{p_days:days});
     if(error)throw error;
     return {data:data as Report,days};
-  },[days]);
+  },[days,revision]);
   const time=(s:number|null)=>s===null?'—':en?`${Math.floor(s/60)}m ${s%60}s`:`${Math.floor(s/60)}분 ${s%60}초`;
   const dateTime=(date:string)=>new Date(date).toLocaleString(en?'en-GB':'ko-KR',{timeZone:'Asia/Seoul',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
   return <div className="space-y-6">
-    <PageHead title={t('adminV2.nav.traffic')} right={<button type="button" onClick={report.reload}
-      className="rounded-full border bg-white px-4 py-2">{label('새로고침','Refresh')}</button>}/>
     <DataState state={report} empty="">
       {({data:r,days:period})=>{
         const cards=[
@@ -41,11 +67,6 @@ export default function AdminTrafficPage() {
         ];
         const stages=[label('랜딩 방문','Visited landing page'),label('게임 체험','Played a demo'),label('가입 완료','Completed signup'),label('첫 게임 저장','Saved first game')];
         return <>
-          <div className="flex flex-wrap justify-end gap-1" role="group" aria-label={label('분석 기간','Analysis period')}>
-            {[1,7,30].map(n=><button key={n} type="button" aria-pressed={days===n} onClick={()=>setDays(n)}
-              className={'rounded-full border px-4 py-1.5 text-sm '+(days===n?'bg-deep-navy text-white':'bg-white')}>
-              {n===1?label('오늘','Today'):label('최근 '+n+'일','Last '+n+' days')}</button>)}
-          </div>
           <AcquisitionTraffic days={period} asOf={r.asOf}>
           <TrafficAdvisor key={period+'-'+en} days={period} en={en}/>
           <TrafficTrend rows={r.trend} en={en}/>

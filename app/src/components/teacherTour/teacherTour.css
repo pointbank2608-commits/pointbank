@@ -1,4 +1,5 @@
 [data-tour-highlight] {
+  scroll-margin: 12px;
   outline: 3px solid #ed304c !important;
   outline-offset: 3px !important;
   animation: teacher-tour-pulse 1.65s ease-in-out infinite !important;
@@ -54,6 +55,11 @@ dialog.teacher-tour-menu { width: min(760px, 94vw); padding: 0; }
 .teacher-tour-coach.tour-mini { padding: 5px; width: auto; border-radius: 50%; }
 .teacher-tour-coach strong { color: #134aca; font-size: 14px; font-weight: 800; }
 .teacher-tour-coach p { margin: 4px 0 10px; line-height: 1.45; }
+.teacher-tour-coach .tour-return {
+  padding: 10px 12px; margin-bottom: 12px; border-radius: 12px;
+  background: #edf5ff; color: #234977; font-size: 14px;
+}
+.teacher-tour-coach .tour-return b { display: block; margin-bottom: 3px; color: #134aca; }
 .teacher-tour-coach .tour-actions { gap: 6px; flex-wrap: wrap; }
 .teacher-tour-coach .tour-actions button { font-size: 14px; padding: 5px 10px; }
 .teacher-tour-coach .tour-actions .tour-next { background: #1356e8; color: white; order: -1; width: 100%; }

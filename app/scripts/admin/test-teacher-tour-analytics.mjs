@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+const db = new PGlite();
+const scalar = async (sql,args=[]) => Object.values((await db.query(sql,args)).rows[0])[0];
+const report = (days=7,filter='all',page=0) => scalar('select admin_teacher_tour($1,$2,$3)',[days,filter,page]);
+const record = (topic,action) => scalar('select record_teacher_tour($1,$2)',[topic,action]);
+const login = id => scalar("select set_config('test.uid',$1,false)",[id]);
+const school = randomUUID(), test = randomUUID();
+async function teacher(name, academy=school, role='teacher', age='1 hour') {
+  const id=randomUUID();
+  await db.query('insert into auth.users values($1,now()-$2::interval)',[id,age]);
+  await db.query('insert into profiles values($1,$2,$3,$4)',[id,academy,role,name]);
+  return id;
+}
+async function assignment(id, age, targets=1, academy=school) {
+  const a=randomUUID();
+  await db.query('insert into homework_assignments values($1,$2,$3,now()-$4::interval)',[a,id,academy,age]);
+  await db.query('insert into homework_assignment_targets select $1 from generate_series(1,$2::int)',[a,targets]);
+}
+try {
+  await db.exec(`create schema auth; create role anon; create role authenticated;
+    create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$;
+    create function is_platform_admin() returns boolean language sql as $$select current_setting('test.admin',true)='yes'$$;
+    create table auth.users(id uuid primary key,email_confirmed_at timestamptz);
+    create table academies(id uuid primary key,is_test boolean,name text);
+    create table profiles(id uuid primary key,academy_id uuid,role text,display_name text);
+    create table homework_assignments(id uuid,created_by uuid,academy_id uuid,created_at timestamptz);
+    create table homework_assignment_targets(assignment_id uuid);
+    create table wm_plans(id uuid,created_by uuid,academy_id uuid,created_at timestamptz);
+    create table wm_targets(plan_id uuid);
+    create table grammar_plans(id uuid,approved_by uuid,academy_id uuid,approved_at timestamptz,mode text);
+    create table grammar_assignments(plan_id uuid,revoked_at timestamptz);
+    create table solo_assignments(assigned_by uuid,academy_id uuid,assigned_at timestamptz,kind text);`);
+  await db.exec(readFileSync(new URL('../../../supabase/203_teacher_tour_analytics.sql',import.meta.url),'utf8'));
+  await db.query("insert into academies values($1,false,'A'),($2,true,'QA')",[school,test]);
+  const a=await teacher('converted',school,'owner'), b=await teacher('waiting'), c=await teacher('later');
+  const d=await teacher('before'), e=await teacher('no tour'), f=await teacher('unconfirmed',school,'teacher',null);
+  const student=await teacher('not staff',school,'student'), qa=await teacher('test',test);
+  await teacher('outside',school,'teacher','32 days');
+  await db.exec('set role anon');
+  await assert.rejects(report(),/permission denied/);
+  await assert.rejects(record('words','start'),/permission denied/);
+  await db.exec('set role authenticated');
+  await assert.rejects(report(),{code:'42501'});
+  await assert.rejects(scalar('select count(*) from teacher_tour_activity'),/permission denied/);
+  await assert.rejects(record('sample','sent'),/invalid_tour_action/);
+  await assert.rejects(record('free text','start'),/invalid_tour_action/);
+  for (const id of [student,qa,f]) { await login(id); await record('words','start'); }
+  await login(a);
+  await record('','welcome'); await record('','menu');
+  await record('preview','start'); await record('preview','complete'); await record('preview','complete');
+  await login(b); await record('','menu'); await record('send','start'); await record('send','send');
+  await login(c); await record('','welcome'); await record('','later');
+  await login(d); await record('','menu'); await record('lesson','start');
+  await db.exec('reset role');
+  assert.equal(await scalar('select count(*) from teacher_tour_activity where teacher_id in ($1,$2)',[student,qa]),0);
+  await assignment(a,'0 seconds',3); await assignment(a,'0 seconds');
+  await assignment(b,'0 seconds',0); await assignment(b,'0 seconds',1,test);
+  await assignment(d,'30 minutes');
+  await db.query("insert into solo_assignments values($1,$2,now(),'lesson'),($3,$2,now(),'homework')",[b,school,e]);
+  await db.exec("set role authenticated; set test.admin='yes'; begin read only");
+  const r=await report();
+  assert.deepEqual([r.total,r.opened,r.welcome,r.later,r.started,r.completed,r.sent,r.converted,r.firstAfter,r.afterPreview,r.withoutStart],
+    [5,4,2,1,3,1,3,1,1,1,1]);
+  assert.deepEqual(r.topics.find(t=>t.topic==='preview'),{topic:'preview',started:1,completed:1});
+  assert.deepEqual(r.lastHints,[{topic:'send',action:'send',people:1}]);
+  assert.equal((await report(7,'waiting')).matching,2);
+  assert.equal((await report(7,'converted')).rows[0].display_name,'converted');
+  assert.equal((await report(7,'no_start')).matching,2);
+  assert.ok(!JSON.stringify(r).includes(a));
+  await db.exec('commit; reset role');
+  await assert.rejects(report(60),/invalid_filter/);
+  await assert.rejects(report(7,'unknown'),/invalid_filter/);
+  const plan=randomUUID();
+  await db.query('insert into wm_plans values($1,$2,$3,now())',[plan,d,school]);
+  assert.equal((await report()).converted,1);
+  await db.query('insert into wm_targets values($1)',[plan]);
+  assert.equal((await report()).converted,2);
+  assert.equal((await report()).firstAfter,1);
+  const grammar=randomUUID();
+  await db.query("insert into grammar_plans values($1,$2,$3,now(),'individual')",[grammar,b,school]);
+  await db.query('insert into grammar_assignments values($1,null)',[grammar]);
+  assert.equal((await report()).converted,2);
+  await db.exec("update grammar_plans set mode='homework'");
+  assert.equal((await report()).converted,3);
+  await db.exec('update grammar_assignments set revoked_at=now()');
+  assert.equal((await report()).converted,2);
+  for(let i=0;i<13;i++) await teacher('extra'+i);
+  assert.equal((await report()).rows.length,15);
+  assert.equal((await report(7,'all',1)).rows.length,3);
+  assert.equal((await report(30)).total,18);
+  await db.exec("update auth.users set email_confirmed_at=date_trunc('day',now() at time zone 'Asia/Seoul') at time zone 'Asia/Seoul' - interval '1 second'");
+  const empty=await report(1);
+  assert.deepEqual([empty.total,empty.rows,empty.lastHints,empty.topics],[0,[],[],[]]);
+  assert.equal((await report(7)).total,20);
+  console.log('PASS teacher tour analytics: permissions, cohorts, deduplication, attribution, pagination');
+} finally { await db.close(); }
