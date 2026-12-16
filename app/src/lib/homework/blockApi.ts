@@ -78,6 +78,7 @@ export interface BlockResult {
   meta: {
     response?: string;
     recording?: string;
+    speechSkipped?:boolean;
     speech?: import('./speechAssessment').SpeechReview;
     recordingCheck?: 'matched' | 'different' | 'unrecognized' | 'unavailable';
     hints?: number;

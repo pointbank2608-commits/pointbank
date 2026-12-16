@@ -23,6 +23,7 @@
 .hw-register th { background:#dce8fa; height:44px; font-weight:650; }
 .hw-register thead th:first-child { border-radius:8px 0 0 0; }
 .hw-register thead th:last-child { border-radius:0 8px 0 0; }
+.hw-register-entry>td:nth-child(2) { word-break:keep-all; }
 .hw-register th,.hw-register td { text-align:center; padding:9px; overflow-wrap:anywhere; }
 .hw-register th:first-child,.hw-register-entry>td:first-child { text-align:left; padding-left:16px; }
 .hw-register-entry td,.hw-table-empty { height:57px; background:white; border-bottom:1px solid #e0e7ef; }
@@ -38,7 +39,7 @@
 .hw-table-empty { color:#566780; }
 .hw-overdue { padding:4px 10px; color:#b91c1c; background:#fde5e8; border-radius:25px; font-size:14px; white-space:nowrap; }
 .hw-table-actions { justify-content:center; gap:3px; }
-.hw-result { min-height:34px; padding:3px 14px; color:#0648f5; border:1px solid #0648f5; background:white; }
+.hw-result { white-space:nowrap; min-height:34px; padding:3px 14px; color:#0648f5; border:1px solid #0648f5; background:white; }
 .hw-row-menu { position:relative; }
 .hw-row-menu>summary,.hw-other-tools>summary,.hw-extra>summary,.hw-plan-row>summary { cursor:pointer; }
 .hw-row-menu>summary { list-style:none; padding:3px 7px; font-size:20px; }
@@ -47,6 +48,11 @@
 .hw-delete-confirm { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 8px; margin-top:4px; padding:12px; border:1px solid #f3d0ce; border-radius:12px; background:#fff7f6; }
 .hw-delete-confirm>span { grid-column:1/-1; color:#812a2a; line-height:1.5; word-break:keep-all; }
 .hw-delete-confirm>button { min-height:44px; padding:6px 10px; border-radius:9px; font-weight:700; text-align:center; }
+.hw-close-confirm { background:#fff9ed; border-color:#f5d6a1; }
+.hw-close-confirm>span { color:#75420c; }
+.hw-close-confirm>button { padding-inline:4px; font-size:14px; }
+.hw-close-action { background:#934609; color:white; }
+.hw-close-action:hover { background:#733706; }
 .hw-delete-action { background:#b42332; color:white; }
 .hw-delete-action:hover { background:#921d29; }
 .hw-delete-cancel { background:white; border:1px solid #b9c6d7; color:#243754; }

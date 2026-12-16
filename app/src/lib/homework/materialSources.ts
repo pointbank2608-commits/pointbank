@@ -52,6 +52,24 @@ export function sceneMaterials(clips: VideoClip[]): CatalogueMaterial[] {
   return homeworkEpisodes(clips).flatMap(episode=>episode.materials);
 }
 
+// Manually entered cards can lack a tag. Don't guess between different senses.
+export function wordPosLookup(entries:WordBankEntry[]) {
+  const tags=new Map<string,Set<string>>();
+  for (const entry of entries) {
+    const word=entry.word.trim().toLowerCase(), pos=entry.part_of_speech?.trim();
+    if (!word || !pos) continue;
+    for (const key of [word,word+'\0'+entry.meaning.trim()]) {
+      if (!tags.has(key)) tags.set(key,new Set());
+      tags.get(key)!.add(pos);
+    }
+  }
+  return (card:FullCardItem) => {
+    const word=card.word.trim().toLowerCase();
+    const matches=tags.get(word+'\0'+card.meaning.trim()) ?? tags.get(word);
+    return matches?.size===1 ? matches.values().next().value : undefined;
+  };
+}
+
 export function bankCard(entry: WordBankEntry): FullCardItem & {level?:number | null} {
   return { id: entry.id, level:entry.level, word: entry.word, meaning: entry.meaning, imageUrl: entry.image_url,
     partOfSpeech: entry.part_of_speech, category: entry.category, example: entry.example_sentence };

@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import type {SavedRecording} from '../../lib/homework/recordingCache';
 import type {useHomeworkRecording} from './useHomeworkRecording';
 
-export function SpeechFeedback({take,show}: {take:SavedRecording;show:boolean}) {
+export function SpeechFeedback({take,show,failedCaptures=0}: {take:SavedRecording;show:boolean;failedCaptures?:number}) {
   if (!show || !take.speech || take.speech.state==='off' || take.speech.state==='error') return <p role="status">녹음 완료</p>;
-  const retry = take.check !== 'matched' && take.speech.tries < 3;
+  const retry = take.check !== 'matched' && take.speech.tries + failedCaptures < 3;
   const correct = take.check === 'matched';
   return <p role="status" className="flex items-center justify-center gap-2 text-xl font-bold">
     <span aria-hidden className={'size-4 rounded-full ' + (correct ? 'bg-emerald-500' : retry ? 'bg-orange-500' : 'bg-yellow-400')} />
@@ -13,8 +13,10 @@ export function SpeechFeedback({take,show}: {take:SavedRecording;show:boolean}) 
   </p>;
 }
 
-export function SpeakingControls({recording, disabled, show, autoAdvance, onStart, onNext, onPlay}: {
+export function SpeakingControls({recording, disabled, show, autoAdvance, onStart, onNext, onPlay, externalNext=false, failedCaptures=0}: {
   recording: ReturnType<typeof useHomeworkRecording>;
+  externalNext?:boolean;
+  failedCaptures?:number;
   disabled:boolean;
   show:boolean;
   autoAdvance:boolean;
@@ -47,17 +49,17 @@ export function SpeakingControls({recording, disabled, show, autoAdvance, onStar
     onStart();
   }
   if (take && phase==='idle') {
-    const retry = show && (take.speech?.state==='result'||take.speech?.state==='silent') && take.check!=='matched' && (take.speech?.tries ?? 0) < 3;
+    const retry = show && (take.speech?.state==='result'||take.speech?.state==='silent') && take.check!=='matched' && (take.speech?.tries ?? 0) + failedCaptures < 3;
     const base='min-h-12 flex-1 rounded-2xl px-2 font-bold disabled:opacity-50 ';
     const primary='bg-primary text-white', secondary='bg-sky-100 text-deep-navy';
     return <div className="space-y-2 text-center">
-      <SpeechFeedback take={take} show={show}/>
+      <SpeechFeedback take={take} show={show} failedCaptures={failedCaptures}/>
       {url && <audio key={url} preload="metadata" onLoadedMetadata={e=>readDuration(e.currentTarget)} onDurationChange={e=>readDuration(e.currentTarget)} ref={player} controls aria-label="내 녹음 듣기" className="mx-auto w-full" src={url}
         onPlay={()=>{setReplaying(true);onPlay();}} onPause={()=>setReplaying(false)} onEnded={()=>setReplaying(false)}/>}
       <span className="text-sm text-slate-600">{metadata?.url===url?(en?'Length ':'재생 시간 '):(en?'Recorded for ':'녹음 시간 ')}{(metadata?.url===url?metadata.seconds:take.duration).toFixed(1)}{en?'s':'초'}</span>
       <div className="flex gap-2">
         <button type="button" disabled={disabled} onClick={start} className={base+(retry?primary:secondary)}>다시 말하기</button>
-        <button type="button" disabled={disabled} onClick={()=>{player.current?.pause();void next.current();}} className={base+(retry?secondary:primary)}>다음 →</button>
+        {!externalNext && <button type="button" disabled={disabled} onClick={()=>{player.current?.pause();void next.current();}} className={base+(retry?secondary:primary)}>다음 →</button>}
       </div>
     </div>;
   }

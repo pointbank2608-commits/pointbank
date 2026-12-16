@@ -147,6 +147,7 @@ type Props = {
 };
 
 export function SpeechResults({rows,name,originals,originalsFailed,reload,playback}:Props) {
+  const skipped=rows.filter(row=>row.finished && row.meta.speechSkipped);
   const completed=rows.filter(row=>row.finished && row.meta.recording);
   const [draft,setDraft]=useState<string|null>(null);
   const [shareText,setShareText]=useState('');
@@ -207,12 +208,13 @@ export function SpeechResults({rows,name,originals,originalsFailed,reload,playba
       className="flex min-h-12 w-full flex-wrap items-center gap-2 rounded-lg bg-blue-50 px-3 py-2 text-left hover:bg-blue-100"
       onClick={()=>{if (playingHere) playback.pause(); setOpen(!open);}}>
       <span className="material-symbols-outlined text-primary" aria-hidden>mic</span>
-      <strong>말하기</strong><span className="mr-auto text-sm">녹음 {completed.length}개{rows.some(r=>!r.finished)&&' · 미완료'}</span>
+      <strong>말하기</strong><span className="mr-auto text-sm">녹음 {completed.length}개{!!skipped.length && ` · 건너뜀 ${skipped.length}개`}{rows.some(r=>!r.finished)&&' · 미완료'}</span>
       {!!completed.length && <><SpeechBadges counts={counts}/>
       <b className="text-primary"><span className="text-xs">말하기 정답률 </span>{counts.rate}</b></>}
       <span className="material-symbols-outlined" aria-hidden>{open?'expand_less':'expand_more'}</span>
     </button>
-    {open && !completed.length && <p className="p-3 text-sm">아직 제출된 녹음이 없어요.</p>}
+    {open && !!skipped.length && <p className="p-3 text-sm">녹음 3회 시도 후 건너뜀 · {skipped.map(target).join(', ')}</p>}
+    {open && !completed.length && !skipped.length && <p className="p-3 text-sm">아직 제출된 녹음이 없어요.</p>}
     {open && !!completed.length && <div className="space-y-2 py-2">
       <div className="space-y-2 rounded-xl bg-sky-50 p-3">
         <div className="flex flex-wrap items-center gap-2">

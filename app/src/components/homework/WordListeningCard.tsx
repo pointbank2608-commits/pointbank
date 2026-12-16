@@ -4,12 +4,23 @@ import { prepareListening, playLessonAudio } from './listeningAudio';
 import type { HomeworkBlock } from '../../lib/homework/blocks';
 import type { SensorAction } from '../../lib/learningSensors/core';
 
-export default function WordListeningCard({block, onSensor, onDone}: {
+import WordButtons, {type WordNavigation} from './WordNavigation';
+
+const tags:Record<string,string>={
+  n:'명사',noun:'명사',v:'동사',verb:'동사',adj:'형용사',adjective:'형용사',adv:'부사',adverb:'부사',
+  prep:'전치사',preposition:'전치사',pron:'대명사',pronoun:'대명사',conj:'접속사',conjunction:'접속사',
+  interj:'감탄사',interjection:'감탄사',det:'한정사',determiner:'한정사',aux:'조동사',
+};
+
+export default function WordListeningCard({block, navigation, onSensor, onDone}: {
+  navigation?:WordNavigation;
   block: HomeworkBlock;
   onSensor?: (action: SensorAction) => void;
   onDone: (meta: Record<string,unknown>) => Promise<void>;
 }) {
   const en=useTranslation().i18n.language?.startsWith('en');
+  const reviewing=!!navigation?.review;
+  const pos=block.partOfSpeech?.trim();
   const repeats = block.listenCount === 1 || block.listenCount === 3 ? block.listenCount : 2;
   const [step,setStep] = useState<'playing'|'pause'|'blocked'|'saving'|'retry'>('playing');
   const [preparing,setPreparing] = useState(false);
@@ -21,7 +32,8 @@ export default function WordListeningCard({block, onSensor, onDone}: {
   callbacks.current = {onSensor,onDone};
 
   async function save() {
-    if (saving.current) return;
+    if (saving.current || reviewing) return;
+    window.clearTimeout(timer.current);
     saving.current = true;
     setStep('saving');
     try {
@@ -57,6 +69,7 @@ export default function WordListeningCard({block, onSensor, onDone}: {
       setStep('blocked');
       return;
     }
+    if (reviewing) { setStep('pause'); return; }
     completed.current=Math.min(repeats,completed.current+1);
 
     setStep('pause');
@@ -83,13 +96,18 @@ export default function WordListeningCard({block, onSensor, onDone}: {
   return <article className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-deep-navy [overflow-wrap:anywhere]">
     {block.imageUrl && <img src={block.imageUrl} alt="" className="max-h-[32dvh] max-w-full rounded-2xl object-contain" />}
     <strong className="text-4xl sm:text-5xl">{block.text}</strong>
-    <p className="min-h-9 text-2xl" aria-live="polite">{block.translation}</p>
+    <p className="min-h-9 text-2xl" aria-live="polite">
+      {pos && <span className="mr-2 inline-block rounded-lg bg-sky-100 px-2 py-1 align-middle text-base font-bold text-sky-800">
+        {en ? pos : tags[pos.toLowerCase().replace(/\.$/,'')] ?? pos}
+      </span>}{block.translation}</p>
     <button type="button" aria-label={en?'Listen again':'발음 다시 듣기'} className="grid size-14 place-items-center rounded-full bg-primary text-white disabled:opacity-60"
-      aria-busy={preparing} disabled={step!=='blocked'} onClick={()=>{prepareListening();void listen();}}>
+      aria-busy={preparing} disabled={step!=='blocked' && !(reviewing && step==='pause')} onClick={()=>{prepareListening();void listen();}}>
       <span className={'material-symbols-outlined'+(preparing?' motion-safe:animate-spin':'')} aria-hidden>{preparing?'progress_activity':'volume_up'}</span>
     </button>
     {step==='blocked' && <div role="alert">{en?'Tap the speaker to try again.':'소리가 안 들리면 스피커를 눌러 보세요.'}
-      <button type="button" className="block min-h-12 w-full font-bold text-primary" onClick={save}>{en?'Continue with the meaning':'뜻 확인하고 계속하기'}</button></div>}
+      {!reviewing && <button type="button" className="block min-h-12 w-full font-bold text-primary" onClick={save}>{en?'Continue with the meaning':'뜻 확인하고 계속하기'}</button>}</div>}
     {step==='retry' && <button type="button" className="min-h-12 font-bold text-primary" onClick={save}>{en?'Retry saving':'저장 다시 시도'}</button>}
+    {navigation && <WordButtons navigation={navigation} busy={step==='saving'}
+      next={step==='blocked' || step==='retry' || (step==='pause' && completed.current>=repeats) ? save : undefined}/>}
   </article>;
 }

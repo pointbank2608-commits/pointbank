@@ -4,7 +4,7 @@ import { fetchStudentsOfClass, fetchWordBank, fetchWordLists } from '../../../li
 import type { ClassRow, Student } from '../../../lib/types';
 import { fetchVideoClips } from '../../../lib/videoClips';
 import { activitiesByKind, activityCapacity, activityQuantity, buildMaterialPlan, type Activity, type Material, type Settings } from '../../../lib/homework/materialPlan';
-import { frequentMaterials, savedMaterials, homeworkEpisodes, type CatalogueMaterial, type HomeworkEpisode } from '../../../lib/homework/materialSources';
+import { wordPosLookup, frequentMaterials, savedMaterials, homeworkEpisodes, type CatalogueMaterial, type HomeworkEpisode } from '../../../lib/homework/materialSources';
 import { dispatchMaterials, type DispatchResult, type MaterialDispatch } from '../../../lib/homework/materialDispatch';
 import { useHomeworkSeatSend } from './HomeworkSeatSend';
 import { activityCountLabel, activityGroups } from '../../../lib/homework/activityGroups';
@@ -84,6 +84,7 @@ export default function MaterialHomeworkComposer({ initialWordListId, academyId,
   const [notice, setNotice] = useState('');
   const [receiptLoading,setReceiptLoading] = useState(()=>indexedReceipt(receiptKey));
   const [receiptRetry,setReceiptRetry] = useState(0);
+  const [lookupPos,setLookupPos]=useState<ReturnType<typeof wordPosLookup>>();
   const [catalogue, setCatalogue] = useState<Catalogue>({});
   const [episodes,setEpisodes] = useState<HomeworkEpisode[]>([]);
   const [episodeView,setEpisodeView] = useState({id:'',series:'',query:''});
@@ -136,7 +137,9 @@ export default function MaterialHomeworkComposer({ initialWordListId, academyId,
       }
     }).catch(() => failedKinds('scene'));
     void fetchWordBank().then(rows => {
-      if (active) setCatalogue(old => ({ ...old, frequent: frequentMaterials(rows) }));
+      if (!active) return;
+      setLookupPos(()=>wordPosLookup(rows));
+      setCatalogue(old => ({ ...old, frequent: frequentMaterials(rows) }));
     }).catch(() => failedKinds('frequent'));
     return () => { active = false; };
   }, [academyId, classId, revision]);
@@ -164,9 +167,9 @@ export default function MaterialHomeworkComposer({ initialWordListId, academyId,
         [activity, activityCapacity(material, activity, settings)]));
       // Keep the teacher's choices intact when a temporarily smaller selection is ineligible.
       const activities = settings.activities.filter(activity => capacities[activity] > 0);
-      return { material, capacities, activities, ...buildMaterialPlan(material, {...settings, activities}, [], {positions}) };
+      return { material, capacities, activities, ...buildMaterialPlan(material, {...settings, activities}, [], {positions,lookupPos}) };
     });
-  }, [selected, form.selected]);
+  }, [selected, form.selected, lookupPos]);
   const wordChecks=useMemo(()=>masteryChecks(plans,[],en),[plans,en]);
   const gamePlan=useMemo(()=>vocabulary ? vocabularyReviewGames(selected,form.gameEnabled?form.games:[],wordChecks,en) : buildReviewGames(selected,form.gameEnabled?form.games:[],en),[vocabulary,selected,form.gameEnabled,form.games,wordChecks,en]);
   const emptySources = selected.filter(m => m.kind !== 'scene' && !m.cards.length);

@@ -11,7 +11,9 @@ import GuidedHomeworkFeedback from './GuidedHomeworkFeedback';
 import type { CheckType } from '../../../lib/homework/guided';
 import { SpeechResults, speechCounts, SpeechBadges, useSpeechPlayback } from './SpeechResults';
 import WatchResults from './WatchResults';
-import { recordingOriginals, type RecordingOriginal } from '../../../lib/homework/blockApi';
+import { loadPublication, recordingOriginals, type RecordingOriginal } from '../../../lib/homework/blockApi';
+
+import SubmissionCalendar, {ScheduleLabel} from './SubmissionCalendar';
 
 const POLL_MS = 15000;
 
@@ -22,6 +24,7 @@ const POLL_MS = 15000;
  */
 export default function HomeworkResults({
   hw,
+  onCalendar,
   onChanged,
   onMakeHomework,
   onPrepareGuided,
@@ -29,6 +32,7 @@ export default function HomeworkResults({
   onCard,
 }: {
   hw: HomeworkOverviewRow;
+  onCalendar:()=>void;
   onChanged: () => void;
   /** 오답으로 숙제 만들기(학생 한 명 또는 반 전체) */
   onMakeHomework: (args: { studentIds?: string[]; cards: FullCardItem[]; title: string }) => void;
@@ -39,6 +43,16 @@ export default function HomeworkResults({
   const { t, i18n } = useTranslation();
   const { notify } = useToast();
   const [sum, setSum] = useState<HomeworkSummary | null>(null);
+  const [legacySchedule,setLegacySchedule]=useState<Pick<HomeworkSummary,'dailySchedule'|'repeated'>>();
+  const needsSchedule=!!sum && !sum.startDay;
+  useEffect(()=>{
+    if (!needsSchedule) return;
+    let active=true;
+    void loadPublication(hw.id).then(p=>{
+      if (active) setLegacySchedule({dailySchedule:p.dailySchedule,repeated:!!p.shortRepeat});
+    }).catch(()=>{ /* Keep the existing report available when the schedule can't be read. */ });
+    return ()=>{active=false;};
+  },[hw.id,needsSchedule]);
   const [err, setErr] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
@@ -48,7 +62,7 @@ export default function HomeworkResults({
   const playback = useSpeechPlayback();
   const [originals,setOriginals] = useState<Record<string, RecordingOriginal>>({});
   const [originalsFailed,setOriginalsFailed] = useState(false);
-  const hasRecording = block.rows.some(row=>!!row.meta.recording);
+  const hasRecording = block.rows.some(row=>!!row.meta.recording || row.meta.speechSkipped);
 
   useEffect(()=>{
     setOriginals({});
@@ -81,7 +95,8 @@ export default function HomeworkResults({
   if (err) return <p className="border-t border-outline-variant/40 p-4 text-base text-error">{err}</p>;
   if (!sum) return <p className="border-t border-outline-variant/40 p-4 text-base text-on-surface-variant">{t('common.loading')}</p>;
 
-  const stripRows = block.rows.filter(row=>!(row.student_id && row.finished && row.meta.recording));
+  const schedule=sum.startDay ? sum : legacySchedule;
+  const stripRows = block.rows.filter(row=>!(row.student_id && row.finished && (row.meta.recording || row.meta.speechSkipped)));
   const totalQ = sum.items.reduce((n, it) => n + it.count, 0);
   const done = sum.students.filter((s) => s.status === 'done');
   const notDone = sum.students.filter((s) => s.status !== 'done' && !s.archived);
@@ -110,7 +125,10 @@ export default function HomeworkResults({
       {/* 1. 반 전체 피드백 */}
       <section className="space-y-3 rounded-2xl bg-primary/5 p-4" aria-label="반 전체 피드백">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-lg font-bold text-deep-navy">반 전체 피드백</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-lg font-bold text-deep-navy">반 전체 피드백</h3>
+            {schedule && <ScheduleLabel en={i18n.language.startsWith('en')} mode={schedule.dailySchedule} repeated={schedule.repeated}/>}
+          </div>
           {updatedAt && (
             <span className="flex items-center gap-1 text-sm text-on-surface-variant" aria-live="polite">
               <span className="material-symbols-outlined text-[16px]">sync</span>
@@ -135,6 +153,11 @@ export default function HomeworkResults({
           </div>
         </div>
 
+        <button type="button" className={small+' border border-blue-200 bg-white text-primary'} onClick={onCalendar}>
+          <span className="material-symbols-outlined" aria-hidden>calendar_month</span>
+          {i18n.language.startsWith('en')?'Open class calendar':'반 캘린더 보기'}
+        </button>
+        {sum.startDay && <SubmissionCalendar key={hw.id} summary={sum} en={i18n.language.startsWith('en')}/>}
         <ClassMethods rows={stripRows} material={!!hw.material_workload} />
         {block.error && <p role="status" className="text-sm text-error">{block.error}</p>}
 

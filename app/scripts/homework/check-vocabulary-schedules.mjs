@@ -22,6 +22,9 @@ try{
  const migration=f=>readFileSync(new URL('../../../supabase/'+f+'.sql',import.meta.url),'utf8');
  await db.exec(migration('206_rollback'));
  for(const name of files.filter(f=>f.startsWith('206')))await db.exec(migration(name));
+ for(const name of ['208_homework_calendar','208_rollback','208_homework_calendar'])await db.exec(migration(name));
+ assert.equal(await rpc("has_function_privilege('anon','hw_assignment_summary(uuid)','execute')"),false);
+ assert.equal(await rpc("has_function_privilege('authenticated','hw_summary_before_calendar(uuid)','execute')"),false);
  const {newDraft}=await vite.ssrLoadModule('/src/lib/homework/blocks.ts');
  const {buildMaterialPlan}=await vite.ssrLoadModule('/src/lib/homework/materialPlan.ts');
  const {masteryChecks}=await vite.ssrLoadModule('/src/lib/homework/dailySchedule.ts');
@@ -47,7 +50,7 @@ try{
  assert.equal(pacedSchedule(82,2,20,90)[1].review,7);
  assert.equal(pacedSchedule(82,5,20,90)[4].review,48);
  for(const days of [2,5]){
-  const material={kind:'word',id:'test',name:'Book',cards:wordCards};
+  const material={kind:'word',id:'test',name:'Book',cards:wordCards.map(card=>({...card,partOfSpeech:'명사'}))};
   const plan={material,...buildMaterialPlan(material,{activities:['learn','choice','spell'],spelling:'all'},[])};
   const recall=masteryChecks([plan],[],false);
   const prepared=pacedItems(vocabularyItems(plan.items,recall).items,recall,[],false);
@@ -67,6 +70,7 @@ try{
   const attempt=await rpc('(select id from homework_attempts where token=$1)',[token]);
   for(const row of rows){
    const state=await rpc('hw_state($1)',[token]);
+   if(row.fresh) assert.equal(state.items.find(i=>i.config.block?.method==='material:learn')?.config.block.partOfSpeech,'명사');
    assert.equal(state.vocabulary.new,row.fresh);
    assert.equal(state.vocabulary.review,row.review);
    assert.equal(state.vocabulary.diagnosis,row.diagnosis);
@@ -97,6 +101,7 @@ try{
    await db.query("update homework_item_attempts set finished_at=finished_at-interval '1 day' where attempt_id=$1",[attempt]);
    await db.query('update homework_vocabulary_introductions set reviewed_day=reviewed_day-1 where attempt_id=$1',[attempt]);
    await db.query("update homework_assignments set due_at=due_at-interval '1 day',created_at=created_at-interval '1 day' where id=$1",[assignment.id]);
+   await db.query("update homework_short_rounds set practice_day=practice_day-1 where attempt_id=$1",[attempt]);
    const oldToken=token;
    token=await rpc('hw_daily_roll($1)',[token]);
    assert.notEqual(token,oldToken);
@@ -110,6 +115,10 @@ try{
   assert.equal(late.vocabulary.diagnosis,10);
   assert.equal(late.vocabulary.review,0);
   assert.ok(!('keys' in late.vocabulary));
+  const calendar=await rpc('hw_assignment_summary($1)',[assignment.id]);
+  assert.equal(calendar.dailySchedule,'deadline');
+  assert.deepEqual(calendar.students.map(s=>s.submittedDays.length).sort(),[0,days]);
+  checks.push('calendar: KST submissions on '+days+' days, unstarted peer excluded');
   checks.push('paced '+days+' days: first responses, daily scope, review and completion');
  }
  for(const mode of ['mastery','deadline','target']){

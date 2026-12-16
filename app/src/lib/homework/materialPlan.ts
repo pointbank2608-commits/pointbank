@@ -51,7 +51,7 @@ function senses(meaning:string) {
   });
 }
 
-type ChoiceContext = {positions?:Map<number,number[]>};
+type ChoiceContext = {positions?:Map<number,number[]>; lookupPos?:(card:FullCardItem)=>string|undefined};
 
 // The selected source is the entire vocabulary boundary, even for a one-question quiz.
 function meaningPool(material: Material, settings: Settings) {
@@ -265,6 +265,10 @@ export function buildMaterialPlan(material: Material, settings: Settings, _pool:
           continue;
         }
         const item=make(activity==='listen'?'study':'speak');
+        if (activity==='learn'||activity==='sceneWords'||activity==='say') {
+          const pos=card.partOfSpeech?.trim() || context.lookupPos?.(card);
+          if (pos) item.config.block!.partOfSpeech=pos;
+        }
         const words=card.word.trim().split(/\s+/);
         const n=settings.mask==='all'?words.length:Math.min(words.length,settings.mask??1);
         Object.assign(item.config.block!,{text:card.word,translation:card.meaning,imageUrl:card.imageUrl || '',materialEntryId:card.id,stages:activity==='hide'?['model','hidden']:['model'],

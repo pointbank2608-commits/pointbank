@@ -17,7 +17,7 @@ for (const file of ['093b_watch_report.sql','093d_watch_summary.sql','164a_homew
 }
 const speechQA=process.env.HOMEWORK_SPEECH_QA==='1';
 if(speechQA) await (await import('./speech-fixture.mjs')).prepareSpeechFixture(db);
-if(process.env.HOMEWORK_VOCABULARY_QA==='1') for(const name of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games','206_paced_homework','206a_paced_complete','206b_paced_plan','206b2_paced_progress','206c_paced_work','206d_paced_assignment']) {
+if(process.env.HOMEWORK_VOCABULARY_QA==='1') for(const name of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games','206_paced_homework','206a_paced_complete','206b_paced_plan','206b2_paced_progress','206c_paced_work','206d_paced_assignment','208_homework_calendar']) {
   await db.exec(readFileSync(new URL('../../../supabase/'+name+'.sql',import.meta.url),'utf8'));
 }
 if (process.env.HOMEWORK_REVIEW_QA==='1') {

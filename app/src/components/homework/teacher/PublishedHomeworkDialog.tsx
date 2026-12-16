@@ -11,6 +11,7 @@ import { estimateMinutes } from '../../../lib/homework/build';
 import { guidedDeadline } from '../../../lib/homework/deadline';
 import { addDays, kstToday } from '../../wordMemoryProject/model';
 import { QuestionEditor } from './HomeworkBlockEditor';
+import {ScheduleLabel} from './SubmissionCalendar';
 import PublishedActivityPicker from './PublishedActivityPicker';
 
 type Mode = 'edit' | 'reissue';
@@ -101,6 +102,10 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
       setError(l('맞춤 학습은 마감일이 필요해요. 재발행할 때는 내일 이후로 선택해 주세요.', 'Choose a deadline. For reissues, select tomorrow or later.'));
       return;
     }
+    if ((original.dailySchedule==='deadline' || original.dailySchedule==='target') && !due) {
+      setError(l('매일 숙제의 마지막 날짜를 선택해 주세요.', 'Choose the last day for daily homework.'));
+      return;
+    }
     if (selectedMissing && !due) { setError(l('새 마감일을 선택해 주세요.', 'Choose a new due date.')); return; }
     if (copying && (!targets.length || (due && Date.parse(due) <= Date.now()))) {
       setError(l('학생을 선택하고 마감일을 오늘 이후로 정하거나 비워 주세요.', 'Select students and choose today or a later due date, or clear it.'));
@@ -120,7 +125,8 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
         const key = JSON.stringify([name, items, recipients, due]);
         if (receipt.current?.key !== key) receipt.current = { key, request: crypto.randomUUID(), draft: {
           ...newDraft(), title: name, items, shortRepeat: original.shortRepeat ?? undefined,
-          ...(original.vocabulary && {vocabulary:original.vocabulary,dailySchedule:original.dailySchedule}),
+          ...(original.vocabulary && {vocabulary:original.vocabulary}),
+          ...(original.dailySchedule && {dailySchedule:original.dailySchedule}),
         }};
         const result = await reissuePublication(id, receipt.current.draft, recipients, due || '', receipt.current.request, !!selectedMissing);
         onSaved(result.id, result.code);
@@ -146,7 +152,10 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
           : original.started ? l('활동을 추가하거나 빼고 저장하면 진행 중인 학생은 다음에 열 때 새 구성을 봐요. 이미 제출한 학생의 결과는 보관돼요.', 'Students still working will see the revised activities when they reopen the homework. Submitted results are preserved.')
           : l('기존 숙제 번호와 대상 학생을 유지하면서 내용을 수정해요.', 'Save changes to the existing assignment for the same students.')}</p>
         <label className="block">{l('숙제 이름','Title')}<input className={field} value={title} onChange={e=>setTitle(e.target.value)} /></label>
-        <label className="block">{selectedMissing ? l('새 마감일','New due date') : l('마감일 (선택)','Due date (optional)')}<input disabled={!!original.vocabulary && original.dailySchedule==='mastery'} required={!!selectedMissing || (!!original.vocabulary && original.dailySchedule!=='mastery')} type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>
+        <div className="flex flex-wrap items-center gap-2">{l('숙제 일정','Schedule')}
+          <ScheduleLabel en={en} mode={original.dailySchedule} repeated={!!original.shortRepeat}/>
+        </div>
+        <label className="block">{selectedMissing ? l('새 마감일','New due date') : original.dailySchedule==='deadline'||original.dailySchedule==='target' ? l('마감일','Due date') : l('마감일 (선택)','Due date (optional)')}<input disabled={!!original.vocabulary && original.dailySchedule==='mastery'} required={!!selectedMissing || (original.dailySchedule==='deadline' || original.dailySchedule==='target')} type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>
         {original.closed && !copying && <p>{l('닫힌 숙제예요. 학생에게 다시 내려면 재발행해 주세요.', 'This assignment is closed. Reissue it to assign it again.')}</p>}
         {copying && <fieldset><legend tabIndex={-1} ref={recipientsRef} className="font-bold">{l('대상 학생','Recipients')}</legend>
           <div className="flex flex-wrap gap-2">{students.map(s=><label className="flex min-h-11 items-center gap-2 px-2" key={s.id}>

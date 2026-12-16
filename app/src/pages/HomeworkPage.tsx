@@ -12,6 +12,7 @@ import ClassChipRow from '../components/ClassChipRow';
 import HomeworkResults from '../components/homework/teacher/HomeworkResults';
 import HomeworkSharePanel from '../components/homework/teacher/HomeworkSharePanel';
 import HomeworkBlockEditor from '../components/homework/teacher/HomeworkBlockEditor';
+import { kstToday } from '../components/wordMemoryProject/model';
 import ClassHomeworkCalendar from '../components/homework/teacher/ClassHomeworkCalendar';
 import { createPortal } from 'react-dom';
 import PublishedHomeworkDialog from '../components/homework/teacher/PublishedHomeworkDialog';
@@ -29,7 +30,7 @@ import RecommendReview from '../components/homework/teacher/RecommendReview';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { fetchStudentsOfClass } from '../lib/api';
-import { deleteHomework, fetchHomeworkOverview, fetchHomeworkUsage, materialWorkloadLabel, teacherErrorKey, type HomeworkOverviewRow } from '../lib/homework';
+import { closeHomework, deleteHomework, fetchHomeworkOverview, fetchHomeworkUsage, materialWorkloadLabel, teacherErrorKey, type HomeworkOverviewRow } from '../lib/homework';
 import type { FullCardItem, Student } from '../lib/types';
 import { useClasses } from '../lib/useClasses';
 
@@ -80,6 +81,7 @@ export default function HomeworkPage() {
   const [shareId, setShareId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [calendar,setCalendar]=useState(false);
+  const [calendarDay,setCalendarDay]=useState<string>();
   const [cardStudent, setCardStudent] = useState<string | null>(null);
   const [sent, setSent] = useState<{classId:string; id?:string; count?:number; existing?:boolean} | null>(null);
   const [usage, setUsage] = useState<number | null>(null);
@@ -296,9 +298,9 @@ export default function HomeworkPage() {
       {panel.k==='none' && <>
         {classId && <nav aria-label={en?'Homework view':'숙제 보기 방식'} className="mb-3 flex gap-2">
           {[false,true].map(value=><button key={String(value)} type="button" aria-pressed={calendar===value}
-            className={headerBtn+(calendar===value?' bg-primary text-white':' border bg-white')} data-tour={value ? undefined : 'hw-list'} onClick={()=>setCalendar(value)}>
+            className={headerBtn+(calendar===value?' bg-primary text-white':' border bg-white')} data-tour={value ? undefined : 'hw-list'} onClick={()=>{setCalendarDay(undefined);setCalendar(value);}}>
             {value?(en?'Class calendar':'반 캘린더'):(en?'Homework list':'숙제 목록')}</button>)}</nav>}
-        {calendar && classId ? <ClassHomeworkCalendar key={classId} classId={classId} onChanged={()=>void reload()}/> : <>
+        {calendar && classId ? <ClassHomeworkCalendar key={classId} classId={classId} initialDay={calendarDay} onChanged={()=>void reload()}/> : <>
         {wordPlans?.classId===classId && wordPlans?.error && <p role="alert">{en?'Could not load vocabulary homework.':'단어 프로젝트를 불러오지 못했어요.'} <button type="button" onClick={()=>void reload()}>{en?'Retry':'다시 불러오기'}</button></p>}
         {classesLoading || (classId && !error && (list===null || loadedClass!==classId || wordPlans?.classId!==classId)) ? <p role="status">{t('common.loading')}</p> :
         !register.length ? (!classesError && !error && !wordPlans?.error && (!classId || adaptiveState[classId]==='empty') && <div className="hw-empty"><span className="material-symbols-outlined" aria-hidden>assignment</span>
@@ -346,6 +348,11 @@ export default function HomeworkPage() {
         {openId === hw.id && (
           <HomeworkResults
             hw={hw}
+            onCalendar={()=>{
+              setCalendarDay(kstToday(new Date(hw.closed_at ?? hw.due_at ?? hw.created_at)));
+              setCalendar(true);
+              window.scrollTo({top:0});
+            }}
             onChanged={() => void reload()}
             onCard={openCard}
             onRecommend={startRecommend}
@@ -392,7 +399,24 @@ function HomeworkCard({
 }) {
   const { t, i18n } = useTranslation();
   const { notify } = useToast();
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<'close'|'delete'|null>(null);
+  const [closing,setClosing]=useState(false);
+  const menu=useRef<HTMLDetailsElement>(null);
+  async function forceClose() {
+    if (closing || hw.closed_at) return;
+    setClosing(true);
+    try {
+      await closeHomework(hw.id,true);
+      if (menu.current) menu.current.open=false;
+      setConfirmAction(null);
+      notify(t('studentHw.closedToast'));
+      onChanged();
+    } catch (e) {
+      notify(t(teacherErrorKey(e)), 'error');
+    } finally {
+      setClosing(false);
+    }
+  }
   const [publicationMode, setPublicationMode] = useState<'edit'|'reissue'|null>(null);
   const en = i18n.language.startsWith('en');
   const btn = 'min-h-10 text-left';
@@ -411,13 +435,29 @@ function HomeworkCard({
       <td>{en?'Done':'완료'} {hw.done}/{hw.target_count}</td>
       <td><div className="hw-table-actions">
         <button type="button" className="hw-result" data-tour="results" data-assignment={hw.id} aria-expanded={resultsOpen} onClick={onResults}>{en?'Results':'결과'}</button>
-        <details className="hw-row-menu"><summary aria-label={en?'More homework actions':'숙제 더보기'}>⋮</summary><div>
+        <details ref={menu} className="hw-row-menu" onToggle={e=>{if (!e.currentTarget.open) setConfirmAction(null);}}><summary aria-label={en?'More homework actions':'숙제 더보기'}>⋮</summary><div>
           <p>{t('studentHw.code')} {hw.code} · {t('studentHw.avgScore')} {hw.avg_pct==null?'–':Math.round(hw.avg_pct)+'%'}</p>
           <p>{hw.material_workload ? materialWorkloadLabel(hw.material_workload,en) : t('studentHw.questionCount',{count:hw.question_count})}</p>
           <button type="button" className={btn} onClick={()=>setPublicationMode('edit')}>{en?'Edit':'수정'}</button>
           <button type="button" className={btn} onClick={()=>setPublicationMode('reissue')}>{en?'Reissue':'재발행'}</button>
           <button type="button" className={btn} aria-expanded={shareOpen} onClick={onShare}>{t('studentHw.share')}</button>
-          {confirmDelete ? (
+          {!hw.closed_at && (confirmAction==='close' ? (
+            <div className="hw-delete-confirm hw-close-confirm" role="alert">
+              <span className="text-sm">{en
+                ? 'Close now? Submissions stop. Unfinished work gets a missing stamp today. Students and parents with alerts on will be notified.'
+                : '지금 마감할까요? 더 이상 제출할 수 없어요. 미제출 학생에게 오늘 날짜로 미완료 도장이 찍히고, 알림을 켠 학생과 학부모에게 푸시가 갑니다.'}</span>
+              <button type="button" className="hw-close-action" disabled={closing} onClick={forceClose}>
+                {closing ? (en?'Closing…':'마감 중…') : (en?'Close now':'마감하기')}
+              </button>
+              <button type="button" className="hw-delete-cancel" disabled={closing} onClick={()=>setConfirmAction(null)}>{t('common.cancel')}</button>
+            </div>
+          ) : (
+            <button type="button" disabled={closing} onClick={()=>setConfirmAction('close')} className={btn+' flex items-center gap-1 text-amber-800'}>
+              <span aria-hidden className="material-symbols-outlined text-[18px]">lock_clock</span>
+              {en?'Close now':'강제 마감하기'}
+            </button>
+          ))}
+          {confirmAction==='delete' ? (
             <div className="hw-delete-confirm" role="alert">
               <span className="text-sm text-on-error-container">{t(hw.closed_at ? 'studentHw.deleteClosedConfirm' : 'studentHw.deleteConfirm')}</span>
               <button
@@ -435,12 +475,12 @@ function HomeworkCard({
               >
                 {t('studentHw.delete')}
               </button>
-              <button type="button" className="hw-delete-cancel" onClick={() => setConfirmDelete(false)}>
+              <button type="button" className="hw-delete-cancel" onClick={() => setConfirmAction(null)}>
                 {t('common.cancel')}
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirmDelete(true)} className={`${btn} text-error hover:bg-error-container/40`}>
+            <button type="button" disabled={closing} onClick={() => setConfirmAction('delete')} className={`${btn} text-error hover:bg-error-container/40`}>
               <span className="material-symbols-outlined text-[18px]">delete</span>
               {t('studentHw.delete')}
             </button>

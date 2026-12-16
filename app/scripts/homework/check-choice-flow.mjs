@@ -156,6 +156,39 @@ try {
   summary();
   console.log('PASS preview ON/OFF × correct/missed, default listens, 4 choices, no third attempt, learn only');
 
+  const {wordPosLookup}=await vite.ssrLoadModule('/src/lib/homework/materialSources.ts');
+  const lookupPos=wordPosLookup([{word:'road',meaning:'길',part_of_speech:'명사'},
+    {word:'map',meaning:'지도',part_of_speech:'명사'},{word:'map',meaning:'그리다',part_of_speech:'동사'}]);
+  assert.equal(lookupPos(cards[2]),'명사');
+  assert.equal(lookupPos({...cards[2],meaning:'다른 뜻'}),undefined);
+  const steps=buildMaterialPlan({id:'nav',name:'Nav',kind:'word',cards:cards.slice(0,3)},
+    {activities:['learn','say'],listenCount:1},[],{lookupPos}).items.map((it,i)=>({...it,id:'nav-'+i}));
+  const saves=[];
+  await render(Runner,{items:steps,api:{progress:async(id,event,data)=>saves.push([id,data])},
+    initialAnswers:new Map(),finishedItems:new Set(),shadowLinesDone:new Map(),saveState:'saved'});
+  assert(button('이전').disabled && text().includes('명사'));
+  await tick(1050);await click('다음');await click('이전');await click('이전');await tick(4000);
+  assert(text().includes('road') && button('이전').disabled);
+  assert.equal(saves.length,2);
+  await click('다음');await click('다음');await click('다음');
+  assert(button('이전').disabled && button('다음').disabled);
+  for(let i=0;i<3;i++) {
+    for(let j=0;j<3;j++){
+      assert(button('다음').disabled);
+      const mic=buttons().find(b=>b.getAttribute('aria-label')==='눌러서 말하기');
+      await click(mic);
+      if(i && j===1) {
+        await click('이전');await tick(4000);assert(text().includes(cards[i-1].word));
+        await click('다음');
+      }
+    }
+    await click('다음');
+    assert.deepEqual(saves.at(-1)[1],{speechSkipped:true,failedCaptures:3});
+  }
+  assert.deepEqual(saves.map(([id])=>id),steps.map(it=>it.id));
+  summary();
+  console.log('PASS POS, previous/next, no replay writes, 3 failures per word and final summary');
+
   // Remount with fresh copies of server state, including after dropping all device storage.
   const items=[...plan(3,{activities:['learn','choice'],listenCount:3}),...plan(1,{autoReview:false},'Places')];
   const [,quiz,other]=items;

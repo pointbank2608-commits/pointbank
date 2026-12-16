@@ -300,7 +300,7 @@ function PlayScreen({ token, state, onFatal, onHome, onNextRound }: { token: str
           return { correct: r.correct, answer: r.answer };
         }),
       progress: async (itemId, event, meta) => {
-        if (event === 'item_complete' && typeof meta.recording === 'string') {
+        if (event === 'item_complete' && (typeof meta.recording === 'string' || meta.speechSkipped === true)) {
           setSaveState('saving');
           try {
             await commitRecording(token, itemId, meta, typeof meta.submission === 'string' ? meta.submission : newId());

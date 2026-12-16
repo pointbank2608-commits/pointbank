@@ -45,6 +45,8 @@ try {
   for (const file of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner',
     '194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games',
     '196_homework_speech_preference','197_homework_choice_review','198_homework_activity_redo','199_homework_guardian_speech']) await migration(file);
+  for (const name of ['207_homework_say_skip','207a_homework_say_redo','207_rollback','207_homework_say_skip','207a_homework_say_redo']) await migration(name);
+  assert.equal(await val("has_function_privilege('anon','public.hw_progress_before_vocabulary(uuid,uuid,text,jsonb,uuid)','execute')"),false);
   const { buildMaterialPlan } = await vite.ssrLoadModule('/src/lib/homework/materialPlan.ts');
   const words = {id:'words',kind:'word',name:'Road',cards:wordCards};
   await pupil();
@@ -245,6 +247,22 @@ try {
     assert.equal(await countEvents('retry_answer'),mode==='on'?misses:0);
     assert.equal(await countEvents('assignment_complete'),1);
     console.log('PASS SQL',mode,{misses,recovered,percent});
+  }
+
+  {
+    const {token,item,speaking,teacher}=await start('on',0,true);
+    const skip={speechSkipped:true,failedCaptures:3};
+    await assert.rejects(complete(token,item,skip),/not_found/);
+    await assert.rejects(complete(token,speaking[0].id,{...skip,failedCaptures:2}),/incomplete/);
+    await assert.rejects(complete(token,speaking[0].id,{...skip,recordingCheck:'matched'}),/incomplete/);
+    for(const part of speaking) await complete(token,part.id,skip);
+    await complete(token,speaking[0].id,skip);
+    await redo(token,speaking.map(part=>({id:part.id,previous:'',answers:[],meta:skip})));
+    const rows=(await teacher()).filter(row=>row.meta.speechSkipped);
+    assert.equal(rows.length,2);
+    assert(rows.every(r=>r.finished && !r.meta.speech && !r.meta.recording && !r.meta.recordingCheck));
+    assert.equal((await finish(token)).score,10);
+    console.log('PASS recording-free say skip only after 3, replay, redo, grade exclusion and finish');
   }
 
   // A failed group replacement must roll back even changes to earlier items in the group.

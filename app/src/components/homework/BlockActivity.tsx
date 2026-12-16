@@ -19,6 +19,7 @@ import type { RunnerApi } from "./runnerTypes";
 const btn =
   "min-h-14 rounded-2xl bg-[#3b5bdb] px-5 py-3 text-lg font-bold text-white disabled:opacity-40 focus-visible:outline-4 focus-visible:outline-white";
 type Props = {
+  navigation?:import('./WordNavigation').WordNavigation;
   item: HwItem; api: RunnerApi; preview: boolean; previewHidden?: boolean;
   onSensor?: (action: SensorAction) => void;
   onDone: (meta: Record<string, unknown>) => Promise<void>;

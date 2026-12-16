@@ -127,11 +127,11 @@ try{
   } finally {prepareCards();globalThis.Audio=NativeAudio;}
   const {createMicrophoneSession,MicrophoneSession}=await server.ssrLoadModule('/src/components/homework/homeworkMicrophoneSession.ts');
   let session, speechAccess=null;
-  async function render(id,method,block={},lines=[]){
+  async function render(id,method,block={},lines=[],navigation){
     const config={block:{method:'material:'+method,completion:['listen','watch'].includes(method)?'confirm':'recording',
       text:'road',translation:'길',audioUrl:'',start:0,end:1,hiddenWords:[],...block}};
     await act(async()=>{root.render(React.createElement(SpeechContext.Provider,{value:speechAccess},React.createElement(MicrophoneSession.Provider,{value:session},React.createElement(Card,{key:id,item:{id,title:method,config,content:{lines}},
-      api,preview:false,onDone:complete}))));await wait(5);});
+      api,navigation,preview:false,onDone:complete}))));await wait(5);});
   }
   const {judgeSpeech,speechTotals,speechSummary}=await server.ssrLoadModule('/src/lib/homework/speechAssessment.ts');
   const observed=(heard,confidence=.97)=>({state:'result',heard,confidence});
@@ -209,7 +209,20 @@ try{
   submitted.pop();uploaded.pop();
   await render('silent','say');heard='';await click('눌러서 말하기');await tick(620);
   await click('녹음 끝내기');assert(!button('다음 →'));assert(rootElement.textContent.includes('목소리'));
-  dom.AudioContext=OriginalContext;heard='road';
+  await render('silent-nav','say',{},[],{});
+  for(let n=1;n<=3;n++){
+    await click('눌러서 말하기');await tick(650);assert(button('다음').disabled);await click('녹음 끝내기');
+    assert.equal(button('다음').disabled,n<3);
+  }
+  await click('다음');
+  assert.deepEqual(submitted.pop(),{speechSkipped:true,failedCaptures:3});
+  dom.AudioContext=OriginalContext;heard='bus';
+  await render('mixed-nav','say',{},[],{});
+  empty=true;await record();empty=false;
+  await record();assert(button('다음').disabled);
+  await record();await click('다음');
+  assert.equal(submitted.pop().recordingCheck,'different');
+  uploaded.pop();heard='road';
   console.log('PASS single microphone tap, pre-speech pause, silence stop, Good! auto-advance, silence-only prompt');
   await render('say-ok','say');
   assert(!rootElement.textContent.includes('road'));

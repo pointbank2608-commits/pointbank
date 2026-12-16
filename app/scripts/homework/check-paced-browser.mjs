@@ -71,6 +71,49 @@ try {
   const issued=page.waitForResponse(r=>r.url().endsWith('/test-rpc') && r.request().postDataJSON().name==='hw_assign_draft');
   await send.click();
   assert.equal((await (await issued).json()).error,null);
+  await page.goto(origin+'/homework');
+  const row=page.locator('.hw-register-entry').filter({hasText:'Family Road Trip'}).first();
+  const menu=row.locator('.hw-row-menu');
+  await menu.locator('summary').click();
+  const closeNow=menu.getByRole('button',{name:'강제 마감하기'});
+  await closeNow.click();
+  await expect(menu.getByRole('alert')).toContainText('미완료 도장');
+  await menu.getByRole('button',{name:'취소'}).click();
+  await menu.getByRole('button',{name:'수정',exact:true}).click();
+  await expect(page.getByRole('dialog')).toContainText('매일 · 마감일까지');
+  await page.getByRole('dialog').getByRole('button',{name:'닫기',exact:true}).click();
+  await menu.locator('summary').click();
+  await row.getByRole('button',{name:'결과',exact:true}).click();
+  const report=page.locator('[data-tour=report]');
+  await expect(report).toContainText('매일 · 마감일까지');
+  await report.getByText('숙제 확인 캘린더',{exact:true}).click();
+  await expect(report).toContainText('제출 기록 없음');
+  await report.locator('details[open]').first().screenshot({path:shot('calendar')});
+  // Exercise the class calendar shortcut and the prior production schema without contacting real accounts.
+  let closed=null;
+  await page.route('**/test-rpc',async route=>{
+    const {name,args}=route.request().postDataJSON();
+    if(name==='hw_assignment_summary'){
+      const response=await route.fetch();
+      const json=await response.json();
+      delete json.data.startDay;delete json.data.dailySchedule;
+      return route.fulfill({json});
+    }
+    if(name==='hw_set_closed'){closed=args;return route.fulfill({json:{data:null,error:null}});}
+    if(name==='hw_class_calendar') return route.fulfill({json:{data:[],error:null}});
+    return route.fallback();
+  });
+  await page.reload();
+  await row.getByRole('button',{name:'결과',exact:true}).click();
+  await expect(report).toContainText('매일 · 마감일까지');
+  await expect(report.getByText('숙제 확인 캘린더',{exact:true})).toHaveCount(0);
+  await menu.locator('summary').click();await closeNow.click();
+  const assignment=await row.locator('[data-assignment]').getAttribute('data-assignment');
+  await menu.getByRole('button',{name:'마감하기',exact:true}).click();
+  await expect.poll(()=>closed).toEqual({p_assignment:assignment,p_closed:true});
+  await report.getByRole('button',{name:'반 캘린더 보기'}).click();
+  await expect(page.getByRole('heading',{name:'반 숙제 캘린더'})).toBeVisible();
+  await page.unroute('**/test-rpc');
   await page.goto(origin+'/s');
   await page.locator('input:not([type=tel]):not([type=checkbox])').first().fill('하늘');
   await page.locator('input[type=tel]').fill('01000000000');

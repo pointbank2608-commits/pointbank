@@ -34,7 +34,7 @@ function playable(blob: Blob) {
   });
 }
 
-export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void, onRecorded?: () => void, accepted: string[] = [], mode?: VoiceMode) {
+export function useHomeworkRecording(cache: string, expected: string, limit: number, onError: (message: string) => void, onRecorded?: () => void, accepted: string[] = [], mode?: VoiceMode, onCaptureFailure?:()=>void) {
   const shared = useContext(MicrophoneSession);
   const [own] = useState(createMicrophoneSession);
   const session = shared ?? own;
@@ -146,6 +146,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       setCapture(null);
       setPhase('idle');
       issues.current.add('file');
+      onCaptureFailure?.();
       report.current('녹음이 잘되지 않았어요. 다시 말해 볼까요?');
     }, 5000);
   }
@@ -155,6 +156,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
     stopping.current = false;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       issues.current.add('file');
+      onCaptureFailure?.();
       report.current('마이크 녹음이 지원되지 않아요. Safari나 Chrome에서 다시 열어 주세요.');
       return;
     }
@@ -172,6 +174,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
         if (generation.current !== attempt) return;
         releaseDevices();
         setPhase('idle');
+        onCaptureFailure?.();
         // A missing reply is not a denial in the teacher's results.
         report.current('마이크 응답이 없어요. 마이크 사용을 허용한 뒤 다시 눌러 주세요. 계속되면 Safari나 Chrome에서 열어 주세요.');
       }, microphoneRequestTimeoutMs);
@@ -201,6 +204,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
         setCapture(null);
         setPhase('idle');
         issues.current.add('file');
+        onCaptureFailure?.();
         report.current('녹음이 중단됐어요. 마이크를 확인하고 다시 녹음해 주세요.');
       };
       const tracks = stream.getAudioTracks();
@@ -235,6 +239,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
           busy.current = false;
           setPhase('idle');
           issues.current.add(silent ? 'silent' : 'file');
+          onCaptureFailure?.();
           report.current(silent ? '목소리가 들리지 않았어요. 마이크 가까이에서 다시 말해 주세요.'
             : message);
         };
@@ -322,6 +327,7 @@ export function useHomeworkRecording(cache: string, expected: string, limit: num
       busy.current = false;
       setPhase('idle');
       issues.current.add((err as DOMException).name==='NotAllowedError'?'permission':'file');
+      onCaptureFailure?.();
       report.current((err as DOMException).name === 'NotAllowedError'
         ? '브라우저의 사이트 설정에서 마이크 권한을 허용한 뒤 다시 눌러 주세요.'
         : (err as DOMException).name === 'NotFoundError' || (err as Error).message === 'microphone'

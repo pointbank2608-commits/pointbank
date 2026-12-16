@@ -177,7 +177,9 @@ function Runner({
     const linesLeft = item.kind === 'shadowing' && (shadowLinesDone.get(item.id) ?? 0) < (item.content?.lines?.length ?? 0);
     return { k: 'item', i: index, sub: linesLeft ? 'lines' : 'questions' };
   });
-  const currentIndex = phase.k === 'item' ? phase.i : -1;
+  // Browsing earlier words leaves the active item's bookmark, take and retry count intact.
+  const [reviewIndex,setReviewIndex]=useState<number>();
+  const currentIndex = phase.k === 'item' ? reviewIndex ?? phase.i : -1;
   const activeBlock = items[currentIndex]?.config.block;
   const upcoming = currentIndex >= 0 ? items[currentIndex+1]?.config.block : undefined;
   useEffect(() => { prepareCards(activeBlock, upcoming); }, [activeBlock, upcoming]);
@@ -191,7 +193,7 @@ function Runner({
   const shownAt = useRef(performance.now());
   const [questionVersion,setQuestionVersion]=useState(0);
   const pendingAnswer = useRef(false);
-  const sensorItem = phase.k === 'item' ? items[phase.i] : phase.k === 'retry' ? items.find(it => it.id === phase.keys[phase.pos]?.split(':')[0]) : undefined;
+  const sensorItem = phase.k === 'item' ? items[currentIndex] : phase.k === 'retry' ? items.find(it => it.id === phase.keys[phase.pos]?.split(':')[0]) : undefined;
   const rawQuestion = phase.k === 'retry' ? Number(phase.keys[phase.pos]?.split(':')[1])
     : feedback ? Number(feedback.key.split(':')[1])
     : phase.k === 'item' && phase.sub === 'questions' && !sensorItem?.config.game ? sensorItem?.content?.questions?.findIndex((_, qi) => !answers.has(answerKey(sensorItem.id, qi))) : undefined;
@@ -211,7 +213,7 @@ function Runner({
   let displayCount = progressCount;
   let displayTotal = progressTotal;
   if (phase.k === 'item' && currentGroup && items[phase.i].config.block?.groupKey) {
-    const earlier = currentGroup.indices.slice(0, currentGroup.indices.indexOf(phase.i));
+    const earlier = currentGroup.indices.slice(0, currentGroup.indices.indexOf(currentIndex));
     const offset = earlier.reduce((count, index) => count + activityCardCount(items[index]), 0);
     const questions = items[phase.i].content.questions;
     const nextQuestion = questions.findIndex((_, qi) => !answers.has(answerKey(items[phase.i].id, qi)));
@@ -597,7 +599,16 @@ function Runner({
     } else if (it.config.block?.type === 'study' && it.config.block.method === 'flip') {
       content = <FlipDeck key={it.id} text={it.config.block.text} onListen={()=>sensor('audio')} busy={busy} onDone={() => void completeItem(phase.i, { confirmed: true })} />;
     } else if (it.config.block && it.config.block.type !== 'watch' && it.config.block.completion !== 'answers') {
-      content = <BlockActivity key={it.id} item={it} api={api} preview={preview} previewHidden={previewHidden&&phase.i===first} onSensor={sensor} onDone={(meta) => completeItem(phase.i, meta, true)} />;
+      const method=it.config.block.method;
+      const group=currentGroup?.indices ?? [phase.i];
+      const pos=group.indexOf(currentIndex);
+      const previous=group[pos-1], next=group[pos+1];
+      const navigation=method==='material:learn' || method==='material:say' ? {
+        previous:pos>0 && doneItems.has(items[previous].id) && items[previous].config.block?.method===method
+          ? ()=>setReviewIndex(previous) : undefined,
+        review:reviewIndex!==undefined ? {item:items[reviewIndex],next:()=>setReviewIndex(next===phase.i ? undefined : next)} : undefined,
+      } : undefined;
+      content = <BlockActivity key={it.id} item={it} navigation={navigation} api={api} preview={preview} previewHidden={previewHidden&&phase.i===first} onSensor={sensor} onDone={(meta) => completeItem(phase.i, meta, true)} />;
       if (finalCheck) content = <StudioCard label={it.title}>{content}</StudioCard>;
     } else if (it.config.youtubePlaylist && it.config.watchDailyMax) {
       content = <ScheduledYoutubeWatch key={it.id} items={items} index={phase.i} doneItems={doneItems} openItem={openItem}

@@ -13,19 +13,18 @@ type Student = { id: string; name: string; status: Status; started: boolean; eli
 type Assignment = { id: string; day: string; title: string; closed: boolean; sourceTitle: string | null; students: Student[] };
 const ink = { pending:'text-slate-600 bg-slate-100', started:'text-blue-800 bg-blue-50', done:'text-green-800 bg-green-50', missing:'text-red-800 bg-red-50' };
 const button = 'min-h-11 rounded-xl border border-outline-variant px-3 font-bold';
-const defaultMonth = () => kstToday().slice(0,7);
 function labels(en: boolean) {
   return en ? {pending:'Not started',started:'Started',done:'Done',missing:'Missing'}
     : {pending:'미시작',started:'진행 중',done:'완료',missing:'미완료'};
 }
 
-export default function ClassHomeworkCalendar({ classId, onChanged }: { classId: string; onChanged: () => void }) {
+export default function ClassHomeworkCalendar({ classId, onChanged, initialDay }: { classId: string; initialDay?:string; onChanged: () => void }) {
   const {i18n} = useTranslation();
   const en = i18n.language.startsWith('en');
   const label = labels(en);
   const {notify} = useToast();
-  const [month,setMonth] = useState(defaultMonth);
-  const [day,setDay] = useState(() => kstToday());
+  const [month,setMonth] = useState(()=>(initialDay ?? kstToday()).slice(0,7));
+  const [day,setDay] = useState(() => initialDay ?? kstToday());
   const [rows,setRows] = useState<Assignment[]>([]);
   const [ready,setReady] = useState('');
   const [failed,setFailed] = useState(false);
