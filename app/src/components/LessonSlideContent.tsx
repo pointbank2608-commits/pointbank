@@ -16,6 +16,7 @@ import AttendanceBoard from './AttendanceBoard';
 import CanvasSlideView from './CanvasSlideView';
 import FlashcardStudy from './FlashcardStudy';
 import GrammarBoard from './GrammarBoard';
+import { FocusBoard } from './grammar/focus/FocusBoard';
 import PhonicsMarkedWord from './PhonicsMarkedWord';
 import QnaBoard from './QnaBoard';
 import DrillBoard from './DrillBoard';
@@ -195,6 +196,7 @@ export default function LessonSlideContent({
   }
 
   if (slide.kind === 'grammar') {
+    if(slide.focus) return <div className={boardBox}><FocusBoard key={slide.id} plan={slide.focus} teach onCue={onGrammarCue}/></div>;
     const point = grammarSlidePoint(slide);
     if (!point) return <div className="font-body-md text-body-md text-on-surface-variant">{t('curriculum.play.notFound')}</div>;
     const extra = slide.useWordList ? buildWordListSentences(point, grammarCards, 6, slide.seed ?? 0) : [];

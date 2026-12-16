@@ -1,0 +1,24 @@
+<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>클래스뱅크 · 골라 담는 문법</title>
+<style>
+body{margin:0;background:#f4f6f0;color:#153934;font:16px/1.5 "Malgun Gothic",sans-serif;word-break:keep-all}
+#studio{max-width:1220px;margin:auto;padding:24px 3vw}
+#studio header,.demo-row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+#studio header{padding-bottom:16px;border-bottom:2px solid #166353;margin-bottom:22px}
+#studio header strong{font-size:20px;letter-spacing:-.8px}#studio small{color:#48695e}
+#studio h1{font-size:28px;letter-spacing:-1.2px;margin:0}
+.demo-btn,#studio input[type=search]{font:inherit;cursor:pointer;background:white;color:#135b4c;border:1px solid #b1cbc2;border-radius:10px;padding:10px 15px;font-weight:bold}
+#studio input[type=search]{cursor:text;width:100%;margin:14px 0;font-weight:400}
+.demo-btn.start{background:#125f51;color:white}
+.demo-btn:disabled{opacity:.38;cursor:default}
+.demo-grid{display:grid;grid-template-columns:1fr 300px;gap:22px}
+.demo-grid>section,.demo-list{border:1px solid #cbdcd3;border-radius:18px;padding:20px;background:white;min-width:0}
+.demo-grid .demo-list{align-self:start;position:sticky;top:14px;max-height:84vh;overflow:auto}
+.demo-list p{margin:12px 0;color:#546e63}.demo-list h2{font-size:20px;margin:0}
+.demo-block{background:#f3f8f5;border-radius:12px;margin:14px 0;padding:10px}.demo-block.selected{outline:2px solid #1a8068}
+.demo-block button{font:inherit;cursor:pointer;background:transparent;color:#135b4c;border:none;padding:6px;font-size:14px}.demo-block .demo-name{font-weight:bold;font-size:16px;text-align:left;width:100%}
+.demo-list>.demo-btn{width:100%;margin-top:12px}
+#show{display:flex;flex-direction:column;height:100dvh;box-sizing:border-box;gap:14px;padding:16px;max-width:1920px;margin:auto}
+#show>.demo-row{font-size:18px;padding-inline:10px}
+#show .fg-board{min-height:0}
+@media(max-width:950px){.demo-grid{display:flex;flex-direction:column}.demo-grid>.demo-list{position:static;max-height:none;align-self:stretch}#studio{padding:12px}.demo-grid>section{padding:13px}}
+</style></head><body><div id="root"></div><script type="module" src="./grammar-focus.tsx"></script></body></html>

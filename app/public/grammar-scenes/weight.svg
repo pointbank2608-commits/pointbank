@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 290" role="img" aria-label="파란 가방 4kg, 노란 가방 2kg">
+<rect width="380" height="290" fill="#e2effb"/>
+<text x="96" y="46" text-anchor="middle" font-family="Arial,Malgun Gothic,sans-serif" font-size="21" font-weight="700" fill="#1b4543">4 kg</text>
+<text x="283" y="46" text-anchor="middle" font-family="Arial,Malgun Gothic,sans-serif" font-size="21" font-weight="700" fill="#1b4543">2 kg</text>
+<g transform="translate(96 155)">
+<rect x="-17" y="-79" width="34" height="30" rx="12" stroke="#275ca1" stroke-width="8" fill="none"/>
+<rect x="-61" y="-10" width="122" height="64" rx="13" fill="#275ca1"/>
+<rect x="-51" y="-65" width="102" height="129" rx="28" fill="#4990dd"/>
+<path d="M-40-13v-11q0-29 31-29h18q31 0 31 29v11" stroke="#275ca1" stroke-width="4" fill="none"/>
+<rect x="-39" y="0" width="78" height="52" rx="11" fill="#275ca1"/>
+<path d="M-39 13h78m-13 0v10" stroke="#ffda8e" stroke-width="4"/>
+<path d="M0-43l14 14L0-15l-14-14z" fill="#ffe0ab"/>
+<path d="M-3-32v7m6-7v7" stroke="#275ca1" stroke-width="2"/>
+</g>
+<g transform="translate(283 155)">
+<rect x="-17" y="-79" width="34" height="30" rx="12" stroke="#b7671d" stroke-width="8" fill="none"/>
+<rect x="-61" y="-10" width="122" height="64" rx="13" fill="#b7671d"/>
+<rect x="-51" y="-65" width="102" height="129" rx="28" fill="#ffb837"/>
+<path d="M-40-13v-11q0-29 31-29h18q31 0 31 29v11" stroke="#b7671d" stroke-width="4" fill="none"/>
+<rect x="-39" y="0" width="78" height="52" rx="11" fill="#b7671d"/>
+<path d="M-39 13h78m-13 0v10" stroke="#ffda8e" stroke-width="4"/>
+<path d="M0-43l14 14L0-15l-14-14z" fill="#ffe0ab"/>
+<path d="M-3-32v7m6-7v7" stroke="#b7671d" stroke-width="2"/>
+</g>
+<text x="96" y="258" text-anchor="middle" font-family="Arial,Malgun Gothic,sans-serif" font-size="17" font-weight="700" fill="#1b4543">파란 가방</text>
+<text x="283" y="258" text-anchor="middle" font-family="Arial,Malgun Gothic,sans-serif" font-size="17" font-weight="700" fill="#1b4543">노란 가방</text>
+</svg>

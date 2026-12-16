@@ -1,0 +1,103 @@
+import type { Topic } from '../topics'
+
+// 진행과 완료
+export const aspect: Record<string, Topic> = {
+  I01: {
+    title: "현재진행 be + -ing", art: "kite", scene: "지금 무엇을 만드는 중일까요?",
+    chunks: [["I’m making","만들고 있어요"],["a kite","연을"],["now.","지금"]], focus: 0, meaning: "지금 연을 만들고 있어요.",
+    why: "지금 하는 중이라 am과 ing가 둘 다 필요해요. make는 끝 e를 빼고 ing를 붙여요.",
+    example: "She is running now.", translation: "지금 달리고 있어요.", wrong: "She is runing now.",
+    prompt: "They ___ drawing now.", answer: "are", distractor: "is",
+  },
+  I02: {
+    title: "과거진행 was, were + -ing", art: "cook", scene: "전화벨이 울리던 순간",
+    chunks: [["I was cooking","요리하고 있었어요"],["when you called.","네가 전화했을 때"]], focus: 0, meaning: "네가 전화했을 때 요리 중이었어.",
+    why: "전화가 온 과거의 그 순간에도 요리가 이어지고 있었어요. was나 were와 ing로 그 장면을 보여 줘요.",
+    example: "They were eating when I arrived.", translation: "내가 도착했을 때 먹고 있었어요.", wrong: "They was eating when I arrived.",
+    prompt: "I was ___ when she came.", answer: "reading", distractor: "read",
+  },
+  I03: {
+    title: "미래진행 will be + -ing", art: "plane", scene: "내일 정오의 내 모습",
+    chunks: [["I’ll be flying","비행 중일 거예요"],["at noon tomorrow.","내일 정오에"]], focus: 0, meaning: "내일 정오에는 비행기를 타고 있을 거예요.",
+    why: "미래의 한 순간을 멈춰 보세요. 그때도 진행 중일 행동이라 will 다음에 be와 ing가 와요.",
+    example: "She will be working at ten.", translation: "열 시에는 일하고 있을 거예요.", wrong: "She will be work at ten.",
+    prompt: "We will ___ eating at noon.", answer: "be", distractor: "are",
+  },
+  I04: {
+    title: "현재완료 형태와 질문", art: "work", scene: "지금까지 다 했나요?",
+    chunks: [["Have you finished","끝냈나요"],["your work?","할 일을"]], focus: 0, meaning: "할 일을 다 끝냈나요?",
+    why: "지금 다 된 상태인지 궁금해요. You have finished에서 Have를 앞으로 보내고 finished는 그대로 둬요.",
+    example: "Has he eaten yet?", translation: "그는 벌써 먹었나요?", wrong: "Has he ate yet?",
+    prompt: "___ they arrived yet?", answer: "Have", distractor: "Has",
+  },
+  I05: {
+    title: "현재완료 경험", art: "island", scene: "다녀온 횟수",
+    chunks: [["I’ve been to","가 본 적 있어요"],["Jeju","제주에"],["twice.","두 번"]], focus: 0, meaning: "제주에 두 번 가 봤어요.",
+    why: "태어나서 지금까지의 경험을 세요. have been to는 다녀왔다는 말이고 has gone to는 떠나서 아직 돌아오지 않은 상황에 써요.",
+    example: "I have seen it twice.", translation: "그걸 두 번 봤어요.", wrong: "I have saw it twice.",
+    prompt: "Have you ever ___ to Seoul?", answer: "been", distractor: "went",
+  },
+  I06: {
+    title: "현재완료 계속, for와 since", art: "house", scene: "언제부터 살았나요?",
+    chunks: [["I’ve lived","살아왔어요"],["here","여기서"],["since 2020.","2020년부터"]], focus: 0, meaning: "2020년부터 여기 살고 있어요.",
+    why: "그때 시작해 지금도 살아요. 시작점을 찍으면 since, 이어진 시간의 길이는 for예요.",
+    example: "We’ve lived here for two years.", translation: "여기 산 지 2년이에요.", wrong: "We’ve lived here since two years.",
+    prompt: "I’ve known her ___ May.", answer: "since", distractor: "for",
+  },
+  I07: {
+    title: "현재완료 완료, just와 already", art: "lunch", scene: "방금 끝난 식사",
+    chunks: [["I’ve","나는 ~했어요"],["just finished","방금 끝냈어요"],["lunch.","점심을"]], focus: 1, meaning: "방금 점심을 다 먹었어요.",
+    why: "막 끝났으면 just, 생각보다 벌써 끝났으면 already예요. 보통 have와 과거분사 사이에 놓아요.",
+    example: "She has already done it.", translation: "그 아이는 벌써 해냈어요.", wrong: "She has already did it.",
+    prompt: "He has just ___ home.", answer: "gone", distractor: "went",
+  },
+  I08: {
+    title: "현재완료 결과", art: "key", scene: "지금도 문을 못 열어요",
+    chunks: [["I’ve lost","잃어버렸어요"],["my key.","열쇠를"],["I can’t get in.","들어갈 수 없어요"]], focus: 0, meaning: "열쇠를 잃어버려서 들어갈 수 없어요.",
+    why: "잃어버린 일의 결과가 지금까지 남아 있어요. have 뒤에 lose의 과거분사 lost를 써요.",
+    example: "He has broken his arm.", translation: "그는 팔이 부러진 상태예요.", wrong: "He has broke his arm.",
+    prompt: "She has ___ my pen. I can’t write.", answer: "taken", distractor: "took",
+  },
+  I09: {
+    title: "과거완료로 더 앞선 일 말하기", art: "bus", scene: "도착하기 전에 떠난 버스",
+    chunks: [["The bus","버스가"],["had left","이미 떠났어요"],["when I arrived.","내가 도착했을 때"]], focus: 1, meaning: "내가 도착했을 때 버스는 이미 떠났어요.",
+    why: "내가 도착한 것도 과거예요. 그보다 먼저 끝난 출발에는 had와 과거분사를 써서 순서를 보여 줘요.",
+    example: "We had eaten before noon.", translation: "정오 전에 이미 먹었어요.", wrong: "We had ate before noon.",
+    prompt: "She had ___ before I came.", answer: "gone", distractor: "went",
+  },
+  I10: {
+    title: "미래완료로 기한까지 끝날 일 말하기", art: "calendar", scene: "금요일까지 끝날 일",
+    chunks: [["I’ll have finished","이미 끝냈을 거예요"],["by Friday.","금요일까지"]], focus: 0, meaning: "금요일까지는 다 끝냈을 거예요.",
+    why: "금요일이 됐다고 상상하고 이미 끝낸 일을 돌아봐요. will 뒤에 have와 과거분사를 붙여요.",
+    example: "He’ll have left by then.", translation: "그때쯤이면 이미 떠났을 거예요.", wrong: "He’ll have leave by then.",
+    prompt: "By noon we will have ___ it.", answer: "written", distractor: "wrote",
+  },
+  I11: {
+    title: "현재완료진행", art: "book", scene: "한 시간째 읽고 있어요",
+    chunks: [["I’ve been reading","계속 읽고 있어요"],["for an hour.","한 시간 동안"]], focus: 0, meaning: "한 시간째 읽고 있어요.",
+    why: "한 시간 전에 시작해서 지금까지 이어진 행동에 주목해요. have been 다음에 읽는 중이라는 reading을 놓아요.",
+    example: "She has been waiting since six.", translation: "여섯 시부터 기다리고 있어요.", wrong: "She has been wait since six.",
+    prompt: "We have ___ running for an hour.", answer: "been", distractor: "be",
+  },
+  I12: {
+    title: "과거완료진행", art: "clock", scene: "버스가 올 때까지 기다렸어요",
+    chunks: [["I’d been waiting","계속 기다리고 있었어요"],["for an hour","한 시간 동안"],["when it came.","그게 왔을 때"]], focus: 0, meaning: "버스가 왔을 때 이미 한 시간째 기다리던 중이었어요.",
+    why: "기준이 지금이 아니라 버스가 온 과거예요. 그때까지 이어진 일이라 I’d는 I had를 줄인 말이에요.",
+    example: "She had been working for hours when I called.", translation: "전화했을 때 몇 시간째 일하던 중이었어요.", wrong: "She had been worked for hours when I called.",
+    prompt: "He had ___ sleeping for an hour when I arrived.", answer: "been", distractor: "being",
+  },
+  I13: {
+    title: "미래완료진행", art: "teacher", scene: "7월이면 얼마나 가르친 걸까요?",
+    chunks: [["By July,","7월이면"],["I’ll have been teaching","계속 가르쳐 온 셈이에요"],["for a year.","1년 동안"]], focus: 1, meaning: "7월이면 가르친 지 1년이 돼요.",
+    why: "미래의 7월까지 이어질 활동의 길이를 재요. will have been 뒤에 가르치는 행동을 ing로 적어요.",
+    example: "By June we’ll have been living here for a year.", translation: "6월이면 여기 산 지 1년이에요.", wrong: "By June we’ll have been live here for a year.",
+    prompt: "By noon I’ll have ___ working for six hours.", answer: "been", distractor: "be",
+  },
+  I14: {
+    title: "상태동사와 진행형 제한", art: "answer", scene: "정답을 이미 알아요",
+    chunks: [["I","나는"],["know","알아요"],["the answer.","정답을"]], focus: 1, meaning: "나는 정답을 알아요.",
+    why: "‘알다’는 지금 하는 동작보다 머릿속 상태를 보여 줘요. 지금도 안다고 할 때 보통 know를 그대로 써요.",
+    example: "I know her name.", translation: "나는 그 아이 이름을 알아요.", wrong: "I am knowing her name.",
+    prompt: "He ___ the answer.", answer: "knows", distractor: "is knowing",
+  },
+}

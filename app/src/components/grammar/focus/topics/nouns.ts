@@ -1,0 +1,103 @@
+import type { Topic } from '../topics'
+
+// 명사와 관사
+export const nouns: Record<string, Topic> = {
+  D01: {
+    title: "a와 an을 첫소리로 고르기", art: "uniform", scene: "유니폼은 왜 a로 시작할까요?",
+    chunks: [["I need","필요해요"],["a uniform.","교복 한 벌"]], focus: 1, meaning: "교복 한 벌이 필요해요.",
+    why: "철자보다 첫소리를 들어요. uniform은 ‘유’로 시작해 a, hour는 h가 안 들려 an을 써요.",
+    example: "We waited an hour.", translation: "한 시간 기다렸어요.", wrong: "We waited a hour.",
+    prompt: "She has ___ umbrella.", answer: "an", distractor: "a",
+  },
+  D02: {
+    title: "규칙 복수형 -s, -es, -ies", art: "box", scene: "상자가 두 개예요",
+    chunks: [["One box","상자 하나"],["holds","담고 있어요"],["two watches.","시계 두 개"]], focus: 2, meaning: "상자 하나에 시계 두 개가 들어 있어요.",
+    why: "보통 s를 붙여요. box와 watch는 끝소리 뒤에 es, 자음 뒤 y로 끝나는 baby는 y 대신 ies를 붙여요.",
+    example: "I see three boxes.", translation: "상자 세 개가 보여요.", wrong: "I see three boxs.",
+    prompt: "Two ___ are asleep.", answer: "babies", distractor: "babys",
+  },
+  D03: {
+    title: "불규칙 복수형", art: "child", scene: "아이들이 둘이면?",
+    chunks: [["I see","보여요"],["two children.","아이 두 명"]], focus: 1, meaning: "아이 두 명이 보여요.",
+    why: "child는 여러 명이 되면 단어 모양이 children으로 바뀌어요. 여기에 s를 또 붙이지 않아요.",
+    example: "Two men came in.", translation: "남자 두 명이 들어왔어요.", wrong: "Two mans came in.",
+    prompt: "Three ___ are playing.", answer: "children", distractor: "childs",
+  },
+  D04: {
+    title: "셀 수 있는 명사와 없는 명사", art: "water", scene: "사과와 물을 챙겨요",
+    chunks: [["I packed","챙겼어요"],["two apples","사과 두 개"],["and","그리고"],["some water.","물 조금"]], focus: 3, meaning: "사과 두 개와 물을 조금 챙겼어요.",
+    why: "사과는 한 개씩 구분돼요. 물은 한 덩어리의 양으로 보니까 컵 같은 기준이 있어야 개수를 셀 수 있어요.",
+    example: "We need some rice for this bowl.", translation: "이 그릇에 담을 쌀이 조금 필요해요.", wrong: "We need two rices for this bowl.",
+    prompt: "물의 양을 말해요. I need ___.", answer: "some water", distractor: "a few water",
+  },
+  D05: {
+    title: "셀 수 없는 것을 단위로 세기", art: "bread", scene: "식빵을 두 장만 주세요",
+    chunks: [["I need","필요해요"],["two slices","두 장"],["of bread.","빵의"]], focus: 1, meaning: "빵 두 장이 필요해요.",
+    why: "세는 것은 빵의 재료가 아니라 잘라 놓은 조각이에요. 두 장이라서 slice에 s를 붙여요.",
+    example: "He drank two glasses of milk.", translation: "우유 두 잔을 마셨어요.", wrong: "He drank two glass of milk.",
+    prompt: "I bought three ___ of water.", answer: "bottles", distractor: "bottle",
+  },
+  D06: {
+    title: "some과 any로 수량 말하기", art: "milk", scene: "냉장고에 우유가 남았나요?",
+    chunks: [["Do we have","우리에게 있나요"],["any milk?","우유가 조금이라도"]], focus: 1, meaning: "우리 우유 좀 있어요?",
+    why: "있는지 몰라 물을 때는 보통 any, 있다고 알려 줄 때는 some을 써요. 음식을 권할 때는 질문이어도 some을 자주 써요.",
+    example: "We don’t have any milk.", translation: "우유가 하나도 없어요.", wrong: "We don’t have many milk.",
+    prompt: "주스가 조금 있어요. There is ___ juice.", answer: "some", distractor: "many",
+  },
+  D07: {
+    title: "the로 이미 아는 대상 가리키기", art: "dog", scene: "처음 본 개를 다시 말해요",
+    chunks: [["I saw a dog.","개 한 마리를 봤어요"],["The dog","그 개는"],["was wet.","젖어 있었어요"]], focus: 1, meaning: "개 한 마리를 봤는데 그 개가 젖어 있었어요.",
+    why: "처음엔 어떤 개인지 몰라 a를 써요. 다음에는 둘 다 방금 본 개를 떠올릴 수 있어 the를 써요.",
+    example: "I found a key. The key was rusty.", translation: "열쇠를 찾았는데 녹슬어 있었어요.", wrong: "I found a key. An key was rusty.",
+    prompt: "방금 말한 그 책이에요. I bought a book. ___ book is blue.", answer: "The", distractor: "An",
+  },
+  D08: {
+    title: "일반적인 대상을 말할 때 관사 생략", art: "dog", scene: "개 한 마리일까요, 개 전체일까요?",
+    chunks: [["Dogs","개들은"],["need","필요로 해요"],["exercise.","운동을"]], focus: 0, meaning: "개는 운동이 필요해요.",
+    why: "어느 집 개인지 정하지 않고 개라는 동물 전체를 말해요. 이때 복수형 앞에 관사를 붙이지 않아도 돼요.",
+    example: "Birds have wings.", translation: "새는 날개가 있어요.", wrong: "A birds have wings.",
+    prompt: "고양이 전반을 말해요. ___ need sleep.", answer: "Cats", distractor: "An cats",
+  },
+  D09: {
+    title: "many와 much", art: "book", scene: "책 수와 읽을 시간",
+    chunks: [["I have","내게 있어요"],["many books","책 여러 권"],["but not much time.","하지만 시간은 별로 없어요"]], focus: 1, meaning: "책은 많은데 시간이 별로 없어요.",
+    why: "몇 권인지 세는 books 앞에는 many, 얼마나 되는지 양으로 보는 time 앞에는 much를 써요.",
+    example: "I don’t have much money.", translation: "돈이 많지 않아요.", wrong: "I don’t have many money.",
+    prompt: "How ___ students came?", answer: "many", distractor: "much",
+  },
+  D10: {
+    title: "few와 a few", art: "chair", scene: "남은 자리에 앉을 수 있어요",
+    chunks: [["We still have","아직 남았어요"],["a few seats.","자리 몇 개"]], focus: 1, meaning: "아직 자리가 몇 개 있어요.",
+    why: "a few는 적어도 몇 개는 있다는 말이고 few는 거의 없다는 말이에요. 둘 다 셀 수 있는 여러 개 앞에 와요.",
+    example: "I have a few coins.", translation: "동전이 몇 개 있어요.", wrong: "I have a little coins.",
+    prompt: "친구가 몇 명은 있어요. I have ___ friends.", answer: "a few", distractor: "few",
+  },
+  D11: {
+    title: "little과 a little", art: "time", scene: "시간이 거의 없어요",
+    chunks: [["There is","있어요"],["little time","시간이 거의 안"],["left.","남은"]], focus: 1, meaning: "남은 시간이 거의 없어요.",
+    why: "시간을 양으로 봐요. little은 거의 없어서 부족하다는 느낌이고 a little은 조금은 남았다는 느낌이에요.",
+    example: "There is a little milk left.", translation: "우유가 조금 남았어요.", wrong: "There is a few milk left.",
+    prompt: "물이 거의 없어요. We have ___ water.", answer: "little", distractor: "a little",
+  },
+  D12: {
+    title: "How many로 개수 묻기", art: "book", scene: "책이 몇 권인가요?",
+    chunks: [["How many books","책 몇 권을"],["do you have?","가지고 있나요"]], focus: 0, meaning: "책을 몇 권 가지고 있나요?",
+    why: "답이 한 권일 수도 있지만 질문할 때는 몇 개인지 모르니 How many 뒤에 복수형을 붙여요.",
+    example: "How many bags are there?", translation: "가방이 몇 개 있나요?", wrong: "How many bag are there?",
+    prompt: "How ___ apples do you need?", answer: "many", distractor: "much",
+  },
+  D13: {
+    title: "How much로 양 묻기", art: "water", scene: "물을 얼마나 부을까요?",
+    chunks: [["How much water","물을 얼마나"],["do you need?","필요로 하나요"]], focus: 0, meaning: "물이 얼마나 필요해요?",
+    why: "물을 그대로 물으면 양이라서 much예요. 몇 컵인지 물으면 cups를 셀 수 있어 How many cups라고 해요.",
+    example: "How much sugar is left?", translation: "설탕이 얼마나 남았나요?", wrong: "How many sugar is left?",
+    prompt: "How ___ milk did you use?", answer: "much", distractor: "many",
+  },
+  D14: {
+    title: "How much로 가격 묻기", art: "pen", scene: "문구점에서 가격을 물어요",
+    chunks: [["How much","얼마"],["is","인가요"],["this pen?","이 펜은"]], focus: 0, meaning: "이 펜은 얼마예요?",
+    why: "뒤에 물건이 있고 돈으로 대답한다면 가격을 묻는 거예요. 펜 하나는 is, 여러 자루는 are로 받아요.",
+    example: "How much are these pens?", translation: "이 펜들은 얼마예요?", wrong: "How much is these pens?",
+    prompt: "How much ___ that hat?", answer: "is", distractor: "are",
+  },
+}

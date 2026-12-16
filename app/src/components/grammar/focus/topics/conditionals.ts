@@ -1,0 +1,103 @@
+import type { Topic } from '../topics'
+
+// 조건과 가정
+export const conditionals: Record<string, Topic> = {
+  P01: {
+    title: "조건 if와 미래를 나타내는 현재형", art: "rain", scene: "비가 오면 계획을 바꿔요",
+    chunks: [["If it rains,","비가 오면"],["we will stay home.","우리는 집에 있을 거예요"]], focus: 0, meaning: "비가 오면 집에 있을 거예요.",
+    why: "내일 일이라도 조건을 거는 if 안에는 보통 현재형을 써요. 조건이 맞을 때 할 일에 will을 붙여요.",
+    example: "If she comes, I’ll call.", translation: "그 아이가 오면 전화할게요.", wrong: "If she come, I’ll call.",
+    prompt: "If he ___ tomorrow, we’ll start.", answer: "arrives", distractor: "will arrive",
+  },
+  P02: {
+    title: "as long as로 조건 걸기", art: "quiet", scene: "함께 오려면 지킬 약속",
+    chunks: [["You can come","와도 돼요"],["as long as","~한다면"],["you are quiet.","네가 조용히 있어요"]], focus: 1, meaning: "조용히만 하면 와도 돼.",
+    why: "시간의 길이를 재지 않아요. 허락받기 위해 지켜야 할 조건을 as long as 뒤에 붙여요.",
+    example: "You can stay as long as you help.", translation: "돕기만 하면 머물러도 돼.", wrong: "You can stay as long than you help.",
+    prompt: "You may play as ___ as you follow the rules.", answer: "long", distractor: "longer",
+  },
+  P03: {
+    title: "가정법 과거로 현재 상상하기", art: "bird", scene: "지금 날개가 있다면",
+    chunks: [["If I were a bird,","내가 새라면"],["I would fly.","날아갈 텐데"]], focus: 0, meaning: "내가 새라면 날아갈 텐데.",
+    why: "지금 나는 새가 아니에요. 현실에서 거리를 두려고 were를 썼어요. 상상 속 결과는 would와 행동의 기본 모양이에요.",
+    example: "If I were taller, I would play basketball.", translation: "키가 더 크다면 농구를 할 텐데.", wrong: "If I were taller, I would played basketball.",
+    prompt: "If I had wings, I would ___.", answer: "fly", distractor: "flew",
+  },
+  P04: {
+    title: "가정법 과거완료로 지난 일 바꾸기", art: "bus", scene: "놓쳐 버린 버스",
+    chunks: [["If I had left early,","일찍 나섰더라면"],["I would have caught","잡았을 텐데"],["the bus.","버스를"]], focus: 0, meaning: "일찍 나섰더라면 버스를 탔을 텐데.",
+    why: "이미 지나간 일을 바꿔 상상해요. 조건은 had와 과거분사, 결과는 would have와 과거분사를 써요.",
+    example: "If I had seen you, I would have waved.", translation: "널 봤더라면 손을 흔들었을 텐데.", wrong: "If I had saw you, I would have waved.",
+    prompt: "If he had run, he would have ___.", answer: "won", distractor: "win",
+  },
+  P05: {
+    title: "과거 조건과 현재 결과의 혼합가정법", art: "sleep", scene: "어젯밤과 지금의 기분",
+    chunks: [["If I had slept well,","푹 잤더라면"],["I wouldn’t be tired now.","지금 피곤하지 않을 텐데"]], focus: 1, meaning: "푹 잤더라면 지금 안 피곤할 텐데.",
+    why: "잠잔 건 과거라 had slept예요. 결과는 now가 알려 주듯 지금이라 would 뒤에 be를 바로 써요.",
+    example: "If I had studied, I would know the answer now.", translation: "공부했더라면 지금 답을 알 텐데.", wrong: "If I had studied, I would knew the answer now.",
+    prompt: "If she had left earlier, she would ___ here now.", answer: "be", distractor: "been",
+  },
+  P06: {
+    title: "I wish로 현재 소원 말하기", art: "swim", scene: "지금 할 수 있으면 좋겠어요",
+    chunks: [["I wish","좋겠어요"],["I could swim.","수영할 줄 안다면"]], focus: 1, meaning: "수영할 줄 알면 좋겠어요.",
+    why: "지금 못해서 아쉬워요. 현재 사실과 다른 바람을 can에서 한 걸음 물린 could로 표현해요.",
+    example: "I wish I could dance.", translation: "춤출 줄 알면 좋겠어요.", wrong: "I wish I could danced.",
+    prompt: "I wish I ___ taller now.", answer: "were", distractor: "been",
+  },
+  P07: {
+    title: "I wish로 과거 후회하기", art: "study", scene: "지난 시험이 아쉬워요",
+    chunks: [["I wish","좋았을 텐데"],["I had studied harder.","더 열심히 공부했더라면"]], focus: 1, meaning: "더 열심히 공부했더라면 좋았을 텐데.",
+    why: "시험이 끝나서 바꿀 수 없어요. 지난 행동을 후회하면 wish 뒤에 had와 과거분사를 붙여요.",
+    example: "I wish I had gone there.", translation: "거기 갔더라면 좋았을 텐데.", wrong: "I wish I had went there.",
+    prompt: "I wish I had ___ a photo.", answer: "taken", distractor: "took",
+  },
+  P08: {
+    title: "as if로 사실과 다른 상황 묘사하기", art: "talk", scene: "다 아는 것처럼 말해요",
+    chunks: [["He talks","그가 말해요"],["as if","마치 ~인 것처럼"],["he knew everything.","그가 다 안다"]], focus: 1, meaning: "그는 마치 모든 걸 아는 것처럼 말해요.",
+    why: "실제로 다 안다고 믿지 않아요. 지금 하는 말이지만 사실과 거리가 있다는 뜻으로 knew를 썼어요.",
+    example: "He acts as if he were the boss.", translation: "그가 마치 사장인 듯 행동해요.", wrong: "He acts as of he were the boss.",
+    prompt: "She talks as if she ___ me.", answer: "knew", distractor: "knowing",
+  },
+  P09: {
+    title: "without으로 가정 표현하기", art: "help", scene: "도움이 없었다면",
+    chunks: [["Without your help,","네 도움이 없었다면"],["I would have failed.","실패했을 거야"]], focus: 0, meaning: "네 도움이 없었더라면 실패했을 거야.",
+    why: "실제로는 도움을 받았어요. without 뒤에 명사를 놓아 ‘그것이 없었다면’이라는 조건을 짧게 만들어요.",
+    example: "Without your advice, I would be lost.", translation: "네 조언이 없다면 난 막막할 거야.", wrong: "Without you advice, I would be lost.",
+    prompt: "Without your help, I would have ___.", answer: "failed", distractor: "fail",
+  },
+  P10: {
+    title: "if 생략과 도치", art: "help", scene: "if가 보이지 않는 조건",
+    chunks: [["Had I known,","알았더라면"],["I would have helped.","도왔을 텐데"]], focus: 0, meaning: "내가 알았더라면 도왔을 텐데.",
+    why: "If I had known에서 if를 빼고 had를 I 앞으로 옮겼어요. 뒤에 결과가 이어지니 질문과 구별해요.",
+    example: "Had she left early, she would have arrived.", translation: "그 아이가 일찍 떠났더라면 도착했을 텐데.", wrong: "Had she leave early, she would have arrived.",
+    prompt: "If I had seen을 줄여요. ___ seen him, I would have waved.", answer: "Had I", distractor: "I had",
+  },
+  P11: {
+    title: "It's time + 주어 + 과거형", art: "home", scene: "이제 집에 갈 시간이야",
+    chunks: [["It’s time","이제 ~할 때야"],["we went home.","우리가 집에 가다"]], focus: 1, meaning: "이제 집에 갈 때야.",
+    why: "went가 있어도 이미 갔다는 뜻이 아니에요. It’s time 뒤에 사람과 과거형을 놓아 지금 할 때가 됐다고 알려요.",
+    example: "It’s time we left.", translation: "이제 떠날 시간이야.", wrong: "It’s time we leaving.",
+    prompt: "It’s time you ___ to bed.", answer: "went", distractor: "gone",
+  },
+  P12: {
+    title: "요구와 제안 뒤 that + 동사원형", art: "leave", scene: "아직 하지 않은 행동을 제안해요",
+    chunks: [["She suggested","그 아이는 제안했어요"],["that he","그가"],["leave early.","일찍 떠나도록"]], focus: 2, meaning: "그가 일찍 떠나면 좋겠다고 제안했어요.",
+    why: "이미 떠났다는 보고와 달라요. 요구나 제안을 담는 that절에서 should를 생략하는 형태라 he 뒤에도 원형 leave가 와요.",
+    example: "I suggest that he go first.", translation: "그가 먼저 가는 것을 제안해요.", wrong: "I suggest that he going first.",
+    prompt: "동사원형을 고르세요. We asked that she ___ present.", answer: "be", distractor: "been",
+  },
+  P13: {
+    title: "as long as로 지속되는 시간 말하기", art: "clock", scene: "원하는 만큼 머물러요",
+    chunks: [["Stay","머물러요"],["as long as","~하는 동안만큼"],["you like.","원하는"]], focus: 1, meaning: "원하는 만큼 오래 있어요.",
+    why: "무슨 조건을 지키라는 말보다 머무는 시간의 길이에 초점이 있어요. 몇 시간 있을지로 답할 수 있어요.",
+    example: "I’ll stay as long as I can.", translation: "가능한 한 오래 머물게요.", wrong: "I’ll stay as longer as I can.",
+    prompt: "Stay as long ___ you want.", answer: "as", distractor: "than",
+  },
+  P14: {
+    title: "unless로 예외 조건 말하기", art: "rain", scene: "비가 올 때만 취소해요",
+    chunks: [["Unless it rains,","비가 오지 않으면"],["we’ll play outside.","밖에서 놀 거예요"]], focus: 0, meaning: "비가 오지 않으면 밖에서 놀 거예요.",
+    why: "unless는 if와 not을 함께 담아요. 비가 안 와야 밖에서 놀 수 있으니 not을 또 붙이지 않아요.",
+    example: "Unless it rains, we’ll go.", translation: "비가 안 오면 갈 거예요.", wrong: "Unless it doesn’t rain, we’ll go.",
+    prompt: "늦지 않으면 돼요. You can join unless you ___ late.", answer: "are", distractor: "aren’t",
+  },
+}
