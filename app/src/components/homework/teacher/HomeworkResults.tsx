@@ -90,11 +90,9 @@ export default function HomeworkResults({
     const set = new Set(words.map((w) => w.toLowerCase()));
     return classCards.filter((c) => set.has(c.word.toLowerCase()));
   };
-  // 반 평균: 끝낸 학생의 점수·시간
+  // 제출을 마친 학생들의 평균 정답률
   const gradedQuestions = done.reduce((n, s) => n + (s.submitted_total ?? totalQ), 0);
   const avgPct = gradedQuestions > 0 ? Math.round((100 * done.reduce((n, s) => n + s.correct, 0)) / gradedQuestions) : null;
-  const withMin = done.filter((s) => s.minutes !== null);
-  const avgMin = withMin.length ? Math.round(withMin.reduce((n, s) => n + (s.minutes ?? 0), 0) / withMin.length) : null;
 
   const reminder = t('studentHw.reminderMessage', {
     names: notDone.map((s) => s.name).join(', '),
@@ -128,10 +126,6 @@ export default function HomeworkResults({
           <div className={stat}>
             <div className="text-xl font-bold tabular-nums">{avgPct === null ? '–' : `${avgPct}%`}</div>
             <div className="text-xs text-on-surface-variant">일반 학습 평균 정답률</div>
-          </div>
-          <div className={stat}>
-            <div className="text-xl font-bold tabular-nums">{avgMin === null ? '–' : t('studentHw.minutes', { n: avgMin })}</div>
-            <div className="text-xs text-on-surface-variant">평균 시간</div>
           </div>
           <div className={stat}>
             <div className="text-xl font-bold tabular-nums">{hw.material_workload
@@ -227,7 +221,6 @@ export default function HomeworkResults({
               {s.archived && <span className="text-xs">({t('studentHw.archived')})</span>}
               <span className={'rounded-full px-2.5 py-1 text-sm font-bold '+pill(s.status)}>{s.status==='none' && !i18n.language.startsWith('en')?'미제출':t('studentHw.status_'+s.status)}</span>
               <span className="text-sm text-on-surface-variant">{s.rewarded?t('studentHw.rewarded'):s.rewarded===false?'포인트 미지급':'포인트 —'}</span>
-              {s.minutes!=null && <span className="text-sm">학습 시간 <b>{t('studentHw.minutes',{n:s.minutes})}</b></span>}
               {total>0 && <button type="button" aria-expanded={open} aria-label={s.name+(open?' 학생 접기':' 학생 보기')}
                 className="ml-auto inline-flex items-center gap-1 rounded-xl border border-blue-200 px-3 py-2 text-sm font-bold text-primary hover:bg-primary hover:text-white aria-expanded:bg-primary aria-expanded:text-white"
                 onClick={toggle}>{open?'접기':'학생 보기'}<span className="material-symbols-outlined" aria-hidden>{open?'expand_less':'chevron_right'}</span></button>}

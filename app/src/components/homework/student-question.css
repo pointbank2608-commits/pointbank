@@ -1,6 +1,55 @@
+.hw-meaning-card {
+  container: meaning / inline-size;
+  padding: clamp(0.875rem, 3%, 1.75rem);
+}
+
 .hw-meaning-card [data-studio-prompt] {
   color: #172b4d;
+  word-break: keep-all;
+  text-wrap: balance;
   overflow-wrap: anywhere;
+}
+
+/* 미리보기는 큰 모니터 안에서도 휴대폰 폭이다. 보기보다 채점 표시를 먼저 줄바꿈한다. */
+.hw-meaning-card [data-choice] {
+  word-break: keep-all;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.625rem;
+}
+
+.hw-meaning-card [data-choice] > :nth-child(2) {
+  flex-basis: auto;
+  max-width: calc(100% - 3rem);
+  overflow-wrap: anywhere;
+}
+
+.hw-meaning-card [data-choice] > :nth-child(3) {
+  margin-left: auto;
+}
+
+@container meaning (width < 34rem) {
+  .hw-meaning-card [role="group"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    margin-top: 0.875rem;
+  }
+
+  .hw-meaning-card [data-studio-prompt] {
+    font-size: clamp(1.375rem, 8cqi, 2.5rem);
+  }
+
+  .hw-meaning-card [data-choice] {
+    min-height: 3.25rem;
+    padding: 0.5rem 0.75rem;
+    font-size: clamp(1rem, 5.5cqi, 1.125rem);
+    line-height: 1.4;
+  }
+
+  .hw-meaning-card [data-choice] > :first-child {
+    width: 1.875rem;
+    height: 1.875rem;
+  }
 }
 
 .hw-meaning-card [data-studio-prompt] ~ div button {

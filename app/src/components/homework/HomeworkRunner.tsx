@@ -412,6 +412,8 @@ function Runner({
   }
   if (phase.k === 'intro') {
     const materials = studentMaterialLabels(groups,en);
+    const diagnostic = groups.find(group=>group.key==='paced-diagnosis');
+    const needsDiagnosis = diagnostic?.indices.some(i=>!doneItems.has(items[i].id));
     const started = answeredCount > 0 || doneItems.size > 0;
     return (
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 bg-white pb-5 text-deep-navy">
@@ -420,11 +422,12 @@ function Runner({
           <h1 className="mt-2 break-words text-xl font-bold">{title || t('studentHw.defaultTitle')}</h1>
           {started && <div className="mt-2 rounded-full bg-emerald-600/80 px-4 py-1.5 text-base">{t('studentHw.resumeNote')}</div>}
         </div>
+        {needsDiagnosis && <p className="px-4 text-center text-sm font-bold">{en?'Start with the meaning check to unlock practice.':'먼저 뜻을 확인하면 오늘 연습이 열려요.'}</p>}
         <ol className="flex flex-col gap-2 px-3">
           {groups.map((group, index) => {
             const next = group.indices.find(i => !doneItems.has(items[i].id));
             return <li key={group.key}>
-              <button type="button" disabled={next === undefined} onClick={() => next !== undefined && openItem(next)}
+              <button type="button" disabled={next === undefined || (needsDiagnosis && group!==diagnostic)} onClick={() => next !== undefined && openItem(next)}
                 className="grid min-h-16 w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-sky-200 bg-white px-3 py-2 text-left disabled:opacity-65">
                 <span className="grid size-8 place-items-center rounded-full bg-sky-100 font-bold">{next === undefined ? '✓' : index + 1}</span>
                 <span className="min-w-0 flex-1 break-words text-lg font-bold">{group.title || itemLabel(items[group.indices[0]])}

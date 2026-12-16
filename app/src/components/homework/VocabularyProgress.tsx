@@ -1,6 +1,19 @@
 import type { VocabularyProgress as Progress } from '../../lib/homework/vocabularySchedule';
 
 export default function VocabularyProgress({progress, ended = false, en}: {progress: Progress; ended?: boolean; en: boolean}) {
+  if (progress.paced) {
+    const studied=progress.total-progress.unseen;
+    const parts=[
+      progress.diagnosis && (en?`Check ${progress.diagnosis}`:`뜻 진단 ${progress.diagnosis}개`),
+      progress.new && (en?`${progress.new} new`:`새 단어 ${progress.new}개`),
+      progress.review && (en?`Review ${progress.review}`:`복습 ${progress.review}개`),
+    ].filter(Boolean);
+    return <span className="block rounded-xl bg-sky-50 px-3 py-2 text-sm text-blue-950">
+      {!ended && <strong className="block">{en?`Today · ~${progress.expected} min`:`오늘 약 ${progress.expected}분`} · {parts.join(' · ')}</strong>}
+      <span className="block">{en?`Practiced ${studied} / ${progress.total} words`:`연습한 단어 ${studied} / ${progress.total}개`}</span>
+      {progress.confirmed>0 && <span className="block">{en?`Recalled on two later days: ${progress.confirmed}`:`다른 두 날에 다시 맞힌 단어 ${progress.confirmed}개`}</span>}
+    </span>;
+  }
   return <span className="block rounded-xl bg-sky-50 px-3 py-2 text-sm text-blue-950">
     <span className="block">{en ? `Confirmed ${progress.confirmed} / ${progress.total} words · ${progress.remaining} still need confirmation`
       : `확인 완료 ${progress.confirmed} / ${progress.total}개 · 확인이 더 필요한 단어 ${progress.remaining}개`}</span>

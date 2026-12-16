@@ -61,7 +61,7 @@ export default function WordProjectHomework({ academyId, classId, onClose, onAss
           </div>
         )}
       {assignment && (
-        <WordMemoryAssignModal
+        <WordMemoryAssignModal allowShortTerm
           source={{ type: 'wordlist', id: assignment.list.id, name: assignment.list.name }}
           cards={assignment.cards}
           defaultClassId={classId}

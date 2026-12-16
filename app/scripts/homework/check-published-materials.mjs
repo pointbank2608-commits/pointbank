@@ -22,11 +22,30 @@ try {
   await installMaterialProjects(db);
   const {buildMaterialPlan} = await vite.ssrLoadModule('/src/lib/homework/materialPlan.ts');
   const {estimateMinutes} = await vite.ssrLoadModule('/src/lib/homework/build.ts');
+  await db.exec('reset role');
+  const checkDuration = async items => {
+    let seconds=0;
+    for (const item of items) {
+      const value=await rpc('hw_estimate_seconds($1,$2,$3)',[item.kind,JSON.stringify(item.config),JSON.stringify(item.content)]);
+      assert.notEqual(value,null);
+      seconds+=Number(value);
+    }
+    assert.equal(Math.max(1,Math.round(seconds/60)),estimateMinutes(items));
+  };
+  await checkDuration([{kind:'shadowing',config:{watch:true,targetViews:20},content:{questions:[]}}]);
+  await checkDuration([{kind:'game',config:{block:{method:'flip',text:'first|one\n|empty\nsecond|two\nthird|three\nfourth|four\nfifth|five\nsixth|six\nseventh|seven\neighth|eight\nninth|nine'}},content:{questions:[]}}]);
+  await checkDuration([{kind:'worksheet',config:{},content:{questions:['match','sentence','letters','spell','blank','content','choice'].map(style=>({style}))}}]);
   const {activityGroups} = await vite.ssrLoadModule('/src/lib/homework/activityGroups.ts');
   const {publicationGroups,publicationIssues} = await vite.ssrLoadModule('/src/lib/homework/publishedActivityGroups.ts');
   const {newBlock} = await vite.ssrLoadModule('/src/lib/homework/blocks.ts');
   const collection = (id,kind,cards) => ({id,name:id,kind,cards});
   const words = collection('trip words','word',wordCards);
+  const exam = collection('Exam', 'word', Array.from({length:82}, (_,i)=>({...wordCards[i%wordCards.length],id:'exam-'+i})));
+  for (const [listenCount, minutes] of [[1,5],[2,10],[3,14]]) {
+    const listening = buildMaterialPlan(exam,{activities:['learn'],listenCount},[]).items;
+    assert.equal(estimateMinutes(listening), minutes);
+    await checkDuration(listening);
+  }
   const sentences = collection('trip sentences','sentence',sentenceCards.slice(0,1));
   const plan = (material,activity) => {
     const built = buildMaterialPlan(material,{activities:[activity]},wordCards);
@@ -40,6 +59,7 @@ try {
     assert.deepEqual(timed.issues,[]);
     assert.equal(estimateMinutes(timed.items),5);
     assert.equal(estimateMinutes(timed.items,2),10);
+    await checkDuration(timed.items);
   }
   const quiz = plan(words,'choice');
   const oral = plan(sentences,'repeat');
@@ -54,6 +74,8 @@ try {
   const recordingOriginals = () => db.query('select * from hw_recording_originals($1)',[assigned.id]);
   const edit = (doc,items,itemIds) => rpc('hw_edit_activities($1,$2,$3,null,$4,$5)',[assigned.id,doc.version,doc.title,JSON.stringify(items),itemIds]);
   const before = await publication();
+  const listedMinutes = async () => (await rpc('hw_class_overview($1)',[fixtureIds.c])).find(r=>r.id===assigned.id).estimated_minutes;
+  assert.equal(await listedMinutes(),estimateMinutes(before.items));
   assert.equal(before.started,false);
   assert.equal(activityGroups(before.items.map((item,i)=>({...item,id:before.itemIds[i]}))).length,2);
   assert.ok(estimateMinutes(before.items)>1);
@@ -99,6 +121,7 @@ try {
   assert.deepEqual(edited.itemIds.slice(0,2),before.itemIds);
   await assert.rejects(edit(source,source.items,source.itemIds),/publication_changed/);
   assert.ok(estimateMinutes(edited.items)>estimateMinutes(source.items));
+  assert.equal(await listedMinutes(),estimateMinutes(edited.items));
   const workload = async () => (await rpc('hw_class_overview($1)',[fixtureIds.c])).find(r=>r.id===assigned.id).material_workload;
   assert.deepEqual(await workload(),{activities:3,questions:20,recordings:1,videos:0,practice:0});
   await student();
@@ -127,6 +150,7 @@ try {
   const legacyShadow = {kind:'shadowing',title:'Repeat',config:{},content:{questions:[],lines:[{en:'A map.',s:0,e:1},{en:'The road.',s:1,e:2}]}};
   const legacyVideo = {kind:'shadowing',title:'Watch',config:{watch:true},content:{questions:[]}};
   await edit(old,[ordinary,legacyShadow,legacyVideo],[null,null,null]);
+  assert.equal(await listedMinutes(),estimateMinutes([ordinary,legacyShadow,legacyVideo]));
   assert.deepEqual(await workload(),{activities:3,questions:0,recordings:0,videos:1,practice:3});
   assert.deepEqual((await recordingOriginals()).rows,activeOriginal);
   const results = await rpc('hw_block_results($1)',[assigned.id]);
@@ -184,6 +208,8 @@ try {
     JSON.stringify({...draft,id:uuid(),items:[shortItem],shortRepeat:repeat}),targets,uuid()]);
   const shortCopy = await reissue(shortSource.id,{...draft,items:[shortItem]},[target.id],uuid());
   assert.deepEqual((await rpc('hw_publication($1)',[shortCopy.id])).shortRepeat,repeat);
+  assert.equal((await rpc('hw_class_overview($1)',[fixtureIds.c])).find(r=>r.id===shortCopy.id).estimated_minutes,
+    estimateMinutes([shortItem],repeat.minimum));
   assert.equal(await copyWorkload(shortCopy.id),null);
   console.log('PASS reissue atomically inherits login and workload for replaced activities, checks source access and recipients, preserves ordinary and short homework, and retries once');
 

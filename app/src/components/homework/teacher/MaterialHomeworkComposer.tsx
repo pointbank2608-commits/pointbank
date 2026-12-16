@@ -9,6 +9,9 @@ import { dispatchMaterials, type DispatchResult, type MaterialDispatch } from '.
 import { useHomeworkSeatSend } from './HomeworkSeatSend';
 import { activityCountLabel, activityGroups } from '../../../lib/homework/activityGroups';
 import { newDraft, validateItems } from '../../../lib/homework/blocks';
+import { firstDayItems, pacedItems, pacedSchedule, validGoal } from '../../../lib/homework/pacedHomework';
+import PacedHomework from './PacedHomework';
+import { estimateMinutes } from '../../../lib/homework/build';
 import { MAX_YOUTUBE_WATCH_VIEWS, type HwItemDraft } from '../../../lib/homework/types';
 import AccessibleDialog from '../../AccessibleDialog';
 import HomeworkPreview from './HomeworkPreview';
@@ -32,10 +35,13 @@ const defaults: Settings = { activities: [], quantities: {}, spelling: 'first', 
 type Form = {
   request: string; step: number; categories: Kind[]; selected: Record<string, Settings & ContentSelection>; titleEdited?:boolean; gameEnabled:boolean; games:ReviewGame[];
   recipientClass?: string; students: string[]; title: string; due: string;
-  youtubeSources?: Material[]; schedule?: 'once' | 'deadline' | 'mastery' | 'target'; dailyLimit?: number;
+  youtubeSources?: Material[]; schedule?: 'once' | 'deadline' | 'mastery' | 'target'; dailyLimit?: number; paced?: boolean; pacedDue?:string; minutes?: number;
 };
 const fresh = (): Form => ({ request: crypto.randomUUID(), step: 0, categories: [], selected: {}, students: [],
   title: '', gameEnabled:false, games:[], due: '' });
+function initialSettings(kind:Kind): Settings {
+  return {...defaults,activities:kind==='word'||kind==='sentence'?activitiesByKind[kind]:[]};
+}
 function restore(key: string): Form {
   try {
     const form: Form = JSON.parse(localStorage.getItem(key) || 'null');
@@ -55,14 +61,16 @@ function counts(materials: Material[], t: TFunction<'materialHomework'>) {
 }
 
 type Catalogue = Partial<Record<Kind, CatalogueMaterial[]>>;
-export default function MaterialHomeworkComposer({ academyId, classId, classes, ownerId, students, onCreated, onClose }: {
-  academyId: string; classId: string; classes: ClassRow[]; ownerId: string; students: Student[];
+export default function MaterialHomeworkComposer({ initialWordListId, academyId, classId, classes, ownerId, students, onCreated, onClose }: {
+  initialWordListId?: string; academyId: string; classId: string; classes: ClassRow[]; ownerId: string; students: Student[];
   onCreated: (result: DispatchResult, targetClass:string) => void; onClose: () => void;
 }) {
   const { t, i18n } = useTranslation('materialHomework');
   const en = i18n.language.startsWith('en');
   const cache = `classbank.hw.materials.v1.${ownerId}.${academyId}.${classId}`;
-  const [form, setForm] = useState<Form>(fresh);
+  const [form, setForm] = useState<Form>(()=> initialWordListId ? {
+    ...fresh(), step:1, categories:['word'], selected:{['word/'+initialWordListId]:initialSettings('word')},
+  } : fresh());
   const targetClass = form.recipientClass || classId;
   const receiptKey = cache + '.sending';
   const assign = useHomeworkSeatSend();
@@ -144,7 +152,10 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     ({word:'단어장',sentence:'문장',scene:'애니메이션',frequent:'빈출 단어'})[k]+' '+counts[k]+'개');
   const selectedKeys = Object.keys(form.selected);
   const missing = selectedKeys.filter(key => !selected.some(m => keyOf(m) === key));
-  const vocabulary = selected.some(m => m.kind === 'frequent');
+  const wordOnly = selected.length>0 && selected.every(m=>m.kind==='word');
+  const paced = wordOnly && !!form.paced;
+  const minutes = form.minutes ?? 20;
+  const vocabulary = paced || selected.some(m => m.kind === 'frequent');
   const plans = useMemo(() => {
     const positions = new Map<number,number[]>();
     return selected.map(material => {
@@ -161,11 +172,13 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const emptySources = selected.filter(m => m.kind !== 'scene' && !m.cards.length);
   const items = useMemo(() => [...plans.flatMap(plan => plan.items), ...gamePlan.items], [plans, gamePlan]);
   const checks = useMemo(() => vocabulary ? wordChecks : masteryChecks(plans, gamePlan.items, en), [vocabulary,wordChecks,plans,gamePlan,en]);
-  const schedule = vocabulary ? (form.schedule === 'deadline' || form.schedule === 'target' ? form.schedule : 'mastery') : form.schedule === 'target' ? 'once' : form.schedule ?? 'once';
+  const schedule = paced ? 'deadline' : vocabulary ? (form.schedule === 'deadline' || form.schedule === 'target' ? form.schedule : 'mastery') : form.schedule === 'target' ? 'once' : form.schedule ?? 'once';
   const dailyLimit = form.dailyLimit ?? 10;
   const vocabularyPlan = useMemo(() => vocabularyItems(items.filter(item=>item.kind!=='game'), checks), [items, checks]);
-  const scheduledItems = vocabulary ? [...vocabularyPlan.items,...gamePlan.items] : schedule === 'mastery' ? [...items, ...checks] : items;
-  const daysLeft = vocabularyDays(form.due);
+  const custom = useMemo(()=>paced ? pacedItems(vocabularyPlan.items,checks,gamePlan.items,en) : null,[paced,vocabularyPlan,checks,gamePlan.items,en]);
+  const scheduledItems = custom ? custom.items : vocabulary ? [...vocabularyPlan.items,...gamePlan.items] : schedule === 'mastery' ? [...items, ...checks] : items;
+  const due = paced ? form.pacedDue ?? '' : form.due;
+  const daysLeft = vocabularyDays(due);
   const newQuota = vocabularyNewQuota(checks.length, daysLeft);
   const targets = classStudents.filter(s => form.students.includes(s.id)).map(s => s.id).sort();
   const issues: string[] = [...gamePlan.issues];
@@ -178,10 +191,10 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
         new TextEncoder().encode(JSON.stringify(items)).byteLength > 1000000)) issues.push(t('large'));
     for (let i = 0; i < items.length; i += 60) issues.push(...validateItems(items.slice(i, i + 60)));
   }
-  const invalidDue = !(vocabulary && schedule==='mastery') && items.length > 0 && !!form.due && !(Date.parse(form.due) > Date.now());
+  const invalidDue = !(vocabulary && schedule==='mastery') && items.length > 0 && !!due && !(Date.parse(due) > Date.now());
   const studyDays = Math.max(1, ...items.map(item => Math.ceil((item.config.targetViews ?? 1) / (item.config.watchDailyMax ?? 10))));
   const kstDay = (ms: number) => Math.floor((ms + 9 * 3600000) / 86400000);
-  const tooFewDays = !(vocabulary && schedule==='mastery') && !!form.due && kstDay(Date.parse(form.due)) - kstDay(Date.now()) + 1 < studyDays;
+  const tooFewDays = !(vocabulary && schedule==='mastery') && !!due && kstDay(Date.parse(due)) - kstDay(Date.now()) + 1 < studyDays;
   const sources = new Map<string,string>();
   for (const m of selected) sources.set(m.episode ? 'episode/' + m.episode.id : keyOf(m), m.episode?.name ?? m.name);
   const [creationDate] = useState(() => new Date());
@@ -190,11 +203,15 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
   const title = pending?.draft?.title ?? (form.titleEdited || form.title ? form.title : generatedTitle);
   const assignmentTitle = title.trim();
   const configValid = !missing.length && !issues.length && plans.every(plan=>!plan.issues.length) && configured && items.length > 0;
-  const scheduleIssue = vocabulary && (!checks.length || vocabularyPlan.unsupported || selected.some(m => m.kind !== 'frequent' && m.kind !== 'word'))
+  const scheduleIssue = paced && (!custom?.valid || vocabularyPlan.unsupported)
+    ? (en?'Select word activities with distinct meanings for the initial quiz.':'뜻 진단을 만들 수 있도록 뜻이 서로 다른 단어 두 개 이상과 단어 활동을 골라 주세요.')
+    : paced && !validGoal(minutes) ? (en?'Choose 1–180 minutes.':'하루 목표 시간은 1~180분으로 입력해 주세요.')
+    : paced && (invalidDue || daysLeft < 2) ? (en?'Allow at least two days including today.':'오늘을 포함해 2일 이상으로 정해 주세요. 하루 숙제는 일반 학습을 선택하세요.')
+    : vocabulary && (!checks.length || vocabularyPlan.unsupported || selected.some(m => m.kind !== 'frequent' && m.kind !== 'word'))
     ? (en?'Use word materials and word activities for a vocabulary plan. Assign sentences and videos separately.':'빈출 단어는 단어 활동으로 구성해 주세요. 문장·영상은 별도 숙제로 보내 주세요.')
-    : vocabulary && (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 100) ? (en?'Choose 1–100 new words per day.':'하루 새 단어는 1~100개로 정해 주세요.')
+    : vocabulary && !paced && (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 100) ? (en?'Choose 1–100 new words per day.':'하루 새 단어는 1~100개로 정해 주세요.')
     : vocabulary && (scheduledItems.length > 25000 || new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 10000000) ? t('large')
-    : (schedule === 'deadline' || schedule === 'target') && !form.due ? (en?'Choose the last practice day.':'매일 연습할 마지막 날짜를 골라 주세요.')
+    : (schedule === 'deadline' || schedule === 'target') && !due ? (en?'Choose the last practice day.':'매일 연습할 마지막 날짜를 골라 주세요.')
     : schedule === 'mastery' && !checks.length ? (en?'Choose word materials for mastery checks.':'단어별 확인이 가능한 단어 자료를 골라 주세요.')
     : schedule === 'deadline' && studyDays > 1 ? (en?'Set the video goal within its daily limit.':'매일 끝낼 수 있도록 영상 총 시청 횟수와 하루 한도를 맞춰 주세요.')
     : !vocabulary && schedule === 'mastery' && (new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 1000000 ||
@@ -216,10 +233,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     for(const m of sources) {
       const key = keyOf(m);
       if (!include) delete next[key];
-      else if (!next[key]) {
-        const activities = m.kind === 'word' || m.kind === 'sentence' ? activitiesByKind[m.kind] : [];
-        next[key] = { ...defaults, activities };
-      }
+      else if (!next[key]) next[key] = initialSettings(m.kind);
     }
     edit({ selected: next });
   }
@@ -251,7 +265,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     const key = keyOf(m);
     if (!m.scene && patch.cardIds?.length===0) return chooseMany([m],false);
     if (!form.selected[key] && !patch.cardIds?.length) return;
-    const initial= form.selected[key] ?? {...defaults,activities:m.kind==='word'||m.kind==='sentence'?activitiesByKind[m.kind]:[]};
+    const initial= form.selected[key] ?? initialSettings(m.kind);
     const next = {...initial,...patch};
     if (m.scene && (patch.cardIds || patch.lineIds)) {
       const filtered = selectHomeworkMaterial(m,next);
@@ -287,8 +301,10 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     try {
       let payload = pending;
       if (!payload) {
-        payload = { classId:targetClass, request: form.request, studentIds: targets, due: vocabulary && schedule === 'mastery' ? '' : form.due, project: null,
-          draft: { ...newDraft(), title: assignmentTitle, items:scheduledItems, ...(schedule !== 'once' && {dailySchedule:schedule}), ...(vocabulary && {vocabulary:{version:1 as const,dailyLimit}}) } };
+        payload = { classId:targetClass, request: form.request, studentIds: targets, due: vocabulary && schedule === 'mastery' ? '' : due, project: null,
+          draft: { ...newDraft(), title: assignmentTitle, items:scheduledItems, ...(schedule !== 'once' && {dailySchedule:schedule}),
+            vocabulary:custom ? {version:2,minutes,secondsPerWord:custom.seconds}
+              : vocabulary ? {version:1,dailyLimit} : undefined } };
         // Preserve the exact randomized questions and request across a lost response or reload.
         const previous = localStorage.getItem(receiptKey);
         if (previous && JSON.parse(previous).request !== payload.request) throw Error(t('pending'));
@@ -335,7 +351,7 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
     section.rows.push({name:group.title, count:activityCountLabel(item,group.count,en)});
     summarySources.set(key,section);
   }
-  const nextButton = <button data-tour={step===0?'configure':'recipients'} type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
+  const nextButton = <button data-tour={step===0?'configure':'recipients'} type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid || (paced && !!scheduleIssue)}
     onClick={()=>{setNotice('');edit({step:step+1});}}>{t(step===0 ? 'toConfigure' : 'toStudents')} <span aria-hidden>→</span></button>;
   return <section className="hw-studio" aria-label={heading}>
     <nav className="hw-breadcrumb" aria-label={t('path')}><span>{t('ourClass')}</span><span aria-hidden>›</span>
@@ -361,17 +377,24 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
         {!!emptySources.length && <p role="status">{t('emptySelection')}</p>}
       </>}
       {step === 1 && <>
+        {!!missing.length && (failed.includes('word') ?
+          <p role="alert">{en?'Could not load this word list.':'단어장을 불러오지 못했어요.'} <button type="button" className="hw-back" onClick={()=>setRevision(n=>n+1)}>{en?'Retry':'다시 시도'}</button></p> :
+          catalogue.word ? <p role="alert">{t('missing')} <button type="button" className="hw-back" onClick={()=>edit({step:0,selected:Object.fromEntries(Object.entries(form.selected).filter(([k])=>!missing.includes(k)))})}>{en?'Choose materials':'자료 다시 선택'}</button></p> :
+          <p role="status">{en?'Loading word list…':'단어장을 불러오고 있어요.'}</p>)}
         {plans.map(plan => <div key={keyOf(plan.material)}><MaterialOptions material={plan.material} settings={form.selected[keyOf(plan.material)]}
+          minutes={plan.items.length && (plan.material.kind === 'word' || plan.material.kind === 'frequent') ? estimateMinutes(plan.items) : undefined}
           activities={plan.activities} capacities={plan.capacities} onChange={patch => configure(plan.material,patch)}/>
           {plan.material.kind==='sentence' && !!plan.issues.length && <div role="status" className="hw-studio-issue">
             {plan.issues.map(issue=><p key={issue}>{issue}</p>)}
             <button type="button" onClick={()=>edit({step:0})}>{en?'Edit selected sentences':'선택한 문장 보완하기'}</button>
           </div>}</div>)}
+        {wordOnly && <PacedHomework enabled={paced} due={form.pacedDue??''} minutes={minutes} total={checks.length}
+          seconds={custom?.seconds??0} en={en} issue={scheduleIssue} edit={edit}/>}
         {vocabulary && <p className="text-sm text-slate-600">{en?'Choose word activities, then add review games. Games use today’s words and familiar partners; boards needing more words appear when ready. Game scores do not count as independent recall.':'단어 활동에 복습 게임을 함께 넣을 수 있어요. 오늘 단어와 이미 익힌 짝으로 진행하며, 필요한 단어 수가 모인 날에 나와요. 게임 정답은 혼자 확인한 근거와 구분해요.'}</p>}
         {!missing.length && <MaterialReviewGames materials={selected} games={form.games} en={en}
           onGames={games=>edit({games,gameEnabled:games.length>0})}/>}
-        <button type="button" className="hw-assignment-preview" disabled={!items.length || plans.some(plan => plan.issues.length > 0) || !!issues.length}
-          onClick={()=>setPreview(items)}>{t('preview')}</button>
+        <button type="button" className="hw-assignment-preview" disabled={!items.length || plans.some(plan => plan.issues.length > 0) || !!issues.length || (paced && !!scheduleIssue)}
+          onClick={()=>setPreview(custom ? firstDayItems(custom.items,pacedSchedule(checks.length,daysLeft,minutes,custom.seconds)[0].fresh) : items)}>{t('preview')}{paced && (en?' · Day 1':' · 1일차')}</button>
         {!!issues.length && <div role="status" className="hw-studio-issue">{[...new Set(issues)].map(issue=><p key={issue}>{issue.split(' / ')[en?1:0] || issue}</p>)}</div>}
       </>}
       {step === 2 && <>
@@ -394,7 +417,9 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
             <label><input type="radio" name="hw-ending" checked={schedule==='deadline'} onChange={()=>edit({schedule:'deadline'})}/>{en?'Until the deadline':'마감일까지'}</label>
             {(checks.length>0 || schedule==='mastery') && <label><input type="radio" name="hw-ending" checked={schedule==='mastery'} onChange={()=>edit({schedule:'mastery'})}/>{en?'Until all words are recalled':'다 외울 때까지'}</label>}
           </div></div>}
-        {vocabulary && <>
+        {custom && <PacedHomework summary enabled due={form.pacedDue??''} minutes={minutes} total={checks.length}
+          seconds={custom.seconds} en={en} issue={scheduleIssue} edit={edit}/>}
+        {vocabulary && !paced && <>
           <div className="hw-form-row"><b id="hw-vocabulary-mode">{en?'Vocabulary goal':'빈출 단어 학습 방식'}</b>
             <div className="hw-student-chips" role="group" aria-labelledby="hw-vocabulary-mode">
               {([['mastery','외울 때까지','Until memorized'],['deadline','마감일까지','Until the deadline'],['target','마감일까지 외우도록','Plan to memorize by the deadline']] as const).map(([mode,ko,label]) =>
@@ -403,9 +428,9 @@ export default function MaterialHomeworkComposer({ academyId, classId, classes, 
           <label className="hw-form-row"><b>{en?'Daily new-word limit':'하루 새 단어 상한'}</b><input type="number" min={1} max={100} value={dailyLimit} onChange={e=>edit({dailyLimit:Number(e.target.value)})}/></label>
           <p className="text-sm text-slate-600">{en?`Up to ${dailyLimit * 2} review words each day. Recall checks begin on a later day; two correct first answers on separate later days confirm a word.`:`복습은 하루 최대 ${dailyLimit * 2}개예요. 익힌 다음 날부터, 서로 다른 두 날에 힌트 없이 첫 답을 맞히면 확인 완료로 표시해요.`}</p>
         </>}
-        {!!items.length && (!vocabulary || schedule!=='mastery') && <div className="hw-date-row"><HomeworkDeadlinePicker value={form.due} required={schedule==='deadline'||schedule==='target'} onChange={due=>edit({due})} en={en}/></div>}
-        {scheduleIssue && <p role="alert">{scheduleIssue}</p>}
-        {vocabulary && !scheduleIssue && <p role="status" className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-blue-950">
+        {!paced && !!items.length && (!vocabulary || schedule!=='mastery') && <div className="hw-date-row"><HomeworkDeadlinePicker value={form.due} required={schedule==='deadline'||schedule==='target'} onChange={due=>edit({due})} en={en}/></div>}
+        {!paced && scheduleIssue && <p role="alert">{scheduleIssue}</p>}
+        {vocabulary && !paced && !scheduleIssue && <p role="status" className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-blue-950">
           {schedule==='mastery' ? (en?`Study ${checks.length} words with no deadline until all are confirmed.`:`단어 ${checks.length}개를 마감일 없이, 모두 확인할 때까지 나눠 학습해요.`)
             : schedule==='deadline' ? (en?`Study through ${formatHomeworkDeadline(form.due,'en')}. Confirmed words return for weekly review; the deadline does not mean every word is memorized.`:`${formatHomeworkDeadline(form.due,'ko')}까지 나눠 학습해요. 확인한 단어도 주간 복습하고, 기간 종료와 암기 완료는 구분해요.`)
             : (en?`Plan about ${newQuota} new words per day, with later recall days, through ${formatHomeworkDeadline(form.due,'en')}. The plan adapts within your limit; missed days or incorrect answers may require more time.`:`${formatHomeworkDeadline(form.due,'ko')}까지 하루 새 단어 약 ${newQuota}개와 이후 확인을 계획해요. 남은 범위·기간에 따라 승인한 상한 안에서 조절하고, 결석·오답으로 목표가 어려워지면 알려줘요.`)}
@@ -477,7 +502,8 @@ function WatchCountInput({ label, value, max, en, onChange }: {
   </div>;
 }
 
-function MaterialOptions({ material, activities, settings, capacities, onChange }: {
+function MaterialOptions({ material, activities, settings, capacities, minutes, onChange }: {
+  minutes?: number;
   activities: Activity[];
   material: Material; settings: Settings; capacities: Partial<Record<Activity,number>>; onChange: (patch: Partial<Settings>) => void;
 }) {
@@ -490,6 +516,11 @@ function MaterialOptions({ material, activities, settings, capacities, onChange 
       <strong className="hw-material-type"><span className="material-symbols-outlined" aria-hidden="true">{header.icon}</span>{t(header.label)}</strong>
       <h2>{material.name}</h2>
       <span className="hw-material-count">{material.youtubeVideos ? `${material.youtubeVideos.length}${en ? ' videos' : '개 영상'}` : counts([material],t)}</span>
+      {minutes != null && <span className="inline-flex items-center gap-1 whitespace-nowrap font-bold text-blue-800" aria-live="polite"
+        title={en ? 'One pass through the selected activities in this list. Extra review and games are excluded.' : '이 단어장에서 선택한 활동을 한 번씩 하는 기준이에요. 오답 복습과 게임 시간은 제외해요.'}>
+        <span aria-hidden="true" className="material-symbols-outlined text-[1.2em]">schedule</span>
+        {en ? `Est. ${minutes} min per round` : `1회 예상 ${minutes}분`}
+      </span>}
     </header>
     <div className="hw-activity-grid">{(material.youtubeVideos ? ['watch'] as const : activitiesByKind[material.kind]).map(activity => {
       const maximum = capacities[activity] ?? 0;

@@ -97,6 +97,10 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
     setNeedsReload(false);
     if (!name) { setError(l('숙제 이름을 입력해 주세요.', 'Enter a homework title.')); return; }
     const due = original.due && day === originalDay && (!copying || Date.parse(original.due) > Date.now()) ? original.due : guidedDeadline(day);
+    if (original.vocabulary?.version===2 && (!day || (copying && day<=kstToday()))) {
+      setError(l('맞춤 학습은 마감일이 필요해요. 재발행할 때는 내일 이후로 선택해 주세요.', 'Choose a deadline. For reissues, select tomorrow or later.'));
+      return;
+    }
     if (selectedMissing && !due) { setError(l('새 마감일을 선택해 주세요.', 'Choose a new due date.')); return; }
     if (copying && (!targets.length || (due && Date.parse(due) <= Date.now()))) {
       setError(l('학생을 선택하고 마감일을 오늘 이후로 정하거나 비워 주세요.', 'Select students and choose today or a later due date, or clear it.'));
@@ -148,7 +152,8 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
           <div className="flex flex-wrap gap-2">{students.map(s=><label className="flex min-h-11 items-center gap-2 px-2" key={s.id}>
             <input type="checkbox" checked={targets.includes(s.id)} onChange={e=>setTargets(e.target.checked ? [...targets,s.id] : targets.filter(x=>x!==s.id))}/>{s.name}</label>)}</div>
         </fieldset>}
-        {original.vocabulary && <p className="rounded-xl bg-sky-50 p-4">{l(`빈출 단어 ${original.vocabulary.words}개 · 하루 새 단어 상한 ${original.vocabulary.dailyLimit}개. 이름과 마감일을 수정하거나 같은 계획을 재발행할 수 있어요. 범위·활동·학습 방식을 바꾸려면 새 숙제로 구성해 주세요.`, `Vocabulary plan: ${original.vocabulary.words} words, up to ${original.vocabulary.dailyLimit} new words daily. Edit the title/deadline or reissue this plan. Create new homework to change its scope, activities or learning mode.`)}</p>}
+        {original.vocabulary?.version===2 && <p className="rounded-xl bg-sky-50 p-4">{l(`맞춤 학습 · 단어 ${original.vocabulary.words}개 · 하루 목표 ${original.vocabulary.minutes}분. 마감일을 바꾸면 다음 학습일부터 남은 분량을 다시 나눠요.`,`Personalized · ${original.vocabulary.words} words · ${original.vocabulary.minutes} min daily. A changed deadline adjusts future days.`)}</p>}
+        {original.vocabulary?.version===1 && <p className="rounded-xl bg-sky-50 p-4">{l(`빈출 단어 ${original.vocabulary.words}개 · 하루 새 단어 상한 ${original.vocabulary.dailyLimit}개. 이름과 마감일을 수정하거나 같은 계획을 재발행할 수 있어요. 범위·활동·학습 방식을 바꾸려면 새 숙제로 구성해 주세요.`, `Vocabulary plan: ${original.vocabulary.words} words, up to ${original.vocabulary.dailyLimit} new words daily. Edit the title/deadline or reissue this plan. Create new homework to change its scope, activities or learning mode.`)}</p>}
         {!original.vocabulary && <section className="space-y-3" aria-label={l('선택된 활동','Selected activities')}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="font-bold">{l('선택된 활동','Selected activities')} ({groups.length})</h3>

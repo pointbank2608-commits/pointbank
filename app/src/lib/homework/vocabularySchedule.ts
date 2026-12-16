@@ -3,8 +3,11 @@ import type { Material } from './materialPlan';
 import {buildReviewGames,reviewGameSource,reviewGameNames,type ReviewGame} from './materialReviewGames';
 
 export type VocabularyMode = 'mastery' | 'deadline' | 'target';
-export type VocabularyPlan = { version: 1; dailyLimit: number };
-export type VocabularyProgress = { mode: VocabularyMode; new: number; review: number; total: number; confirmed: number; remaining: number; unseen: number; days: number | null; atRisk: boolean };
+export type VocabularyPlan = { version: 1; dailyLimit: number } | {
+  version: 2; minutes: number; secondsPerWord: number;
+};
+export type VocabularyProgress = { mode: VocabularyMode; new: number; review: number; total: number; confirmed: number; remaining: number; unseen: number; days: number | null; atRisk: boolean;
+  paced?: boolean; diagnosis?: number; minutes?: number; expected?: number };
 export const vocabularyDays = (due: string, now = Date.now()) => due
   ? Math.floor((Date.parse(due) + 32400000) / 86400000) - Math.floor((now + 32400000) / 86400000) + 1 : 0;
 export const vocabularyNewQuota = (words: number, days: number) => Math.ceil(words / Math.max(1, days - 2));
@@ -61,8 +64,8 @@ export function vocabularyItems(items: HwItemDraft[], checks: HwItemDraft[]) {
       result.push({ ...part, config: { ...part.config, block: { ...part.config.block!, vocabularyKey: key } } });
     }
   }
-  for (const check of checks) result.push({ ...check,
-    config: { ...check.config, block: { ...check.config.block!, vocabularyKey: keys.get(check.config.block?.materialEntryId) } },
+  for (const [n,check] of checks.entries()) result.push({ ...check,
+    config: { ...check.config, block: { ...check.config.block!, vocabularyKey: `v1-${n}` } },
   });
   return { items: result, unsupported };
 }

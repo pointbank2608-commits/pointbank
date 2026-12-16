@@ -40,7 +40,6 @@ import {
   type ContentRevision,
 } from '../lib/api';
 import WordListHistoryModal from '../components/WordListHistoryModal';
-import WordMemoryAssignModal from '../components/wordMemory/WordMemoryAssignModal';
 import { useFeature } from '../lib/features';
 import { useClasses } from '../lib/useClasses';
 import type { PhonicsBankEntry, WordBankEntry, WordList, WordListItem } from '../lib/types';
@@ -690,7 +689,6 @@ function TeachingMaterialsPage() {
   const [studyingListId, setStudyingListId] = useState<string | null>(null);
   const [printListId, setPrintListId] = useState<string | null>(null);
   const homeworkOpen = useFeature('homework');
-  const [memoryList, setMemoryList] = useState<WordList | null>(null);
   const studyingList = lists.find((l) => l.id === studyingListId) ?? null;
   const [dictionaryEntries, setDictionaryEntries] = useState<WordBankEntry[] | null>(null);
 
@@ -1039,13 +1037,13 @@ function TeachingMaterialsPage() {
                   {homeworkOpen && wordListKindOf(list) === 'word' && list.items.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setMemoryList(list)}
+                      onClick={() => navigate('/homework', { state: { fromWordListId: list.id, fromClassId: list.class_id ?? selectedId } })}
                       className="flex items-center gap-1 font-label-md text-label-md text-secondary hover:underline"
                       title={t('wordMemory.assignHintList')}
                       data-wm-open
                     >
-                      <span className="material-symbols-outlined text-base">event_repeat</span>
-                      {t('wordMemory.assignButton')}
+                      <span aria-hidden className="material-symbols-outlined text-base">event_repeat</span>
+                      {t('wordMemory.assignListButton')}
                     </button>
                   )}
                   <button
@@ -1160,7 +1158,6 @@ function TeachingMaterialsPage() {
         </div>
       )}
 
-      {memoryList && <WordMemoryAssignModal allowShortTerm source={{ type: 'wordlist', id: memoryList.id, name: memoryList.name }} cards={wordListToCards(memoryList)} defaultClassId={memoryList.class_id} onClose={() => setMemoryList(null)} />}
       {historyList && (
         <WordListHistoryModal
           list={historyList}

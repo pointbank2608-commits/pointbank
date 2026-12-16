@@ -28,6 +28,8 @@ export interface HomeworkOverviewRow {
   avg_pct: number | null;
   kinds: string[] | null;
   question_count: number;
+  estimated_minutes?: number | null;
+  paced_minutes?: number | null;
   material_workload?: MaterialWorkload | null;
   custom_student: string | null;
 }

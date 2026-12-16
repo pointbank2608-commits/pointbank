@@ -584,7 +584,10 @@ export function estimateMinutes(items: HwItemDraft[], rounds = 1): number {
     else if (it.kind === 'shadowing') sec += (it.content.lines?.length ?? 0) * 45;
     else if (!it.content.questions.length && it.config.block) {
       const block = it.config.block;
-      if (block.method === 'flip') {
+      if (block.method === 'material:learn' || block.method === 'material:sceneWords') {
+        // WordListeningCard advances automatically. Allow ~3s per playback and ~1s to advance.
+        sec += 1 + 3 * (block.listenCount === 1 || block.listenCount === 3 ? block.listenCount : 2);
+      } else if (block.method === 'flip') {
         // FlipDeck presents one card per line with a non-empty front.
         const cards = (block.text ?? '').split('\n').filter(line => line.split('|')[0].trim());
         sec += Math.max(1, cards.length) * 10;

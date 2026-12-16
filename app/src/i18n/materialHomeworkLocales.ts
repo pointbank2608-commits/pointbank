@@ -12,7 +12,7 @@ const copy = {
   "newHomework": ["새 숙제 내기", "New homework"],
   "multiDay": ["며칠에 걸쳐 배우는 단어 숙제","Multi-day vocabulary homework"],
   "adaptive": ["맞춤 단어 숙제","Adaptive vocabulary homework"],
-  "project": ["장기 단어 프로젝트","Long-term word project"],
+  "project": ["기존 단기 암기·장기 단어 프로젝트","Legacy word practice and long-term projects"],
   "multiDayHelp": ["학생마다 계획에 따라 이어지는 숙제예요. 선택하면 전용 구성 화면으로 이동해요.","These follow a plan over several days for each student. Choosing one opens its own setup."],
   "adaptiveHelp": ["단어를 고르고 계획을 확인하면, 학생마다 필요한 연습과 이후 복습 확인이 이어져요.","Students practise what they need, then get later review checks."],
   "adaptiveClosed": ["학원의 개별수업 기능이 열려 있어야 만들 수 있어요.","Requires the academy’s individual learning feature."],

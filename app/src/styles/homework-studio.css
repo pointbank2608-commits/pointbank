@@ -27,6 +27,12 @@
 .hw-register th:first-child,.hw-register-entry>td:first-child { text-align:left; padding-left:16px; }
 .hw-register-entry td,.hw-table-empty { height:57px; background:white; border-bottom:1px solid #e0e7ef; }
 .hw-register-entry strong { font-weight:600; }
+.hw-register-title { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+.hw-register-title strong { min-width:0; }
+.hw-register-title .hw-estimate {
+  color:#254f85; background:#eef5ff; border-radius:8px; padding:3px 8px;
+  font-size:13px; line-height:1.5; font-weight:600; white-space:nowrap;
+}
 .hw-register-entry td>small { display:block; font-size:12px; }
 .hw-register .hw-register-detail>td { text-align:left; padding:12px 0 20px; }
 .hw-table-empty { color:#566780; }

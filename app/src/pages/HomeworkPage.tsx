@@ -13,6 +13,7 @@ import HomeworkResults from '../components/homework/teacher/HomeworkResults';
 import HomeworkSharePanel from '../components/homework/teacher/HomeworkSharePanel';
 import HomeworkBlockEditor from '../components/homework/teacher/HomeworkBlockEditor';
 import ClassHomeworkCalendar from '../components/homework/teacher/ClassHomeworkCalendar';
+import { createPortal } from 'react-dom';
 import PublishedHomeworkDialog from '../components/homework/teacher/PublishedHomeworkDialog';
 import type { CheckType } from '../lib/homework/guided';
 import HomeworkComposer from '../components/homework/teacher/HomeworkComposer';
@@ -36,7 +37,7 @@ type Panel =
   | { k: 'none' }
   | { k: 'adaptive' }
   | { k: 'wordProject' }
-  | { k: 'compose'; mode?:'lesson'|'list'; studentIds?:string[]; cards?:FullCardItem[]; title?:string; lessonId?:string; followUp?:{studentId:string;type:CheckType} }
+  | { k: 'compose'; wordListId?:string; mode?:'lesson'|'list'; studentIds?:string[]; cards?:FullCardItem[]; title?:string; lessonId?:string; followUp?:{studentId:string;type:CheckType} }
   | { k: 'editor'; items?: HwItemDraft[]; title?: string; lessonId?: string; importLesson?: boolean; studentIds?: string[] | null; due?: string; draftScope?: string }
   | { k: 'recommend'; studentIds: string[]; gamesOnly?: boolean; source?:{cards:FullCardItem[];name:string} };
 
@@ -185,8 +186,13 @@ export default function HomeworkPage() {
   const headerBtn = 'flex min-h-11 items-center gap-1.5 rounded-full px-4 font-label-md text-label-md';
   // 내 수업 카드의 "숙제 내기"에서 넘어온 경우: 그 수업으로 마법사를 한 번만 연다
   useEffect(() => {
-    const st = location.state as { fromLessonId?: string; fromClassId?: string; pickedCards?: FullCardItem[]; pickedTitle?: string; personalGame?:{cards:FullCardItem[];name:string}; recordingLesson?:{title:string;items:HwItemDraft[]} } | null;
+    const st = location.state as { fromWordListId?: string; fromLessonId?: string; fromClassId?: string; pickedCards?: FullCardItem[]; pickedTitle?: string; personalGame?:{cards:FullCardItem[];name:string}; recordingLesson?:{title:string;items:HwItemDraft[]} } | null;
     if (!classId) return;
+    if (st?.fromWordListId && (!st.fromClassId || st.fromClassId===classId || !classes.some(c=>c.id===st.fromClassId))) {
+      setPanel({ k:'compose', wordListId: st.fromWordListId });
+      navigate(location.pathname,{replace:true,state:null});
+      return;
+    }
     if (st?.fromClassId && classId !== st.fromClassId) { select(st.fromClassId); return; }
     if (st?.recordingLesson?.items.length) {
       setPanel({k:'editor',items:st.recordingLesson.items,title:st.recordingLesson.title});
@@ -208,7 +214,7 @@ export default function HomeworkPage() {
     if (!st?.fromLessonId) return;
     setPanel({ k: 'compose', lessonId: st.fromLessonId });
     navigate(location.pathname, { replace: true, state: null });
-  }, [location.state, location.pathname, classId, navigate, select,loadedClass,students,notify,t]);
+  }, [location.state, location.pathname, classId, classes, navigate, select,loadedClass,students,notify,t]);
 
   if (!homeworkOpen) return <p className="p-6 text-on-surface-variant">{t('studentHw.err_feature_closed')}</p>;
 
@@ -238,7 +244,7 @@ export default function HomeworkPage() {
       )}
 
       {materialComposer && classId && academy?.id && profile && <MaterialHomeworkComposer
-        key={classId} classId={classId} classes={classes} academyId={academy.id} ownerId={profile.id}
+        initialWordListId={panel.wordListId} key={classId} classId={classId} classes={classes} academyId={academy.id} ownerId={profile.id}
         students={classId === loadedClass ? students : []} onClose={() => setPanel({ k: 'none' })}
         onCreated={async (result,targetClass)=>{
           if (result.assignment) reportTourSuccess('homeworkSent', result.assignment.id);
@@ -392,7 +398,14 @@ function HomeworkCard({
   const btn = 'min-h-10 text-left';
   return <>
     <tr className="hw-register-entry">
-      <td><strong>{compact && hw.custom_student ? hw.custom_student : hw.title || t('studentHw.defaultTitle')}</strong>
+      <td><div className="hw-register-title">
+        <strong>{compact && hw.custom_student ? hw.custom_student : hw.title || t('studentHw.defaultTitle')}</strong>
+        {hw.paced_minutes != null && <span className="hw-estimate">{en ? `Personalized · ${hw.paced_minutes} min/day goal` : `맞춤 학습 · 하루 목표 ${hw.paced_minutes}분`}</span>}
+        {hw.estimated_minutes != null && hw.estimated_minutes > 0 && <span className="hw-estimate"
+          title={en ? 'Based on all configured activities. Daily workloads may vary.' : '설정한 활동 전체 기준이에요. 매일 숙제는 하루 분량에 따라 달라져요.'}>
+          {en ? `Est. total ${hw.estimated_minutes} min` : `전체 예상 ${hw.estimated_minutes}분`}
+        </span>}
+        </div>
         {hw.closed_at && <small>{t('studentHw.closed')}</small>}</td>
       <td><DueStatus due={hw.due_at} en={en}/></td>
       <td>{en?'Done':'완료'} {hw.done}/{hw.target_count}</td>
@@ -435,9 +448,9 @@ function HomeworkCard({
         </div></details></div></td>
     </tr>
     {(shareOpen||resultsOpen) && <tr className="hw-register-detail"><td colSpan={4}>{children}</td></tr>}
-    {publicationMode && <PublishedHomeworkDialog id={hw.id} initialMode={publicationMode} onClose={()=>setPublicationMode(null)} onSaved={(newId,code)=>{
+    {publicationMode && createPortal(<PublishedHomeworkDialog id={hw.id} initialMode={publicationMode} onClose={()=>setPublicationMode(null)} onSaved={(newId,code)=>{
       setPublicationMode(null); notify(newId ? (en?`Homework reissued. New code: ${code}`:`재발행했어요. 새 숙제 번호는 ${code}예요.`) : en?'Changes saved.':'숙제를 수정했어요.');onChanged(newId);
-    }}/>}
+    }}/>, document.body)}
   </>;
 }
 

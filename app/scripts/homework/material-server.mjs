@@ -17,7 +17,7 @@ for (const file of ['093b_watch_report.sql','093d_watch_summary.sql','164a_homew
 }
 const speechQA=process.env.HOMEWORK_SPEECH_QA==='1';
 if(speechQA) await (await import('./speech-fixture.mjs')).prepareSpeechFixture(db);
-if(process.env.HOMEWORK_VOCABULARY_QA==='1') for(const name of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games']) {
+if(process.env.HOMEWORK_VOCABULARY_QA==='1') for(const name of ['194_vocabulary_schedules','194b_vocabulary_daily_plan','194c_vocabulary_runner','194d_vocabulary_portal','194e_vocabulary_publication','195_vocabulary_review_games','195b_vocabulary_daily_games','206_paced_homework','206a_paced_complete','206b_paced_plan','206b2_paced_progress','206c_paced_work','206d_paced_assignment']) {
   await db.exec(readFileSync(new URL('../../../supabase/'+name+'.sql',import.meta.url),'utf8'));
 }
 if (process.env.HOMEWORK_REVIEW_QA==='1') {
@@ -72,6 +72,8 @@ const lists=[['word',studioWords],['sentence',sentenceCards]].map(([kind,cards])
   items:cards.map(card=>({id:card.id,word:card.word,meaning:card.meaning,image_url:card.imageUrl,category:null})),
   created_at:listVersion,updated_at:listVersion,created_by:fixtureIds.owner,
 }));
+if(process.env.HOMEWORK_PACED_QA==='1') lists.push({...lists[0],id:crypto.randomUUID(),name:'QA 82',
+  items:Array.from({length:82},(_,n)=>({id:'sample-'+n,word:'word'+String.fromCharCode(97+Math.floor(n/26),97+n%26),meaning:'단어 '+(n+1),image_url:'',category:null}))});
 if (process.env.HOMEWORK_GUARDIAN_QA==='1') lists.push({...lists[0],class_id:null,id:crypto.randomUUID(),name:'Animals & Fruit',
   items:['apple','bear','cat'].map((word,i)=>({id:word,word,meaning:['사과','곰','고양이'][i],image_url:'',category:null}))});
 if (process.env.HOMEWORK_GUARDIAN_QA==='1') lists.push({...lists[1],class_id:null,id:crypto.randomUUID(),name:'Shared sentences'});
