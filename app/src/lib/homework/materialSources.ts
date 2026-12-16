@@ -58,14 +58,15 @@ export function wordPosLookup(entries:WordBankEntry[]) {
   for (const entry of entries) {
     const word=entry.word.trim().toLowerCase(), pos=entry.part_of_speech?.trim();
     if (!word || !pos) continue;
-    for (const key of [word,word+'\0'+entry.meaning.trim()]) {
+    for (const meaning of [entry.meaning,...entry.meaning.split(/[,;/·]/)]) {
+      const key=word+'\0'+meaning.trim();
       if (!tags.has(key)) tags.set(key,new Set());
       tags.get(key)!.add(pos);
     }
   }
   return (card:FullCardItem) => {
     const word=card.word.trim().toLowerCase();
-    const matches=tags.get(word+'\0'+card.meaning.trim()) ?? tags.get(word);
+    const matches=tags.get(word+'\0'+card.meaning.trim());
     return matches?.size===1 ? matches.values().next().value : undefined;
   };
 }

@@ -35,10 +35,10 @@ const defaults: Settings = { activities: [], quantities: {}, spelling: 'first', 
 type Form = {
   request: string; step: number; categories: Kind[]; selected: Record<string, Settings & ContentSelection>; titleEdited?:boolean; gameEnabled:boolean; games:ReviewGame[];
   recipientClass?: string; students: string[]; title: string; due: string;
-  youtubeSources?: Material[]; schedule?: 'once' | 'deadline' | 'mastery' | 'target'; dailyLimit?: number; paced?: boolean; pacedDue?:string; minutes?: number;
+  youtubeSources?: Material[]; schedule?: 'once' | 'deadline' | 'mastery' | 'target'; dailyLimit?: number; frequentLimit?:boolean; paced?: boolean; pacedDue?:string; minutes?: number;
 };
 const fresh = (): Form => ({ request: crypto.randomUUID(), step: 0, categories: [], selected: {}, students: [],
-  title: '', gameEnabled:false, games:[], due: '' });
+  title: '', gameEnabled:false, games:[], due: '', frequentLimit:false });
 function initialSettings(kind:Kind): Settings {
   return {...defaults,activities:kind==='word'||kind==='sentence'?activitiesByKind[kind]:[]};
 }
@@ -47,7 +47,9 @@ function restore(key: string): Form {
     const form: Form = JSON.parse(localStorage.getItem(key) || 'null');
     if (form && typeof form.request === 'string' && Array.isArray(form.categories) && Array.isArray(form.students) &&
         form.selected && Object.values(form.selected).every(v => v && Array.isArray(v.activities))) {
-      return { ...fresh(), ...form };
+      // Previously, every saved frequent-word draft used a daily new-word limit.
+      const frequentLimit=Object.keys(form.selected).some(key=>key.startsWith('frequent/'));
+      return { ...fresh(), frequentLimit, ...form };
     }
   } catch { /* older or damaged browser drafts do not change issued homework */ }
   return fresh();
@@ -155,10 +157,11 @@ export default function MaterialHomeworkComposer({ initialWordListId, academyId,
     ({word:'단어장',sentence:'문장',scene:'애니메이션',frequent:'빈출 단어'})[k]+' '+counts[k]+'개');
   const selectedKeys = Object.keys(form.selected);
   const missing = selectedKeys.filter(key => !selected.some(m => keyOf(m) === key));
-  const wordOnly = selected.length>0 && selected.every(m=>m.kind==='word');
+  const wordOnly = selected.length>0 && selected.every(m=>m.kind==='word'||m.kind==='frequent');
+  const hasFrequent=wordOnly && selected.some(m=>m.kind==='frequent');
   const paced = wordOnly && !!form.paced;
   const minutes = form.minutes ?? 20;
-  const vocabulary = paced || selected.some(m => m.kind === 'frequent');
+  const vocabulary = paced || (hasFrequent && !!form.frequentLimit);
   const plans = useMemo(() => {
     const positions = new Map<number,number[]>();
     return selected.map(material => {
@@ -393,6 +396,11 @@ export default function MaterialHomeworkComposer({ initialWordListId, academyId,
           </div>}</div>)}
         {wordOnly && <PacedHomework enabled={paced} due={form.pacedDue??''} minutes={minutes} total={checks.length}
           seconds={custom?.seconds??0} en={en} issue={scheduleIssue} edit={edit}/>}
+        {hasFrequent && !paced && <label className="flex min-h-11 items-center gap-2 px-2 font-bold text-deep-navy">
+          <input type="checkbox" checked={!!form.frequentLimit}
+            onChange={e=>edit({frequentLimit:e.target.checked,schedule:e.target.checked?'mastery':'once'})}/>
+          {en?'Set a daily limit for new words':'하루 새 단어 수를 정해서 나누기'}
+        </label>}
         {vocabulary && <p className="text-sm text-slate-600">{en?'Choose word activities, then add review games. Games use today’s words and familiar partners; boards needing more words appear when ready. Game scores do not count as independent recall.':'단어 활동에 복습 게임을 함께 넣을 수 있어요. 오늘 단어와 이미 익힌 짝으로 진행하며, 필요한 단어 수가 모인 날에 나와요. 게임 정답은 혼자 확인한 근거와 구분해요.'}</p>}
         {!missing.length && <MaterialReviewGames materials={selected} games={form.games} en={en}
           onGames={games=>edit({games,gameEnabled:games.length>0})}/>}

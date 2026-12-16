@@ -114,6 +114,20 @@ try {
     await tick(0);
   }
 
+  const {lookupWordPos,savedWordPos}=await vite.ssrLoadModule('/src/lib/homework/wordPartOfSpeech.ts');
+  for(const [w,g,p] of [['terribly','지독하게','부사'],['golden','금으로 된','형용사'],
+    ['wave','파도','명사'],['wave','손을 흔들다','동사'],['waste','쓰레기','명사'],['bus','버스','명사'],
+    ['plant','식물, 심다','명사·동사'],['road','길','명사'],['favor','호의','명사'],['single-use','일회용의','형용사'],['look up','찾아보다','']])
+    assert.equal(await lookupWordPos(w,g),p);
+  assert.equal(savedWordPos('get up','동사'),'');
+  assert.equal(savedWordPos('terribly','adv.'),'부사');
+  const legacy=plan(1,{activities:['learn'],listenCount:1});
+  Object.assign(legacy[0].config.block,{text:'terribly',translation:'지독하게'});
+  await render(Preview,{items:legacy});
+  assert.match(text(),/terribly부사지독하게/);
+  await tick(1050);
+  summary();
+
   await render(Preview,{startImmediately:false,items:plan(1)});
   assert.match(text(),/오늘의 숙제/);
   assert.equal(options().length,0);
@@ -132,7 +146,7 @@ try {
     if(autoReview && !right){
       heard.length=0;
       await intro(1);
-      assert.match(text(),/road길/);
+      assert.match(text(),/road명사길/);
       assert.equal(container.querySelector('article img')?.getAttribute('src'),cards[0].imageUrl);
       await tick(1700);
       assert.deepEqual(heard,['road','road']);
@@ -246,13 +260,13 @@ try {
   await reload();
   heard.length=0;
   await intro(2);
-  assert.match(text(),/1 \/ 2.*road길/);
+  assert.match(text(),/1 \/ 2.*road명사길/);
   await tick(2350);
   assert.deepEqual(heard,['road','road','road','bus']);
-  assert.match(text(),/2 \/ 2.*bus버스/);
+  assert.match(text(),/2 \/ 2.*bus명사버스/);
   blocked=true;
   await reload();
-  assert.match(text(),/2 \/ 2.*bus버스/);
+  assert.match(text(),/2 \/ 2.*bus명사버스/);
   fail='study';
   await click('뜻 확인하고 계속하기');
   await click('저장 다시 시도');

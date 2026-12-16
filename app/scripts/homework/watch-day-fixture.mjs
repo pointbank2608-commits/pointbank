@@ -34,6 +34,8 @@ export async function installWatchDays(db,beforeMigration) {
   if(beforeMigration) await beforeMigration();
   await db.exec('reset role');
   await db.exec(sql('201_homework_watch_days'));
+  await db.exec('alter table homework_assignment_targets add column if not exists created_at timestamptz default now()');
+  for (const name of ['209_daily_stamp_periods','209a_preserve_homework_stamps','209b_student_daily_calendar','209c_student_stamps','209d_manual_daily_close']) await db.exec(sql(name));
 }
 
 export async function issueWatch(db,build,student,cls,goals,cap,regular=[],title='영상 숙제') {

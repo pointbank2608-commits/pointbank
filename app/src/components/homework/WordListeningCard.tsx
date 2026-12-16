@@ -3,14 +3,8 @@ import {useTranslation} from 'react-i18next';
 import { prepareListening, playLessonAudio } from './listeningAudio';
 import type { HomeworkBlock } from '../../lib/homework/blocks';
 import type { SensorAction } from '../../lib/learningSensors/core';
-
 import WordButtons, {type WordNavigation} from './WordNavigation';
-
-const tags:Record<string,string>={
-  n:'명사',noun:'명사',v:'동사',verb:'동사',adj:'형용사',adjective:'형용사',adv:'부사',adverb:'부사',
-  prep:'전치사',preposition:'전치사',pron:'대명사',pronoun:'대명사',conj:'접속사',conjunction:'접속사',
-  interj:'감탄사',interjection:'감탄사',det:'한정사',determiner:'한정사',aux:'조동사',
-};
+import {lookupWordPos, savedWordPos} from '../../lib/homework/wordPartOfSpeech';
 
 export default function WordListeningCard({block, navigation, onSensor, onDone}: {
   navigation?:WordNavigation;
@@ -20,7 +14,15 @@ export default function WordListeningCard({block, navigation, onSensor, onDone}:
 }) {
   const en=useTranslation().i18n.language?.startsWith('en');
   const reviewing=!!navigation?.review;
-  const pos=block.partOfSpeech?.trim();
+  const saved=savedWordPos(block.text,block.partOfSpeech);
+  const [resolved,setResolved]=useState('');
+  useLayoutEffect(()=>{
+    if (saved) return;
+    let live=true;
+    void lookupWordPos(block.text,block.translation).then(label=>{if(live)setResolved(label);});
+    return ()=>{live=false;};
+  },[saved,block.text,block.translation]);
+  const pos=saved || resolved;
   const repeats = block.listenCount === 1 || block.listenCount === 3 ? block.listenCount : 2;
   const [step,setStep] = useState<'playing'|'pause'|'blocked'|'saving'|'retry'>('playing');
   const [preparing,setPreparing] = useState(false);
@@ -98,7 +100,7 @@ export default function WordListeningCard({block, navigation, onSensor, onDone}:
     <strong className="text-4xl sm:text-5xl">{block.text}</strong>
     <p className="min-h-9 text-2xl" aria-live="polite">
       {pos && <span className="mr-2 inline-block rounded-lg bg-sky-100 px-2 py-1 align-middle text-base font-bold text-sky-800">
-        {en ? pos : tags[pos.toLowerCase().replace(/\.$/,'')] ?? pos}
+        {en && saved ? block.partOfSpeech : pos}
       </span>}{block.translation}</p>
     <button type="button" aria-label={en?'Listen again':'발음 다시 듣기'} className="grid size-14 place-items-center rounded-full bg-primary text-white disabled:opacity-60"
       aria-busy={preparing} disabled={step!=='blocked' && !(reviewing && step==='pause')} onClick={()=>{prepareListening();void listen();}}>

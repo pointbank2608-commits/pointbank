@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
+import { checkStudentDailyStamps } from './check-student-daily-stamps.mjs';
 import { checkClassPosts } from './check-parent-class-posts.mjs';
 
 const modules = process.env.PARENT_TEST_NODE_MODULES
@@ -525,6 +526,7 @@ try {
   assert.deepEqual(viewing(await month(token)),[]);
   assert.deepEqual(viewing(await childMonth()),stamps);
   console.log('PASS: saved viewing stamps match student and parent calendars after reopening, with child and channel isolation.');
+  await checkStudentDailyStamps(db,{student,studentToken,academy,classId,finishedStudent});
   await checkClassPosts(db, { academy, classId, otherClass, teacher, family });
 } finally {
   await db.close();

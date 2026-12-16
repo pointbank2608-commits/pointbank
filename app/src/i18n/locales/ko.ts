@@ -5356,7 +5356,7 @@ const ko = {
     closedToast: '숙제를 마감했어요. 학생은 더 풀 수 없어요.',
     reopened: '숙제를 다시 열었어요.',
     delete: '삭제',
-    deleteConfirm: '이 숙제와 학생들의 기록을 지울까요?',
+    deleteConfirm: '숙제와 풀이 기록을 삭제할까요? 학생 달력에 이미 찍힌 도장은 남아요.',
     deleteClosedConfirm: '마감한 숙제를 삭제할까요? 풀이 기록은 삭제되고, 캘린더의 완료·미완료 도장은 남아요.',
     deleted: '숙제를 지웠어요.',
     period: '기간',

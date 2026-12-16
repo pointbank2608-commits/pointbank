@@ -55,6 +55,12 @@ export default function StudentStampCalendar({ token, parent = false, studentId,
   const [date, setDate] = useState(() => new Date(Number(start.slice(0,4)), Number(start.slice(5,7)) - 1, 1));
   const [selection, setSelection] = useState(today.startsWith(start) ? today : '');
   const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    if (parent || studentId) return;
+    const midnight = Date.parse(today+'T00:00:00+09:00') + 86400000;
+    const timer = window.setTimeout(() => setRefresh(n => n + 1), Math.max(0, midnight-Date.now()) + 1000);
+    return () => window.clearTimeout(timer);
+  }, [parent, studentId, today]);
   const [result, setResult] = useState<{ key: string; rows?: PortalStamp[] }>();
   const year = date.getFullYear(), month = date.getMonth() + 1;
   const days = new Date(year, month, 0).getDate();
@@ -104,7 +110,17 @@ export default function StudentStampCalendar({ token, parent = false, studentId,
       {studentId && <div className="mb-3 flex flex-wrap gap-2">{kinds.filter(kind=>kind!=='watch' || rows.some(r=>r.kind===kind)).map(kind =>
         <span key={kind} className={`rounded-md border px-2 py-1 text-xs font-bold ${colors[kind]}`}>
           {labels[kind]} {rows.filter(r=>r.kind===kind).length}</span>)}</div>}
-      {!parent && !studentId && <p className="mb-2 text-sm">{t('studentHw.stampCount', { count: rows.filter(row => (row.kind ?? 'done') === 'done').length })}</p>}
+      {!parent && !studentId && <>
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold">
+          <span>{en?'This month':'이번 달'}</span>
+          {(['done','missing'] as const).map(kind =>
+            <span key={kind} className={`rounded-md border px-2 py-1 ${colors[kind]}`}>
+              {labels[kind]} {rows.filter(row => (row.kind ?? 'done') === kind).length}</span>)}
+        </div>
+        <p className="mb-3 text-xs leading-relaxed text-slate-600">{en
+          ? 'Daily homework is marked missing if it is not submitted by midnight (Korea time) or the deadline, whichever comes first.'
+          : '매일 숙제는 밤 12시(한국 시간)나 마감 시각까지 제출하지 않으면 그날은 미완료로 표시돼요.'}</p>
+      </>}
       {rows.some(row=>row.kind==='watch') && <p className="mb-2 text-sm">{en?'Viewing stamps this month':'이번 달 시청 스탬프'} · {rows.filter(row=>row.kind==='watch').length}</p>}
       <div className="grid grid-cols-7 gap-1">
         {weekdays.map(day => <div key={day} className="text-center text-xs font-bold">{day}</div>)}

@@ -1,3 +1,4 @@
+import {lookupWordPos} from '../../lib/homework/wordPartOfSpeech';
 import { speakVerified } from '../../lib/speech';
 import type { HomeworkBlock } from '../../lib/homework/blocks';
 
@@ -39,6 +40,8 @@ export function prepareCards(current?: HomeworkBlock, next?: HomeworkBlock) {
   if (!cards.length) return;
   prepareListening();
   for (const card of cards) {
+    if (card && !card.partOfSpeech && (card.method==='material:learn'||card.method==='material:sceneWords'))
+      void lookupWordPos(card.text,card.translation);
     if (card?.audioUrl && typeof Audio !== 'undefined') player(card.audioUrl);
   }
 }

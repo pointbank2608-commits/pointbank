@@ -5359,7 +5359,7 @@ const en: Ko = {
     closedToast: 'Homework closed. Students can no longer answer.',
     reopened: 'Homework reopened.',
     delete: 'Delete',
-    deleteConfirm: "Delete this homework and the students' records?",
+    deleteConfirm: 'Delete this homework and its attempts? Existing stamps will stay on the student calendar.',
     deleteClosedConfirm: 'Delete this closed homework and its attempts? Completed and missing stamps will stay on the calendar.',
     deleted: 'Homework deleted.',
     period: 'Period',

@@ -264,6 +264,11 @@ if (process.env.HOMEWORK_RESULTS_QA==='1' && handleAudio && speechQA) {
   if(!wrong?.answer || !wrong?.response || wrong.answer===wrong.response) throw Error('Wrong answer mismatch');
   console.log('Result fixture:',wrong,results.slice(0,6).map(r=>[r.title,r.finished,r.method,r.group_key]));
 }
+if(process.env.HOMEWORK_STAMP_QA==='1') {
+  const {installWatchDays}=await import('./watch-day-fixture.mjs');
+  await db.exec('reset role');
+  await installWatchDays(db);
+}
 if(process.env.HOMEWORK_WATCH_DAY_QA==='1') {
   const {installWatchDays,issueWatch,credit}=await import('./watch-day-fixture.mjs');
   const {buildMaterialPlan}=await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
