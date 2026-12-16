@@ -1069,6 +1069,7 @@ export interface StudySlide {
 export interface GrammarSlide {
   id: string;
   kind: 'grammar';
+  focus?: import('../components/grammar/focus/catalog').FocusPlan;
   grammarId: string;
   content?: import('./grammar').GrammarBoardContent;
   librarySource?: {id:string; revision:number; owner:string; academy:string};

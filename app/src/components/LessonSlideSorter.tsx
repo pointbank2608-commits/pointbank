@@ -42,6 +42,9 @@ import { enrichCards, loadWordBank, useWordBankEnriched } from '../lib/wordBankC
 import SlideHelpersEditor from './SlideHelpersEditor';
 import BlockOptionsPanel from './BlockOptionsPanel';
 import GrammarPickerPanel from './GrammarPickerPanel';
+import { FocusEditor } from './grammar/focus/FocusPicker';
+import { artwork, makeSlide } from './grammar/focus/catalog';
+import { units } from './grammar/focus/units';
 import LessonActivityPicker, { printSections, worksheetCards, type ActivityWorksheetOptions } from './LessonActivityPicker';
 import GameWorkspace from './GameWorkspace';
 import GrammarContentEditor from './GrammarContentEditor';
@@ -569,6 +572,11 @@ export default function LessonSlideSorter({
       }}
       onPdf={asset=>{if(!inputSession.active)return;pendingActivity.current='media.pdf';addSlide({id:uid(),kind:'pdf',...asset});setPickerOpen(false);setAddMode(null);}}
       onVideo={(block,source)=>{pendingActivity.current=block.id;setPickerOpen(false);setVideoActivity({block,source});}}
+      onFocusPick={plans=>{
+        if(!inputSession.active)return;
+        pendingActivity.current='learn.grammar';
+        if(placeSlides(plans.map(plan=>makeSlide(plan,uid())))){setPickerOpen(false);setAddMode(null);}
+      }}
       onPick={pickBlock} onGrammarPick={(grammarId, preset) => {
         setPickerOpen(false);
         pendingActivity.current = 'learn.grammar';
@@ -725,7 +733,7 @@ export default function LessonSlideSorter({
                 {slides.findIndex((s) => s.id === selected.id) + 1}
               </span>
               <span className="material-symbols-outlined text-[20px] text-primary">{slideThumbLabel(selected, t).icon}</span>
-              {selected.kind === 'grammar' && selected.grammarId ? (
+              {selected.kind === 'grammar' && selected.grammarId && !selected.focus ? (
                 <button type="button" onClick={() => editGrammarTitle.current?.()}
                   aria-label={t('myGrammar.editTitle', { name: slideThumbLabel(selected, t).label })}
                   className="flex min-w-0 flex-1 items-center gap-1 rounded text-left font-label-md text-label-md hover:text-primary">
@@ -850,7 +858,7 @@ function slideThumbLabel(slide: LessonSlide, t: TFunction): { icon: string; labe
   if (slide.kind === 'shadow') return { icon: 'record_voice_over', label: t(slide.roleTeams ? 'mediaV2.rolesLabel' : 'curriculum.slides.kindVideo') };
   if (slide.kind === 'reading')
     return { icon: slide.mode === 'cloze' ? 'hearing' : 'lyrics', label: t(slide.mode === 'cloze' ? 'curriculum.reading.mode_cloze' : 'curriculum.reading.defaultTitle') };
-  if (slide.kind === 'grammar') return { icon: 'rule', label: grammarSlidePoint(slide)?.name ?? t('curriculum.slides.kindGrammar') };
+  if (slide.kind === 'grammar') return { icon: 'rule', label: slide.focus?.title ?? grammarSlidePoint(slide)?.name ?? t('curriculum.slides.kindGrammar') };
   if (slide.kind === 'canvas') {
     const firstText = slide.elements.find((el) => el.type === 'text' && el.text.trim());
     return {
@@ -965,6 +973,8 @@ function SlideThumb({
           : word ? <LessonWordThumbnail card={word} study={slide.kind === 'study'} />
           : slide.kind === 'stem' ? <StemFrameView frame={slide.frame} meta={slide.stemMeta} interactive={false}/> : slide.kind === 'canvas' ? (
           <CanvasSlideView slide={slide} className="pointer-events-none" />
+        ) : slide.kind === 'grammar' && slide.focus ? (
+          <img src={artwork(units[slide.focus.members[0]]?.art??'book')} alt="" className="h-full w-full object-contain bg-[#fffdf6]"/>
         ) : slide.kind === 'grammar' && grammarSlidePoint(slide) ? (
           <GrammarBoard
             point={grammarSlidePoint(slide)!}
@@ -1147,6 +1157,7 @@ function SlideDetail({
   }
 
   if (slide.kind === 'grammar') {
+    if (slide.focus) return <FocusEditor key={slide.id} plan={slide.focus} onSave={focus=>onUpdate({focus})}/>;
     if (!slide.grammarId) return <GrammarPickerPanel onPick={grammarId => onUpdate({ grammarId })} />;
     return (
       <GrammarSlideDetail

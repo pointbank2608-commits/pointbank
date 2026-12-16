@@ -18,8 +18,8 @@ export function grammarRuleContent(type: GameType, grammarId: string | null | un
 export function lessonGrammarTopic(slides: LessonSlide[], game: GameSlide): string | null {
   if (!isGrammarRuleGame(game.gameType)) return null;
   const index = slides.findIndex(slide => slide.id === game.id);
-  const previous = index < 0 ? undefined : slides.slice(0, index).findLast(slide => slide.kind === 'grammar' && slide.grammarId);
+  const previous = index < 0 ? undefined : slides.slice(0, index).findLast(slide => slide.kind === 'grammar' && !slide.focus && slide.grammarId);
   if (previous?.kind === 'grammar') return previous.grammarId;
-  const topics = new Set(slides.flatMap(slide => slide.kind === 'grammar' && slide.grammarId ? [slide.grammarId] : []));
+  const topics = new Set(slides.flatMap(slide => slide.kind === 'grammar' && !slide.focus && slide.grammarId ? [slide.grammarId] : []));
   return topics.size === 1 ? [...topics][0] : null;
 }
