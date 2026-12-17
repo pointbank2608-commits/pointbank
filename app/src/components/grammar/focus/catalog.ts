@@ -27,7 +27,7 @@ export const types = ['세부','종합','비교','총정리'] as const
 export type FocusPlan = {version:1; topic:string; title:string; pages:string[]; members:string[]}
 export const library = Object.keys({...units,...sets})
   .filter(id=>id[0] in areas)
-  .map(id=>({id, area:areas[id[0]], kind:sets[id]?.kind??'세부', title:(sets[id]??units[id]).title,
+  .map(id=>({id, area:areas[id[0]], kind:(sets[id]?.kind??'세부') as typeof types[number], title:(sets[id]??units[id]).title,
     ids:sets[id]?.ids??[id], goal:sets[id]?.goal??sentence(id)}))
   .sort((a,b)=>a.id[0].localeCompare(b.id[0])||types.indexOf(a.kind)-types.indexOf(b.kind)||a.id.localeCompare(b.id,'en',{numeric:true}))
 

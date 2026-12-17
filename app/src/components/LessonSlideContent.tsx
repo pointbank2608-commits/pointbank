@@ -16,6 +16,7 @@ import AttendanceBoard from './AttendanceBoard';
 import CanvasSlideView from './CanvasSlideView';
 import FlashcardStudy from './FlashcardStudy';
 import GrammarBoard from './GrammarBoard';
+import { Practice } from './grammar/practice/Practice';
 import { FocusBoard } from './grammar/focus/FocusBoard';
 import PhonicsMarkedWord from './PhonicsMarkedWord';
 import QnaBoard from './QnaBoard';
@@ -196,6 +197,7 @@ export default function LessonSlideContent({
   }
 
   if (slide.kind === 'grammar') {
+    if(slide.practice) return <div className={boardBox}><Practice key={slide.id} plan={slide.practice} present student={student} onCue={student||preview?undefined:onGrammarCue}/></div>;
     if(slide.focus) return <div className={boardBox}><FocusBoard key={slide.id} plan={slide.focus} teach onCue={onGrammarCue}/></div>;
     const point = grammarSlidePoint(slide);
     if (!point) return <div className="font-body-md text-body-md text-on-surface-variant">{t('curriculum.play.notFound')}</div>;

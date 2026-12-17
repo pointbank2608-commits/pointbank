@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import GrammarPickerPanel from './GrammarPickerPanel';
+import { QuestionBank } from './grammar/practice/Practice';
+import type { PracticePlan } from '../lib/grammarPractice';
 import { FocusPicker } from './grammar/focus/FocusPicker';
 import type { FocusPlan } from './grammar/focus/catalog';
 import { GradeSettings } from './grammar/WorkshopEditor';
@@ -32,8 +34,9 @@ import SightWordWorksheets from './worksheets/SightWordWorksheets';
 import type { BlockDef } from '../lib/blocks/types';
 import '../styles/lesson-activity-picker.css';
 
-const CATEGORIES:ActivityCategory[]=['recent','attendance','learn','grammar','games','media','print','free'];
-const ICONS=['history','how_to_reg','menu_book','rule','sports_esports','perm_media','description','edit_square'];
+type PickerCategory=ActivityCategory|'bank'
+const CATEGORIES:PickerCategory[]=['recent','attendance','learn','grammar','bank','games','media','print','free'];
+const ICONS=['history','how_to_reg','menu_book','rule','quiz','sports_esports','perm_media','description','edit_square'];
 const INFO:Record<string,string>={'helper.textbox':'infoTextbox','helper.picture':'infoPicture','helper.annotation':'infoAnnotation','helper.points':'infoPoints'};
 const ALIASES:Record<string,string>={
  'learn.attendance':'출석 체크 출석체크 출결 roll call register',
@@ -76,7 +79,8 @@ function isWorkbook(block: BlockDef) {
   return !!materialId && !!(workbookOfMaterial(materialId) || workbookStep(materialId));
 }
 
-export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,onVideo,onPdf,onSightWord,onPowerPoint,onStem,onBundle,onClose,canAttachHelper,storageKey,cards,gameSources,slides,replaceTargetId,insertAfterId,selected,sourceName,entries,lessonName,academyId}:{
+export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,onPracticePick,onVideo,onPdf,onSightWord,onPowerPoint,onStem,onBundle,onClose,canAttachHelper,storageKey,cards,gameSources,slides,replaceTargetId,insertAfterId,selected,sourceName,entries,lessonName,academyId}:{
+ onPracticePick:(plan:PracticePlan)=>void;
  onFocusPick:(plans:FocusPlan[])=>void;
  onGrammarPick:(grammarId:string, preset?: GrammarPreset)=>void;
  onPick:(b:BlockDef,layout?:CanvasExample,theme?:string|null, worksheet?:ActivityWorksheetOptions)=>void;onBundle:()=>void;onClose:()=>void;canAttachHelper:boolean;storageKey:string;
@@ -88,7 +92,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
  onVideo?:(block:BlockDef,source:'provided'|'custom')=>void;
 }){
  const {t,i18n}=useTranslation(),ko=i18n.language.startsWith('ko');
- const [cat,setCat]=useState<ActivityCategory>('recent'),[query,setQuery]=useState('');
+ const [cat,setCat]=useState<PickerCategory>('recent'),[query,setQuery]=useState('');
  const [gameGroup, setGameGroup] = useState<GameBrowseGroup | 'all'>('all');
  const [customGrade,setCustomGrade]=useState(false);
  const [grade,setGrade]=useState(7);
@@ -162,8 +166,8 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
  useEffect(()=>{if(listRef.current)listRef.current.scrollTop=0;},[cat,query,previewId]);
  const recent=useMemo(()=>readRecentActivities(storageKey).filter(id=>id==='wordset'||activities.some(b=>b.id===id)),[storageKey]);
  const name=(b:BlockDef)=>b.id==='learn.shadow'?t('lessonUx.shadow'):b.nameKey?t(b.nameKey):b.name?.[ko?'ko':'en']??b.id;
- const grammarOpen = cat === 'grammar';
- const searchLabel = t(grammarOpen ? 'grammar.searchPlaceholder' : 'lessonUx.search');
+ const grammarOpen = cat === 'grammar'||cat==='bank';
+ const searchLabel = cat==='bank'?'문법이나 문제 검색   예) can 부탁, 명사적 용법':t(grammarOpen ? 'grammar.searchPlaceholder' : 'lessonUx.search');
  const q=query.trim().toLocaleLowerCase();
  const defaults=['learn.wordShow','learn.study','learn.shadow','practice.quiz','game.matchup','media.video','free.canvas','learn.stem'];
  const ids=recent.length?recent:defaults;
@@ -230,15 +234,16 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
     {cards.length > 0 && <p className="activity-source"><span className="material-symbols-outlined" aria-hidden>menu_book</span>{selectedName} · {t(gameSources.kind === 'sentence' ? 'lessonUx.sentenceCount' : 'curriculum.slides.previewWordCount', { count: cards.length })}</p>}
    </header>
    <div className="activity-body">
-    <nav aria-label={t('lessonUx.add')}>{CATEGORIES.map((c,i)=><button key={c} type="button" aria-pressed={cat===c&&(!q||grammarOpen)} onClick={()=>{if(cat!==c)setGameGroup('all');if(c==='print'&&(cat!==c||q))setPrintTab('words');setCat(c);setQuery('');setPreview(null);setStemOpen(false);setStemPreview(null);}}><span className="material-symbols-outlined" aria-hidden>{ICONS[i]}</span>{t('lessonUx.'+c)}</button>)}</nav>
+    <nav aria-label={t('lessonUx.add')}>{CATEGORIES.map((c,i)=><button key={c} type="button" aria-pressed={cat===c&&(!q||grammarOpen)} onClick={()=>{if(cat!==c)setGameGroup('all');if(c==='print'&&(cat!==c||q))setPrintTab('words');setCat(c);setQuery('');setPreview(null);setStemOpen(false);setStemPreview(null);}}><span className="material-symbols-outlined" aria-hidden>{ICONS[i]}</span>{c==='bank'?'문제은행':t('lessonUx.'+c)}</button>)}</nav>
     <section ref={listRef} className="activity-list" tabIndex={0} aria-label={t('lessonUx.chooseActivity')}>
-     {grammarOpen ? <>
+     {cat==='bank'?<QuestionBank onPick={onPracticePick} query={query} onClear={()=>setQuery('')}/>:grammarOpen ? <>
        <h3>{t('lessonUx.grammar')}</h3>
        <div className="mb-3 flex flex-wrap gap-2">
          <button type="button" aria-pressed={focusOpen} className={`min-h-10 rounded-lg border px-3 font-bold ${focusOpen?'bg-primary text-white':'bg-white text-primary'}`} onClick={()=>setFocusOpen(true)}>골라 담는 문법</button>
          {([false,true] as const).map(mine => <button key={String(mine)} type="button" aria-pressed={!focusOpen&&myGrammar === mine}
            className={`min-h-10 rounded-lg border px-3 font-bold ${!focusOpen&&myGrammar === mine ? 'bg-primary text-white' : 'bg-white text-primary'}`}
            onClick={() => {setFocusOpen(false);setMyGrammar(mine)}}>{t(mine ? 'myGrammar.import' : 'myGrammar.catalog')}</button>)}
+         <button type="button" className="min-h-10 rounded-lg border border-emerald-700 bg-white px-3 font-bold text-emerald-800" onClick={()=>setCat('bank')}>문제은행 열기</button>
          <AiGrammarCreateButton onSaved={() => {
            setFocusOpen(false);
            setQuery('');

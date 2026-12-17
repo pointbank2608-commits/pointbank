@@ -1,0 +1,13 @@
+.cb-irregular{background:#fff;border:1px solid #bbd5ca;border-radius:12px;color:#133442;margin:8px 0 14px;padding:0 14px;font:16px/1.55 system-ui,sans-serif}
+.cb-irregular summary{cursor:pointer;font-weight:750;padding:12px 0;color:#0f6656}
+.cb-irregular .ir-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.cb-irregular .ir-tools :is(input,button,select,a){font:inherit;min-height:42px;box-sizing:border-box;padding:7px 12px;border:1px solid #8bb6a8;border-radius:9px;background:#fff;color:#11473c;max-width:100%}
+.cb-irregular .ir-tools a{background:#106352;color:#fff;text-decoration:none}
+.cb-irregular .ir-scroll{max-height:52vh;overflow:auto}
+.cb-irregular table{width:100%;border-collapse:collapse;font-size:inherit;text-align:left}
+.cb-irregular :is(td,th){text-align:left;padding:8px;border-bottom:1px solid #dde7e4;min-width:4em;white-space:nowrap}
+.cb-irregular :is(td,th):last-child{white-space:normal;min-width:6em}
+.cb-irregular tr:nth-child(even){background:#f3f8f6}
+.cb-irregular thead{position:sticky;top:0;background:#153942;color:white}
+.cb-irregular small{display:block;margin:12px 0}
+.cb-irregular ul{padding:0 0 12px 20px;list-style:disc}

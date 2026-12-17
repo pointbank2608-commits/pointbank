@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 388" role="img" aria-label="키가 5미터인 기린과 3미터인 코끼리">
+<defs>
+ <linearGradient id="sky" x2="0%" y2="100%"><stop stop-color="#c2ebe9"/><stop offset="1" stop-color="#fff4cd"/></linearGradient>
+ <linearGradient id="sunny" x2="40%" y2="100%"><stop stop-color="#ffcf59"/><stop offset="1" stop-color="#ffb336"/></linearGradient>
+ <g id="leaf"><path d="M0 0q-19-5-22-28Q-5-24 0 0q-3-30 15-40Q19-22 0 0q8-17 28-16Q21-2 0 0" fill="#509984"/></g>
+ <g id="bush"><path d="M0 0q-20-3-25-34Q-4-25 0 0q-2-23 13-30Q18-12 0 0q14-22 34-14Q19 0 0 0" fill="#86b974"/></g>
+</defs>
+<rect width="440" height="388" fill="url(#sky)"/>
+<circle cx="368" cy="74" r="39" fill="#fff3ae"/>
+<path fill="#fff" opacity=".82" d="M-20 114q0-15 16-15a21 21 0 0 1 40-3q21-5 22 14q14 0 15 9h-93M260 113a16 16 0 0 1 18-13a21 21 0 0 1 41 3q18-5 22 11zM170 51q1-10 13-10a15 15 0 0 1 28-3q14-3 17 13Z"/>
+<path d="M215 99q6-5 12 3q3-9 11-7m-38 22q6-4 10 2q3-6 9-5" fill="none" stroke="#589d98" stroke-width="2.8" stroke-linecap="round"/>
+<path d="M0 220q62-40 162-5q60 22 145-29q70-39 133-21v161H0" fill="#a1cfaa"/>
+<path d="M0 192q93-1 203 58t237-24v95H0" fill="#89bf92"/>
+<path d="M411 271l-6-65-26-21 30 13 20-21-15 30 9 64M29 271l4-70-13-13 14 6 15-19-9 25-1 71" fill="#648f72"/>
+<path d="M354 184q3-19 25-19q14-31 47-17q36-6 36 40q-53 14-108-4M-9 186q8-31 33-26 19-11 30 12 16-2 19 14-35 12-82 0" fill="#63ad8b"/>
+<path d="M0 270q145-37 440-8v150H0" fill="#d7e7a4"/>
+<path d="M-15 320Q117 278 450 315v107H-15" fill="#bedc8c"/>
+<ellipse cx="224" cy="318" rx="193" ry="35" fill="#f7dfa4"/>
+<g fill="#cda66d" opacity=".55"><ellipse cx="128" cy="321" rx="70" ry="8"/><ellipse cx="310" cy="322" rx="85" ry="9"/></g>
+<g stroke="#336e63" stroke-width="1.6" stroke-dasharray="4 4"><path d="M42 69h60M42 169h279"/></g>
+<path d="M42 69V319M35 69h14m-14 50h14m-14 50h14m-14 50h14m-14 50h14m-14 50h14" fill="none" stroke="#417a69" stroke-width="2.5"/>
+<g fill="#215c55"><rect x="13" y="28" width="58" height="33" rx="12"/><rect x="13" y="128" width="58" height="33" rx="12"/></g>
+<g font-family="Arial,sans-serif" font-size="20" font-weight="bold" text-anchor="middle" fill="white"><text x="42" y="51">5 m</text><text x="42" y="151">3 m</text></g>
+<!-- Giraffe -->
+<path d="M90 221Q67 215 73 257" stroke="#b56b38" stroke-width="4" fill="none"/><path d="M74 246q12 19-3 24-10-14 3-24" fill="#744732"/>
+<path d="M115 214h17l-12 104h-17zm40 1 18-2 5 105h-16z" fill="#d88133"/>
+<path d="M121 213Q142 184 139 121L131 101 119 119q-11 1-5 14-10 8-4 17-11 6-6 16-12 5-7 16-10 6-6 20Z" fill="#9a4f2d"/>
+<path d="M91 311l-2-61q-19-35 16-50l20-75 29-3 8 77q23 20-5 51l-1 61h-17l-5-54h-22l-5 54Z" fill="url(#sunny)"/>
+<path d="M131 120q0-18 13-18 7 40 17 95 15 20 0 39l-9-37-11-70Z" fill="#ffe0a3"/>
+<g fill="#ac5c2a"><path d="M128 144q-11 3-6 15 16 8 17-10zM113 175q5-11 17 1 2 14-15 14zM95 211q1-11 15-8l6 13-13 8zM133 196q11-6 14 3 1 13-13 12zM116 232q8-12 20 0l-4 13-14 1zM154 219q-19-1-11 17 15 11 19-9zM96 242l9-6 5 10-8 9zM93 268q19-6 12 9l-12 3zm45-11 16-8-4 15-8 3z"/></g>
+<path d="M91 310q17-7 20 5v6H90zm48 0q14-7 20 5v6h-21zm-28 3h11l3 8h-15zm50-2h16l5 10h-20z" fill="#654530"/>
+<path d="M122 103l-5-26m33 28 6-27" stroke="#e79539" stroke-width="8" stroke-linecap="round"/>
+<g fill="#73472c"><circle cx="116" cy="76" r="7"/><circle cx="157" cy="76" r="7"/></g>
+<path d="M124 105q-7-26-35-16 1 24 35 16m32-5q12-26 34-16-5 23-34 16" fill="#ffbc43"/>
+<path d="M117 103q-7-15-21-12 7 12 21 12m44-5q11-15 21-12-8 11-21 12" fill="#e57e4e"/>
+<path d="M111 119q-6-31 28-31 29-2 34 30 15 17-11 29-42 9-51-28" fill="url(#sunny)"/>
+<path d="M120 103q-5-10 9-11t7 10z" fill="#bf6731"/>
+<ellipse cx="153" cy="136" rx="28" ry="17" fill="#ffdf9e"/>
+<g fill="#382b2a"><ellipse cx="133" cy="113" rx="3.7" ry="5"/><ellipse cx="163" cy="111" rx="3.7" ry="5"/><ellipse cx="142" cy="132" rx="2.3" ry="3"/><ellipse cx="166" cy="131" rx="2.3" ry="3"/></g>
+<path d="M148 141q6 5 12-1" stroke="#904436" stroke-width="2.4" stroke-linecap="round" fill="none"/><ellipse cx="122" cy="123" rx="7" ry="4" fill="#fa9057"/>
+<!-- Elephant -->
+<path d="M367 237q29 9 21 44" fill="none" stroke="#536e8b" stroke-width="5"/><path d="M389 270q12 16-3 19-7-8 3-19" fill="#425877"/>
+<rect x="280" y="263" width="29" height="57" rx="9" fill="#637c9e"/><rect x="355" y="255" width="23" height="65" rx="9" fill="#637c9e"/>
+<path d="M256 254q-8-52 52-53 84-5 71 64l-17 49q0 9-29 6l-3-33-35-3-6 36h-28z" fill="#879fc3"/>
+<path d="M254 238q22 50 86 32l-9 17-36-3-6 36h-28z" fill="#7791b6"/>
+<path d="M262 320q1-13 9-6 8-8 11 0 7-4 7 6zm71 0q2-13 9-6 7-8 11 0 9-4 9 6z" fill="#becce0"/>
+<path d="M255 194q-19-35-38-15t18 62l25-21" fill="#7a92b3"/>
+<path d="M230 238q-3-38 15-54 20-21 49-9 25-17 45 2t-8 71q-11 20-35 7-34 21-49 3-6 42-37 35-18-3-18-24l15-3q6 20 16 3z" fill="#9db5d6"/>
+<path d="M286 202q12-36 42-20 21 15-3 54-18 25-32 4" fill="#b9c7df"/>
+<path d="M296 205q11-24 26-17 17 12-1 39-13 17-22 5" fill="#e4afb0"/>
+<circle cx="254" cy="220" r="5" fill="#263448"/><circle cx="255" cy="218" r="1.6" fill="white"/><ellipse cx="269" cy="232" rx="9" ry="5" fill="#f0afb0"/>
+<path d="M246 204q5-5 12-3m-29 43 9 2m-12 9 9 2m-6 9-6-2" stroke="#657f9e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<path d="M248 245q8 9 15-1" fill="none" stroke="#344961" stroke-width="2.6" stroke-linecap="round"/>
+<path d="M256 249q-1 17-15 24 8 1 17-5t8-16" fill="#fff9e5"/>
+<ellipse cx="199" cy="267" rx="8" ry="3" fill="#537299"/>
+<use href="#leaf" x="23" y="372"/><use href="#bush" x="57" y="386"/><use href="#leaf" x="425" y="358"/><use href="#bush" x="386" y="388"/>
+<path d="M75 368l4 6 2-11m272-9 6 9 6-12m-163-32-4-7m4 7 4-7" fill="none" stroke="#759f55" stroke-width="3" stroke-linecap="round"/>
+<g font-family="Arial,sans-serif" font-size="19" font-weight="bold" text-anchor="middle" fill="#214b42"><text x="128" y="357">Giraffe</text><text x="300" y="357">Elephant</text></g>
+</svg>

@@ -1,3 +1,4 @@
+import { practiceLabel } from '../lib/grammarPractice';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 import { useLearningActivity } from '../lib/learningSensors/useLearningActivity';
@@ -241,7 +242,7 @@ export function LessonRunnerProvider({ children }: { children: ReactNode }) {
           push({
             kind: 'grammar',
             path: `/curriculum/${lesson.id}/slide/${slide.id}`,
-            label: slide.focus?.title ?? point?.name ?? t('curriculum.slides.kindGrammar'),
+            label: slide.practice ? practiceLabel(slide.practice) : slide.focus?.title ?? point?.name ?? t('curriculum.slides.kindGrammar'),
             icon: 'rule',
             navState: slide.useWordList ? { materialsWords: slide.words ?? materialsWords } : undefined,
           });

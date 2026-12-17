@@ -6,6 +6,7 @@ import { mistakes } from './mistakes'
 import { practice } from './practice'
 import { artwork, pageLabels, sentence, tables, transfer, type FocusPlan } from './catalog'
 import type { GrammarBoardProps } from '../../GrammarBoard'
+import { IrregularReference } from '../practice/IrregularReference'
 import './focus.css'
 
 type Cue = GrammarBoardProps['onCue']
@@ -100,6 +101,8 @@ export function FocusBoard({plan,onCue,previewPage,teach=false}:{plan:FocusPlan;
   return <div className={'fg-board'+(teach?' fg-teach':'')} onClick={e=>e.stopPropagation()}>
     {!previewPage&&pages.length>1&&<div className="fg-tabs" role="group" aria-label="선택한 수업 내용">{pages.map(p=><button type="button" key={p} aria-pressed={page===p} onClick={()=>{set(p);jump(0)}}>{labels[p]}</button>)}</div>}
     <div ref={container} className="fg-main">
+      {!previewPage&&page!=='quiz'&&page!=='exam'&&members.some(k=>['A04','A10','H04','I04'].includes(k))&&
+        <IrregularReference kind={topic[0]==='A'?'cmp':'verbs'} teacher={!teach} onReveal={()=>report('revealed')}/>}
       {showMembers&&<label className="fg-pick">살펴볼 표현 <select value={row} onChange={e=>choose(e.target.value)}>{members.map(k=><option value={k} key={k}>{units[k].title}</option>)}</select></label>}
       <section key={page+id+pair}>
       {(page==='scene'||page==='parts')&&<>
