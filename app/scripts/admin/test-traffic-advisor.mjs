@@ -8,7 +8,9 @@ function compile(name) {
   return ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 }
 const moduleUrl = code=>'data:text/javascript;base64,'+Buffer.from(code).toString('base64');
-const handler = compile('index.ts').replace('./analysis.ts',moduleUrl(compile('analysis.ts')))
+const ratesModule = moduleUrl(compile('../_shared/socialVisitRates.ts'));
+const analysis = compile('analysis.ts').replace('../_shared/socialVisitRates.ts', ratesModule);
+const handler = compile('index.ts').replace('./analysis.ts',moduleUrl(analysis))
   .replace('https://esm.sh/@supabase/supabase-js@2.109.0',import.meta.resolve('@supabase/supabase-js'));
 const overview = {asOf:'2026-12-08T05:00Z',since:'2026-12-07T05:00Z',visitors:7,signups:3,logins:2,active:1,
   landingSeconds:0,memberSeconds:null,funnel:[10,3,0,0],trend:[{day:'2026-12-01',visitors:null,signups:2}]};
@@ -50,7 +52,19 @@ assert.match(advice.items[0].evidence[0],/10 → 2/);
 assert.match(modelInput.facts.find(f=>f.id==='demo_2').text,/3 → 0/);
 assert.match(modelInput.facts.find(f=>f.id==='time').text,/0 \/ 측정값 없음/);
 assert.match(modelInput.facts.find(f=>f.id==='post_0').text,/Game preview/);
-assert.match(modelInput.facts.find(f=>f.id==='views_instagram').text,/5 \/ 1000 \(0.5%\)/);
+const viewsFact = modelInput.facts.find(f=>f.id==='views_instagram').text;
+assert.match(viewsFact,/전체 방문률 10 \/ 1500 \(0.67%\)/);
+assert.match(viewsFact,/동일 기간 방문률 5 \/ 1000 \(0.50%\).*5명 제외/);
+const {socialVisitRates} = await import(ratesModule);
+const example = {views:13883,paired_views:13454,paired_visitors:3,paired_days:9};
+assert.deepEqual(socialVisitRates(56,example),{overall:'0.40%',matched:'0.02%',excluded:53});
+assert.deepEqual(socialVisitRates(37,{...example,views:0,paired_views:0,paired_visitors:17}),
+  {overall:'—',matched:'—',excluded:20});
+assert.deepEqual(socialVisitRates(5,{views:100,paired_views:null,paired_visitors:0,paired_days:0}),
+  {overall:'5.00%',matched:'—',excluded:5});
+assert.deepEqual(socialVisitRates(0,{...example,paired_visitors:0}),{overall:'0.00%',matched:'0.00%',excluded:0});
+assert.equal(socialVisitRates(1,{...example,views:100000}).overall,'<0.01%');
+assert.equal(socialVisitRates(1,{...example,views:null}).overall,'—');
 const history=[{role:'user',content:'첫 질문'},{role:'assistant',content:'첫 답변'}];
 response=await call('다음에는 무엇을 바꿀까?',history);
 assert.deepEqual((await response.json()).items.map(i=>i.key),['reply']);
