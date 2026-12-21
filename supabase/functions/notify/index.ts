@@ -58,10 +58,12 @@ Deno.serve(async (req: Request) => {
     if (payload.table === 'support_messages' && payload.type === 'INSERT') {
       const { data: ticket } = await admin
         .from('support_tickets')
-        .select('id, subject, category, user_id, academy_id, academies(name)')
+        .select('id, subject, category, user_id, academy_id, admin_started, academies(name)')
         .eq('id', rec.ticket_id as string)
         .single();
       if (!ticket) return ok({ skipped: 'no ticket' });
+      // 운영팀이 시작한 1:1 대화는 양쪽 모두 앱 안에서만 알린다.
+      if (ticket.admin_started) return ok({ skipped: 'in-app conversation' });
       const preview = String(rec.body ?? '').slice(0, 500);
       const academyName = (ticket as unknown as { academies?: { name?: string } }).academies?.name ?? '';
 

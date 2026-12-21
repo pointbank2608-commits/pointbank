@@ -49,6 +49,7 @@ export type TicketStatus = 'open' | 'answered' | 'closed';
 
 export interface SupportTicket {
   id: string;
+  admin_started?: boolean;
   academy_id: string | null;
   user_id: string;
   category: TicketCategory;
@@ -74,9 +75,20 @@ export interface SupportMessage {
 export const TICKET_CATEGORIES: TicketCategory[] = ['howto', 'bug', 'billing', 'idea', 'other'];
 
 export async function fetchMyTickets(): Promise<SupportTicket[]> {
-  const { data, error } = await supabase.from('support_tickets').select('*').order('updated_at', { ascending: false });
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return [];
+  const { data, error } = await supabase.from('support_tickets').select('*').eq('user_id', session.user.id).order('updated_at', { ascending: false });
   if (error) throw error;
   return (data ?? []) as SupportTicket[];
+}
+
+export async function startAdminConversation(academyId: string, recipient: string, ticketId: string, subject: string, body: string) {
+  const { data, error } = await supabase.rpc('admin_start_conversation', {
+    p_academy_id: academyId, p_recipient: recipient, p_ticket_id: ticketId,
+    p_subject: subject.trim(), p_body: body.trim(),
+  });
+  if (error || data !== ticketId) throw error ?? new Error('conversation_not_created');
+  return ticketId;
 }
 
 export async function fetchTicketMessages(ticketId: string): Promise<SupportMessage[]> {

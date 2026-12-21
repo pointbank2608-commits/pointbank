@@ -27,7 +27,8 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
   const { session, isStaff } = useAuth();
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
-  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [inbox, setTickets] = useState<SupportTicket[]>([]);
+  const tickets = useMemo(() => inbox.filter(ticket => ticket.user_id === session?.user.id), [inbox, session?.user.id]);
 
   const refresh = useCallback(() => {
     if (!session || !isStaff) return;
@@ -137,7 +138,7 @@ export function NotificationBell() {
               >
                 <span className="material-symbols-outlined text-[20px] text-primary">mark_chat_unread</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-label-md text-label-md text-on-surface">{t('notice.answered')}</span>
+                  <span className="block font-label-md text-label-md text-on-surface">{t(tk.admin_started ? 'notice.teamMessage' : 'notice.answered')}</span>
                   <span className="block truncate font-caption text-caption text-on-surface-variant">{tk.subject}</span>
                 </span>
               </button>

@@ -38,13 +38,13 @@ export default function HelpPage() {
   const [tickets, setTickets] = useState<SupportTicket[] | null>(null);
   const [writing, setWriting] = useState(false);
 
-  const reload = () =>
-    fetchMyTickets()
-      .then(setTickets)
-      .catch(() => setTickets([]));
   useEffect(() => {
-    void reload();
-  }, []);
+    let active = true;
+    void fetchMyTickets()
+      .then(list => { if (active) setTickets(list); })
+      .catch(() => { if (active) setTickets([]); });
+    return () => { active = false; };
+  }, [openTicketId]);
 
   const q = query.trim().toLowerCase();
   const [extraFaq, setExtraFaq] = useState<FaqItem[]>([]);
@@ -72,10 +72,10 @@ export default function HelpPage() {
   if (openTicketId && current) {
     return (
       <TicketThread
+        key={current.id}
         ticket={current}
         onBack={() => {
           setParams({});
-          void reload();
           notices?.refresh();
         }}
       />
@@ -157,7 +157,6 @@ export default function HelpPage() {
             onDone={(tk) => {
               setWriting(false);
               if (tk) {
-                void reload();
                 setParams({ ticket: tk.id });
               }
             }}
@@ -174,11 +173,11 @@ export default function HelpPage() {
               onClick={() => setParams({ ticket: tk.id })}
               className="flex w-full items-center gap-3 rounded-xl border border-outline-variant/40 px-4 py-3 text-left hover:border-primary"
             >
-              <StatusPill status={tk.status} />
+              <StatusPill status={tk.status} conversation={tk.admin_started} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-label-md text-label-md text-on-surface">{tk.subject}</span>
                 <span className="block font-caption text-caption text-on-surface-variant">
-                  {t(`help.category_${tk.category}`)} · {new Date(tk.updated_at).toLocaleString()}
+                  {tk.admin_started ? t('help.teamConversation') : t(`help.category_${tk.category}`)} · {new Date(tk.updated_at).toLocaleString()}
                 </span>
               </span>
               {tk.user_unread && <span className="h-2.5 w-2.5 rounded-full bg-error" />}
@@ -193,10 +192,10 @@ export default function HelpPage() {
 const chip = (on: boolean) =>
   `rounded-full px-3 py-1.5 font-label-md text-label-md transition-colors ${on ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container'}`;
 
-export function StatusPill({ status }: { status: SupportTicket['status'] }) {
+export function StatusPill({ status, conversation }: { status: SupportTicket['status']; conversation?: boolean }) {
   const { t } = useTranslation();
   const cls = status === 'answered' ? 'bg-secondary-container text-on-secondary-container' : status === 'closed' ? 'bg-surface-container text-on-surface-variant' : 'bg-warm-yellow/40 text-on-surface';
-  return <span className={`shrink-0 rounded-full px-2.5 py-0.5 font-caption text-caption font-bold ${cls}`}>{t(`help.status_${status}`)}</span>;
+  return <span className={`shrink-0 rounded-full px-2.5 py-0.5 font-caption text-caption font-bold ${cls}`}>{conversation && status === 'answered' ? t('help.teamMessage') : t(`help.status_${status}`)}</span>;
 }
 
 function TicketForm({ onDone, faqs }: { onDone: (tk: SupportTicket | null) => void; faqs: FaqItem[] }) {
@@ -324,6 +323,8 @@ function TicketForm({ onDone, faqs }: { onDone: (tk: SupportTicket | null) => vo
 export function TicketThread({ ticket, onBack, side = 'user' }: { ticket: SupportTicket; onBack: () => void; side?: 'user' | 'admin' }) {
   const { t, i18n } = useTranslation();
   const [messages, setMessages] = useState<SupportMessage[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const refreshNotices = useNotices()?.refresh;
   const [reply, setReply] = useState('');
   const [aiRevision, setAiRevision] = useState<string | null>(null);
   const [replyError, setReplyError] = useState<string | null>(null);
@@ -346,10 +347,15 @@ export function TicketThread({ ticket, onBack, side = 'user' }: { ticket: Suppor
     });
 
   useEffect(() => {
-    void load();
-    void markTicketSeen(ticket.id, side);
+    let active = true;
+    void load().then(async () => {
+      if (!active) return;
+      await markTicketSeen(ticket.id, side);
+      if (side === 'user' && active) refreshNotices?.();
+    }, () => { if (active) setLoadFailed(true); }).catch(() => {});
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ticket.id]);
+  }, [ticket.id, side]);
 
   async function send() {
     if (!reply.trim()) return;
@@ -389,7 +395,7 @@ export function TicketThread({ ticket, onBack, side = 'user' }: { ticket: Suppor
         {t('help.back')}
       </button>
       <div className="flex flex-wrap items-center gap-2">
-        <StatusPill status={status} />
+        <StatusPill status={status} conversation={ticket.admin_started || messages?.[0]?.sender==='admin'} />
         <h1 className="min-w-0 flex-1 font-title-md text-title-md font-bold text-deep-navy">{ticket.subject}</h1>
         {status !== 'closed' && (
           <button type="button" onClick={() => void close()} className="rounded-full border border-outline-variant px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:border-primary">
@@ -398,7 +404,7 @@ export function TicketThread({ ticket, onBack, side = 'user' }: { ticket: Suppor
         )}
       </div>
       <div className="space-y-3">
-        {messages === null && <p className="text-on-surface-variant">{t('common.loading')}</p>}
+        {messages === null && <p className="text-on-surface-variant">{t(loadFailed ? 'help.threadLoadFailed' : 'common.loading')}</p>}
         {messages?.map((m) => {
           const mine = m.sender === side;
           return (
@@ -407,7 +413,7 @@ export function TicketThread({ ticket, onBack, side = 'user' }: { ticket: Suppor
                 <div className="font-caption text-caption opacity-75">
                   {m.sender === 'admin' ? t('help.fromAdmin') : t('help.fromUser')} · {new Date(m.created_at).toLocaleString()}
                 </div>
-                <p className="whitespace-pre-wrap font-body-md text-body-md">{m.body}</p>
+                <p className="whitespace-pre-wrap break-words font-body-md text-body-md">{m.body}</p>
                 {m.attachment_path && urls[m.attachment_path] && (
                   <a href={urls[m.attachment_path]} target="_blank" rel="noreferrer">
                     <img src={urls[m.attachment_path]} alt="" className="max-h-64 rounded-lg bg-white" />
@@ -432,7 +438,7 @@ export function TicketThread({ ticket, onBack, side = 'user' }: { ticket: Suppor
             value={reply}
             onChange={(e) => setReply(e.target.value.slice(0, 4000))}
             rows={3}
-            placeholder={side === 'admin' ? t('help.replyPlaceholderAdmin') : t('help.replyPlaceholder')}
+            placeholder={side === 'admin' || ticket.admin_started ? t('help.replyPlaceholderAdmin') : t('help.replyPlaceholder')}
             className="w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm outline-none focus:border-primary"
           />
           {replyError && <p role="alert" className="text-sm text-error">{replyError}</p>}

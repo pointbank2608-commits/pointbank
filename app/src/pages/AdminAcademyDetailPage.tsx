@@ -21,6 +21,7 @@ import {
 } from '../lib/adminOps';
 import { supabase } from '../lib/supabase';
 import AdminBillingHistory from '../components/admin/AdminBillingHistory';
+import StartConversation from '../components/admin/StartConversation';
 
 function FeatureSwitch({ label, checked, disabled, onClick }: {
   label: string; checked: boolean; disabled: boolean; onClick: () => void;
@@ -291,6 +292,7 @@ export default function AdminAcademyDetailPage() {
               <span className="text-on-surface-variant">
                 {teacher.last_sign_in_at ? t('adminOps.lastActive', { date: new Date(teacher.last_sign_in_at).toLocaleDateString() }) : t('adminOps.neverActive')}
               </span>
+              <StartConversation key={a.id} academy={a} recipient={teacher} />
             </div>
           ))}
           <div className="font-caption text-caption text-on-surface-variant">
