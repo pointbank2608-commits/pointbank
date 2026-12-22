@@ -7426,6 +7426,8 @@ const ko = {
     limitReached: "요금제에서 원장님이 학생 수와 변경될 월 금액을 확인한 후 추가할 수 있어요.",
     estimatedAmount: '월 결제 금액: {{amount}} (부가세 포함)',
     referralApplied: '추천 적립금 {{amount}} 할인 반영',
+    trialIntro: '카드 없이 무료로 체험하고 수업에 맞는 플랜을 선택하세요.',
+    referredTrial: '추천 혜택으로 기본 14일에 7일을 더해 총 21일간 무료로 체험할 수 있어요.',
     freePlanPitch: "등록 학생이 0명이면 월 9,900원, 1명이면 월 14,800원, 2명이면 월 19,700원이에요.",
     startSubscriptionButton: '월 {{amount}} 구독 시작',
     firstChargeSummary: '첫 결제일: {{date}} · 첫 결제 금액: {{amount}} (부가세 포함)',

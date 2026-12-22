@@ -7431,6 +7431,8 @@ const en: Ko = {
     limitReached: "The owner can approve a higher student limit and monthly amount in Billing before adding this student.",
     estimatedAmount: 'Monthly charge: {{amount}} (VAT included)',
     referralApplied: 'Includes {{amount}} in referral credit',
+    trialIntro: 'Try the service for free without a card, then choose a plan for your class.',
+    referredTrial: 'Your referral adds 7 days to the standard 14-day trial, for 21 free days in total.',
     freePlanPitch: "Your monthly total is KRW 9,900 with no students, KRW 14,800 with one, and KRW 19,700 with two.",
     startSubscriptionButton: 'Start subscription for {{amount}}/month',
     firstChargeSummary: 'First billing date: {{date}} · First charge: {{amount}} (VAT included)',

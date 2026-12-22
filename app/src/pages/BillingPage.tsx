@@ -139,7 +139,7 @@ export default function BillingPage() {
       {!seatBilling.plan && <section className="billing-comparison" aria-labelledby="plan-comparison-title">
         <header className="billing-comparison-header">
           <h2 id="plan-comparison-title">{t('settings.billingTitle')}</h2>
-          <p>{t('landing.pricingDesc')}</p>
+          {trial.active && <p>{t(referral.info?.bonus ? 'billing.referredTrial' : 'billing.trialIntro')}</p>}
         </header>
         <div className="billing-plan-grid">
           {(['Free', 'Paid'] as const).map(plan => {
