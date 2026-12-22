@@ -18,7 +18,11 @@ export function useYoutubeWatch(
   videoId: string | null | undefined,
   onEnded: () => void,
   onTick?: (watchedSec: number, durationSec: number) => void,
+  segment?: {start:number;end:number},
 ) {
+  const from=segment?.start??0;
+  const until=segment?.end;
+  const length=useCallback((seconds:number)=>until===undefined?seconds:Math.round(until-from),[from,until]);
   const [elementId] = useState(() => `hw-watch-${crypto.randomUUID()}`);
   const playerRef = useRef<YoutubePlayer | null>(null);
   const endedRef = useRef(onEnded);
@@ -66,13 +70,13 @@ export function useYoutubeWatch(
           width: '100%', height: '100%',
           host: 'https://www.youtube-nocookie.com',
           playerVars: { rel: 0, modestbranding: 1, playsinline: 1, controls: 0, disablekb: 1, iv_load_policy: 3, fs: 0,
-            start: Math.floor(bookmark?.time ?? 0), cc_lang_pref: caption === 'off' ? 'en' : caption,
+            start: Math.floor(bookmark?.time ?? from), cc_lang_pref: caption === 'off' ? 'en' : caption,
             ...(caption === 'off' ? {} : {cc_load_policy: 1}) },
           events: {
             onReady: ({target}: {target: YoutubePlayer}) => {
               if (cancelled) return;
               resume.current = null;
-              if (bookmark?.time) target.seekTo(bookmark.time, true);
+              if (bookmark?.time || from) target.seekTo(bookmark?.time??from, true);
               if (bookmark?.playing) target.playVideo();
               else if (bookmark) target.pauseVideo();
               let startingPosition = bookmark;
@@ -93,7 +97,7 @@ export function useYoutubeWatch(
                 captions.current?.sync(true);
                 const duration = playerRef.current?.getDuration?.() ?? 0;
                 // Start the server's elapsed-time clock before the first five-second report.
-                if (duration > 0) tickRef.current?.(secondsRef.current.size, duration);
+                if (duration > 0) tickRef.current?.(secondsRef.current.size, length(duration));
               }
               setPlaying(e.data === YT.PlayerState.PLAYING);
               if (e.data !== YT.PlayerState.PLAYING) lastRef.current = null;
@@ -116,7 +120,7 @@ export function useYoutubeWatch(
       setReady(false);
       setPlaying(false);
     };
-  }, [videoId, elementId, caption, changeLanguage]);
+  }, [videoId, elementId, caption, changeLanguage, from, length]);
 
   // 진행 막대(0~1)와 본 초 세기 — 0.5초마다 읽는다
   useEffect(() => {
@@ -124,10 +128,17 @@ export function useYoutubeWatch(
     const id = window.setInterval(() => {
       const p = playerRef.current;
       captions.current?.sync();
-      const d = p?.getDuration?.() ?? 0;
+      const d = length(p?.getDuration?.() ?? 0);
       if (!p || d <= 0) return;
       const now = p.getCurrentTime();
-      setProgress(Math.min(1, now / d));
+      if(until!==undefined && now>=until && !firedRef.current && p.getPlayerState?.()===window.YT?.PlayerState.PLAYING) {
+        firedRef.current=true;
+        p.pauseVideo();
+        setProgress(1);
+        endedRef.current();
+        return;
+      }
+      setProgress(Math.min(1, Math.max(0,now-from) / d));
       if (p.getPlayerState?.() !== window.YT?.PlayerState.PLAYING) return;
       const at = performance.now();
       const last = lastRef.current;
@@ -135,7 +146,7 @@ export function useYoutubeWatch(
       // (버퍼링으로 덜 간 것은 괜찮고, 앞으로 건너뛰거나 뒤로 감은 구간은 세지 않는다)
       const dt = last ? (at - last.at) / 1000 : 0;
       const dp = last ? now - last.t : 0;
-      if (last && dp >= 0 && dp <= dt + 1.5) {
+      if (last && now>=from && dp >= 0 && dp <= dt + 1.5) {
         secondsRef.current.add(Math.floor(now));
         sinceTickRef.current += dt;
         if (sinceTickRef.current >= TICK_SECONDS) {
@@ -146,12 +157,12 @@ export function useYoutubeWatch(
       lastRef.current = { t: now, at };
     }, 500);
     return () => window.clearInterval(id);
-  }, [ready]);
+  }, [ready,from,until,length]);
 
   const play = useCallback(() => playerRef.current?.playVideo(), []);
   const pause = useCallback(() => playerRef.current?.pauseVideo(), []);
   /** 지금까지 본 초와 영상 길이(끝났을 때 마지막으로 알릴 때 쓴다) */
-  const snapshot = useCallback(() => ({ watchedSec: secondsRef.current.size, durationSec: Math.round(playerRef.current?.getDuration?.() ?? 0) }), []);
+  const snapshot = useCallback(() => ({ watchedSec: secondsRef.current.size, durationSec: Math.round(length(playerRef.current?.getDuration?.() ?? 0)) }), [length]);
   /** 같은 영상을 처음부터 한 번 더 — 본 초 세기를 새로 시작한다 */
   const replay = useCallback(() => {
     firedRef.current = false;
@@ -159,8 +170,8 @@ export function useYoutubeWatch(
     lastRef.current = null;
     sinceTickRef.current = 0;
     setProgress(0);
-    playerRef.current?.seekTo(0, true);
+    playerRef.current?.seekTo(from, true);
     playerRef.current?.playVideo();
-  }, []);
+  }, [from]);
   return { elementId, ready, failed, playing, progress, play, pause, snapshot, replay, caption, chooseCaption, missingCaption };
 }

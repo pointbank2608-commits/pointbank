@@ -1,3 +1,4 @@
+import { matchesIssueDay } from '../../../lib/homework/issueSchedule';
 import {useState} from 'react';
 import type {HomeworkSummary} from '../../../lib/homework';
 import {kstToday} from '../../wordMemoryProject/model';
@@ -43,7 +44,7 @@ export default function SubmissionCalendar({summary,en}:{summary:HomeworkSummary
           {(en?'Su Mo Tu We Th Fr Sa':'일 월 화 수 목 금 토').split(' ').map(d=><span key={d}>{d}</span>)}
           {Array.from({length},(_,i)=>{
             const date=monthKey+'-'+String(i+1).padStart(2,'0');
-            const inactive=date<start || date>last;
+            const inactive=date<start || date>last || !matchesIssueDay(summary.issueDays,date);
             const n=count.get(date)??0;
             return <button key={date} type="button" disabled={inactive} aria-pressed={date===day}
               aria-label={date+(inactive?'':en?' · '+n+' submitted':' · '+n+'명 제출')}
@@ -56,7 +57,7 @@ export default function SubmissionCalendar({summary,en}:{summary:HomeworkSummary
       </div>
       <div className="min-w-0 flex-[1_1_200px] space-y-2" aria-live="polite">
         <strong>{day} · {en?'Submitted':'제출'} {count.get(day)??0}/{summary.students.length}</strong>
-        {summary.students.map(student=>{
+        {!matchesIssueDay(summary.issueDays,day) ? <p>{en?'No assignment today':'발행일이 아니에요.'}</p> : summary.students.map(student=>{
           const done=student.submittedDays?.includes(day);
           const earlier=student.status==='done' && student.submittedDays?.some(date=>date<day) && !student.submittedDays.some(date=>date>=day);
           return <div key={student.student_id} className="flex flex-wrap justify-between gap-1 border-b border-slate-100 py-1 text-sm">

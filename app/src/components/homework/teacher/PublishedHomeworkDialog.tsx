@@ -133,6 +133,7 @@ export default function PublishedHomeworkDialog({ id, guardEdits, initialMode, s
         if (receipt.current?.key !== key) receipt.current = { key, request: crypto.randomUUID(), draft: {
           ...newDraft(), title: name, items, shortRepeat: original.shortRepeat ?? undefined,
           ...(original.vocabulary && {vocabulary:original.vocabulary}),
+          ...(original.issueDays && {issueDays:{...original.issueDays,start:kstToday(),end:day}}),
           ...(original.dailySchedule && {dailySchedule:original.dailySchedule}),
         }};
         const result = await reissuePublication(id, receipt.current.draft, recipients, due || '', receipt.current.request, !!selectedMissing);
@@ -160,6 +161,7 @@ export default function PublishedHomeworkDialog({ id, guardEdits, initialMode, s
           : l('기존 숙제 번호와 대상 학생을 유지하면서 내용을 수정해요.', 'Save changes to the existing assignment for the same students.')}</p>
         <label className="block">{l('숙제 이름','Title')}<input className={field} value={title} onChange={e=>setTitle(e.target.value)} /></label>
         <div className="flex flex-wrap items-center gap-2">{l('숙제 일정','Schedule')}
+          {original.issueDays && <p>{original.issueDays.start} ~ {original.issueDays.end} · {original.issueDays.weekdays.map(n=>(en?["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:[..."월화수목금토일"])[n-1]).join(" ")}</p>}
           <ScheduleLabel en={en} mode={original.dailySchedule} repeated={!!original.shortRepeat}/>
         </div>
         <label className="block">{selectedMissing ? l('새 마감일','New due date') : original.dailySchedule==='deadline'||original.dailySchedule==='target' ? l('마감일','Due date') : l('마감일 (선택)','Due date (optional)')}<input disabled={!!original.vocabulary && original.dailySchedule==='mastery'} required={!!selectedMissing || (original.dailySchedule==='deadline' || original.dailySchedule==='target')} type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>

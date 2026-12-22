@@ -312,6 +312,7 @@ export function KidsWatch({ item, index, total, watchApi, onDone, initialDays, i
     item.content.videoId,
     () => void handleEnded(),
     (watchedSec, durationSec) => void reportView(watchedSec, durationSec).catch(() => undefined),
+    item.config.watchSegment ? item.config.block : undefined,
   );
   const wRef = useRef(w);
   wRef.current = w;

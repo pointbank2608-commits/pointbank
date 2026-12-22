@@ -77,6 +77,7 @@ export interface HwItemConfig {
   /** Local game content. Game rounds are never submitted as graded homework questions. */
   reviewPlay?: { version: 1; game: import('./materialReviewGames').ReviewGame; rounds: HwQuestion[] };
   /** Teacher-added videos use the existing server watch checks. */
+  watchSegment?: boolean;
   youtubePlaylist?: boolean;
   watchAutoplay?: boolean;
   watchDailyMax?: number;

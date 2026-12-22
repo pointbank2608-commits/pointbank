@@ -1,3 +1,4 @@
+import { matchesIssueDay, type IssueDays } from './issueSchedule';
 import {addDays,kstToday} from '../../components/wordMemoryProject/model';
 import type {HomeworkFollowup} from '../studentPortal';
 
@@ -12,7 +13,7 @@ export type Item={
 };
 export type Target={
   id:string;title:string;code:string;due_at:string|null;closed_at:string|null;
-  issued:string;start:string;end:string|null;daily:boolean;fixedDaily?:boolean;long:boolean;reissued:boolean;repeated:boolean;source:string|null;
+  issueDays?:IssueDays;issued:string;start:string;end:string|null;daily:boolean;fixedDaily?:boolean;long:boolean;reissued:boolean;repeated:boolean;source:string|null;
   student:string;name:string;eligible:boolean;opened:boolean;score?:number;total?:number;submitted:string|null;practice:string|null;
   completedDay:string|null;followups:HomeworkFollowup[];items:Item[];
   history:Record<string,{done:boolean;activities:Item[]|null}>|null;
@@ -74,7 +75,7 @@ export function schedule(rows:Target[],days:string[],now:number){
       if(!ongoing.has(r.id))ongoing.set(r.id,[]);
       ongoing.get(r.id)!.push(entry(r,due,now));
     }
-    const dates=r.daily?days.filter(d=>d>=r.start && d<=today && (!r.end||d<=r.end)&&(!final||d<=final)):[r.reissued&&!r.long?r.start:due];
+    const dates=r.daily?days.filter(d=>matchesIssueDay(r.issueDays,d) && d>=r.start && d<=today && (!r.end||d<=r.end)&&(!final||d<=final)):[r.reissued&&!r.long?r.start:due];
     for(const day of dates){
       const map=byDay.get(day);
       if(!map)continue;

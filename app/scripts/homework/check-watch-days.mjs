@@ -10,7 +10,7 @@ export async function checkWatchDays({db,students,staff,pupil,val,state,complete
   await db.query("insert into parent_sessions(student_id,secret_hash,expires_at) values($1,extensions.digest($2,'sha256'),now()+interval '1 day')",[sid,secret]);
   for(const [goals,cap,mixed,expected] of [
     [[1],1,false,[1]], [[4],1,false,[1,1,1,1]], [[4],1,true,[2,1,1,1]],
-    [[6],2,false,[2,2,2]], [[5],2,false,[2,2,1]], [[4,3],1,false,[2,2,2,1]],
+    [[8],2,false,[2,2,2,2]], [[6],2,false,[2,2,2]], [[5],2,false,[2,2,1]], [[4,3],1,false,[2,2,2,1]],
   ]) {
     const title='watch '+goals.join('+')+' '+mixed;
     const quiz=mixed?buildMaterialPlan(words,{activities:['choice'],autoReview:true},[]).items:[];

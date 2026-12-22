@@ -160,6 +160,7 @@ const server=await createGuidedServer(port,{
       }else if(name==='hw_recording_originals'){
         data=(await db.query('select * from public.hw_recording_originals($1)',[args.p_assignment])).rows;
       }else if(name==='learning_homework_summary')data={plans:[],limit:200};
+      else if(name==='homework_roster_snapshot')data={ids:[],plan:null};
       else if(name==='academy_homework_usage')data={active_students:0};
       else if(name!=='my_deletion_request' && name!=='hw_send_with_seats')data=[];
       res.end(JSON.stringify({data,error:null}));
@@ -289,6 +290,10 @@ if(process.env.HOMEWORK_WATCH_DAY_QA==='1') {
 if(process.env.HOMEWORK_SCHEDULE_QA==='1') {
   const {scheduleFixture}=await import('./teacher-schedule-fixture.mjs');
   await scheduleFixture(db,server,students);
+  if(process.env.HOMEWORK_ISSUE_QA==='1') await (await import('./check-issue-days.mjs')).checkIssueDays(db,server,students);
 }
 await server.listen();
 console.log('Local homework QA at '+origin+'/homework'+(handleAudio?' (synthetic microphone)':''));
+if(process.env.HOMEWORK_ISSUE_BROWSER==='1'){
+  try { await import('./check-issue-browser.mjs'); } finally { await server.close();await db.close(); }
+}

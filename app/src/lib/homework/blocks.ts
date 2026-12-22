@@ -83,6 +83,7 @@ export interface HomeworkBlock {
   };
 }
 export interface HomeworkDraft {
+  issueDays?: import('./issueSchedule').IssueDays;
   dailySchedule?: 'deadline' | 'mastery' | 'target';
   vocabulary?: import('./vocabularySchedule').VocabularyPlan;
   shortRepeat?: { minimum: number; threshold: number | null };
@@ -661,3 +662,13 @@ export function lessonCandidates(
   });
 }
 
+export const isViewing = (item:HwItemDraft) => !!item.config.watch ||
+  (item.config.block?.type==='video' && item.config.block.method==='material:watch');
+
+// Only new viewing activities use the counted player. Keep chapter boundaries and source IDs.
+export function withViewGoal(item:HwItemDraft,goal:number,cap:number) {
+  const b=item.config.block;
+  if(!b || !isViewing(item)) return item;
+  return syncWatchItem({...item,config:{...item.config,youtubePlaylist:true,watchDailyMax:cap,
+    ...(b.type==='video' && {watchSegment:true}),block:{...b,type:'watch',completion:'watch',views:goal}}});
+}

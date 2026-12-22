@@ -154,3 +154,41 @@
 .hw-review-setting [aria-checked=true] span { justify-content:flex-end; background:#06a541; }
 .hw-review-setting [role=tooltip] { position:absolute; bottom:100%; left:0; z-index:3; width:min(26rem,100%); color:#122844; background:white; padding:10px; border:1px solid #cad9ea; box-shadow:0 3px 12px #1232; border-radius:10px; white-space:normal; }
 @media(max-width:520px){ .hw-word-settings:not(:empty) { grid-template-columns:minmax(0,1fr) minmax(6rem,42%);width:100%; } }
+
+/* Final dispatch step only */
+.hw-studio .hw-issue-modes label { flex:1 1 155px; justify-content:center; font-weight:650; }
+.hw-issue-modes label:has(input:disabled) { color:#64748b; cursor:default; }
+.hw-issue-range,.hw-issue-week,.hw-issue-paced { display:flex; gap:8px; align-items:center; flex-wrap:wrap; min-width:0; }
+.hw-issue-range .hw-compose-label button,.hw-issue-week button,.hw-issue-paced button,.hw-watch-stepper>button {
+  min-height:42px; border:1px solid #cfd9e8; padding:6px 14px; border-radius:7px; font-weight:650; background:#fff;
+}
+.hw-issue-week { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); max-width:480px; }
+.hw-issue-week button { padding:5px 0; }
+.hw-issue-week button[aria-pressed=true] { color:white; background:var(--hw-blue,#075aff); border-color:transparent; }
+.hw-studio .hw-issue-error { color:#b91c1c; font-size:14px; padding-top:3px; }
+.hw-issue-guide { color:#0648df; font-size:15px; font-weight:600; }
+.hw-watch-stepper>button { border:0; padding:5px 13px; font-size:19px; }
+.hw-watch-stepper>button:first-child { border-right:1px solid #d5dfed; }
+.hw-watch-stepper>button:last-child { border-left:1px solid #d5dfed; }
+.hw-issue-paced .hw-muted,.hw-issue-paced .hw-compose-label button+button {display:none}
+.hw-issue-paced .hw-compose-label { grid-template-columns:140px auto; align-items:center; }
+.hw-issue-plan { display:flex; flex-wrap:wrap; align-items:center; border:1px solid #cfd9e8; border-radius:8px; font-size:14px; }
+.hw-issue-plan>* { padding:6px; text-align:center; flex:1 1 115px; }
+.hw-issue-plan>div { border-left:1px solid #cfd9e8; }
+.hw-studio-body:has(.hw-issue-modes) {grid-template-columns:minmax(0,1fr)}
+@media(max-width:640px) {
+  .hw-issue-week { gap:3px; font-size:14px; }
+  .hw-issue-paced .hw-compose-label {grid-template-columns:1fr;}
+  .hw-issue-range {gap:4px}
+  .hw-issue-range .hw-compose-label button {padding:5px 6px; font-size:14px}
+}
+
+@media(min-width:800px) {
+  .hw-studio-body:has(.hw-issue-modes) .hw-form-row,
+  .hw-studio-body:has(.hw-issue-modes) .hw-date-row>.hw-compose-label { grid-template-columns:180px minmax(0,1fr); }
+  .hw-studio-body:has(.hw-issue-modes) .hw-form-row>b { word-break:keep-all; }
+  .hw-studio-body:has(.hw-issue-modes) .hw-date-row>.hw-compose-label>div { max-width:350px; }
+  .hw-issue-paced .hw-compose-label {grid-template-columns:188px auto;}
+}
+
+.hw-studio .hw-dispatch-summary summary span:first-of-type { min-width:0; overflow-wrap:anywhere; }

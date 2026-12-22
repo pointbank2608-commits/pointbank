@@ -6,7 +6,7 @@ import {chromium,expect} from '../../node_modules/homework-test-tools/node_modul
 const port=5544;
 const origin='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,[fileURLToPath(new URL('./material-server.mjs',import.meta.url))],{
-  env:{...process.env,HOMEWORK_VOCABULARY_QA:'1',HOMEWORK_SPEECH_QA:'1',HOMEWORK_REVIEW_QA:'1',HOMEWORK_PREF_QA:'1',HOMEWORK_PACED_QA:'1',HOMEWORK_QA_PORT:String(port)},stdio:['ignore','pipe','pipe']});
+  env:{...process.env,HOMEWORK_VOCABULARY_QA:'1',HOMEWORK_SPEECH_QA:'1',HOMEWORK_REVIEW_QA:'1',HOMEWORK_PREF_QA:'1',HOMEWORK_PACED_QA:'1',HOMEWORK_STAMP_QA:'1',HOMEWORK_SCHEDULE_QA:'1',HOMEWORK_ISSUE_QA:'1',HOMEWORK_QA_PORT:String(port)},stdio:['ignore','pipe','pipe']});
 let browser;
 try {
   await new Promise((resolve,reject)=>{
@@ -40,7 +40,8 @@ try {
   await page.getByRole('button',{name:'숙제 구성으로'}).click();
   await expect(page.locator('.hw-studio')).toContainText('단어 10개');
   assert.deepEqual(await buttons.evaluateAll(list=>list.map(el=>el.checked)),defaults);
-  await page.getByRole('button',{name:/맞춤 학습/}).click();
+  await page.getByRole('button',{name:/학생에게 보내기 단계로/}).click();
+  await page.getByRole('radio',{name:'학생별 자동 분할 학습'}).check();
   await expect(page.getByText('5일차',{exact:false})).toBeVisible();
   await page.getByRole('button',{name:'2일',exact:true}).click();
   await expect(page.locator('.hw-studio')).toContainText('진단 10개 · 새 단어 5개');
@@ -56,22 +57,23 @@ try {
   await sample.getByRole('tab',{name:'단어',exact:true}).click();
   await sample.getByRole('checkbox',{name:/QA 82.*선택/}).check();
   await sample.getByRole('button',{name:'숙제 구성으로'}).click();
-  await sample.getByRole('button',{name:/맞춤 학습/}).click();
+  await sample.getByRole('button',{name:/학생에게 보내기 단계로/}).click();
+  await sample.getByRole('radio',{name:'학생별 자동 분할 학습'}).check();
   for(const [days,first] of [[2,41],[5,21]]){
     await sample.getByRole('button',{name:days+'일',exact:true}).click();
-    const plan=sample.locator('[aria-live="polite"]').filter({hasText:'맞춤 학습 · 총 82개'});
+    const plan=sample.locator('[aria-live="polite"]').filter({hasText:'예상 학습 일정'});
     await expect(plan).toContainText('진단 82개 · 새 단어 '+first+'개');
     await plan.screenshot({path:shot(days+'days')});
   }
   await sample.close();
   await page.setViewportSize({width:390,height:844});
-  await page.getByRole('button',{name:'학생에게 보내기 단계로'}).click();
   await page.getByRole('checkbox',{name:'하늘',exact:true}).check();
   const send=page.getByRole('button',{name:'숙제 보내기',exact:true});
   const issued=page.waitForResponse(r=>r.url().endsWith('/test-rpc') && r.request().postDataJSON().name==='hw_assign_draft');
   await send.click();
   assert.equal((await (await issued).json()).error,null);
   await page.goto(origin+'/homework');
+  await page.getByText('숙제 목록',{exact:true}).first().click();
   const row=page.locator('.hw-register-entry').filter({hasText:'Family Road Trip'}).first();
   const menu=row.locator('.hw-row-menu');
   await menu.locator('summary').click();
@@ -104,6 +106,7 @@ try {
     return route.fallback();
   });
   await page.reload();
+  await page.getByRole('button',{name:'숙제 목록',exact:true}).click();
   await row.getByRole('button',{name:'결과',exact:true}).click();
   await expect(report).toContainText('매일 · 마감일까지');
   await expect(report.getByText('숙제 확인 캘린더',{exact:true})).toHaveCount(0);
@@ -111,8 +114,8 @@ try {
   const assignment=await row.locator('[data-assignment]').getAttribute('data-assignment');
   await menu.getByRole('button',{name:'마감하기',exact:true}).click();
   await expect.poll(()=>closed).toEqual({p_assignment:assignment,p_closed:true});
-  await report.getByRole('button',{name:'반 캘린더 보기'}).click();
-  await expect(page.getByRole('heading',{name:'반 숙제 캘린더'})).toBeVisible();
+  await report.getByRole('button',{name:'숙제 달력 보기'}).click();
+  await expect(page.getByRole('button',{name:'숙제 달력',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.unroute('**/test-rpc');
   await page.goto(origin+'/s');
   await page.locator('input:not([type=tel]):not([type=checkbox])').first().fill('하늘');

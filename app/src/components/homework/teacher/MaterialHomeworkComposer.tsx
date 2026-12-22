@@ -1,3 +1,6 @@
+import { dueInDays } from '../../../lib/homework/pacedHomework';
+import { issueSettings, week, type IssueSettings } from '../../../lib/homework/issueSchedule';
+import { guidedDeadline } from '../../../lib/homework/deadline';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fetchStudentsOfClass, fetchWordBank, fetchWordLists } from '../../../lib/api';
@@ -9,7 +12,7 @@ import { dispatchMaterials, type DispatchResult, type MaterialDispatch } from '.
 import HomeworkRoster, {RosterNotice,useHomeworkRoster} from '../../HomeworkRoster';
 import { useHomeworkSeatSend } from './HomeworkSeatSend';
 import { activityCountLabel, activityGroups } from '../../../lib/homework/activityGroups';
-import { newDraft, validateItems } from '../../../lib/homework/blocks';
+import { isViewing, withViewGoal, newDraft, validateItems } from '../../../lib/homework/blocks';
 import { firstDayItems, pacedItems, pacedSchedule, validGoal } from '../../../lib/homework/pacedHomework';
 import PacedHomework from './PacedHomework';
 import { estimateMinutes } from '../../../lib/homework/build';
@@ -33,7 +36,7 @@ type Kind = Material['kind'];
 const kinds: Kind[] = ['word', 'sentence', 'scene', 'frequent'];
 const categoryLabels = { word: 'categoryWord', sentence: 'categorySentence', scene: 'categoryScene', frequent: 'categoryFrequent' } as const;
 const defaults: Settings = { activities: [], quantities: {}, spelling: 'first', mask: 1, writing: 'blank', role: '' };
-type Form = {
+type Form = IssueSettings & {
   request: string; step: number; categories: Kind[]; selected: Record<string, Settings & ContentSelection>; titleEdited?:boolean; gameEnabled:boolean; games:ReviewGame[];
   recipientClass?: string; editedRecipients?:boolean; students: string[]; title: string; due: string;
   youtubeSources?: Material[]; schedule?: 'once' | 'deadline' | 'mastery' | 'target'; dailyLimit?: number; frequentLimit?:boolean; paced?: boolean; pacedDue?:string; minutes?: number;
@@ -179,12 +182,29 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
   const emptySources = selected.filter(m => m.kind !== 'scene' && !m.cards.length);
   const items = useMemo(() => [...plans.flatMap(plan => plan.items), ...gamePlan.items], [plans, gamePlan]);
   const checks = useMemo(() => vocabulary ? wordChecks : masteryChecks(plans, gamePlan.items, en), [vocabulary,wordChecks,plans,gamePlan,en]);
-  const schedule = paced ? 'deadline' : vocabulary ? (form.schedule === 'deadline' || form.schedule === 'target' ? form.schedule : 'mastery') : form.schedule === 'target' ? 'once' : form.schedule ?? 'once';
+  const schedule = paced ? 'deadline' : vocabulary ? (form.schedule === 'deadline' || form.schedule === 'target' ? form.schedule : 'mastery') : form.schedule === 'deadline' ? 'deadline' : wordOnly && form.schedule==='mastery' ? 'mastery' : 'once';
   const dailyLimit = form.dailyLimit ?? 10;
   const vocabularyPlan = useMemo(() => vocabularyItems(items.filter(item=>item.kind!=='game'), checks), [items, checks]);
   const custom = useMemo(()=>paced ? pacedItems(vocabularyPlan.items,checks,gamePlan.items,en) : null,[paced,vocabularyPlan,checks,gamePlan.items,en]);
-  const scheduledItems = custom ? custom.items : vocabulary ? [...vocabularyPlan.items,...gamePlan.items] : schedule === 'mastery' ? [...items, ...checks] : items;
-  const due = paced ? form.pacedDue ?? '' : form.due;
+  const repeating = schedule==='deadline' && !vocabulary;
+  const today=dueInDays(1).slice(0,10);
+  const videos=items.filter(isViewing).length;
+  const due = schedule==='mastery' ? '' : paced ? form.pacedDue ?? '' : repeating ? form.end ?? '' : form.due;
+  const options=issueSettings(form,repeating,due,today,videos,en);
+  const {spec,goal,cap}=options;
+  const scheduledItems = custom ? custom.items : vocabulary ? [...vocabularyPlan.items,...gamePlan.items] :
+    schedule==='mastery' ? [...items,...checks] : items.map(item=>withViewGoal(item,goal,cap));
+  const amount=(kind:'word'|'sentence')=>plans.reduce((n,p)=>{
+    if(kind==='sentence'?p.material.kind!=='sentence':!['word','frequent'].includes(p.material.kind))return n;
+    const settings=form.selected[keyOf(p.material)];
+    return n+Math.max(0,...p.activities.map(a=>activityQuantity(settings,a,p.capacities[a])));
+  },0);
+  const words=amount('word'), sentences=amount('sentence');
+  const study=[words&&t('wordCount',{n:words}),sentences&&t('sentenceCount',{n:sentences})].filter(Boolean).join(' · ');
+  const weekdayNames=en?['Mon','Tue','Wed','Thu','Fri','Sat','Sun']:[...'월화수목금토일'];
+  const modeNames=en?['Once','Repeat on selected days','Personalized daily plan']:['한 번만 발행','매일 자동 발행','학생별 자동 분할 학습'];
+  const mode=paced||vocabulary||schedule==='mastery'?2:repeating?1:0;
+  const modeLabel=modeNames[mode];
   const daysLeft = vocabularyDays(due);
   const newQuota = vocabularyNewQuota(checks.length, daysLeft);
   const saved=useHomeworkRoster();
@@ -200,10 +220,7 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
         new TextEncoder().encode(JSON.stringify(items)).byteLength > 1000000)) issues.push(t('large'));
     for (let i = 0; i < items.length; i += 60) issues.push(...validateItems(items.slice(i, i + 60)));
   }
-  const invalidDue = !(vocabulary && schedule==='mastery') && items.length > 0 && !!due && !(Date.parse(due) > Date.now());
-  const studyDays = Math.max(1, ...items.map(item => Math.ceil((item.config.targetViews ?? 1) / (item.config.watchDailyMax ?? 10))));
-  const kstDay = (ms: number) => Math.floor((ms + 9 * 3600000) / 86400000);
-  const tooFewDays = !(vocabulary && schedule==='mastery') && !!due && kstDay(Date.parse(due)) - kstDay(Date.now()) + 1 < studyDays;
+  const invalidDue = schedule!=='mastery' && items.length > 0 && !!due && !(Date.parse(due) > Date.now());
   const sources = new Map<string,string>();
   for (const m of selected) sources.set(m.episode ? 'episode/' + m.episode.id : keyOf(m), m.episode?.name ?? m.name);
   const [creationDate] = useState(() => new Date());
@@ -212,22 +229,21 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
   const title = pending?.draft?.title ?? (form.titleEdited || form.title ? form.title : generatedTitle);
   const assignmentTitle = title.trim();
   const configValid = !missing.length && !issues.length && plans.every(plan=>!plan.issues.length) && configured && items.length > 0;
-  const scheduleIssue = paced && (!custom?.valid || vocabularyPlan.unsupported)
+  const scheduleIssue = mode!==2 ? options.issue : paced && (!custom?.valid || vocabularyPlan.unsupported)
     ? (en?'Select word activities with distinct meanings for the initial quiz.':'뜻 진단을 만들 수 있도록 뜻이 서로 다른 단어 두 개 이상과 단어 활동을 골라 주세요.')
     : paced && !validGoal(minutes) ? (en?'Choose 1–180 minutes.':'하루 목표 시간은 1~180분으로 입력해 주세요.')
-    : paced && (invalidDue || daysLeft < 2) ? (en?'Allow at least two days including today.':'오늘을 포함해 2일 이상으로 정해 주세요. 하루 숙제는 일반 학습을 선택하세요.')
+    : paced && (invalidDue || daysLeft < 2) ? (en?'Allow at least two days including today.':'오늘을 포함해 2일 이상으로 정해 주세요. 하루 숙제는 한 번만 발행을 선택하세요.')
     : vocabulary && (!checks.length || vocabularyPlan.unsupported || selected.some(m => m.kind !== 'frequent' && m.kind !== 'word'))
     ? (en?'Use word materials and word activities for a vocabulary plan. Assign sentences and videos separately.':'빈출 단어는 단어 활동으로 구성해 주세요. 문장·영상은 별도 숙제로 보내 주세요.')
     : vocabulary && !paced && (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 100) ? (en?'Choose 1–100 new words per day.':'하루 새 단어는 1~100개로 정해 주세요.')
     : vocabulary && (scheduledItems.length > 25000 || new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 10000000) ? t('large')
     : (schedule === 'deadline' || schedule === 'target') && !due ? (en?'Choose the last practice day.':'매일 연습할 마지막 날짜를 골라 주세요.')
     : schedule === 'mastery' && !checks.length ? (en?'Choose word materials for mastery checks.':'단어별 확인이 가능한 단어 자료를 골라 주세요.')
-    : schedule === 'deadline' && studyDays > 1 ? (en?'Set the video goal within its daily limit.':'매일 끝낼 수 있도록 영상 총 시청 횟수와 하루 한도를 맞춰 주세요.')
     : !vocabulary && schedule === 'mastery' && (new TextEncoder().encode(JSON.stringify(scheduledItems)).length > 1000000 ||
         new Set(scheduledItems.map(i=>i.config.block?.groupKey)).size > 60) ? t('large')
     : vocabulary && schedule === 'target' && (daysLeft < 3 || newQuota > dailyLimit)
       ? (en?`Allow at least ${Math.ceil(checks.length / dailyLimit) + 2} days, including two later recall days, or adjust the range/daily limit.`:`이 범위는 이후 두 날의 확인을 포함해 최소 ${Math.ceil(checks.length / dailyLimit) + 2}일이 필요해요. 마감일·범위·하루 새 단어 상한을 조정해 주세요.`) : '';
-  const ready = !receiptLoading && configValid && !!assignmentTitle && !invalidDue && !tooFewDays && !scheduleIssue && targets.length > 0;
+  const ready = !receiptLoading && configValid && !!assignmentTitle && !invalidDue && !scheduleIssue && targets.length > 0;
   const step = pending ? 2 : form.step;
   const heading = t(step === 0 ? 'choose' : step === 1 ? 'configure' : 'sendHeading');
   const sourceValid = selected.some(m=>m.kind!=='scene' || m.youtubeVideos?.length || m.cards.length || m.scene?.lines.length || (!form.selected[keyOf(m)].cardIds && !form.selected[keyOf(m)].lineIds))
@@ -310,8 +326,8 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
     try {
       let payload = pending;
       if (!payload) {
-        payload = { classId:targetClass, request: form.request, studentIds: targets, due: vocabulary && schedule === 'mastery' ? '' : due, project: null,
-          draft: { ...newDraft(), title: assignmentTitle, items:scheduledItems, ...(schedule !== 'once' && {dailySchedule:schedule}),
+        payload = { classId:targetClass, request: form.request, studentIds: targets, due: schedule === 'mastery' ? '' : due, project: null,
+          draft: { ...newDraft(), title: assignmentTitle, items:scheduledItems, ...(repeating && {issueDays:spec}), ...(schedule !== 'once' && {dailySchedule:schedule}),
             vocabulary:custom ? {version:2,minutes,secondsPerWord:custom.seconds}
               : vocabulary ? {version:1,dailyLimit} : undefined } };
         // Preserve the exact randomized questions and request across a lost response or reload.
@@ -360,7 +376,9 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
     section.rows.push({name:group.title, count:activityCountLabel(item,group.count,en)});
     summarySources.set(key,section);
   }
-  const nextButton = <button data-tour={step===0?'configure':'recipients'} type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid || (paced && !!scheduleIssue)}
+  const textSources = plans.filter(p=>p.material.kind!=='scene');
+  const summaryStudy = study && textSources.length===1 ? textSources[0].material.name+' '+study : study;
+  const nextButton = <button data-tour={step===0?'configure':'recipients'} type="button" className="hw-forward" disabled={step===0 ? !sourceValid : !configValid}
     onClick={()=>{setNotice('');edit({step:step+1});}}>{t(step===0 ? 'toConfigure' : 'toStudents')} <span aria-hidden>→</span></button>;
   return <section className="hw-studio" aria-label={heading}>
     <nav className="hw-breadcrumb" aria-label={t('path')}><span>{t('ourClass')}</span><span aria-hidden>›</span>
@@ -397,8 +415,6 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
             {plan.issues.map(issue=><p key={issue}>{issue}</p>)}
             <button type="button" onClick={()=>edit({step:0})}>{en?'Edit selected sentences':'선택한 문장 보완하기'}</button>
           </div>}</div>)}
-        {wordOnly && <PacedHomework enabled={paced} due={form.pacedDue??''} minutes={minutes} total={checks.length}
-          seconds={custom?.seconds??0} en={en} issue={scheduleIssue} edit={edit}/>}
         {hasFrequent && !paced && <label className="flex min-h-11 items-center gap-2 px-2 font-bold text-deep-navy">
           <input type="checkbox" checked={!!form.frequentLimit}
             onChange={e=>edit({frequentLimit:e.target.checked,schedule:e.target.checked?'mastery':'once'})}/>
@@ -409,10 +425,12 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
           onGames={games=>edit({games,gameEnabled:games.length>0})}/>}
         <button type="button" className="hw-assignment-preview" disabled={!items.length || plans.some(plan => plan.issues.length > 0) || !!issues.length || (paced && !!scheduleIssue)}
           onClick={()=>setPreview(custom ? firstDayItems(custom.items,pacedSchedule(checks.length,daysLeft,minutes,custom.seconds)[0].fresh) : items)}>{t('preview')}{paced && (en?' · Day 1':' · 1일차')}</button>
+        {!configured && !missing.length && <p className="hw-issue-error">{en?"Choose at least one activity.":"학습 활동을 한 개 이상 선택해 주세요."}</p>}
         {!!issues.length && <div role="status" className="hw-studio-issue">{[...new Set(issues)].map(issue=><p key={issue}>{issue.split(' / ')[en?1:0] || issue}</p>)}</div>}
       </>}
       {step === 2 && <>
         <label className="hw-form-row"><b>{t('title')}</b><input value={title} maxLength={120} onChange={e=>edit({title:e.target.value,titleEdited:true})}/></label>
+        {!assignmentTitle && <p role="alert" className="hw-issue-error">{t('emptyTitle')}</p>}
         <label className="hw-form-row"><b>{t('sendClass')}</b><select value={targetClass} onChange={e=>edit({recipientClass:e.target.value,students:[],editedRecipients:false})}>
           {classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <div className="hw-form-row"><b id="hw-recipients">{t('sendStudents')}</b><div role="group" aria-labelledby="hw-recipients">
@@ -423,18 +441,43 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
           <div className="hw-student-chips">{classStudents.map(s=><label key={s.id}><input type="checkbox" checked={targets.includes(s.id)} onChange={()=>edit({editedRecipients:true,students:toggle(targets,s.id)})}/>{s.name}</label>)}</div>
           <div className="hw-recipient-count"><button type="button" disabled={!classStudents.length} onClick={()=>edit({editedRecipients:true,students:targets.length===classStudents.length ? [] : classStudents.map(s=>s.id)})}>
             {t(targets.length && targets.length===classStudents.length ? 'clearAll' : 'selectAll')}</button> · {t('selectedCount',{total:classStudents.length,n:targets.length})}</div>
+          {!targets.length && <p className="hw-issue-error" role="alert">{en?'Select recipients.':'숙제를 받을 학생을 선택해 주세요.'}</p>}
         </div></div>
-        {!vocabulary && <div className="hw-form-row"><b id="hw-schedule">{en?'Homework schedule':'숙제 일정'}</b>
-          <div className="hw-student-chips" role="group" aria-labelledby="hw-schedule">
-            <label><input type="radio" name="hw-frequency" checked={schedule==='once'} onChange={()=>edit({schedule:'once'})}/>{en?'Once':'한 번만'}</label>
-            <label><input type="radio" name="hw-frequency" checked={schedule!=='once'} onChange={()=>edit({schedule:'deadline'})}/>{en?'Daily':'매일'}</label>
-          </div></div>}
-        {!vocabulary && schedule!=='once' && <div className="hw-form-row"><b id="hw-until">{en?'Until when?':'언제까지 할까요?'}</b>
-          <div className="hw-student-chips" role="group" aria-labelledby="hw-until">
-            <label><input type="radio" name="hw-ending" checked={schedule==='deadline'} onChange={()=>edit({schedule:'deadline'})}/>{en?'Until the deadline':'마감일까지'}</label>
-            {(checks.length>0 || schedule==='mastery') && <label><input type="radio" name="hw-ending" checked={schedule==='mastery'} onChange={()=>edit({schedule:'mastery'})}/>{en?'Until all words are recalled':'다 외울 때까지'}</label>}
-          </div></div>}
-        {custom && <PacedHomework summary enabled due={form.pacedDue??''} minutes={minutes} total={checks.length}
+        <div className="hw-form-row"><b id="hw-schedule">{en?'Study mode':'학습 방식'}</b>
+          <div>
+            <div className="hw-student-chips hw-issue-modes" role="radiogroup" aria-labelledby="hw-schedule">
+              {modeNames.map((name,i)=><label key={name}>
+                <input type="radio" name="hw-frequency" checked={mode===i} disabled={i===2&&!wordOnly}
+                  onChange={()=>edit(i===2?{paced:true,pacedDue:form.pacedDue??dueInDays(5),frequentLimit:false,schedule:'once'}:
+                    {paced:false,frequentLimit:false,schedule:i===1?'deadline':'once',start:form.start??guidedDeadline(today)})}/>{name}
+              </label>)}
+            </div>
+            {!wordOnly && <p className="hw-muted">{en?'Personalized plans require word materials only.':'학생별 자동 분할 학습은 단어 숙제만 선택했을 때 사용할 수 있어요.'}</p>}
+          </div>
+        </div>
+        {mode===2 && wordOnly && <div className="hw-form-row"><b>{en?'Word practice':'단어 학습'}</b>
+          <select aria-label={en?'Word practice':'단어 학습'} value={paced?'paced':vocabulary?'limited':'mastery'}
+            onChange={e=>edit({paced:e.target.value==='paced',frequentLimit:e.target.value==='limited',schedule:e.target.value==='paced'?'once':'mastery'})}>
+            <option value="paced">{en?'By time and deadline':'하루 목표 시간에 맞춰 나누기'}</option>
+            {!!checks.length && <option value="mastery">{en?'Until recalled':'다 외울 때까지'}</option>}
+            {hasFrequent && <option value="limited">{en?'Set new word limit':'하루 새 단어 수를 정해서 나누기'}</option>}
+          </select></div>}
+        {repeating && <>
+          <div className="hw-form-row"><b>{en?'Issue period':'발행 기간'}</b>
+            <div><div className="hw-issue-range">
+              <HomeworkDeadlinePicker en={en} compactLabel={en?'Start date':'시작일'} minDay={today} value={guidedDeadline(spec.start)} onChange={start=>edit({start})}/>
+              <span>~</span>
+              <HomeworkDeadlinePicker en={en} compactLabel={en?'End date':'종료일'} minDay={spec.start||today} value={due} onChange={end=>edit({end})}/>
+            </div>{options.dateError && <p className="hw-issue-error" role="alert">{options.dateError}</p>}</div>
+          </div>
+          <div className="hw-form-row"><b id="hw-weekdays">{en?'Issue days':'발행 요일'}</b>
+            <div><div role="group" aria-labelledby="hw-weekdays" className="hw-issue-week">
+              {week.map(d=><button type="button" key={d} aria-pressed={spec.weekdays.includes(d)}
+                onClick={()=>edit({weekdays:toggle(spec.weekdays,d).sort()})}>{weekdayNames[d-1]}</button>)}
+            </div>{options.dayError && <p className="hw-issue-error" role="alert">{options.dayError}</p>}</div>
+          </div>
+        </>}
+        {custom && <PacedHomework due={form.pacedDue??''} minutes={minutes} total={checks.length}
           seconds={custom.seconds} en={en} issue={scheduleIssue} edit={edit}/>}
         {vocabulary && !paced && <>
           <div className="hw-form-row"><b id="hw-vocabulary-mode">{en?'Vocabulary goal':'빈출 단어 학습 방식'}</b>
@@ -445,24 +488,42 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
           <label className="hw-form-row"><b>{en?'Daily new-word limit':'하루 새 단어 상한'}</b><input type="number" min={1} max={100} value={dailyLimit} onChange={e=>edit({dailyLimit:Number(e.target.value)})}/></label>
           <p className="text-sm text-slate-600">{en?`Up to ${dailyLimit * 2} review words each day. Recall checks begin on a later day; two correct first answers on separate later days confirm a word.`:`복습은 하루 최대 ${dailyLimit * 2}개예요. 익힌 다음 날부터, 서로 다른 두 날에 힌트 없이 첫 답을 맞히면 확인 완료로 표시해요.`}</p>
         </>}
-        {!paced && !!items.length && (!vocabulary || schedule!=='mastery') && <div className="hw-date-row"><HomeworkDeadlinePicker value={form.due} required={schedule==='deadline'||schedule==='target'} onChange={due=>edit({due})} en={en}/></div>}
-        {!paced && scheduleIssue && <p role="alert">{scheduleIssue}</p>}
+        {!paced && vocabulary && schedule!=='mastery' && <div className="hw-date-row"><HomeworkDeadlinePicker value={form.due} required={schedule==='deadline'||schedule==='target'} onChange={due=>edit({due})} en={en}/></div>}
+        {!paced && mode===2 && scheduleIssue && <p className="hw-issue-error" role="alert">{scheduleIssue}</p>}
         {vocabulary && !paced && !scheduleIssue && <p role="status" className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-blue-950">
           {schedule==='mastery' ? (en?`Study ${checks.length} words with no deadline until all are confirmed.`:`단어 ${checks.length}개를 마감일 없이, 모두 확인할 때까지 나눠 학습해요.`)
             : schedule==='deadline' ? (en?`Study through ${formatHomeworkDeadline(form.due,'en')}. Confirmed words return for weekly review; the deadline does not mean every word is memorized.`:`${formatHomeworkDeadline(form.due,'ko')}까지 나눠 학습해요. 확인한 단어도 주간 복습하고, 기간 종료와 암기 완료는 구분해요.`)
             : (en?`Plan about ${newQuota} new words per day, with later recall days, through ${formatHomeworkDeadline(form.due,'en')}. The plan adapts within your limit; missed days or incorrect answers may require more time.`:`${formatHomeworkDeadline(form.due,'ko')}까지 하루 새 단어 약 ${newQuota}개와 이후 확인을 계획해요. 남은 범위·기간에 따라 승인한 상한 안에서 조절하고, 결석·오답으로 목표가 어려워지면 알려줘요.`)}
         </p>}
-        {!vocabulary && schedule!=='once' && !scheduleIssue && <p role="status" className="rounded-xl bg-sky-50 px-4 py-3 text-sm text-blue-950">
-          {form.due ? (en?'Daily through ':'')+formatHomeworkDeadline(form.due,en?'en':'ko')+(en?'. ':'까지 매일 연습해요. ') : (en?'Daily with no deadline. ':'마감일 없이 매일 연습해요. ')}
-          {schedule==='mastery' ? (en?`Check ${checks.length} words. Words recalled without hints on two different days leave the list.`:`단어 ${checks.length}개를 확인해요. 서로 다른 두 날에 힌트 없이 맞힌 단어는 빠져요.`) : (en?'Repeat the selected activities each day.':'선택한 활동을 마지막 날까지 반복해요.')}
-        </p>}
-        {tooFewDays && !invalidDue && <p role="alert">{en ? `Allow at least ${studyDays} days for the video goal, including today.` : `하루 재생 한도로 목표를 채우려면 오늘을 포함해 최소 ${studyDays}일이 필요해요. 마감일이나 시청 횟수를 조정해 주세요.`}</p>}
+        {mode===0 && <>
+          <div className="hw-date-row"><HomeworkDeadlinePicker required en={en} value={due} onChange={due=>edit({due})}/></div>
+          {options.dateError && <p role="alert" className="hw-issue-error">{options.dateError}</p>}
+        </>}
+        {!!videos && mode!==2 && <>
+          {repeating ? <WatchCountInput label={en?'Daily views per video':'하루 영상 시청 횟수'} daily en={en} value={goal} max={MAX_YOUTUBE_WATCH_VIEWS} onChange={dailyViews=>edit({dailyViews})}/> : <>
+            <WatchCountInput label={en?'Total views per video':'영상 한 편당 총 시청 횟수'} en={en} value={goal} max={MAX_YOUTUBE_WATCH_VIEWS}
+              onChange={totalViews=>edit({totalViews,dailyCap:Math.min(cap,totalViews||cap)})}/>
+            <WatchCountInput label={en?'Daily maximum':'하루 최대 시청 횟수'} en={en} value={cap} max={goal} onChange={dailyCap=>edit({dailyCap})}/>
+          </>}
+          {options.videoError && <p className="hw-issue-error" role="alert">{options.videoError}</p>}
+        </>}
+        {mode!==2 && !options.issue && <p role="status" className="hw-issue-guide">{options.guide(study)}</p>}
+        {mode===2 && !vocabulary && !scheduleIssue && <p className="hw-issue-guide">{en?'Repeat until every word is recalled.':'서로 다른 두 날에 힌트 없이 맞힌 단어는 빠져요.'}</p>}
         <details className="hw-dispatch-summary">
-          <summary><b>{t('summary')}</b><span>{[...summaryTypes].join(' · ')}</span><span className="hw-summary-toggle">{en ? 'Details' : '상세 보기'}</span></summary>
+          <summary><b>{t('summary')}</b><span>{[summaryStudy,videos&&(en?videos+' videos':'영상 '+videos+'편')].filter(Boolean).join(' · ')||[...summaryTypes].join(' · ')}</span><span className="hw-summary-toggle">{en ? 'Details' : '상세 보기'}</span></summary>
+          <section><strong>{modeLabel}</strong>
+            {custom && <p>{en?minutes+' min per day':'하루 목표 시간 '+minutes+'분'}</p>}
+            {repeating ? <p>{spec.start} ~ {spec.end} · {spec.weekdays.map(n=>weekdayNames[n-1]).join(' ')} · {en?options.count+' times':'총 '+options.count+'회 발행'}</p>
+              : schedule!=='mastery' && due && <p>{formatHomeworkDeadline(due,en?'en':'ko')} {en?'deadline':'마감'}</p>}
+            {!!videos && <p>{en?videos+' videos':'영상 '+videos+'편'} · {repeating?(en?'Daily ':'하루 '):(en?'Total ':'총 ')}{goal}{en?' views per video':'회씩'}{!repeating && (en?' · daily limit '+cap:' · 하루 최대 '+cap+'회')}</p>}
+            {plans.filter(p=>p.activities.includes('choice')).map(p=><p key={keyOf(p.material)}>
+              {p.material.name} · {en?'Review missed words':'틀린 단어 자동 복습'} {form.selected[keyOf(p.material)].autoReview!==false?'ON':'OFF'}
+            </p>)}
+          </section>
           {[...summarySources].map(([key,source]) => <section key={key}><strong>{source.name}</strong>
             <ul>{source.rows.map(row => <li key={row.name}>{row.name} · {row.count}</li>)}</ul></section>)}
         </details>
-        {(!assignmentTitle || invalidDue || !configValid) && <p role="alert">{!assignmentTitle ? t('emptyTitle') : invalidDue ? t('deadlineError') : t('reviewConfig')}</p>}
+        {!configValid && <p role="alert" className="hw-issue-error">{t('reviewConfig')}</p>}
       </>}
     </fieldset>
     {error && <p role="alert" className="hw-studio-issue">{error}</p>}
@@ -484,36 +545,19 @@ const materialHeaders = {
   frequent: { icon: 'style', label: 'categoryFrequent' },
 } as const;
 
-function WatchCountInput({ label, value, max, en, onChange }: {
-  label: string; value: number; max: number; en: boolean; onChange: (count: number) => void;
+function WatchCountInput({ label, value, max, en, onChange, daily }: {
+  label:string; value:number; max:number; en:boolean; onChange:(n:number)=>void; daily?:boolean;
 }) {
-  const id = useId();
-  const [draft, setDraft] = useState<string | null>(null);
-  return <div className="hw-watch-count">
-    <label htmlFor={id}>{label}</label>
-    <div className="hw-watch-stepper">
-      <input id={id} type="number" inputMode="numeric" min={1} max={max} step={1} value={draft ?? value}
-        onFocus={event => event.currentTarget.select()}
-        onChange={event => {
-          setDraft(event.target.value);
-          const n = event.target.valueAsNumber;
-          if (Number.isInteger(n) && n >= 1 && n <= max) onChange(n);
-        }}
-        onBlur={event => {
-          const n = event.target.valueAsNumber;
-          const count = Number.isFinite(n) ? Math.min(max, Math.max(1, Math.round(n))) : 1;
-          if (count !== value) onChange(count);
-          setDraft(null);
-        }}
-        onKeyDown={event => {
-          if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); }
-        }}/>
-      {!en && <span aria-hidden="true">회</span>}
-      <div className="hw-watch-arrows">
-        <button type="button" aria-label={label + (en ? ' increase' : ' 늘리기')} disabled={value >= max}
-          onClick={() => onChange(value + 1)}><span className="material-symbols-outlined" aria-hidden="true">expand_less</span></button>
-        <button type="button" aria-label={label + (en ? ' decrease' : ' 줄이기')} disabled={value <= 1}
-          onClick={() => onChange(value - 1)}><span className="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+  const id=useId();
+  return <div className="hw-form-row"><b><label htmlFor={id}>{label}</label></b>
+    <div className="hw-watch-count">
+      {daily&&!en && <span>영상 한 편당</span>}
+      <div className="hw-watch-stepper">
+        <button type="button" aria-label={label+(en?' decrease':' 줄이기')} disabled={value<=1} onClick={()=>onChange(value-1)}>−</button>
+        <input id={id} type="number" inputMode="numeric" min={1} max={max} step={1} value={value||''}
+          onFocus={e=>e.currentTarget.select()} onChange={e=>onChange(Number(e.target.value))}/>
+        {!en && <span aria-hidden>회</span>}
+        <button type="button" aria-label={label+(en?' increase':' 늘리기')} disabled={value>=max} onClick={()=>onChange(value+1)}>+</button>
       </div>
     </div>
   </div>;
@@ -560,14 +604,7 @@ function MaterialOptions({ material, activities, settings, capacities, minutes, 
       <select value={settings.listenCount??2} onChange={e=>onChange({listenCount:Number(e.target.value) as 1|2|3})}>
         {[1,2,3].map(n=><option key={n} value={n}>{n}{en?'×':'회'}</option>)}
       </select></label>}
-    {material.youtubeVideos && activities.includes('watch') && <>
-      <WatchCountInput label={en ? 'Views per video by the deadline' : '마감일까지 영상 한 편당 총 시청 횟수'}
-        en={en} value={settings.watchTarget ?? 1} max={MAX_YOUTUBE_WATCH_VIEWS}
-        onChange={watchTarget => onChange({watchTarget, watchDailyMax: Math.min(watchTarget, settings.watchDailyMax ?? 1)})}/>
-      <WatchCountInput label={en ? 'Daily maximum per video' : '영상 한 편당 하루 최대 재생 횟수'}
-        en={en} value={settings.watchDailyMax ?? 1} max={settings.watchTarget ?? 1}
-        onChange={watchDailyMax => onChange({watchDailyMax})}/>
-    </>}
+    {activities.includes('watch') && <small>{en?'Set viewing counts in the next step.':'영상 시청 횟수는 다음 단계에서 설정할 수 있어요.'}</small>}
     {activities.includes('spell') && <label>{t('spelling')}<select value={settings.spelling || 'first'} onChange={e => onChange({ spelling: e.target.value as Settings['spelling'] })}>
       <option value="first">{t('first')}</option><option value="one">{t('one')}</option><option value="all">{t('allLetters')}</option></select></label>}
     {activities.includes('choice') && !!capacities.choice && <ReviewSetting en={en} enabled={settings.autoReview!==false} change={autoReview=>onChange({autoReview})}/>}

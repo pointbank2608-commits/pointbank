@@ -13,6 +13,7 @@ export const listDrafts = (classId: string) =>
   rpc<HomeworkDraft[]>("hw_drafts", { p_class: classId });
 export interface PublishedHomework {
   vocabulary?: import('./vocabularySchedule').VocabularyPlan & {words:number};
+  issueDays?: import('./issueSchedule').IssueDays;
   dailySchedule?: import('./vocabularySchedule').VocabularyMode;
   version: string;
   classId: string;

@@ -54,6 +54,7 @@ export function materialWorkloadLabel(work: MaterialWorkload, en: boolean): stri
 }
 
 export interface HomeworkSummary {
+  issueDays?: import('./homework/issueSchedule').IssueDays;
   dailySchedule?: import('./homework/vocabularySchedule').VocabularyMode | null;
   repeated?: boolean;
   startDay?: string;
