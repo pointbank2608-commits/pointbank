@@ -28,12 +28,19 @@ function fixture({ plan = 'free', trialEnds = today, nextBilling = null, role = 
         single: async () => ({ data: tables[name] }),
         maybeSingle: async () => ({ data: tables[name] }),
         eq: async () => ({count:extraTeachers}),
-        is: async () => ({ count: studentCount }),
+        is: async () => ({ count: 64 }),
       }) }),
       upsert: async (values) => { writes.push([name, values]); return {}; },
       insert: async (values) => { writes.push([name, values]); return {}; },
     }),
-    rpc: async (name, values) => { writes.push([name, values]); return { data: true }; },
+    rpc: async (name, values) => {
+      if (name === 'homework_subscription_quote') {
+        assert.equal(values.p_academy, 'academy-1');
+        return {data:{studentCount,teacherCount:1+extraTeachers,
+          amountKrw:(values.p_tier==='pro'?14900:9900)*(1+extraTeachers)+4900*studentCount}};
+      }
+      writes.push([name, values]); return { data: true };
+    },
   };
 
   runInNewContext(outputText, {
@@ -67,18 +74,18 @@ assert.equal(duringTrial.amountKrw, 24600);
 assert.equal(duringTrial.chargeNow, false);
 await activeTrial.call({ billingKey: 'old-client' }, 400);
 await activeTrial.call({ action: 'change-card', billingKey: 'old-client' }, 400);
-await activeTrial.call({ ...duringTrial, action: 'start-subscription', pricingVersion: 'tier_seats_v1', billingKey: 'test', amountKrw: 10890 }, 409);
-await activeTrial.call({ ...duringTrial, action: 'start-subscription', pricingVersion: 'tier_seats_v1', billingKey: 'test', firstChargeOn: today }, 409);
+await activeTrial.call({ ...duringTrial, action: 'start-subscription', pricingVersion: 'homework_seats_v2', billingKey: 'test', amountKrw: 10890 }, 409);
+await activeTrial.call({ ...duringTrial, action: 'start-subscription', pricingVersion: 'homework_seats_v2', billingKey: 'test', firstChargeOn: today }, 409);
 assert.equal(activeTrial.writes.length, 0);
 assert.equal(activeTrial.charges.length, 0);
 await activeTrial.call({action:'start-subscription',pricingVersion:'per_student_v1',billingKey:'test',amountKrw:24600,firstChargeOn:duringTrial.firstChargeOn},409);
-const scheduled = await activeTrial.call({ ...duringTrial, action: 'start-subscription', pricingVersion: 'tier_seats_v1', billingKey: 'test' });
+const scheduled = await activeTrial.call({ ...duringTrial, action: 'start-subscription', pricingVersion: 'homework_seats_v2', billingKey: 'test' });
 assert.equal(scheduled.scheduled, '2026-11-17');
 assert.equal(activeTrial.charges.length, 0);
 assert.equal(activeTrial.writes[0][1].p_paid_payment_id, null);
 
 const wrongChannel = fixture({ issuedChannel: 'other-channel' });
-await wrongChannel.call({ ...duringTrial, action: 'start-subscription', pricingVersion: 'tier_seats_v1', billingKey: 'test' }, 400);
+await wrongChannel.call({ ...duringTrial, action: 'start-subscription', pricingVersion: 'homework_seats_v2', billingKey: 'test' }, 400);
 assert.equal(wrongChannel.writes.length, 0);
 assert.equal(wrongChannel.charges.length, 0);
 
@@ -86,7 +93,7 @@ const expired = fixture({ trialEnds: '2026-11-15' });
 const immediate = await expired.call({ action: 'quote',tier:'standard' });
 assert.equal(immediate.firstChargeOn, today);
 assert.equal(immediate.chargeNow, true);
-const started = await expired.call({ ...immediate, action: 'start-subscription', pricingVersion: 'tier_seats_v1', billingKey: 'test' });
+const started = await expired.call({ ...immediate, action: 'start-subscription', pricingVersion: 'homework_seats_v2', billingKey: 'test' });
 assert.equal(started.scheduled, null);
 assert.equal(expired.charges[0].amount.total, 24600);
 assert.equal(expired.charges[0].channelKey, 'expected-channel');
@@ -97,12 +104,19 @@ for (const [studentCount, monthlyTotal] of [[0, 9900], [1, 14800], [2, 19700], [
   const account = fixture({ studentCount });
   const quote = await account.call({ action: 'quote',tier:'standard' });
   assert.equal(quote.amountKrw, monthlyTotal);
-  const result = await account.call({ ...quote, action: 'start-subscription', pricingVersion: 'tier_seats_v1', billingKey: 'test' });
+  const result = await account.call({ ...quote, action: 'start-subscription', pricingVersion: 'homework_seats_v2', billingKey: 'test' });
   assert.equal(result.scheduled, '2026-11-17');
   assert.equal(account.writes[0][1].p_student_count, studentCount);
   assert.equal(account.writes[0][1].p_amount_krw, monthlyTotal);
   assert.equal(account.charges.length, 0);
 }
+// A manual grant with 64 attendance records, no homework students, no subscription.
+const granted=fixture({plan:'paid',studentCount:0});
+const base=await granted.call({action:'quote',tier:'standard'});
+assert.equal(base.amountKrw,9900);
+assert.equal(base.studentCount,0);
+await granted.call({...base,action:'start-subscription',billingKey:'test',pricingVersion:'tier_seats_v1'},409);
+assert.equal(granted.charges.length,0);
 const paid = fixture({ plan: 'paid', nextBilling: '2026-12-16' });
 assert.equal((await paid.call({ action: 'quote' })).amountKrw, 9900);
 await paid.call({ action: 'change-card', billingKey: 'test' });
@@ -115,7 +129,7 @@ for (const [tier,unit] of [['standard',9900],['pro',14900]]) {
   const client=fixture({extraTeachers:1,studentCount:1});
   const quote=await client.call({action:'quote',tier});
   assert.equal(quote.amountKrw,unit*2+4900);
-  const start={...quote,action:'start-subscription',billingKey:'test',pricingVersion:'tier_seats_v1'};
+  const start={...quote,action:'start-subscription',billingKey:'test',pricingVersion:'homework_seats_v2'};
   await client.call({...start,teacherCount:1},409);
   await client.call(start);
   assert.equal(client.charges.length,0);

@@ -32,8 +32,8 @@ export function seatPurchaseQuote(plan:SeatPlan, quantity:number, kind:SeatKind=
 }
 
 export async function purchaseSeats(plan:Pick<SeatPlan,'academy_id'|'period_end'>, quantity:number, quote:{total:number;nextTotal:number;kind?:SeatKind;aiGrant?:number},
-  name:string, redirectUrl:string, studentId?:string, dispatchId?:string, registration=false) {
-  const order=await checkout({action:'open',registration,seatKind:quote.kind,aiGrant:quote.aiGrant,quantity,total:quote.total,nextTotal:quote.nextTotal,end:plan.period_end,studentId,dispatchId});
+  name:string, redirectUrl:string, studentId?:string, dispatchId?:string, roster?:{classId:string;expected:string[];ids:string[]}) {
+  const order=await checkout({action:'open',roster,seatKind:quote.kind,aiGrant:quote.aiGrant,quantity,total:quote.total,nextTotal:quote.nextTotal,end:plan.period_end,studentId,dispatchId});
   if (order.total!==quote.total || order.quantity!==quantity || (order.seatKind??'student')!==(quote.kind??'student')) {
     throw new Error('결제 조건이 바뀌었습니다. 금액을 다시 확인해 주세요.');
   }

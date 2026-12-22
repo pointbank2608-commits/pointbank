@@ -1484,7 +1484,7 @@ export async function fetchSubscriptionQuote(tier?: SubscriptionTier): Promise<S
 
 export async function startMonthlySubscription(billingKey: string, quote: SubscriptionQuote): Promise<string | null> {
   const { scheduled } = await requestBilling<{ scheduled: string | null }>({
-    action: 'start-subscription', pricingVersion: quote.tier ? 'tier_seats_v1' : 'per_student_v1', tier: quote.tier, teacherCount: quote.teacherCount, studentCount: quote.studentCount, billingKey, firstChargeOn: quote.firstChargeOn, amountKrw: quote.amountKrw,
+    action: 'start-subscription', pricingVersion: quote.tier ? 'homework_seats_v2' : 'per_student_v1', tier: quote.tier, teacherCount: quote.teacherCount, studentCount: quote.studentCount, billingKey, firstChargeOn: quote.firstChargeOn, amountKrw: quote.amountKrw,
   });
   return scheduled;
 }

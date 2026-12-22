@@ -11,7 +11,7 @@ import {adaptiveCards,assignAdaptiveHomework,AdaptiveHomeworkError,homeworkParts
 
 const field='min-h-12 w-full rounded-xl border border-outline-variant bg-white px-3 py-3 text-on-surface';
 const button='min-h-12 rounded-full bg-primary px-5 py-3 font-bold text-white disabled:opacity-40';
-export default function AdaptiveHomeworkComposer({academyId,classId,onClose,onCreated}:{academyId:string;classId:string;onClose:()=>void;onCreated:()=>void}){
+export default function AdaptiveHomeworkComposer({academyId,classId,onClose,onCreated,initialStudents}:{initialStudents:string[];academyId:string;classId:string;onClose:()=>void;onCreated:()=>void}){
  const {i18n}=useTranslation(),en=i18n.language.startsWith('en');const l=(ko:string,english:string)=>en?english:ko;
  const [lists,setLists]=useState<WordList[]>([]),[lessons,setLessons]=useState<CurriculumLesson[]>([]),[students,setStudents]=useState<Student[]>([]);
  const [source,setSource]=useState<'list'|'lesson'|'manual'>('list'),[sourceId,setSourceId]=useState(''),[text,setText]=useState('');
@@ -20,7 +20,7 @@ export default function AdaptiveHomeworkComposer({academyId,classId,onClose,onCr
  const [selected,setSelected]=useState<string[]>([]),[title,setTitle]=useState(''),[due,setDue]=useState(''),[step,setStep]=useState(0),[approved,setApproved]=useState(false);
  const [busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const pending=useRef<AdaptiveHomeworkInput|null>(null),[uncertain,setUncertain]=useState(false);
- useEffect(()=>{let alive=true;Promise.all([fetchWordLists(academyId,classId),fetchCurriculumLessons(academyId,classId),fetchStudentsOfClass(classId)]).then(([ws,ls,ss])=>{if(!alive)return;setLists(ws);setLessons(ls);setStudents(ss);setSelected(ss.map(s=>s.id));setLoading(false);}).catch(()=>{if(alive){setError('load');setLoading(false);}});return()=>{alive=false;};},[academyId,classId]);
+ useEffect(()=>{let alive=true;Promise.all([fetchWordLists(academyId,classId),fetchCurriculumLessons(academyId,classId),fetchStudentsOfClass(classId)]).then(([ws,ls,ss])=>{if(!alive)return;setLists(ws);setLessons(ls);setStudents(ss);setSelected(ss.filter(s=>initialStudents.includes(s.id)).map(s=>s.id));setLoading(false);}).catch(()=>{if(alive){setError('load');setLoading(false);}});return()=>{alive=false;};},[academyId,classId]);
  const parsed=useMemo(()=>{if(source!=='manual')return{cards:imported,valid:imported.length>0};try{return{cards:parsePathCards(text),valid:true};}catch{
   // The source may have more than 12 words. Validate each batch without discarding the remainder.
   try{const lines=text.split(/\r?\n/).filter(x=>x.trim());const cards=lines.flatMap(line=>parsePathCards(line));if(!cards.length||new Set(cards.map(c=>JSON.stringify([c.word,c.meaning]))).size!==cards.length)throw Error();return{cards,valid:true};}catch{return{cards:[],valid:false};}

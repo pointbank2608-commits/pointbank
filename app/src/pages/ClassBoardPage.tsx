@@ -294,11 +294,6 @@ export default function ClassBoardPage() {
 
   async function handleAddStudent() {
     if (!academy?.id || !selectedId) return;
-    if (seatAcademy && (seat.loading || seat.error)) {
-      notify(t('seatRoster.loadFailed'),'error');
-      seat.reload();
-      return;
-    }
     setAddingStudent(true);
   }
 
@@ -572,7 +567,6 @@ export default function ClassBoardPage() {
         }}/>}
       {addingStudent && academy?.id && selectedId && (
         <AddStudentModal
-          seatBilling={!!seat.plan} tierPlan={seat.plan?.tier ? seat.plan : undefined}
           academyId={academy.id}
           classId={selectedId}
           existingNames={students.map((x) => x.name)}

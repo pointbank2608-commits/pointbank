@@ -50,7 +50,7 @@ export default function HomeworkComposer({academyId,ownerId,classId,className,in
    const checkTypes:CheckType[]=goal==='memory'?['spelling']:[type];
    return {...empty(),mode:'list',title:initialTitle||'',goals:[goal],check:goal==='memory',checkCount:0,checkTypes,everyone:false,students:[followUp.studentId]};
   }
-  return {...empty(),mode:initialLessonId?'lesson':initialCards?.length?'list':initialMode||null,everyone:!initialStudents?.length,students:initialStudents||[],sourceId:initialLessonId||'',title:initialTitle||''};
+  return {...empty(),mode:initialLessonId?'lesson':initialCards?.length?'list':initialMode||null,everyone:initialStudents===undefined,students:initialStudents||[],sourceId:initialLessonId||'',title:initialTitle||''};
  });
  const assign=useHomeworkSeatSend();
  const patch=(next:Partial<State>)=>setState(old=>({...old,...next}));

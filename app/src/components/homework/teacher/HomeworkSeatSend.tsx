@@ -10,7 +10,7 @@ import AccessibleDialog from '../../AccessibleDialog';
 
 type Assignment = {id:string;code:string};
 type Quote = {id:string;title:string;state:string;count:number;held:number;free:number;needed:number;
-  end:string;todayTotal:number|null;nextTotal:number};
+  restore?:boolean;end:string;todayTotal:number|null;nextTotal:number};
 type Entry = {id:string;title:string;class_name:string;author_name:string;state:string;mine:boolean};
 type Send = (classId:string,draft:HomeworkDraft,ids:string[]|null,due:string,request:string,allIds:string[])=>Promise<Assignment|null>;
 const SendContext=createContext<Send>(assignDraft);
@@ -79,7 +79,7 @@ export function HomeworkSeatSendProvider({academyId,academyName,owner,children,o
     if(!quote||locking.current)return;
     locking.current=true;setBusy(true);setMessage('');
     try{
-      if(!owner && quote.needed){
+      if(!owner && (quote.needed || quote.restore)){
         await action('request',quote.id);setMessage(en?'Request sent. Your homework is saved.':'원장에게 자리 추가를 요청했습니다. 숙제와 받는 학생을 저장했습니다.');done(null);return;
       }
       const approving=entries.some(e=>e.id===quote.id&&!e.mine);
@@ -119,14 +119,15 @@ export function HomeworkSeatSendProvider({academyId,academyName,owner,children,o
       <section className="max-w-md space-y-3 p-5"><h2 className="font-bold">{quote.title}</h2>
         <p>{en?`Recipients ${quote.count} · Already seated ${quote.held} · Prepaid seats to use ${quote.free} · Additional seats ${quote.needed}`:
           `받을 학생 ${quote.count}명 · 이미 배정 ${quote.held}명 · 사용할 빈자리 ${quote.free}개 · 부족한 자리 ${quote.needed}개`}</p>
-        {owner&&quote.needed>0&&<><p>{en?'Due today':'오늘 결제할 차액'} <b>{quote.todayTotal?.toLocaleString('ko-KR')??'—'}원</b></p>
+        {(quote.needed>0 || quote.restore) && <p className="rounded-lg bg-amber-50 p-3 font-bold text-amber-950">새로 배정한 학생은 숙제 학생부에 유지되며 다음 결제부터 1명당 월 4,900원이 추가됩니다. 이미 낸 자리 요금은 중복 결제되지 않습니다.</p>}
+        {owner&&(quote.needed>0 || quote.restore)&&<><p>{en?'Due today':'오늘 결제할 차액'} <b>{quote.todayTotal?.toLocaleString('ko-KR')??'—'}원</b></p>
           <p>{en?'Next payment':'다음 결제'} {quote.end} · {(quote.nextTotal-discount).toLocaleString('ko-KR')}원
             {discount>0 && (en?' (includes ₩5,000 credit)':' (추천 적립금 5,000원 할인 반영)')}</p></>}
         <p>{en?'Your draft and recipient list are saved.':'작성한 숙제와 받을 학생 명단은 저장됩니다.'}</p>
         {message&&<p role="alert">{message} <Link to="/settings/billing">{en?'Plan and billing':'플랜 및 결제'}</Link></p>}
         <button disabled={busy} className="mr-3 rounded border p-2" onClick={()=>done(null)}>{en?'Close':'닫기'}</button>
         <button disabled={busy || (owner&&quote.needed>0&&quote.todayTotal===null)} className="rounded bg-primary p-2 text-white" data-tour={quote.needed || approving ? 'seat-review' : 'seat-send'} onClick={()=>void submit()}>
-          {quote.needed ? owner ? approving?(en?'Pay and approve seats':'결제하고 자리 요청 승인'):(en?'Pay and send':'결제하고 숙제 보내기'):(en?'Request seats from owner':'원장에게 자리 추가 요청')
+          {!owner && quote.restore ? '원장에게 자리 추가 요청' : quote.needed ? owner ? approving?(en?'Pay and approve seats':'결제하고 자리 요청 승인'):(en?'Pay and send':'결제하고 숙제 보내기'):(en?'Request seats from owner':'원장에게 자리 추가 요청')
             : approving?(en?'Assign free seats':'빈자리 배정'):(en?'Send homework':'숙제 보내기')}</button>
       </section></AccessibleDialog>}
   </SendContext.Provider>;

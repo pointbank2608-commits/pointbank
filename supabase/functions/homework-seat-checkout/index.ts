@@ -21,7 +21,7 @@ Deno.serve(async req=>{
       return json({status});
     }
     if (body.action!=='open') return json({error:'잘못된 요청입니다.'},400);
-    const {data:plan,error:planError}=await caller.from('homework_seat_plans').select('reviewer').eq('academy_id',owner.academy_id).maybeSingle();
+    const {data:plan,error:planError}=await caller.from('homework_seat_plans').select('reviewer,tier').eq('academy_id',owner.academy_id).maybeSingle();
     if (planError || !plan) return json({error:'숙제 자리 요금제 대상 학원이 아닙니다.'},403);
     const channel=plan.reviewer
       ? Deno.env.get('PORTONE_KCP_REVIEW_CHANNEL_KEY')
@@ -32,13 +32,15 @@ Deno.serve(async req=>{
     }
     const teacher = body.seatKind === 'teacher';
     if (teacher && (body.studentId || body.dispatchId)) return json({error:'잘못된 선생님 자리 요청입니다.'},400);
-    const registration = body.registration===true;
-    if (registration && (teacher || body.studentId || body.dispatchId)) return json({error:'잘못된 학생 등록 요청입니다.'},400);
-    const rpc = teacher?'open_teacher_seat_order':registration?'open_registration_seat_order':'open_homework_seat_order';
+    if (body.registration) return json({error:'학생 등록은 무료입니다. 새로고침해 주세요.'},409);
+    const roster=body.roster;
+    if (roster && (teacher || body.studentId || body.dispatchId)) return json({error:'잘못된 학생부 요청입니다.'},400);
+    if (plan.tier && !teacher && !roster && !body.dispatchId) return json({error:'숙제 학생부에서 학생을 선택해 주세요.'},409);
+    const rpc = teacher?'open_teacher_seat_order':roster?'open_roster_seat_order':'open_homework_seat_order';
     const {data:order,error}=await admin.rpc(rpc,{
       p_academy:owner.academy_id,p_owner:user.id,p_channel:channel,p_store:store,
       p_quantity:body.quantity,p_today_total:body.total,p_next_total:body.nextTotal,p_end:body.end,
-      ...(teacher ? {p_ai:body.aiGrant} : registration ? {} : {p_student:body.studentId??null}),
+      ...(teacher ? {p_ai:body.aiGrant} : roster ? {p_class:roster.classId,p_expected:roster.expected,p_ids:roster.ids} : {p_student:body.studentId??null}),
       ...(body.dispatchId ? {p_dispatch:body.dispatchId} : {}),
     });
     if (error?.message==='roster_changed') return json({error:'학생의 배정 상태나 빈자리 수가 바뀌었습니다. 다시 확인해 주세요.'},409);

@@ -29,7 +29,7 @@ const won=(n:number)=>n.toLocaleString('ko-KR')+'원';
 const button='rounded-lg border px-4 py-2 font-semibold disabled:opacity-50';
 interface Order {seat_kind:SeatKind; id:string; status:string; total:number; quantity:number}
 export default function HomeworkSeatBilling({plan,reload,name,discount=0}:{plan:SeatPlan; reload:()=>void; name:string; discount?:number}) {
-  const [kind,setKind]=useState<SeatKind>('student');
+  const kind:SeatKind=plan.tier?'teacher':'student';
   const [quantity,setQuantity]=useState(1);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
@@ -83,24 +83,21 @@ export default function HomeworkSeatBilling({plan,reload,name,discount=0}:{plan:
       <p>월 기본료 {won(teacherPrice(plan.tier))} · 숙제 자리당 월 {won(4900)} (부가세 포함)</p>
       <p>현재 {plan.seats}자리 · 다음 결제일 {plan.period_end} · 예정액 {won(seatMonthlyTotal(plan,plan.renewal_seats)-discount)}</p>
       {discount>0 && <p className="font-bold text-primary">다음 정기결제에 추천 적립금 {won(discount)} 할인 반영</p>}
-      <p>{plan.tier?'학생 등록에는 학생 자리 1개가 필요합니다. 빈자리가 있으면 그대로 사용할 수 있습니다.':'학생 명단 등록과 자리 교체는 무료입니다.'} 월중에 자리를 추가하면 오늘부터 다음 결제일 전날까지의 이용료를 카드로 결제합니다.</p>
+      <p>출석부 등록과 자리 교체는 무료입니다. 숙제 학생부에서 학생을 추가하거나 뺄 수 있습니다. 월중에 자리를 추가하면 오늘부터 다음 결제일 전날까지의 이용료를 카드로 결제합니다.</p>
       {plan.tier && <>
         <p>원장 1명 · 추가 선생님 {plan.teacher_seats}명 · 이번 기간 AI 단어장 제공량 {plan.ai_pages}장</p>
-        <label>추가 대상 <select value={kind} onChange={e=>setKind(e.target.value as SeatKind)}>
-          <option value="student">학생 · 월 4,900원</option>
-          <option value="teacher">선생님 · 월 {won(teacherPrice(plan.tier))} · AI {teacherPages(plan.tier)}장</option>
-        </select></label>
+        <p>선생님 자리 추가 · 월 {won(teacherPrice(plan.tier))} · AI {teacherPages(plan.tier)}장</p>
       </>}
       {plan.awaiting_first_charge && <p>첫 정기결제가 완료되면 자리를 추가할 수 있습니다.</p>}
-      <label>추가할 자리 수 <input className="w-20 rounded border p-1" type="number" min={1} max={10000-(kind==='teacher'?(plan.teacher_seats??0):plan.seats)} value={quantity || ''} onChange={e=>setQuantity(Number(e.target.value))}/></label>
+      <label>{plan.tier?'추가할 선생님 자리 수':'추가할 숙제 자리 수'} <input className="w-20 rounded border p-1" type="number" min={1} max={10000-(kind==='teacher'?(plan.teacher_seats??0):plan.seats)} value={quantity || ''} onChange={e=>setQuantity(Number(e.target.value))}/></label>
       {remaining>0 && quantity>0 && <p>오늘 {won(total)} {kind==='teacher' && <> · AI {quote.aiGrant}장 추가</>} · 남은 {remaining}일 · 추가 후 다음 결제 예정액 {won(nextTotal-discount)}</p>}
-      <button className={button} disabled={busy || !!pending || !quote.available} onClick={()=>void act(pay)}>금액에 동의하고 카드 일반결제</button>
+      <button className={button} disabled={busy || !!pending || !quote.available} onClick={()=>void act(pay)}>{plan.tier?'선생님 자리 추가 결제':'숙제 자리 추가 결제'}</button>
       <p><Link to="/products/homework-seat" className="underline">숙제 자리 추가 이용권 상세</Link> · <Link to="/terms" className="underline">이용약관</Link> · <Link to="/refund-policy" className="underline">취소·환불 안내</Link></p>
     </section>
     {!plan.tier && <HomeworkSeatGuide />}
     {pending && <section className="space-x-2 rounded-xl bg-white p-4"><p>확인 중인 주문 · {won(pending.total)}</p>
       {(['verify','abandon'] as const).map(action=><button className={button} key={action} disabled={busy} onClick={()=>void act(async()=>statuses[(await checkout({action,id:pending.id})).status])}>{action==='verify'?'결제 결과 확인':'미결제 주문 닫기'}</button>)}</section>}
-    <section className="space-y-3 rounded-xl bg-white p-5 shadow-card"><h2 className="font-bold">학생 자리 배정</h2>
+    {!plan.tier && <section className="space-y-3 rounded-xl bg-white p-5 shadow-card"><h2 className="font-bold">숙제 자리 배정</h2>
       {students.map(s=><div className="flex items-center justify-between" key={s.id}>{s.name}
         {assigned[s.id] && <span>{assigned[s.id]}번 자리 · {assigned[s.id]>plan.renewal_seats?'이번 기간까지':'다음 기간 유지'}</span>}
         {(!plan.tier || !assigned[s.id]) && <button className={button} disabled={busy || (!assigned[s.id] && Object.keys(assigned).length>=plan.seats)}
@@ -109,7 +106,7 @@ export default function HomeworkSeatBilling({plan,reload,name,discount=0}:{plan:
       {nextSeats<continuing && <p role="alert">다음 기간에도 숙제를 받을 학생 {continuing}명의 자리는 유지해야 합니다.</p>}
       <p>다음 결제 예정액 {won(seatMonthlyTotal(plan,nextSeats)-discount)} · 감소는 다음 결제일부터 적용됩니다.</p>
       <button className={button} disabled={busy || !!pending || nextSeats===plan.renewal_seats || !Number.isInteger(nextSeats) || nextSeats<continuing || nextSeats>plan.seats} onClick={()=>void act(()=>manage('renewal',null,nextSeats))}>다음 기간 자리 수 저장</button>
-    </section>
+    </section>}
     <p role="status">{message}</p>
     {!!orders.length && <section><h2 className="font-bold">최근 일반결제 주문</h2>{orders.map(o=><div key={o.id} className="py-1">
       <p>{o.seat_kind==='teacher'?'선생님':'학생'} {o.quantity}자리 · {won(o.total)} · {statuses[o.status]}</p>

@@ -163,6 +163,11 @@ export default function AdminAcademyDetailPage() {
   const [rawId, setRawId] = useState<string | null>(null);
   const [raw, setRaw] = useState<Record<string, unknown> | null>(null);
   const facts = useAdminQuery(() => adminAcademyStatus(id), [id]);
+  const pricing=useAdminQuery(async()=>{
+    const {data,error}=await supabase.rpc('admin_homework_pricing',{p_academy:id});
+    if(error)throw error;
+    return data as {academyId:string;registered:number;homework:number;standard:number;pro:number};
+  },[id,msg]).data;
   const academyStatus = facts.data?.academy_id === id ? facts.data : null;
   const delReq = useAdminQuery(async () => {
     const { data, error } = await supabase.from('academy_deletion_requests').select('requested_at, purge_after, cancelled_at').eq('academy_id', id).is('cancelled_at', null).maybeSingle();
@@ -331,6 +336,11 @@ export default function AdminAcademyDetailPage() {
         <section className={box}>
           <h2 className="font-title-md text-title-md">{t('adminOps.billing')}</h2>
           <div className="space-y-1 font-body-sm text-body-sm text-on-surface-variant">
+            {pricing?.academyId===id && <div className="rounded-lg bg-surface-container-low p-3">
+              <p>출석부 {pricing.registered}명 · 숙제 학생부 {pricing.homework}명</p>
+              <p className="font-bold">숙제 추가 요금 월 {(pricing.homework*4900).toLocaleString()}원</p>
+              {!a.next_billing_at && <p>구독 시 월 예상액 · 스탠다드 {pricing.standard.toLocaleString()}원 / 프로 {pricing.pro.toLocaleString()}원</p>}
+            </div>}
             <div>{t('adminOps.expires', { date: a.plan_expires_at ?? '–' })}</div>
             <div>{t('adminOps.nextBilling', { date: a.next_billing_at ?? '–' })}</div>
             <div>{a.card_last4 ? t('adminOps.card', { brand: a.card_brand ?? '', last4: a.card_last4 }) : t('adminOps.noCard')}</div>

@@ -18,6 +18,7 @@ import ClassHomeworkCalendar from '../components/homework/teacher/ClassHomeworkC
 import { createPortal } from 'react-dom';
 import PublishedHomeworkDialog from '../components/homework/teacher/PublishedHomeworkDialog';
 import type { CheckType } from '../lib/homework/guided';
+import HomeworkRoster, {RosterNotice,useHomeworkRoster} from '../components/HomeworkRoster';
 import HomeworkComposer from '../components/homework/teacher/HomeworkComposer';
 import { HomeworkSeatSendProvider } from '../components/homework/teacher/HomeworkSeatSend';
 import MaterialHomeworkComposer from '../components/homework/teacher/MaterialHomeworkComposer';
@@ -63,6 +64,7 @@ export default function HomeworkPage() {
   const classId = classes.find(c=>c.id===selectedId)?.id ?? classes[0]?.id ?? null;
   const className = classes.find((c) => c.id === classId)?.name ?? '';
   const [list, setList] = useState<HomeworkOverviewRow[] | null>(null);
+  const roster=useHomeworkRoster();
   const [students, setStudents] = useState<Student[]>([]);
   const [loadedClass,setLoadedClass]=useState('');
   const loadSequence=useRef(0);
@@ -85,6 +87,8 @@ export default function HomeworkPage() {
   const [calendarDay,setCalendarDay]=useState<string>();
   const [cardStudent, setCardStudent] = useState<string | null>(null);
   const [sent, setSent] = useState<{classId:string; id?:string; count?:number; existing?:boolean} | null>(null);
+  const savedIds=students.filter(s=>s.class_id===classId && roster.snapshot?.ids.includes(s.id)).map(s=>s.id);
+  useEffect(()=>{if(panel.k==='none')roster.reload();},[panel.k,roster.reload]);
   const [usage, setUsage] = useState<number | null>(null);
 
   const reload = useCallback(async () => {
@@ -178,9 +182,9 @@ export default function HomeworkPage() {
 
   const openCard = (id: string) => setCardStudent(id);
   const startRecommend = (ids: string[]) => {
-    const use = ids.length ? ids : students.map((s) => s.id);
+    const use = ids.length ? ids : savedIds;
     if (use.length === 0) {
-      notify(t('studentHw.noStudentsTeacher'), 'error');
+      notify(students.length?'먼저 숙제 학생부에 학생을 추가해 주세요.':t('studentHw.noStudentsTeacher'), 'error');
       return;
     }
     setCardStudent(null);
@@ -241,12 +245,14 @@ export default function HomeworkPage() {
           </nav>}
         </div>}
       </>}
+      {panel.k==='none' && <HomeworkRoster {...roster} classId={classId??undefined}/>}
+      {panel.k!=='none' && !materialComposer && <RosterNotice/>}
       {panel.k==='none' && sent?.classId===classId && (sentCount!=null || sent.existing) && <div className="hw-sent-toast" role="status"><span aria-hidden>✓</span>
         {sent.existing ? t('materialHomework:projectExists') : t('materialHomework:sentCount',{n:sentCount})}
         <button type="button" aria-label={en?'Close':'닫기'} onClick={()=>setSent(null)}>×</button></div>}
       {error && <div role="alert" className="hw-studio-issue">{error} <button onClick={()=>void reload()}>{en?'Retry':'다시 불러오기'}</button></div>}
       {classesError && <p role="alert">{en?'Could not load the class list.':'반 목록을 불러오지 못했어요.'} <button type="button" onClick={()=>void reloadClasses()}>{en?'Retry':'다시 불러오기'}</button></p>}
-      {panel.k==='adaptive'&&classId&&academy?.id&&<AdaptiveHomeworkComposer key={classId} academyId={academy.id} classId={classId} onClose={()=>setPanel({k:'none'})} onCreated={()=>{setPanel({k:'none'});setAdaptiveRevision(n=>n+1);notify(en?'Homework assigned. Students can start from their portal.':'숙제를 배정했어요. 학생 홈의 숙제에서 시작할 수 있어요.');}}/>}
+      {panel.k==='adaptive'&&classId&&academy?.id&&roster.snapshot!==undefined&&loadedClass===classId&&<AdaptiveHomeworkComposer initialStudents={savedIds} key={classId} academyId={academy.id} classId={classId} onClose={()=>setPanel({k:'none'})} onCreated={()=>{setPanel({k:'none'});setAdaptiveRevision(n=>n+1);notify(en?'Homework assigned. Students can start from their portal.':'숙제를 배정했어요. 학생 홈의 숙제에서 시작할 수 있어요.');}}/>}
       {panel.k === 'wordProject' && classId && academy?.id && homeworkOpen && (
         <WordProjectHomework
           key={classId}
@@ -268,22 +274,22 @@ export default function HomeworkPage() {
           if(targetClass!==classId) select(targetClass); else await reload();
         }}
       />}
-      {panel.k==='compose'&&!materialComposer&&classId&&academy?.id&&profile&&<HomeworkComposer
+      {panel.k==='compose'&&!materialComposer&&classId&&academy?.id&&profile&&roster.snapshot!==undefined&&loadedClass===classId&&<HomeworkComposer
         key={`${classId}:${panel.lessonId||panel.mode||'new'}:${panel.cards?.length||0}`}
         academyId={academy.id} ownerId={profile.id} classId={classId} className={className}
-        initialLessonId={panel.lessonId} initialMode={panel.mode} initialStudents={panel.studentIds} followUp={panel.followUp} initialCards={panel.cards} initialTitle={panel.title}
+        initialLessonId={panel.lessonId} initialMode={panel.mode} initialStudents={panel.studentIds??savedIds} followUp={panel.followUp} initialCards={panel.cards} initialTitle={panel.title}
         onSwitch={!panel.lessonId&&!panel.cards&&!panel.followUp&&!panel.studentIds?kind=>setPanel({k:kind}):undefined} adaptiveEnabled={soloOpen}
         onGrammarReview={({scope, ...draft})=>setPanel({k:'editor',draftScope:scope,...draft})}
         onClose={()=>setPanel({k:'none'})}
         onCreated={async hw=>{setPanel({k:'none'});notify(t('studentHw.created'));await reload();setView('list');setShareId(hw.id);}}
       />}
 
-      {panel.k === 'editor' && classId && academy?.id && profile && <HomeworkBlockEditor
+      {panel.k === 'editor' && classId && academy?.id && profile &&roster.snapshot!==undefined&&loadedClass===classId&& <HomeworkBlockEditor
         key={`${classId}-${panel.draftScope ?? panel.lessonId ?? ''}`} academyId={academy.id} classId={classId} ownerId={profile.id}
         initialItems={panel.items} initialTitle={panel.title} lessonId={panel.lessonId}
         draftScope={panel.draftScope}
         startWithLessonImport={panel.importLesson}
-        initialStudentIds={panel.studentIds} initialDue={panel.due}
+        initialStudentIds={panel.studentIds??savedIds} initialDue={panel.due}
         classOptions={classes.filter((c) => c.id !== classId).map((c) => ({ id: c.id, name: c.name }))}
         onClose={() => setPanel({ k: 'none' })}
         onCreated={async (hw) => { setPanel({ k: 'none' }); await reload(); setView('list'); setShareId(hw.id); }}

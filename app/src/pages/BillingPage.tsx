@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { confirmStudentLimit, cancelBilling, changeSubscriptionCard, fetchBillingHistory, fetchStudentsOfAcademy, fetchSubscriptionQuote, startMonthlySubscription, type SubscriptionQuote, type SubscriptionTier } from '../lib/api';
+import { cancelBilling, changeSubscriptionCard, fetchBillingHistory, fetchSubscriptionQuote, startMonthlySubscription, type SubscriptionQuote, type SubscriptionTier } from '../lib/api';
 import {teacherPrice,teacherPages} from '../lib/seatCheckout';
-import { monthlyFee } from '../lib/planLimits';
+import HomeworkRoster, {useHomeworkRoster} from '../components/HomeworkRoster';
 import '../styles/billing-plans.css';
 import { issueBillingKey } from '../lib/portone';
 import HomeworkSeatBilling, { useSeatPlan } from '../components/HomeworkSeatBilling';
@@ -26,7 +26,7 @@ export default function BillingPage() {
   const { t } = useTranslation();
   const { academy, profile, isPaid, refresh, trial } = useAuth();
   const { notify, run } = useToast();
-  const [studentCount, setStudentCount] = useState<number | null>(null);
+  const roster=useHomeworkRoster();
   const [history, setHistory] = useState<BillingHistoryRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [quote, setQuote] = useState<(SubscriptionQuote & { academyId: string }) | null>(null);
@@ -34,7 +34,7 @@ export default function BillingPage() {
   const [quoteVersion, setQuoteVersion] = useState(0);
 
   const [tier,setTier]=useState<SubscriptionTier>('standard');
-  const [limitInput, setLimitInput] = useState('');
+
   const isOwner = profile?.role === 'owner';
   const referral = useReferral(profile?.id);
   const discount = academy?.plan_status === 'active' && academy.next_billing_at ? referral.info?.nextCredit ?? 0 : 0;
@@ -45,11 +45,7 @@ export default function BillingPage() {
   const load = useCallback(async () => {
     if (!academy?.id || !isOwner) return;
     try {
-      const [students, rows] = await Promise.all([
-        fetchStudentsOfAcademy(academy.id),
-        fetchBillingHistory(academy.id),
-      ]);
-      setStudentCount(students.length);
+      const rows = await fetchBillingHistory(academy.id);
       setHistory(rows);
     } catch (err) {
       notify(err instanceof Error ? err.message : String(err), 'error');
@@ -94,17 +90,6 @@ export default function BillingPage() {
     }
   }
 
-  const limitValue = Number(limitInput);
-  const limitValid = currentQuote && /^\d+$/.test(limitInput) && Number.isSafeInteger(limitValue)
-    && limitValue >= currentQuote.studentCount && limitValue <= 400000 && limitValue !== currentQuote.limit;
-  async function saveLimit() {
-    if (!currentQuote || !limitValid || busy) return;
-    setBusy(true);
-    const ok = await run(() => confirmStudentLimit(limitValue, currentQuote.firstChargeOn, monthlyFee(limitValue)));
-    setBusy(false);
-    if (ok) { setLimitInput(''); setQuoteVersion(v => v + 1); }
-  }
-
   async function handleCancel() {
     if (!confirm(t('billing.cancelConfirm'))) return;
     const ok = await run(() => cancelBilling('cancel'), t('billing.cancelScheduledToast'));
@@ -135,10 +120,12 @@ export default function BillingPage() {
         {t('billing.backToSettings')}
       </Link>
 
+      {isOwner && <HomeworkRoster {...roster} onSaved={()=>{seatBilling.reload();setQuoteVersion(v=>v+1);}}/>}
       {seatBilling.plan && <HomeworkSeatBilling key={seatBilling.plan.academy_id} plan={seatBilling.plan} name={academy?.name ?? ''} reload={seatBilling.reload} discount={discount}/>}
       {!seatBilling.plan && <section className="billing-comparison" aria-labelledby="plan-comparison-title">
         <header className="billing-comparison-header">
           <h2 id="plan-comparison-title">{t('settings.billingTitle')}</h2>
+          {isPaid && !hasSubscription && <p>현재 이용권에 자동 결제 예정이 없습니다. 아래 금액은 새로 구독할 경우의 예상액입니다.</p>}
           {trial.active && <p>{t(referral.info?.bonus ? 'billing.referredTrial' : 'billing.trialIntro')}</p>}
         </header>
         <div className="billing-plan-grid">
@@ -190,9 +177,9 @@ export default function BillingPage() {
           </span>
         </div>
 
-        {(currentQuote || studentCount !== null) && (
+        {currentQuote && (
           <p className="font-body-md text-body-md text-on-surface-variant">
-            {t('billing.studentCountLabel', { count: currentQuote?.studentCount ?? studentCount })}
+            {t('billing.studentCountLabel', { count: currentQuote.studentCount })}
           </p>
         )}
 
@@ -207,23 +194,12 @@ export default function BillingPage() {
             {hasSubscription && currentQuote && <>
               <p>{t('billing.estimatedAmount', { amount: formatKrw(currentQuote.amountKrw-discount) })}</p>
               {discount>0 && <p className="font-bold text-primary">{t('billing.referralApplied',{amount:formatKrw(discount)})}</p>}
-              {!seatBilling.plan && <p>{currentQuote.limit === null ? t('billing.legacyPrice') : t('billing.approvedLimit', { count: currentQuote.limit })}</p>}
-              {!seatBilling.plan && academy?.plan_status === 'active' && <div className="space-y-2">
-                <label className="flex items-center gap-2">{t('billing.limitLabel')}
-                  <input type="number" min={currentQuote.studentCount} max={400000} value={limitInput}
-                    placeholder={String(currentQuote.limit ?? currentQuote.studentCount)} onChange={e => setLimitInput(e.target.value)}
-                    className="w-24 rounded border p-2" /></label>
-                <p>{t('billing.limitHelp')}</p>
-                {limitValid && <p>{t('billing.limitQuote', { date: formatDate(currentQuote.firstChargeOn),
-                  amount: formatKrw(monthlyFee(currentQuote.studentCount)), max: formatKrw(monthlyFee(limitValue)) })}</p>}
-                <button type="button" disabled={!limitValid || busy} onClick={() => void saveLimit()}
-                  className="rounded-lg border px-3 py-2 disabled:opacity-50">{t('billing.confirmLimit')}</button>
-              </div>}
+
             </>}
           </div>
         ) : (
           <div className="space-y-2 font-body-md text-body-md text-on-surface-variant">
-            <p>학생 0명부터 시작할 수 있어요. 이용 기간 중 자리를 추가하면 남은 일수만큼 금액을 확인하고 카드로 결제합니다.</p>
+            <p>숙제 학생이 0명이면 학생 추가 요금은 없습니다. 이용 기간 중 자리를 추가하면 남은 일수만큼 금액을 확인하고 카드로 결제합니다.</p>
           </div>
         )}
 

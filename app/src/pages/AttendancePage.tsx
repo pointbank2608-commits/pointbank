@@ -141,11 +141,6 @@ export default function AttendancePage() {
 
   async function handleAddStudent() {
     if (!academy?.id || !selectedId) return;
-    if (seatAcademy && (seat.loading || seat.error)) {
-      notify(t('seatRoster.loadFailed'),'error');
-      seat.reload();
-      return;
-    }
     setAddingStudent(true);
   }
 
@@ -288,7 +283,7 @@ export default function AttendancePage() {
       <ClassroomHeader />
       {returned && <p role="status">{t(returned.status==='applied' ? 'seatRoster.returnPaid' :
         returned.status==='failed' ? 'seatRoster.paymentFailed' : returned.status==='needs_review' ? 'seatRoster.review' : 'seatRoster.checkOrder')}</p>}
-      {seat.plan && <div className="flex flex-wrap items-center gap-4 text-sm">
+      {seat.plan && !seat.plan.tier && <div className="flex flex-wrap items-center gap-4 text-sm">
         <Link className="font-bold text-primary underline" to="/settings/billing">{t('seatRoster.billing')}</Link>
         <button className="rounded-lg border px-3 py-2" onClick={()=>setSeatSelection({mode:'reduce'})}>{t('seatRoster.reduceTitle')}</button>
       </div>}
@@ -407,7 +402,7 @@ export default function AttendancePage() {
                           className="min-h-10 rounded px-1 font-bold text-deep-navy underline decoration-slate-300 underline-offset-4 hover:text-primary focus-visible:outline-primary">
                           {s.name}
                         </button>
-                        {seat.plan && <button className="rounded border px-2 py-1 text-xs text-primary"
+                        {seat.plan && !seat.plan.tier && <button className="rounded border px-2 py-1 text-xs text-primary"
                           onClick={()=>setSeatSelection({mode:'assign',id:s.id})}>{t('seatRoster.seat')}</button>}
                         <button
                           onClick={() => setEditingStudent(s)}
@@ -577,7 +572,6 @@ export default function AttendancePage() {
         }}/>}
       {addingStudent && academy?.id && selectedId && (
         <AddStudentModal
-          seatBilling={!!seat.plan} tierPlan={seat.plan?.tier ? seat.plan : undefined}
           academyId={academy.id}
           classId={selectedId}
           existingNames={academyStudentNames}

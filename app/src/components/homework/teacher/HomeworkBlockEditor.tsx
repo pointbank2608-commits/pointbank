@@ -143,7 +143,7 @@ export default function HomeworkBlockEditor({
     } catch {
       /* recovery remains optional */
     }
-    return initialItems ? fromItems() : newDraft();
+    return initialItems || initialStudentIds ? fromItems() : newDraft();
   });
   const [past, setPast] = useState<HomeworkDraft[]>([]);
   const [future, setFuture] = useState<HomeworkDraft[]>([]);

@@ -6,6 +6,7 @@ import { fetchVideoClips } from '../../../lib/videoClips';
 import { activitiesByKind, activityCapacity, activityQuantity, buildMaterialPlan, type Activity, type Material, type Settings } from '../../../lib/homework/materialPlan';
 import { wordPosLookup, frequentMaterials, savedMaterials, homeworkEpisodes, type CatalogueMaterial, type HomeworkEpisode } from '../../../lib/homework/materialSources';
 import { dispatchMaterials, type DispatchResult, type MaterialDispatch } from '../../../lib/homework/materialDispatch';
+import HomeworkRoster, {RosterNotice,useHomeworkRoster} from '../../HomeworkRoster';
 import { useHomeworkSeatSend } from './HomeworkSeatSend';
 import { activityCountLabel, activityGroups } from '../../../lib/homework/activityGroups';
 import { newDraft, validateItems } from '../../../lib/homework/blocks';
@@ -34,7 +35,7 @@ const categoryLabels = { word: 'categoryWord', sentence: 'categorySentence', sce
 const defaults: Settings = { activities: [], quantities: {}, spelling: 'first', mask: 1, writing: 'blank', role: '' };
 type Form = {
   request: string; step: number; categories: Kind[]; selected: Record<string, Settings & ContentSelection>; titleEdited?:boolean; gameEnabled:boolean; games:ReviewGame[];
-  recipientClass?: string; students: string[]; title: string; due: string;
+  recipientClass?: string; editedRecipients?:boolean; students: string[]; title: string; due: string;
   youtubeSources?: Material[]; schedule?: 'once' | 'deadline' | 'mastery' | 'target'; dailyLimit?: number; frequentLimit?:boolean; paced?: boolean; pacedDue?:string; minutes?: number;
 };
 const fresh = (): Form => ({ request: crypto.randomUUID(), step: 0, categories: [], selected: {}, students: [],
@@ -186,7 +187,9 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
   const due = paced ? form.pacedDue ?? '' : form.due;
   const daysLeft = vocabularyDays(due);
   const newQuota = vocabularyNewQuota(checks.length, daysLeft);
-  const targets = classStudents.filter(s => form.students.includes(s.id)).map(s => s.id).sort();
+  const saved=useHomeworkRoster();
+  const recipients=form.editedRecipients || form.students.length ? form.students : saved.snapshot?.ids??[];
+  const targets = classStudents.filter(s => recipients.includes(s.id)).map(s => s.id).sort();
   const issues: string[] = [...gamePlan.issues];
   if (emptySources.length) issues.push(t('emptySelection'));
   const configured = plans.every(plan => plan.activities.length > 0 || (!vocabulary &&
@@ -410,12 +413,15 @@ export default function MaterialHomeworkComposer({ initialDue, initialWordListId
       </>}
       {step === 2 && <>
         <label className="hw-form-row"><b>{t('title')}</b><input value={title} maxLength={120} onChange={e=>edit({title:e.target.value,titleEdited:true})}/></label>
-        <label className="hw-form-row"><b>{t('sendClass')}</b><select value={targetClass} onChange={e=>edit({recipientClass:e.target.value,students:[]})}>
+        <label className="hw-form-row"><b>{t('sendClass')}</b><select value={targetClass} onChange={e=>edit({recipientClass:e.target.value,students:[],editedRecipients:false})}>
           {classes.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
         <div className="hw-form-row"><b id="hw-recipients">{t('sendStudents')}</b><div role="group" aria-labelledby="hw-recipients">
           {roster?.error && roster.classId === targetClass && <p role="alert">{t('rosterError')} <button type="button" onClick={()=>setRevision(n=>n+1)}>{t('reload')}</button></p>}
-          <div className="hw-student-chips">{classStudents.map(s=><label key={s.id}><input type="checkbox" checked={targets.includes(s.id)} onChange={()=>edit({students:toggle(targets,s.id)})}/>{s.name}</label>)}</div>
-          <div className="hw-recipient-count"><button type="button" disabled={!classStudents.length} onClick={()=>edit({students:targets.length===classStudents.length ? [] : classStudents.map(s=>s.id)})}>
+          <RosterNotice/>
+          <HomeworkRoster {...saved} classId={targetClass} onSaved={()=>edit({students:[],editedRecipients:false})}/>
+          <button type="button" className="text-sm font-bold text-primary underline" disabled={!saved.snapshot} onClick={()=>edit({students:[],editedRecipients:false})}>숙제 학생부 다시 선택</button>
+          <div className="hw-student-chips">{classStudents.map(s=><label key={s.id}><input type="checkbox" checked={targets.includes(s.id)} onChange={()=>edit({editedRecipients:true,students:toggle(targets,s.id)})}/>{s.name}</label>)}</div>
+          <div className="hw-recipient-count"><button type="button" disabled={!classStudents.length} onClick={()=>edit({editedRecipients:true,students:targets.length===classStudents.length ? [] : classStudents.map(s=>s.id)})}>
             {t(targets.length && targets.length===classStudents.length ? 'clearAll' : 'selectAll')}</button> · {t('selectedCount',{total:classStudents.length,n:targets.length})}</div>
         </div></div>
         {!vocabulary && <div className="hw-form-row"><b id="hw-schedule">{en?'Homework schedule':'숙제 일정'}</b>

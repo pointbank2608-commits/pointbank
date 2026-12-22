@@ -1,3 +1,4 @@
+import HomeworkRoster, {RosterNotice,useHomeworkRoster} from '../HomeworkRoster';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +45,7 @@ export default function WordMemoryAssignModal({ source, cards, defaultClassId, a
   const analysis = useMemo(() => analyzeCards(wmCards, Infinity), [wmCards]);
   const lastRequest = useRef<{ key: string; id: string; cards: typeof wmCards } | null>(null);
   const [classes, setClasses] = useState<ClassRow[]>([]);
+  const saved=useHomeworkRoster();
   const [classId, setClassId] = useState(defaultClassId ?? '');
   const [students, setStudents] = useState<Student[]>([]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -112,19 +114,19 @@ export default function WordMemoryAssignModal({ source, cards, defaultClassId, a
   }, [academy?.id]);
 
   useEffect(() => {
-    if (!classId) return;
+    if (!classId || saved.snapshot===undefined) return;
     let alive = true;
     fetchStudentsOfClass(classId)
       .then((rows) => {
         if (!alive) return;
         setStudents(rows);
-        setPicked(new Set(rows.map((s) => s.id)));
+        setPicked(new Set(rows.filter(s=>saved.snapshot?.ids.includes(s.id)).map(s=>s.id)));
       })
       .catch(() => alive && setError('errUnknown'));
     return () => {
       alive = false;
     };
-  }, [classId]);
+  }, [classId,saved.snapshot]);
 
   const minutes = estimateMinutes(mode);
   const bonusItems = selectedGames.map(game => gameItems.get(game)!);
@@ -281,6 +283,8 @@ export default function WordMemoryAssignModal({ source, cards, defaultClassId, a
                   ))}
                 </select>
               </label>
+              <RosterNotice/>
+              <HomeworkRoster {...saved} classId={classId}/>
               <div>
                 <div className="flex items-center justify-between text-sm font-bold text-on-surface-variant">
                   <span>{t('wordMemory.pickStudents')}</span>

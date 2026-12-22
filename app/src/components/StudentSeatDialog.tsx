@@ -29,7 +29,10 @@ export default function StudentSeatDialog({ academyId, academyName, classId, sel
     void supabase.rpc('homework_seat_roster').then(({ data, error: failure }) => {
       if (!active) return;
       if (failure || data?.plan?.academy_id !== academyId) setError(t('seatRoster.loadFailed'));
-      else setRoster(data);
+      else {
+        setRoster(data);
+        if(data.plan.tier && selection.mode==='withdraw' && data.students.some((s:{id:string;slot:number|null})=>s.id===selection.id && s.slot!==null)) setChoice('reduce');
+      }
     });
     return () => { active = false; };
   }, [academyId, version, t]);
@@ -103,7 +106,7 @@ export default function StudentSeatDialog({ academyId, academyName, classId, sel
           <p>{t('seatRoster.archive')}</p>
           {hasSeat && <fieldset className="space-y-2">
             <legend className="font-semibold">{t('seatRoster.freed')}</legend>
-            {(['keep','transfer','reduce'] as const).map(action => <label key={action} className="block">
+            {(['keep','transfer','reduce'] as const).filter(a=>!plan.tier || a!=='keep').map(action => <label key={action} className="block">
               <input type="radio" name="departure" value={action} checked={choice===action} disabled={busy ||
                 (action==='transfer' && !transferable.length) || (action==='reduce' && student.slot!>plan.renewal_seats)}
                 onChange={() => setChoice(action)}/> {t('seatRoster.'+action)}
