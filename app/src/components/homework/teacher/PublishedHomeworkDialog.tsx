@@ -19,12 +19,18 @@ type Activity = HomeworkDraft['items'][number];
 const field = 'mt-1 block min-h-11 w-full rounded-xl border border-outline-variant bg-white px-3 py-2';
 const button = 'min-h-11 rounded-xl border border-outline-variant px-4 font-bold';
 
-export default function PublishedHomeworkDialog({ id, initialMode, selectedMissing, onClose, onSaved }: {
-  id: string; initialMode: Mode; selectedMissing?: string[]; onClose: () => void; onSaved: (newId?: string, code?: string) => void;
+export default function PublishedHomeworkDialog({ id, guardEdits, initialMode, selectedMissing, onClose, onSaved }: {
+  guardEdits?:boolean; id: string; initialMode: Mode; selectedMissing?: string[]; onClose: () => void; onSaved: (newId?: string, code?: string) => void;
 }) {
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
   const l = (ko: string, english: string) => en ? english : ko;
+  const dirty=useRef(false);
+  function dismiss(){
+    if(lock.current)return;
+    if(guardEdits&&dirty.current&&!window.confirm(l('작성 중인 변경 사항을 버릴까요?','Discard unsaved changes?')))return;
+    onClose();
+  }
   const [original, setOriginal] = useState<PublishedHomework>();
   const [mode, setMode] = useState(initialMode);
   const [title, setTitle] = useState('');
@@ -90,6 +96,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
     const next = [...groups];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
+    dirty.current=true;
     setRows(next.flatMap(group => group.rows));
   }
   async function save() {
@@ -142,10 +149,10 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
     } finally { lock.current = false; setBusy(false); }
   }
 
-  return <AccessibleDialog label={heading} onClose={() => { if (!lock.current) onClose(); }}>
-    <div className="space-y-4 p-5">
+  return <AccessibleDialog label={heading} backdropDismiss={guardEdits} onClose={dismiss}>
+    <div className="space-y-4 p-5" onChangeCapture={()=>{dirty.current=true;}}>
       <header className="flex items-center justify-between gap-3"><h2 className="text-xl font-bold">{heading}</h2>
-        <button type="button" className={button} disabled={busy} onClick={onClose}>{l('닫기','Close')}</button></header>
+        <button type="button" className={button} disabled={busy} onClick={dismiss}>{l('닫기','Close')}</button></header>
       {!original && !error && <p role="status">{l('숙제를 불러오는 중…','Loading homework…')}</p>}
       {original && <fieldset disabled={busy} className="min-w-0 space-y-4">
         <p>{copying ? l('원본과 학습 기록을 보관하고, 선택한 학생에게 새 숙제 번호로 배정해요.', 'Keep the original and its results. Selected students receive a new assignment code.')
@@ -205,7 +212,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
             </div>
             <button type="button" className="min-h-11 px-2 text-sm font-bold text-error disabled:opacity-40"
               disabled={groups.length <= 1} aria-label={l(`${index+1}. ${item.title || item.kind} 빼기`, `Remove ${index+1}. ${item.title || item.kind}`)}
-              onClick={()=>{setRows(rows.filter(row=>!memberKeys.has(row.key)));if(expanded===key)setExpanded(null);}}>{l('활동 빼기','Remove activity')}</button>
+              onClick={()=>{dirty.current=true;setRows(rows.filter(row=>!memberKeys.has(row.key)));if(expanded===key)setExpanded(null);}}>{l('활동 빼기','Remove activity')}</button>
           {expanded === key && <fieldset className="mt-3 min-w-0 space-y-3 border-t border-outline-variant pt-3">
             <label className="block">{l('활동 이름','Activity name')}<input className={field} value={item.title} onChange={e=>{
               const title = e.target.value;
@@ -220,7 +227,7 @@ export default function PublishedHomeworkDialog({ id, initialMode, selectedMissi
           </ol>
           <button type="button" className={button+' w-full text-primary'} disabled={groups.length>=60} onClick={()=>setAdding(true)}>{l('+ 활동 추가','+ Add activity')}</button>
           {adding && <PublishedActivityPicker classId={original.classId} en={en} onClose={()=>setAdding(false)}
-            onAdd={next=>{const row = {key: crypto.randomUUID(), item: next}; setRows(current=>[...current,row]);setExpanded(null);setAdding(false);setError('');}}/>}
+            onAdd={next=>{dirty.current=true;const row = {key: crypto.randomUUID(), item: next}; setRows(current=>[...current,row]);setExpanded(null);setAdding(false);setError('');}}/>}
         </section>}
         <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-outline-variant bg-white py-2">
           <button type="button" className={button+' bg-primary text-white'} onClick={()=>void save()}>{busy ? l('저장 중…','Saving…') : copying?l(`학생 ${targets.length}명에게 재발행`,`Reissue to ${targets.length} students`):l('수정 저장','Save changes')}</button>

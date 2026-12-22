@@ -63,8 +63,8 @@ function counts(materials: Material[], t: TFunction<'materialHomework'>) {
 }
 
 type Catalogue = Partial<Record<Kind, CatalogueMaterial[]>>;
-export default function MaterialHomeworkComposer({ initialWordListId, academyId, classId, classes, ownerId, students, onCreated, onClose }: {
-  initialWordListId?: string; academyId: string; classId: string; classes: ClassRow[]; ownerId: string; students: Student[];
+export default function MaterialHomeworkComposer({ initialDue, initialWordListId, academyId, classId, classes, ownerId, students, onCreated, onClose }: {
+  initialDue?:string; initialWordListId?: string; academyId: string; classId: string; classes: ClassRow[]; ownerId: string; students: Student[];
   onCreated: (result: DispatchResult, targetClass:string) => void; onClose: () => void;
 }) {
   const { t, i18n } = useTranslation('materialHomework');
@@ -72,7 +72,7 @@ export default function MaterialHomeworkComposer({ initialWordListId, academyId,
   const cache = `classbank.hw.materials.v1.${ownerId}.${academyId}.${classId}`;
   const [form, setForm] = useState<Form>(()=> initialWordListId ? {
     ...fresh(), step:1, categories:['word'], selected:{['word/'+initialWordListId]:initialSettings('word')},
-  } : fresh());
+  } : {...fresh(),due:initialDue??''});
   const targetClass = form.recipientClass || classId;
   const receiptKey = cache + '.sending';
   const assign = useHomeworkSeatSend();

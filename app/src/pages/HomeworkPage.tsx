@@ -8,7 +8,8 @@ import WordProjectHomework from '../components/wordMemory/WordProjectHomework';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import '../styles/homework-studio.css';
-import ClassChipRow from '../components/ClassChipRow';
+import { guidedDeadline } from '../lib/homework/deadline';
+import '../styles/teacher-schedule.css';
 import HomeworkResults from '../components/homework/teacher/HomeworkResults';
 import HomeworkSharePanel from '../components/homework/teacher/HomeworkSharePanel';
 import HomeworkBlockEditor from '../components/homework/teacher/HomeworkBlockEditor';
@@ -38,7 +39,7 @@ type Panel =
   | { k: 'none' }
   | { k: 'adaptive' }
   | { k: 'wordProject' }
-  | { k: 'compose'; wordListId?:string; mode?:'lesson'|'list'; studentIds?:string[]; cards?:FullCardItem[]; title?:string; lessonId?:string; followUp?:{studentId:string;type:CheckType} }
+  | { k: 'compose'; due?:string; wordListId?:string; mode?:'lesson'|'list'; studentIds?:string[]; cards?:FullCardItem[]; title?:string; lessonId?:string; followUp?:{studentId:string;type:CheckType} }
   | { k: 'editor'; items?: HwItemDraft[]; title?: string; lessonId?: string; importLesson?: boolean; studentIds?: string[] | null; due?: string; draftScope?: string }
   | { k: 'recommend'; studentIds: string[]; gamesOnly?: boolean; source?:{cards:FullCardItem[];name:string} };
 
@@ -58,8 +59,8 @@ export default function HomeworkPage() {
   },[]);
   const en=i18n.language.startsWith('en');
   const { notify } = useToast();
-  const { classes, selectedId, select, reorder, loading:classesLoading, error:classesError, reload:reloadClasses } = useClasses(academy?.id);
-  const classId = selectedId ?? classes[0]?.id ?? null;
+  const { classes, selectedId, select, loading:classesLoading, error:classesError, reload:reloadClasses } = useClasses(academy?.id);
+  const classId = classes.find(c=>c.id===selectedId)?.id ?? classes[0]?.id ?? null;
   const className = classes.find((c) => c.id === classId)?.name ?? '';
   const [list, setList] = useState<HomeworkOverviewRow[] | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
@@ -80,7 +81,7 @@ export default function HomeworkPage() {
   }, [openPlanId, location.key]);
   const [shareId, setShareId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [calendar,setCalendar]=useState(false);
+  const [view,setView]=useState<'month'|'week'|'list'>(openPlanId?'list':'month');
   const [calendarDay,setCalendarDay]=useState<string>();
   const [cardStudent, setCardStudent] = useState<string | null>(null);
   const [sent, setSent] = useState<{classId:string; id?:string; count?:number; existing?:boolean} | null>(null);
@@ -124,13 +125,15 @@ export default function HomeworkPage() {
   function publicationChanged(newId?: string) {
     if (newId) {
       setOpenId(null);
-      setShareId(newId);
+      setView('list');setShareId(newId);
     }
     void reload();
   }
 
   useEffect(() => {
     setList(null);
+    setLoadedClass('');
+    setStudents([]);
     setError(null);
     setPanel({ k: 'none' });
     setShareId(null);
@@ -138,7 +141,7 @@ export default function HomeworkPage() {
     void reload();
   }, [reload]);
   useEffect(()=>{
-    if(openPlanId)setOpenId(openPlanId);
+    if(openPlanId){setView('list');setOpenId(openPlanId);}
   },[openPlanId,location.key]);
 
   // 이번 달 온라인 숙제를 시작한 학생 수(안내용 — 요금·제한과 연결되지 않음)
@@ -224,10 +227,19 @@ export default function HomeworkPage() {
     <HomeworkSeatSendProvider key={academy?.id} academyId={academy?.id??''} academyName={academy?.name??''} owner={profile?.role==='owner'} onSent={reload}>
     <div className="hw-management">
       {!materialComposer && <>
-        <nav className="hw-breadcrumb" aria-label={en?'Breadcrumb':'현재 위치'}><span>{en?'My classes':'우리 반'}</span><span aria-hidden>›</span><span>{en?'Homework':'숙제'}</span></nav>
-        <div className="hw-management-heading"><h1>{en?'Homework':'숙제'}</h1>
+        {panel.k!=='none' && <nav className="hw-breadcrumb" aria-label={en?'Breadcrumb':'현재 위치'}><span>{en?'My classes':'우리 반'}</span><span aria-hidden>›</span><span>{en?'Homework':'숙제'}</span></nav>}
+        <div className="hw-management-heading"><h1>{en?'Homework management':'숙제 관리'}</h1>
           {panel.k==='none' && <button type="button" className="hw-forward" data-tour="new-homework" disabled={!classId} onClick={()=>setPanel({k:'compose'})}><span aria-hidden>＋</span>{en?'New homework':'새 숙제 내기'}</button>}</div>
-        {classes.length>0 && <ClassChipRow classes={classes} selectedId={classId} onSelect={select} onReorder={reorder}/>}
+        {classes.length>0 && <div className="hs-controls">
+          <select aria-label={en?'Class':'학급 선택'} value={classId??''} onChange={e=>select(e.target.value)}>
+            {classes.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}
+          </select>
+          {panel.k==='none'&&<nav aria-label={en?'Homework view':'숙제 보기 방식'}>
+            {(['month','week','list'] as const).map((key,i)=><button key={key} type="button" aria-pressed={view===key}
+              data-tour={key==='list'?'hw-list':undefined} onClick={()=>{if(view!==key&&key==='list')void reload();setView(key);}}>
+              {(en?['Homework calendar','Weekly by student','Homework list']:['숙제 달력','학생별 주간 현황','숙제 목록'])[i]}</button>)}
+          </nav>}
+        </div>}
       </>}
       {panel.k==='none' && sent?.classId===classId && (sentCount!=null || sent.existing) && <div className="hw-sent-toast" role="status"><span aria-hidden>✓</span>
         {sent.existing ? t('materialHomework:projectExists') : t('materialHomework:sentCount',{n:sentCount})}
@@ -246,7 +258,7 @@ export default function HomeworkPage() {
       )}
 
       {materialComposer && classId && academy?.id && profile && <MaterialHomeworkComposer
-        initialWordListId={panel.wordListId} key={classId} classId={classId} classes={classes} academyId={academy.id} ownerId={profile.id}
+        initialDue={panel.due} initialWordListId={panel.wordListId} key={classId} classId={classId} classes={classes} academyId={academy.id} ownerId={profile.id}
         students={classId === loadedClass ? students : []} onClose={() => setPanel({ k: 'none' })}
         onCreated={async (result,targetClass)=>{
           if (result.assignment) reportTourSuccess('homeworkSent', result.assignment.id);
@@ -263,7 +275,7 @@ export default function HomeworkPage() {
         onSwitch={!panel.lessonId&&!panel.cards&&!panel.followUp&&!panel.studentIds?kind=>setPanel({k:kind}):undefined} adaptiveEnabled={soloOpen}
         onGrammarReview={({scope, ...draft})=>setPanel({k:'editor',draftScope:scope,...draft})}
         onClose={()=>setPanel({k:'none'})}
-        onCreated={async hw=>{setPanel({k:'none'});notify(t('studentHw.created'));await reload();setShareId(hw.id);}}
+        onCreated={async hw=>{setPanel({k:'none'});notify(t('studentHw.created'));await reload();setView('list');setShareId(hw.id);}}
       />}
 
       {panel.k === 'editor' && classId && academy?.id && profile && <HomeworkBlockEditor
@@ -274,7 +286,7 @@ export default function HomeworkPage() {
         initialStudentIds={panel.studentIds} initialDue={panel.due}
         classOptions={classes.filter((c) => c.id !== classId).map((c) => ({ id: c.id, name: c.name }))}
         onClose={() => setPanel({ k: 'none' })}
-        onCreated={async (hw) => { setPanel({ k: 'none' }); await reload(); setShareId(hw.id); }}
+        onCreated={async (hw) => { setPanel({ k: 'none' }); await reload(); setView('list'); setShareId(hw.id); }}
       />}
 
       {panel.k === 'recommend' && classId && academy?.id && (
@@ -296,11 +308,11 @@ export default function HomeworkPage() {
       )}
 
       {panel.k==='none' && <>
-        {classId && <nav aria-label={en?'Homework view':'숙제 보기 방식'} className="mb-3 flex gap-2">
-          {[false,true].map(value=><button key={String(value)} type="button" aria-pressed={calendar===value}
-            className={headerBtn+(calendar===value?' bg-primary text-white':' border bg-white')} data-tour={value ? undefined : 'hw-list'} onClick={()=>{setCalendarDay(undefined);setCalendar(value);}}>
-            {value?(en?'Class calendar':'반 캘린더'):(en?'Homework list':'숙제 목록')}</button>)}</nav>}
-        {calendar && classId ? <ClassHomeworkCalendar key={classId} classId={classId} initialDay={calendarDay} onChanged={()=>void reload()}/> : <>
+        {view!=='list' && classId ? <ClassHomeworkCalendar key={classId} classId={classId} className={className}
+          students={loadedClass===classId?students:[]} weekly={view==='week'} initialDay={calendarDay}
+          onDay={setCalendarDay} overview={loadedClass===classId?list:null} onChanged={()=>void reload()}
+          onAssign={day=>setPanel({k:'compose',due:day>=kstToday()?guidedDeadline(day):undefined})}
+          results={(hw,back)=>renderPanels(hw,back)}/> : <>
         {wordPlans?.classId===classId && wordPlans?.error && <p role="alert">{en?'Could not load vocabulary homework.':'단어 프로젝트를 불러오지 못했어요.'} <button type="button" onClick={()=>void reload()}>{en?'Retry':'다시 불러오기'}</button></p>}
         {classesLoading || (classId && !error && (list===null || loadedClass!==classId || wordPlans?.classId!==classId)) ? <p role="status">{t('common.loading')}</p> :
         !register.length ? (!classesError && !error && !wordPlans?.error && (!classId || adaptiveState[classId]==='empty') && <div className="hw-empty"><span className="material-symbols-outlined" aria-hidden>assignment</span>
@@ -341,20 +353,22 @@ export default function HomeworkPage() {
     </div></HomeworkSeatSendProvider>
   );
 
-  function renderPanels(hw: HomeworkOverviewRow) {
+  function renderPanels(hw: Pick<HomeworkOverviewRow,'id'|'code'|'title'|'closed_at'|'due_at'|'material_workload'>, back?:()=>void) {
     return (
       <>
-        {shareId === hw.id && <HomeworkSharePanel hw={hw} />}
-        {openId === hw.id && (
+        {!back && shareId === hw.id && "kind" in hw && <HomeworkSharePanel hw={hw as HomeworkOverviewRow} />}
+        {(back || openId === hw.id) && (
           <HomeworkResults
             hw={hw}
             onCalendar={()=>{
-              setCalendarDay(kstToday(new Date(hw.closed_at ?? hw.due_at ?? hw.created_at)));
-              setCalendar(true);
+              back?.();
+              const date=hw.due_at??list?.find(r=>r.id===hw.id)?.created_at;
+              setCalendarDay(date?kstToday(new Date(date)):kstToday());
+              setView('month');
               window.scrollTo({top:0});
             }}
-            onChanged={() => void reload()}
-            onCard={openCard}
+            onChanged={() => {if(back)back();else void reload();}}
+            onCard={id=>{back?.();openCard(id);}}
             onRecommend={startRecommend}
             onPrepareGuided={(studentId,cards,type) => {
               setOpenId(null);
@@ -374,7 +388,7 @@ export default function HomeworkPage() {
 
 function DueStatus({due,en}:{due:string|null;en:boolean}) {
   if (!due) return <>—</>;
-  if (new Date(due).getTime() < Date.now()) return <span className="hw-overdue">{en?'Past due':'마감 지남'}</span>;
+  if (new Date(due).getTime() < Date.now()) return <span className="hw-overdue">{formatHomeworkDeadline(due,en?'en':'ko')} · {en?'Past due':'마감 지남'}</span>;
   return <>{formatHomeworkDeadline(due,en?'en':'ko')}</>;
 }
 

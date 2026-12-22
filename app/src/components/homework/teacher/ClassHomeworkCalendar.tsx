@@ -1,123 +1,146 @@
-import { useCallback, useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useToast } from '../../../context/ToastContext';
-import { supabase } from '../../../lib/supabase';
-import { closeHomework } from '../../../lib/homework';
-import type { HomeworkFollowup } from '../../../lib/studentPortal';
-import { kstToday } from '../../wordMemoryProject/model';
-import PublishedHomeworkDialog from './PublishedHomeworkDialog';
+import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {useTranslation} from 'react-i18next';
+import {supabase} from '../../../lib/supabase';
+import type {HomeworkOverviewRow} from '../../../lib/homework';
+import type {Student} from '../../../lib/types';
+import {addDays,kstToday} from '../../wordMemoryProject/model';
+import {groups,shortDay,labels,progress,reviewState,range,schedule,shiftMonth,summary,videoState,type Entry,type Person,type Target} from '../../../lib/homework/teacherSchedule';
+import HomeworkScheduleDrawer from './HomeworkScheduleDrawer';
 
-const statuses = ['pending','started','done','missing'] as const;
-type Status = typeof statuses[number];
-type Student = { id: string; name: string; status: Status; started: boolean; eligible: boolean; followups: HomeworkFollowup[] };
-type Assignment = { id: string; day: string; title: string; closed: boolean; sourceTitle: string | null; students: Student[] };
-const ink = { pending:'text-slate-600 bg-slate-100', started:'text-blue-800 bg-blue-50', done:'text-green-800 bg-green-50', missing:'text-red-800 bg-red-50' };
-const button = 'min-h-11 rounded-xl border border-outline-variant px-3 font-bold';
-function labels(en: boolean) {
-  return en ? {pending:'Not started',started:'Started',done:'Done',missing:'Missing'}
-    : {pending:'미시작',started:'진행 중',done:'완료',missing:'미완료'};
-}
+export type ScheduleProps={
+  classId:string; className:string; students:Student[]; weekly:boolean; initialDay?:string;
+  onDay:(d:string)=>void; onAssign:(day:string)=>void; onChanged:()=>void;
+  overview:HomeworkOverviewRow[]|null;
+  results:(hw:Pick<HomeworkOverviewRow,'id'|'title'|'code'|'closed_at'|'due_at'|'material_workload'>,dismiss:()=>void)=>ReactNode;
+};
+export type Selection={day:string;student?:string;video?:string};
+const reviewText=(r:Entry,en:boolean)=>(en?'Review ':'오답 ')+r.retried+'/'+r.review;
+const weekdays=(en:boolean)=>en?['Sun','Mon','Tue','Wed','Thu','Fri','Sat']:['일','월','화','수','목','금','토'];
 
-export default function ClassHomeworkCalendar({ classId, onChanged, initialDay }: { classId: string; initialDay?:string; onChanged: () => void }) {
-  const {i18n} = useTranslation();
-  const en = i18n.language.startsWith('en');
-  const label = labels(en);
-  const {notify} = useToast();
-  const [month,setMonth] = useState(()=>(initialDay ?? kstToday()).slice(0,7));
-  const [day,setDay] = useState(() => initialDay ?? kstToday());
-  const [rows,setRows] = useState<Assignment[]>([]);
-  const [ready,setReady] = useState('');
-  const [failed,setFailed] = useState(false);
-  const [version,setVersion] = useState(0);
-  const [copy,setCopy] = useState<{id:string; students:string[]} | null>(null);
-  const [year, m] = month.split('-').map(Number);
-  const refresh = useCallback(() => setVersion(n=>n+1),[]);
-  useEffect(() => {
-    let active = true;
-    setFailed(false);
-    async function load() {
-      const {data,error} = await supabase.rpc('hw_class_calendar',{p_class:classId,p_month:month+'-01'});
-      if (!active) return;
-      setReady(month);
-      if (error) { setFailed(true); setRows([]); return; }
-      const list = (data ?? []) as Assignment[];
-      setRows(list);
-      setDay(current => current.startsWith(month) ? current : list.map(h=>h.day).sort()[0] ?? month+'-01');
+export default function ClassHomeworkCalendar(props:ScheduleProps) {
+  const {classId,initialDay,weekly,onDay,students}=props;
+  const {i18n}=useTranslation();
+  const en=i18n.language.startsWith('en');
+  const [result,setResult]=useState<{key:string;rows:Target[];now:number;failed:boolean}>();
+  const [selected,select]=useState<Selection>();
+  const [version,retry]=useState(0);
+  const today=kstToday();
+  const anchor=initialDay??today;
+  const days=useMemo(()=>range(anchor,weekly),[anchor,weekly]);
+  const from=days[0], to=days[days.length-1], key=classId+from+to;
+  const refresh=()=>retry(n=>n+1);
+  const loading=useRef(false);
+  useEffect(()=>{
+    let active=true;
+    loading.current=false;
+    async function fetchPeriod(){
+      if(loading.current)return;
+      loading.current=true;
+      try{
+        const {data,error}=await supabase.rpc('hw_teacher_schedule',{p_class:classId,p_from:from,p_to:to});
+        if(error||!Array.isArray(data))throw error;
+        if(active)setResult({key,rows:data,now:Date.now(),failed:false});
+      }catch{
+        if(active)setResult(prev=>({key,rows:prev?.key===key?prev.rows:[],now:prev?.now??Date.now(),failed:true}));
+      }finally{if(active)loading.current=false;}
     }
-    void load().catch(() => { if (active) { setReady(month); setFailed(true); } });
-    return () => { active=false; };
-  },[classId,month,version]);
-  useEffect(() => {
-    const focus = () => { if (!copy && document.visibilityState === 'visible') refresh(); };
-    const timer = window.setInterval(focus,30000);
-    window.addEventListener('focus',focus);
-    return () => { window.clearInterval(timer); window.removeEventListener('focus',focus); };
-  },[copy,refresh]);
-  function shift(delta:number) {
-    const d = new Date(year,m-1+delta,1);
-    setMonth(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);
-    setReady('');
-  }
-  const byDay = new Map<string,Assignment[]>();
-  for (const row of rows) byDay.set(row.day,[...(byDay.get(row.day) ?? []),row]);
-  const days = new Date(year,m,0).getDate();
-  const selected = byDay.get(day) ?? [];
-  return <section className="rounded-2xl border border-outline-variant bg-white p-3 sm:p-5">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">{en?'Class homework calendar':'반 숙제 캘린더'}</h2>
-      <div className="flex items-center gap-2"><button className={button} aria-label={en?'Previous month':'이전 달'} onClick={()=>shift(-1)}>‹</button>
-        <strong>{en?month:`${year}년 ${m}월`}</strong><button className={button} aria-label={en?'Next month':'다음 달'} onClick={()=>shift(1)}>›</button></div></div>
-    <p className="my-2 text-sm text-on-surface-variant">{en?'Online homework appears on its closing date, due date, or assignment date if no deadline was set.':'온라인 숙제는 마감한 날에 표시해요. 마감 전에는 마감 예정일, 기한이 없으면 배정일에 보여요.'}</p>
-    {ready!==month ? <p role="status">{en?'Loading…':'불러오는 중…'}</p> : failed ?
-      <p role="alert">{en?'Could not load calendar.':'캘린더를 불러오지 못했어요.'} <button className="underline" onClick={refresh}>{en?'Retry':'다시 시도'}</button></p> : <>
-      <div className="grid grid-cols-7 gap-1">
-        {(en?['Su','Mo','Tu','We','Th','Fr','Sa']:['일','월','화','수','목','금','토']).map(w=><span key={w} className="text-center text-xs font-bold">{w}</span>)}
-        {Array.from({length:new Date(year,m-1,1).getDay()},(_,i)=><div key={'blank'+i}/>)}
-        {Array.from({length:days},(_,i)=>{
-          const key=month+'-'+String(i+1).padStart(2,'0');
-          const roster=(byDay.get(key)??[]).flatMap(h=>h.students);
-          return <button key={key} aria-pressed={key===day} onClick={()=>setDay(key)}
-            className={`flex min-h-16 min-w-0 flex-col items-center gap-0.5 rounded-lg border p-1 sm:items-start sm:p-2 ${day===key?'border-primary bg-blue-50':'border-slate-200'}`}>
-            <strong className="text-sm">{i+1}</strong>
-            {statuses.map(status=>{
-              const n=new Set(roster.filter(s=>s.status===status).map(s=>s.id)).size;
-              return n>0 && <span key={status} className={`rounded px-0.5 text-[10px] font-bold sm:text-xs ${ink[status]}`}>{label[status]} {n}</span>;
-            })}
-          </button>;
+    const check=()=>{if(document.visibilityState==='visible')void fetchPeriod();};
+    void fetchPeriod();
+    const timer=window.setInterval(check,30000);
+    window.addEventListener('focus',check);
+    document.addEventListener('visibilitychange',check);
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('focus',check);document.removeEventListener('visibilitychange',check);};
+  },[classId,key,from,to,version]);
+  const {byDay,ongoing}=useMemo(()=>schedule(result?.key===key?result.rows:[],days,result?.now??Date.now()),[key,result,days]);
+  const roster=new Map(students.filter(s=>s.class_id===classId).map(s=>[s.id,s.name]));
+  for(const map of byDay.values())for(const p of map.values())roster.set(p.id,p.name);
+  const order=(a:{name:string;id:string},b:{name:string;id:string})=>a.name.localeCompare(b.name,'ko')||a.id.localeCompare(b.id);
+  const names=Array.from(roster,([id,name])=>({id,name})).sort(order);
+  const people=(day:string)=>Array.from(byDay.get(day)?.values()??[]).sort(order);
+  const lab=labels(en);
+  const announce=(p:Person)=>[p.name,lab[p.state],...p.entries.map(e=>e.title+' '+summary(e,en)+(e.review?' '+reviewText(e,en):''))].join(' · ');
+  const shift=(n:number)=>onDay(weekly?addDays(anchor,n*7):shiftMonth(anchor,n));
+  const period=weekly?shortDay(from,en)+' – '+shortDay(to,en):new Date(anchor+'T00:00Z').toLocaleDateString(en?'en-US':'ko-KR',{month:'long',year:'numeric',timeZone:'UTC'});
+  const reviewToday=(weekly||anchor.slice(0,7)===today.slice(0,7)?people(today):[]).flatMap(p=>p.entries.filter(e=>e.review));
+  const videos=Array.from(ongoing.values()).filter(([h])=>weekly||h.start.slice(0,7)<=anchor.slice(0,7)&&(!h.end||h.end.slice(0,7)>=anchor.slice(0,7)));
+  const currentVideos=selected? Array.from(ongoing.values()).flatMap(group=>group.filter(r=>r.start<=selected.day&&(!r.end||r.end>=selected.day))):[];
+  const selectedPeople=selected?.video?(ongoing.get(selected.video)??[]).map(r=>({name:r.name,id:r.student,state:r.state,entries:[r]})).sort(order)
+    :selected?people(selected.day):[];
+  function openVideo(r:Entry){select({day:today,student:r.student,video:r.id});}
+  function openDay(day:string){select({day});}
+  return <section className="hs">
+    <header className="hs-period">
+      <button type="button" onClick={()=>onDay(today)}>{en?'Today':'오늘'}{weekly?' '+today.replaceAll('-','.'):''}</button>
+      <div><button aria-label={weekly?(en?'Previous week':'이전 주'):(en?'Previous month':'이전 달')} onClick={()=>shift(-1)}>‹</button>
+        <h2 aria-live="polite">{period}</h2>
+        <button aria-label={weekly?(en?'Next week':'다음 주'):(en?'Next month':'다음 달')} onClick={()=>shift(1)}>›</button></div>
+      <div className="hs-legend">{(['done','started','missing'] as const).map(s=><span key={s} data-hs={s}>{lab[s]}</span>)}</div>
+    </header>
+    {result?.key!==key?<p role="status">{en?'Loading…':'불러오는 중…'}</p>:result.failed?
+      <p role="alert">{en?'Could not load homework.':'숙제를 불러오지 못했어요.'} <button onClick={refresh}>{en?'Retry':'다시 시도'}</button></p>:<>
+      {weekly?<div className="hs-scroll" tabIndex={0}><table className="hs-week">
+        <thead><tr><th>{en?'Student':'학생'}</th>{days.map((d,i)=><th key={d} data-today={d===today}>
+          {+d.slice(8)} {weekdays(en)[(i+1)%7]} {d===today&&<b>{en?'Today':'오늘'}</b>}</th>)}</tr></thead>
+        <tbody>{names.map(n=><tr key={n.id}><th scope="row">{n.name}</th>{days.map(day=>{
+          const p=byDay.get(day)?.get(n.id);
+          return <td key={day} data-today={day===today}>{p?<button aria-label={day+' '+announce(p)} onClick={()=>select({day,student:n.id})}>
+            {p.entries.length>3?<WeeklySummary person={p} en={en}/>:p.entries.map(r=><span key={r.id}>
+              <span data-hs={r.review&&r.items.length&&groups(r.items).every(g=>g.completed)?'done':r.state}>{p.entries.length>1&&(r.daily?(en?'Daily ':'매일 '):r.reissued?(en?'Reissue ':'재발행 '):'')}{summary(r,en)}</span>
+              {!!r.review&&<span data-hs={reviewState(r)}>{reviewText(r,en)}</span>}</span>)}
+          </button>:<span className="hs-dash">—</span>}</td>;
+        })}</tr>)}</tbody>
+      </table></div>:<div className="hs-month">
+        {weekdays(en).map(w=><b key={w}>{w}</b>)}
+        {days.map(day=>{
+          const list=people(day);
+          return <div className="hs-day" key={day} data-today={day===today} data-selected={selected?.day===day}
+            data-muted={day.slice(0,7)!==anchor.slice(0,7)}>
+            <button className="hs-date" aria-label={day+(day===today?(en?' Today':' 오늘'):'')} onClick={()=>openDay(day)}>
+              <span className="hs-full-date">{+day.slice(8)===1||day.slice(0,7)!==anchor.slice(0,7)?shortDay(day,en):+day.slice(8)+(en?'':'일')}</span><span className="hs-numeric">{day.slice(0,7)!==anchor.slice(0,7)?+day.slice(5,7)+'/':''}{+day.slice(8)}</span>
+              {day===today&&<b>{en?'Today':'오늘'}</b>}
+            </button>
+            <div className="hs-names">{list.slice(0,9).map(p=><button key={p.id} data-hs={p.state}
+              aria-label={announce(p)} data-hint={announce(p)} onClick={()=>select({day,student:p.id})}><span>{p.name}</span></button>)}
+              {list.length>9&&<button onClick={()=>openDay(day)}>+{list.length-9}{en?' more':'명 더보기'}</button>}
+            </div>
+            {!!list.length&&<button className="hs-compact" onClick={()=>openDay(day)}>{list.length}{en?'':'명'}</button>}
+            {list.some(p=>p.entries.some(r=>r.long&&r.due_at))&&<button className="hs-limit" onClick={()=>openDay(day)}>{en?'Video due':'영상 마감'}</button>}
+          </div>;
         })}
-      </div>
-      <h3 className="mb-2 mt-5 font-bold">{day} · {en?'Homework':'숙제'} {selected.length}{en?'':'건'}</h3>
-      {!selected.length && <p className="text-sm text-on-surface-variant">{en?'No homework on this date.':'이 날짜에 표시할 숙제가 없어요.'}</p>}
-      {selected.map(h=><AssignmentDetail key={h.id} h={h} en={en} onCopy={students=>setCopy({id:h.id,students})}
-        onClose={async()=>{await closeHomework(h.id,true); refresh(); onChanged();}}/>)}
+      </div>}
+      {!videos.length&&!Array.from(byDay.values()).some(m=>m.size)&&<p className="hs-empty">{en?'No homework for this period.':'이 기간에 등록된 숙제가 없어요.'}</p>}
+      {!!reviewToday.length&&<div className="hs-line"><strong>{en?'Today’s automatic reviews':'오늘의 오답 자동 복습'}</strong>
+        {reviewToday.map(r=><button key={r.id+r.student} data-hs={reviewState(r)} onClick={()=>select({day:today,student:r.student})}>
+          {r.name} {r.retried}/{r.review}</button>)}</div>}
+      {videos.map(rows=>{
+        const h=rows[0];
+        const {videos:items,goal}=progress(h);
+        return <section className={weekly?'hs-long':'hs-line'} key={h.id}>
+          <strong>{en?'Long-term video':'장기 영상'} · {h.title}</strong>
+          <span>{shortDay(h.issued,en)} – {h.due_at?shortDay(h.day,en):(en?'No deadline':'기한 없음')}</span>
+          {weekly&&<p>{en?goal+' total views':'총 '+goal+'회 시청'}{items.map((i,n)=>i.cap?<span key={i.id}> · {items.length>1?(n+1)+(en?'. ':'편 '):''}{en?'Daily limit '+i.cap:'하루 최대 '+i.cap+'회'}</span>:null)}</p>}
+          {rows.map(r=>{
+            const v=progress(r);
+            return <button key={r.student} onClick={()=>openVideo(r)} data-hs={videoState(v.credited,v.goal,r.expired)}>
+              <span>{r.name}</span>{weekly&&<span className="hs-track"><i style={{width:Math.min(100,100*v.credited/Math.max(1,v.goal))+'%'}}/></span>}
+              <span>{v.count}/{v.goal}{en?' views':'회'}</span></button>;
+          })}
+        </section>;
+      })}
     </>}
-    {copy && <PublishedHomeworkDialog id={copy.id} initialMode="reissue" selectedMissing={copy.students} onClose={()=>setCopy(null)}
-      onSaved={(_id,code)=>{ setCopy(null); refresh(); onChanged(); notify(en?'Homework reissued · '+code:'재발행했어요 · 숙제 번호 '+code); }}/>}
+    {selected&&<HomeworkScheduleDrawer {...props} selected={selected} select={select} people={selectedPeople}
+      long={currentVideos} en={en} failed={!!result?.failed} retry={refresh}
+      onChanged={()=>{props.onChanged();refresh();}}/>}
   </section>;
 }
 
-function AssignmentDetail({h,en,onCopy,onClose}:{h:Assignment;en:boolean;onCopy:(ids:string[])=>void;onClose:()=>Promise<void>}) {
-  const [picked,setPicked]=useState<string[]>([]);
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState(false);
-  const label=labels(en);
-  const selected=h.students.filter(s=>s.status==='missing' && s.eligible && picked.includes(s.id)).map(s=>s.id);
-  return <article className="my-2 space-y-2 rounded-xl border border-outline-variant p-3">
-    <h4 className="font-bold">{h.title}</h4>
-    {h.sourceTitle && <p className="text-sm">{en?'Reissued from':'재발행 원본'} · {h.sourceTitle}</p>}
-    {h.students.map(s=><div key={s.id} className="border-t border-slate-100 py-1.5">
-      <label className="flex min-h-9 flex-wrap items-center gap-2">
-        {s.eligible && s.status==='missing' && <input type="checkbox" checked={selected.includes(s.id)}
-          onChange={e=>setPicked(e.target.checked?[...selected,s.id]:selected.filter(id=>id!==s.id))}/>}
-        <strong>{s.name}</strong><span className={`rounded px-2 py-0.5 text-xs font-bold ${ink[s.status]}`}>{label[s.status]}</span>
-        {s.status==='missing' && <span className="text-xs">{en?'At close':'마감 당시'} · {s.started?label.started:label.pending}</span>}
-      </label>
-      {s.followups.map((f,i)=><p key={i} className="pl-3 text-sm">↳ {f.issued} {en?'Reissued':'재발행'} · {f.title}{f.done && ' → '+f.done+' '+label.done}</p>)}
-    </div>)}
-    {h.closed && h.students.some(s=>s.status==='missing' && s.eligible) && <button className={button+' bg-primary text-white disabled:opacity-50'}
-      disabled={!selected.length} onClick={()=>onCopy(selected)}>{en?'Reissue to selected students':'선택한 학생에게 다시 내기'} ({selected.length})</button>}
-    {!h.closed && <div className="flex flex-wrap items-center gap-2"><button className={button} disabled={busy} onClick={async()=>{
-      setBusy(true); setError(false); try {await onClose();} catch {setError(true);} finally {setBusy(false);}
-    }}>{en?'Close homework':'마감하기'}</button><span className="text-sm">{en?'Unfinished students receive a missing stamp and enabled alerts.':'미제출 학생에게 미완료 도장을 찍고, 푸시를 켠 학생·학부모에게 알려요.'}</span></div>}
-    {error && <p role="alert">{en?'Could not close homework. Please retry.':'마감하지 못했어요. 다시 시도해 주세요.'}</p>}
-  </article>;
+function WeeklySummary({person,en}:{person:Person;en:boolean}){
+  const entries=person.entries;
+  const done=entries.filter(e=>e.state==='done').length;
+  const review=entries.reduce((n,r)=>n+r.review,0);
+  const retried=entries.reduce((n,r)=>n+r.retried,0);
+  return <span data-hs={person.state}>
+    {en?'Homework ':'숙제 '}{done}/{entries.length} {en?'done':'완료'}
+    {!!review&&<span data-hs={retried===review?'done':entries.some(e=>e.expired&&e.retried<e.review)?'missing':'started'}>{en?'Review ':'오답 '}{retried}/{review}</span>}
+  </span>;
 }

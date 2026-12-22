@@ -2,13 +2,14 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import {useGameHistory} from '../context/GameHistoryContext';
 
 /** Native top layer keeps keyboard focus and remains visible over fullscreen games. */
-export default function AccessibleDialog({ label, onClose, children, className = '', nativeDismiss, historyActions=false }: {
+export default function AccessibleDialog({ label, onClose, children, className = '', nativeDismiss, backdropDismiss, historyActions=false }: {
   label: string;
   onClose: () => void;
   children: ReactNode;
   className?: string;
   nativeDismiss?: 'enabled' | 'disabled';
   historyActions?: boolean;
+  backdropDismiss?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const history=useGameHistory();
@@ -23,6 +24,11 @@ export default function AccessibleDialog({ label, onClose, children, className =
   }, []);
   return (
     <dialog ref={ref} className={`classroom-dialog ${className}`} aria-label={label} data-game-history-owned={historyActions?history?.owner:undefined}
+      onClick={backdropDismiss ? event => {
+        if(event.target!==event.currentTarget)return;
+        const box=event.currentTarget.getBoundingClientRect();
+        if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)onClose();
+      }:undefined}
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         if (nativeDismiss === 'enabled') return;

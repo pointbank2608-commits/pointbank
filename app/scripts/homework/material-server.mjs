@@ -99,6 +99,7 @@ const signatures={
   hw_practiced_words:['p_class','p_students'],
   hw_share_speech_summary:['p_attempt','p_text'], hw_review_speech:['p_attempt','p_item','p_verdict'], hw_save_speech_note:['p_attempt','p_text','p_share'],
   student_practice_words:['p_token'],
+  hw_teacher_schedule:['p_class','p_from','p_to'],hw_set_closed:['p_assignment','p_closed'],
   hw_class_overview:['p_class_id'],hw_assignment_summary:['p_assignment_id'],hw_block_results:['p_assignment'],
   hw_publication:['p_assignment'],hw_edit_activities:['p_assignment','p_version','p_title','p_due','p_items','p_item_ids'],
   hw_reissue_publication:['p_source','p_draft','p_students','p_due','p_request'],
@@ -284,6 +285,10 @@ if(process.env.HOMEWORK_WATCH_DAY_QA==='1') {
     await credit(db,token,items[0].id);
   }
   await db.exec('reset role');
+}
+if(process.env.HOMEWORK_SCHEDULE_QA==='1') {
+  const {scheduleFixture}=await import('./teacher-schedule-fixture.mjs');
+  await scheduleFixture(db,server,students);
 }
 await server.listen();
 console.log('Local homework QA at '+origin+'/homework'+(handleAudio?' (synthetic microphone)':''));

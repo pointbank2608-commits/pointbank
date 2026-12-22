@@ -31,7 +31,7 @@ export default function HomeworkResults({
   onRecommend,
   onCard,
 }: {
-  hw: HomeworkOverviewRow;
+  hw: Pick<HomeworkOverviewRow,'id'|'code'|'title'|'closed_at'|'due_at'|'material_workload'>;
   onCalendar:()=>void;
   onChanged: () => void;
   /** 오답으로 숙제 만들기(학생 한 명 또는 반 전체) */
@@ -155,7 +155,7 @@ export default function HomeworkResults({
 
         <button type="button" className={small+' border border-blue-200 bg-white text-primary'} onClick={onCalendar}>
           <span className="material-symbols-outlined" aria-hidden>calendar_month</span>
-          {i18n.language.startsWith('en')?'Open class calendar':'반 캘린더 보기'}
+          {i18n.language.startsWith('en')?'Open homework calendar':'숙제 달력 보기'}
         </button>
         {sum.startDay && <SubmissionCalendar key={hw.id} summary={sum} en={i18n.language.startsWith('en')}/>}
         <ClassMethods rows={stripRows} material={!!hw.material_workload} />
