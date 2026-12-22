@@ -1,3 +1,4 @@
+import { studyDates } from '../../../lib/homework/wordSchedule';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AccessibleDialog from '../../AccessibleDialog';
@@ -51,6 +52,13 @@ export default function PublishedHomeworkDialog({ id, guardEdits, initialMode, s
   const copying = mode === 'reissue';
   const heading = copying ? l('숙제 재발행', 'Reissue homework') : l('발행한 숙제 수정', 'Edit published homework');
   const originalDay = original?.due ? kstToday(new Date(original.due)) : '';
+  const fixed=original?.issueDays?.review!==undefined && original.vocabulary?.version===1;
+  useEffect(()=>{
+    if(copying && original?.issueDays?.review!==undefined && original.vocabulary?.version===1){
+      const {words,dailyLimit}=original.vocabulary;
+      setDay(studyDates(kstToday(),Math.ceil(words/dailyLimit),original.issueDays.weekdays).at(-1)??'');
+    }
+  },[copying,original]);
   const items = rows.map(row => row.item);
   const groups = publicationGroups(rows);
   const rounds = original?.shortRepeat?.minimum ?? 1;
@@ -161,17 +169,18 @@ export default function PublishedHomeworkDialog({ id, guardEdits, initialMode, s
           : l('기존 숙제 번호와 대상 학생을 유지하면서 내용을 수정해요.', 'Save changes to the existing assignment for the same students.')}</p>
         <label className="block">{l('숙제 이름','Title')}<input className={field} value={title} onChange={e=>setTitle(e.target.value)} /></label>
         <div className="flex flex-wrap items-center gap-2">{l('숙제 일정','Schedule')}
-          {original.issueDays && <p>{original.issueDays.start} ~ {original.issueDays.end} · {original.issueDays.weekdays.map(n=>(en?["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:[..."월화수목금토일"])[n-1]).join(" ")}</p>}
+          {original.issueDays && <p>{copying?kstToday():original.issueDays.start} ~ {copying?day:original.issueDays.end} · {original.issueDays.weekdays.map(n=>(en?["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]:[..."월화수목금토일"])[n-1]).join(" ")}</p>}
           <ScheduleLabel en={en} mode={original.dailySchedule} repeated={!!original.shortRepeat}/>
         </div>
-        <label className="block">{selectedMissing ? l('새 마감일','New due date') : original.dailySchedule==='deadline'||original.dailySchedule==='target' ? l('마감일','Due date') : l('마감일 (선택)','Due date (optional)')}<input disabled={!!original.vocabulary && original.dailySchedule==='mastery'} required={!!selectedMissing || (original.dailySchedule==='deadline' || original.dailySchedule==='target')} type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>
+        <label className="block">{selectedMissing ? l('새 마감일','New due date') : original.dailySchedule==='deadline'||original.dailySchedule==='target' ? l('마감일','Due date') : l('마감일 (선택)','Due date (optional)')}<input disabled={fixed||!!original.vocabulary && original.dailySchedule==='mastery'} required={!!selectedMissing || (original.dailySchedule==='deadline' || original.dailySchedule==='target')} type="date" className={field} min={copying ? kstToday() : undefined} value={day} onChange={e=>setDay(e.target.value)} /></label>
         {original.closed && !copying && <p>{l('닫힌 숙제예요. 학생에게 다시 내려면 재발행해 주세요.', 'This assignment is closed. Reissue it to assign it again.')}</p>}
         {copying && <fieldset><legend tabIndex={-1} ref={recipientsRef} className="font-bold">{l('대상 학생','Recipients')}</legend>
           <div className="flex flex-wrap gap-2">{students.map(s=><label className="flex min-h-11 items-center gap-2 px-2" key={s.id}>
             <input type="checkbox" checked={targets.includes(s.id)} onChange={e=>setTargets(e.target.checked ? [...targets,s.id] : targets.filter(x=>x!==s.id))}/>{s.name}</label>)}</div>
         </fieldset>}
         {original.vocabulary?.version===2 && <p className="rounded-xl bg-sky-50 p-4">{l(`맞춤 학습 · 단어 ${original.vocabulary.words}개 · 하루 목표 ${original.vocabulary.minutes}분. 마감일을 바꾸면 다음 학습일부터 남은 분량을 다시 나눠요.`,`Personalized · ${original.vocabulary.words} words · ${original.vocabulary.minutes} min daily. A changed deadline adjusts future days.`)}</p>}
-        {original.vocabulary?.version===1 && <p className="rounded-xl bg-sky-50 p-4">{l(`빈출 단어 ${original.vocabulary.words}개 · 하루 새 단어 상한 ${original.vocabulary.dailyLimit}개. 이름과 마감일을 수정하거나 같은 계획을 재발행할 수 있어요. 범위·활동·학습 방식을 바꾸려면 새 숙제로 구성해 주세요.`, `Vocabulary plan: ${original.vocabulary.words} words, up to ${original.vocabulary.dailyLimit} new words daily. Edit the title/deadline or reissue this plan. Create new homework to change its scope, activities or learning mode.`)}</p>}
+        {fixed && original.vocabulary?.version===1 && <p>{l('하루 새 단어 ','New words per day ')}{original.vocabulary.dailyLimit} · {l('학생별 오답 자동 복습 ','Individual review ')}{original.issueDays?.review?'ON':'OFF'}</p>}
+        {!fixed && original.vocabulary?.version===1 && <p className="rounded-xl bg-sky-50 p-4">{l(`빈출 단어 ${original.vocabulary.words}개 · 하루 새 단어 상한 ${original.vocabulary.dailyLimit}개. 이름과 마감일을 수정하거나 같은 계획을 재발행할 수 있어요. 범위·활동·학습 방식을 바꾸려면 새 숙제로 구성해 주세요.`, `Vocabulary plan: ${original.vocabulary.words} words, up to ${original.vocabulary.dailyLimit} new words daily. Edit the title/deadline or reissue this plan. Create new homework to change its scope, activities or learning mode.`)}</p>}
         {!original.vocabulary && <section className="space-y-3" aria-label={l('선택된 활동','Selected activities')}>
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="font-bold">{l('선택된 활동','Selected activities')} ({groups.length})</h3>

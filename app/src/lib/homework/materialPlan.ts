@@ -14,6 +14,7 @@ export type Material = {
   id: string; name: string; kind: 'word' | 'sentence' | 'scene' | 'frequent'; cards: FullCardItem[];
   scene?: { videoUrl: string; start: number; end: number; lines: HwShadowLine[] };
   youtubeVideos?: string[];
+  youtubeInfo?: {original?:string;seconds?:number}; playlistIndex?:number;
 };
 export type Settings = {
   listenCount?:1|2|3;
@@ -44,7 +45,9 @@ export function spellingExercise(word: string, mode: Settings['spelling'] = 'fir
 type LevelCard = FullCardItem & {level?:number | null};
 const headword = (word:string) => word.normalize('NFKC').trim().toLowerCase();
 function senses(meaning:string) {
-  return meaning.normalize('NFKC').toLowerCase().split(/[,，;/·、]|또는/).flatMap(part => {
+  // The conjunction is itself the complete meaning of “or”. Split only between alternatives.
+  return meaning.normalize('NFKC').toLowerCase().split(/[,，;/·、]/)
+    .flatMap(part => part.trim()==='또는'?[part]:part.split('또는')).flatMap(part => {
     const full = part.replace(/[\s\p{P}~～]/gu,'');
     const basic = part.replace(/\([^)]*\)/g,'').replace(/[\s\p{P}~～]/gu,'');
     return [full,basic].filter(Boolean);
@@ -168,11 +171,11 @@ export function buildMaterialPlan(material: Material, settings: Settings, _pool:
     const videos = material.youtubeVideos.slice(0, activityQuantity(settings, 'watch', material.youtubeVideos.length));
     for (const [index, videoUrl] of videos.entries()) {
       const item = newBlock('watch');
-      item.title = `${material.name} · ${index + 1}/${videos.length}`;
+      item.title = material.youtubeInfo ? material.name : `${material.name} · ${index + 1}/${videos.length}`;
       const views = settings.watchTarget ?? 1;
       Object.assign(item.config.block!, { videoUrl, views, method: 'material:watch', materialName: material.name,
         groupKey: JSON.stringify(['scene',material.id,'watch',null]) });
-      Object.assign(item.config, { youtubePlaylist: true, watchAutoplay: index > 0,
+      Object.assign(item.config, { youtubePlaylist: true, watchAutoplay: (material.playlistIndex??index) > 0, youtubeInfo:material.youtubeInfo,
         watchDailyMax: Math.min(views, settings.watchDailyMax ?? 1) });
       items.push(syncWatchItem(item));
     }

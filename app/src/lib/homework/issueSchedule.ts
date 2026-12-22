@@ -1,7 +1,7 @@
 import { MAX_YOUTUBE_WATCH_VIEWS } from './types';
 import { formatHomeworkDeadline } from './deadline';
 
-export type IssueDays = { start: string; end: string; weekdays: number[] };
+export type IssueDays = { start: string; end: string; weekdays: number[]; review?:boolean };
 export type IssueSettings = {
   start?:string; end?:string; weekdays?:number[];
   totalViews?:number; dailyCap?:number; dailyViews?:number;

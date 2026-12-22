@@ -29,14 +29,13 @@ const start=async kinds=>{
  await page.goto(origin+'/homework');
  await click('새 숙제 내기');
  for(const kind of kinds){
-   await role(kind==='link'?'애니메이션':kind,'tab').click();
+   await role(kind==='link'?'유튜브 영상':kind,'tab').click();
    if(kind==='애니메이션'){
      await page.locator('.hw-source-head button').first().click();
      await page.locator('.hw-episode-chapters label input').first().check();
    }else if(kind==='link'){
-     await click(/유튜브 영상 추가/);
      await studio.locator('textarea').fill('https://youtu.be/abcdefghijk\nhttps://youtu.be/abcdefghijl');
-     await click('숙제 자료에 추가');
+     await click(/이번 숙제에 추가/);await expect(studio).toContainText('추가한 영상 2개');
    }else await role(/Family Road Trip.*선택/,'checkbox').check();
  }
  await click(/숙제 구성으로/);

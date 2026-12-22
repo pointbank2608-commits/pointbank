@@ -5,12 +5,12 @@ import type { CatalogueMaterial, HomeworkEpisode } from '../../../lib/homework/m
 import { dialogueKey, selectHomeworkMaterial, type ContentSelection } from '../../../lib/homework/materialSelection';
 import HomeworkEpisodeBrowser, { type EpisodeView } from './HomeworkEpisodeBrowser';
 import FrequentWordPanel, { type FrequentWordView } from './FrequentWordPanel';
-import YoutubeHomeworkSource, { YoutubeHomeworkVideo } from './YoutubeHomeworkSource';
+import YoutubeHomeworkSource from './YoutubeHomeworkSource';
 import './homework-material-selection.css';
 
 export { selectHomeworkMaterial, type ContentSelection };
 type Kind = Material['kind'];
-const kinds: Kind[] = ['word','sentence','scene','frequent'];
+const kinds = ['word','sentence','scene','youtube','frequent'] as const;
 const category = { word:'categoryWord', sentence:'categorySentence', scene:'categoryScene', frequent:'categoryFrequent' };
 const emptyMessage = { word:'noClassWordLists', sentence:'noClassSentenceLists', scene:'noMaterials', frequent:'noMaterials' } as const;
 const sourceKey = (source: Material) => source.kind + '/' + source.id;
@@ -20,12 +20,13 @@ type Props = {
   frequentView: FrequentWordView;
   onFrequentView: (view:FrequentWordView)=>void;
   onEpisodeView: (view:EpisodeView)=>void;
+  youtubeOpen:boolean;onYoutube:(open:boolean)=>void;
   youtubeSources: Material[];
-  onAddYoutube: (source: Material) => void;
-  onChangeVideos: (source: Material, videos: string[]) => void;
+  onWords:(ids:Set<string>)=>void;
+  onVideos: (sources: Material[]) => void;
   catalogue: Partial<Record<Kind, CatalogueMaterial[]>>;
   categories: Kind[];
-  counts: Record<Kind,number>;
+  counts: Record<Kind|'youtube',number>;
   onChooseMany:(sources:Material[],include:boolean)=>void;
   selected: Record<string, ContentSelection>;
   failed: Kind[];
@@ -35,16 +36,16 @@ type Props = {
   onRetry: () => void;
 };
 
-function CategoryArt({kind}:{kind:Kind}) {
+function CategoryArt({kind}:{kind:Kind|'youtube'}) {
   return <span aria-hidden="true" className={'hw-category-art art-'+kind}>
     {kind==='word' && <><i>A</i><i>🍎</i></>}
     {kind==='sentence' && <i/>}
-    {kind==='scene' && <i>▶</i>}
+    {(kind==='scene'||kind==='youtube') && <i>▶</i>}
     {kind==='frequent' && <><i>the</i><i>and</i></>}
   </span>;
 }
 
-function Contents({source,settings,onConfigure,onChangeVideos,en}:{source:Material;settings:ContentSelection;onConfigure:Props['onConfigure'];onChangeVideos?:Props['onChangeVideos'];en:boolean}) {
+function Contents({source,settings,onConfigure,en}:{source:Material;settings:ContentSelection;onConfigure:Props['onConfigure'];en:boolean}) {
   const chosen = selectHomeworkMaterial(source,settings);
   const chosenCards = new Set(chosen.cards.map(c=>c.id));
   const chosenLines = new Set(chosen.scene?.lines.map(dialogueKey));
@@ -60,11 +61,6 @@ function Contents({source,settings,onConfigure,onChangeVideos,en}:{source:Materi
     <label className="hw-source-entry" key={field+id}><input type="checkbox" checked={keys.has(id)}
       onChange={()=>toggleItem(keys,id,field)}/><span lang="en">{english}</span><span>{korean}</span></label>;
   return <div className="hw-source-contents">
-    {source.youtubeVideos && onChangeVideos && <ol className="hw-youtube-list">{source.youtubeVideos.map((url,index,videos)=>
-      <YoutubeHomeworkVideo key={index+'-'+url} url={url} number={index+1} name={source.name} en={en}
-        onSave={replacement=>onChangeVideos(source,videos.map((original,i)=>i===index ? replacement : original))}
-        onRemove={()=>onChangeVideos(source,videos.filter((_,i)=>i!==index))}/>
-    )}</ol>}
     {fullCount>0 && <div className="hw-source-bulk"><button type="button" onClick={()=>onConfigure(source,{
       cardIds:source.cards.map(c=>c.id),lineIds:source.scene?.lines.map(dialogueKey),
     })} disabled={selectedCount===fullCount}>{en?'Select all':'전체 선택'}</button>
@@ -87,7 +83,7 @@ function Contents({source,settings,onConfigure,onChangeVideos,en}:{source:Materi
   </div>;
 }
 
-function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'selected'|'onChoose'|'onConfigure'> & Partial<Pick<Props,'onChangeVideos'>> & {
+function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'selected'|'onChoose'|'onConfigure'> & {
   kind:Kind;rows:CatalogueMaterial[];en:boolean;expanded:string[];setExpanded:(keys:string[])=>void;
 }) {
   const visible=rows.filter(row=>props.selected[sourceKey(row)] || !row.chapter);
@@ -118,7 +114,7 @@ function SourceGroup({kind,rows,en,expanded,setExpanded,...props}:Pick<Props,'se
           <input aria-label={[name,scopeLabel,en?'selected':'선택'].filter(Boolean).join(' ')} value={source.id} ref={el=>{if(el) el.indeterminate=count>0 && count<sourceTotal;}} type="checkbox" checked={!!settings} disabled={!sourceTotal && !source.scene}
             onChange={()=>toggleSource(source)}/>
         </div>
-        {open && <fieldset disabled={!settings && !!source.youtubeVideos} className="min-w-0"><Contents source={source} settings={settings ?? {cardIds:[],lineIds:[]}} en={en} onConfigure={props.onConfigure} onChangeVideos={props.onChangeVideos}/></fieldset>}
+        {open && <fieldset disabled={!settings && !!source.youtubeVideos} className="min-w-0"><Contents source={source} settings={settings ?? {cardIds:[],lineIds:[]}} en={en} onConfigure={props.onConfigure}/></fieldset>}
       </div>;
     })}
   </div>;
@@ -129,11 +125,12 @@ export default function HomeworkMaterialSelection(props: Props) {
   const en=i18n.language.startsWith('en');
   const [expanded,setExpanded]=useState<string[]>([]);
   const [queries,setQueries]=useState<Partial<Record<Kind,string>>>({});
-  const [youtubeOpen,setYoutubeOpen]=useState(false);
+  const {youtubeOpen,onYoutube:setYoutubeOpen}=props;
   const id=useId();
   const scroller=useRef<HTMLDivElement>(null);
-  const positions=useRef<Partial<Record<Kind,number>>>({});
+  const positions=useRef<Partial<Record<Kind|'youtube',number>>>({});
   const kind=props.categories[0] ?? 'word';
+  const active=youtubeOpen?'youtube':kind;
   const query=queries[kind] ?? '';
   const filter=query.trim().toLowerCase();
   const rows=props.catalogue[kind];
@@ -144,10 +141,10 @@ export default function HomeworkMaterialSelection(props: Props) {
   const heading=en?{word:'Word lists',sentence:'Sentence collections',scene:'Animations',frequent:'Frequent words'}:
     {word:'단어장 목록',sentence:'문장 모음',scene:'애니메이션 목록',frequent:'빈출 단어 목록'};
   const search=en?'Search '+heading[kind]:{word:'단어장 검색',sentence:'문장 검색',scene:'애니메이션 검색',frequent:'빈출 단어 검색'}[kind];
-  const count=kind==='scene'?props.episodes.length+props.youtubeSources.length:rows?.length;
+  const count=kind==='scene'?props.episodes.length:rows?.length;
   useLayoutEffect(()=>{
-    if(scroller.current) scroller.current.scrollTop=positions.current[kind]??0;
-  },[kind,loading]);
+    if(scroller.current) scroller.current.scrollTop=positions.current[active]??0;
+  },[kind,loading,youtubeOpen]);
   useLayoutEffect(()=>{
     const box=scroller.current;
     const footer=box?.closest('.hw-studio')?.querySelector('footer');
@@ -162,7 +159,7 @@ export default function HomeworkMaterialSelection(props: Props) {
     if(box.previousElementSibling) resize.observe(box.previousElementSibling);
     window.addEventListener('resize',fit);
     return ()=>{resize.disconnect();window.removeEventListener('resize',fit);};
-  },[kind]);
+  },[kind,youtubeOpen]);
   function list(data:CatalogueMaterial[]) {
     return <SourceGroup {...props} kind={kind} rows={data} en={en} expanded={expanded} setExpanded={setExpanded}/>;
   }
@@ -170,40 +167,30 @@ export default function HomeworkMaterialSelection(props: Props) {
   const none=<p className="p-4">{en?'No results.':'검색 결과가 없어요.'}</p>;
   return <div className="hw-source-studio">
     <div className="hw-category-grid" role="tablist" aria-label={t('choose')}>{kinds.map(k=>
-      <button key={k} type="button" data-tour={k === 'word' ? 'hw-words' : undefined} role="tab" id={id+k} aria-selected={kind===k} aria-controls={id}
-        className={'hw-category'+(kind===k?' is-selected':'')} onClick={()=>{
-          positions.current[kind]=scroller.current?.scrollTop??0;
-          props.onCategory(k);
+      <button key={k} type="button" data-tour={k === 'word' ? 'hw-words' : undefined} role="tab" id={id+k} aria-selected={active===k} aria-controls={id}
+        className={'hw-category'+(active===k?' is-selected':'')} onClick={()=>{
+          positions.current[active]=scroller.current?.scrollTop??0;
+          setYoutubeOpen(k==='youtube');
+          if(k!=='youtube')props.onCategory(k);
         }}>
-        <CategoryArt kind={k}/><strong>{t(category[k])}</strong>
+        <CategoryArt kind={k}/><strong>{k==='youtube'?(en?'YouTube':'유튜브 영상'):t(category[k])}</strong>
         {props.counts[k]>0 && <span className="hw-tab-count">{props.counts[k]}</span>}
       </button>)}</div>
-    <div className="hw-list-tools">
+    {!youtubeOpen && kind!=='frequent' && <div className="hw-list-tools">
       <h2>{heading[kind]} {!loading&&!failed && <>{count}{en?'':'개'}</>}</h2>
       <div className="flex flex-wrap gap-2">
       <input type="search" aria-label={search} placeholder={search} value={query} onChange={e=>{
         setQueries({...queries,[kind]:e.target.value});
         if(scroller.current) scroller.current.scrollTop=0;
       }}/>
-      {kind==='scene' && <button type="button" aria-expanded={youtubeOpen}
-        className="rounded-lg border border-primary px-3 py-2 font-bold text-primary"
-        onClick={()=>{setYoutubeOpen(!youtubeOpen);if(scroller.current)scroller.current.scrollTop=0;}}>
-        {youtubeOpen?(en?'Close form':'입력 닫기'):(en?'+ Add YouTube video':'+ 유튜브 영상 추가')}
-      </button>}</div>
-    </div>
-    <div ref={scroller} className="hw-source-scroll" id={id} role="tabpanel" aria-labelledby={id+kind} tabIndex={0}>
-      {kind==='scene' && <>
-        {youtubeOpen && <YoutubeHomeworkSource en={en} onAdd={source=>{
-          props.onAddYoutube(source);
-          setExpanded(previous=>[...previous,sourceKey(source)]);
-          setQueries({...queries,scene:''});setYoutubeOpen(false);
-        }}/> }
-        {list(props.youtubeSources.filter(match))}
-      </>}
-      {failed?<p role="alert">{t('loadFailed')} <button type="button" onClick={props.onRetry}>{t('reload')}</button></p>:
+      </div>
+    </div>}
+    <div ref={scroller} className="hw-source-scroll" id={id} role="tabpanel" aria-labelledby={id+active} tabIndex={0}>
+      {youtubeOpen?<YoutubeHomeworkSource en={en} sources={props.youtubeSources} onChange={props.onVideos}/>:
+       failed?<p role="alert">{t('loadFailed')} <button type="button" onClick={props.onRetry}>{t('reload')}</button></p>:
        !rows?<p role="status">{t('loading')}</p>:
        kind==='frequent'?<FrequentWordPanel rows={rows} view={props.frequentView} onView={props.onFrequentView}
-        en={en} match={match} list={list} searching={!!filter}/>:
+        en={en} selected={props.selected} onWords={props.onWords}/>:
        kind==='scene'?<HomeworkEpisodeBrowser episodes={props.episodes} view={{...props.episodeView,query}} onView={props.onEpisodeView}
         en={en} selected={chapter=>!!props.selected[sourceKey(chapter)]} onChoose={props.onChoose} onChooseMany={props.onChooseMany} list={list}/>:
        !rows.length?<p>{t(emptyMessage[kind])}</p>:visible.length?list(visible):none}

@@ -1,8 +1,9 @@
+import VocabularyProgress from '../VocabularyProgress';
 import {useEffect,useRef,useState} from 'react';
 import AccessibleDialog from '../../AccessibleDialog';
 import {useToast} from '../../../context/ToastContext';
 import {kstToday} from '../../wordMemoryProject/model';
-import {closeHomework,deleteHomework} from '../../../lib/homework';
+import {closeHomework,deleteHomework,fetchHomeworkSummary,type HomeworkSummary} from '../../../lib/homework';
 import {shortDay,dateOf,groups,labels,progress,summary,reviewState,type Entry,type Person} from '../../../lib/homework/teacherSchedule';
 import type {ScheduleProps,Selection} from './ClassHomeworkCalendar';
 import PublishedHomeworkDialog from './PublishedHomeworkDialog';
@@ -129,6 +130,20 @@ export default function HomeworkScheduleDrawer(props:Props){
   </AccessibleDialog>;
 }
 
+function FixedWordProgress({row,en}:{row:Entry;en:boolean}){
+  const [progress,setProgress]=useState<HomeworkSummary['students'][number]>();
+  const [error,setError]=useState(false);
+  useEffect(()=>{
+    let live=true;
+    fetchHomeworkSummary(row.id).then(data=>{
+      if(live)setProgress(data.students.find(s=>s.student_id===row.student));
+    }).catch(()=>{if(live)setError(true);});
+    return ()=>{live=false;};
+  },[row.id,row.student]);
+  if(error)return <p role="alert">{en?'Could not load word progress.':'단어 진도를 불러오지 못했어요.'}</p>;
+  return progress?.vocabulary?<VocabularyProgress progress={progress.vocabulary} ended={progress.vocabularyEnded} en={en}/>:null;
+}
+
 function StudentCard({row:r,en,showResult}:{row:Entry;en:boolean;showResult:()=>void}){
   const activities=groups(r.items);
   const focus=activities.filter(g=>!g.completed&&g.latest).sort((a,b)=>b.latest-a.latest)[0];
@@ -141,6 +156,7 @@ function StudentCard({row:r,en,showResult}:{row:Entry;en:boolean;showResult:()=>
     <div className="hs-count"><h3>{r.title}</h3><strong data-hs={r.state}>{lab[r.state]}</strong></div>
     {r.source&&<p>{en?'Original':'원본 숙제'} · {r.source} · {shortDay(r.issued,en)}</p>}
     <p>{windowText(r,en)}</p>
+    {r.day===kstToday()&&r.issueDays?.review!==undefined&&<FixedWordProgress row={r} en={en}/>}
     {submitted&&!!r.total&&r.score!=null&&<p>{en?'Regular accuracy':'일반 학습 정답률'}　{Math.round(100*r.score/r.total)}%</p>}
     {time&&<p>{submitted?(en?'Submitted':'제출'):(en?'Last study':'마지막 학습')} {new Date(time).toLocaleString(en?'en-US':'ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'short'})}</p>}
     {!activities.length&&<p>{en?'No saved activity details for this day.':'이 날짜에 저장된 활동 상세가 없어요.'}</p>}
@@ -173,7 +189,7 @@ function SavedDetails({row,en}:{row:Entry;en:boolean}){
   const {rows,error,load}=useBlockRows(row.id);
   const playback=useSpeechPlayback();
   const records=rows.filter(x=>x.student_id===row.student&&row.items.some(i=>i.id===x.item_id));
-  const clips=records.filter(x=>x.meta.recording||x.meta.speechSkipped);
+  const clips=records.filter(x=>x.requires_recording||x.meta.recording||x.meta.speechSkipped);
   const [originals,setOriginals]=useState<Record<string,RecordingOriginal>>({});
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
@@ -187,6 +203,7 @@ function SavedDetails({row,en}:{row:Entry;en:boolean}){
       {m.prompt} · {m.response} → {m.answer} {m.review?.correct!=null&&(m.review.correct?(en?'Correct':'복습 정답'):(en?'Incorrect':'복습 오답'))}</p>))}
     {clips.some(x=>x.finished&&x.meta.recording)&&<p>{en?'Speaking accuracy':'말하기 정답률'}　{speechCounts(clips).rate}</p>}
     {playback.player}
+    {playback.error&&<p role="alert">{playback.error}</p>}
     {!!clips.length&&<SpeechResults name={row.name} originals={originals} originalsFailed={failed} playback={playback} rows={clips} reload={load}/>}
   </>;
 }

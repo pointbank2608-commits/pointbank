@@ -6,7 +6,7 @@ export type VocabularyMode = 'mastery' | 'deadline' | 'target';
 export type VocabularyPlan = { version: 1; dailyLimit: number } | {
   version: 2; minutes: number; secondsPerWord: number;
 };
-export type VocabularyProgress = { mode: VocabularyMode; new: number; review: number; total: number; confirmed: number; remaining: number; unseen: number; days: number | null; atRisk: boolean;
+export type VocabularyProgress = { fixed?:boolean; studyDays?:number; freshDone?:number; reviewDone?:number; todayDone?:number; catchUp?:number; dayNumber?:number; unresolved?:number; mode: VocabularyMode; new: number; review: number; total: number; confirmed: number; remaining: number; unseen: number; days: number | null; atRisk: boolean;
   paced?: boolean; diagnosis?: number; minutes?: number; expected?: number };
 export const vocabularyDays = (due: string, now = Date.now()) => due
   ? Math.floor((Date.parse(due) + 32400000) / 86400000) - Math.floor((now + 32400000) / 86400000) + 1 : 0;

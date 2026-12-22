@@ -227,7 +227,7 @@ export default function HomeworkResults({
           const ready=recordings.some(r=>r.finished && r.meta.recording);
           const open=expanded.has(s.student_id);
           const toggle=()=>{
-            if(open && recordings.some(r=>r.meta.recording && [playback.playing,playback.loading].includes(r.meta.recording))) playback.pause();
+            if(playback.playing||playback.loading) playback.pause();
             setExpanded(previous=>{
               const next=new Set(previous);
               if(next.has(s.student_id)) next.delete(s.student_id); else next.add(s.student_id);

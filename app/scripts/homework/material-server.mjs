@@ -143,12 +143,12 @@ rpc(name,args){
 }
 };`;
 const server=await createGuidedServer(port,{
-  client,academy:a,seed:{students,classes,lists,lessons:[],videoClips,bank},
+  client,academy:a,seed:{students,classes,lists,lessons:[],videoClips,bank:process.env.HOMEWORK_TEST_BANK?JSON.parse(readFileSync(process.env.HOMEWORK_TEST_BANK,'utf8').replace(/^\uFEFF/,'')):bank},
   async handle(req,res){
     if(req.url?.startsWith('/audio/') && handleAudio){await handleAudio(req,res);return;}
     if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers.origin!==origin){res.writeHead(403);res.end();return;}
     try{
-      let body='';for await(const chunk of req){body+=chunk;if(body.length>1500000)throw Error('request too large');}
+      let body='';for await(const chunk of req){body+=chunk;if(body.length>15000000)throw Error('request too large');}
       const {name,args={}}=JSON.parse(body);
       const proc=name==='student_home_with_vocab_schedule'?'student_home':name;
       const keys=Object.hasOwn(signatures,proc)?signatures[proc]:null;
@@ -160,6 +160,7 @@ const server=await createGuidedServer(port,{
       }else if(name==='hw_recording_originals'){
         data=(await db.query('select * from public.hw_recording_originals($1)',[args.p_assignment])).rows;
       }else if(name==='learning_homework_summary')data={plans:[],limit:200};
+      else if(name==='hw_youtube_history')data=(await db.query('select hw_youtube_history() v')).rows[0].v;
       else if(name==='homework_roster_snapshot')data={ids:[],plan:null};
       else if(name==='academy_homework_usage')data={active_students:0};
       else if(name!=='my_deletion_request' && name!=='hw_send_with_seats')data=[];
@@ -228,7 +229,9 @@ if (process.env.HOMEWORK_RESULTS_QA==='1' && handleAudio && speechQA) {
   const {resolve}=await import('node:path');
   const {File}=await import('node:buffer');
   const {buildMaterialPlan}=await server.ssrLoadModule('/src/lib/homework/materialPlan.ts');
-  const words=buildMaterialPlan({kind:'word',id:'trip',name:'Road trip',cards:wordCards},{activities:['learn','choice','say'],quantities:{learn:2,choice:3,say:1}},wordCards);
+  const dense=process.env.HOMEWORK_DENSE_QA==='1';
+  const cards=dense?Array.from({length:24},(_,i)=>({...wordCards[i%wordCards.length],id:'qa'+i,word:i===23?'A long test sentence with enough words to wrap naturally in the results table.':wordCards[i%wordCards.length].word})):wordCards;
+  const words=buildMaterialPlan({kind:'word',id:'trip',name:'Road trip',cards},{activities:['learn','choice','say'],autoReview:false,quantities:{learn:2,choice:3,say:dense?24:1}},wordCards);
   const sentences=buildMaterialPlan({kind:'sentence',id:'travel',name:'Road trip',cards:sentenceCards},{activities:['repeat','hide'],quantities:{repeat:1,hide:1},mask:1},wordCards);
   const draft={id:crypto.randomUUID(),title:'Family Road Trip',revision:0,template:false,items:[...words.items,...sentences.items]};
   const scalar=async (sql,args)=>(await db.query('select '+sql+' as v',args)).rows[0].v;
@@ -291,6 +294,10 @@ if(process.env.HOMEWORK_SCHEDULE_QA==='1') {
   const {scheduleFixture}=await import('./teacher-schedule-fixture.mjs');
   await scheduleFixture(db,server,students);
   if(process.env.HOMEWORK_ISSUE_QA==='1') await (await import('./check-issue-days.mjs')).checkIssueDays(db,server,students);
+}
+if(process.env.HOMEWORK_FIXED_TEST==='1'){
+  await (await import('./check-fixed-words.mjs')).checkWordSchedule(db,server,students);
+  await server.close();await db.close();process.exit(0);
 }
 await server.listen();
 console.log('Local homework QA at '+origin+'/homework'+(handleAudio?' (synthetic microphone)':''));

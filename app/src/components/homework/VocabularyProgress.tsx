@@ -1,6 +1,20 @@
 import type { VocabularyProgress as Progress } from '../../lib/homework/vocabularySchedule';
 
 export default function VocabularyProgress({progress, ended = false, en}: {progress: Progress; ended?: boolean; en: boolean}) {
+  if(progress.fixed){
+    const {dayNumber,studyDays,new:fresh,review,catchUp=0,unseen,total,confirmed,freshDone,reviewDone,todayDone}=progress;
+    const today=fresh+review+catchUp;
+    return <span className="block rounded-xl bg-sky-50 px-3 py-2 text-sm text-blue-950">
+      {!ended&&today>0&&<strong className="block">
+        {en?'Day '+dayNumber+' / '+studyDays:dayNumber+'일차 / '+studyDays+'일'}
+        {en?' · New ':' · 새 단어 '}{freshDone}/{fresh}
+        {!!review&&<>{en?' · Review ':' · 오답 복습 '}{reviewDone}/{review}</>}
+        {!!catchUp&&<>{en?' · Catch up ':' · 밀린 단어 '}{catchUp}</>}
+        {en?' · Total today ':' · 오늘 전체 '}{todayDone}/{today}
+      </strong>}
+      {en?'Practiced ':'연습한 단어 '}{total-unseen} / {total} · {en?'Confirmed ':'두 날 확인 완료 '}{confirmed}
+    </span>;
+  }
   if (progress.paced) {
     const studied=progress.total-progress.unseen;
     const parts=[

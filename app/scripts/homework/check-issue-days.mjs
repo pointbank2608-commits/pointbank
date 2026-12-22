@@ -20,6 +20,8 @@ export async function checkIssueDays(db,server,students){
    create trigger test_issue_push after insert on homework_assignment_targets for each row execute function test_issue_push();
  `);
  await db.exec(readFileSync(new URL('../../../supabase/216_homework_issue_days.sql',import.meta.url),'utf8'));
+ for(const file of ['217_homework_video_history','218_fixed_word_schedule'])
+   await db.exec(readFileSync(new URL('../../../supabase/'+file+'.sql',import.meta.url),'utf8'));
  assert.deepEqual(await load(),before);
  const {withViewGoal}=await server.ssrLoadModule('/src/lib/homework/blocks.ts');
  const {issueSettings,issueCount,weekday,week}=await server.ssrLoadModule('/src/lib/homework/issueSchedule.ts');
@@ -108,5 +110,20 @@ export async function checkIssueDays(db,server,students){
  await val('hw_finish($1)',next);
  assert.equal(await val('(select count(*)::int from homework_watch_stamps where assignment_id=$1)',active.id),12);
  assert.ok(await val('(select finished_at is not null from homework_attempts where assignment_id=$1)',active.id));
+ await db.exec('begin');
+ try{
+   const pair=await send('YouTube 2 x 3',undefined,videos.map(it=>withViewGoal(it,3,3)))();
+   const history=await val('hw_youtube_history()');
+   assert.deepEqual(history.map(h=>h.id).filter(id=>['abcdefghijk','abcdefghijl','abcdefghijm'].includes(id)).sort(),['abcdefghijl','abcdefghijm']);
+   const pairToken=await open(pair);
+   const pairState=await val('hw_state($1)',pairToken);
+   assert.deepEqual(pairState.items.map(i=>i.content.videoId),['abcdefghijl','abcdefghijm']);
+   for(const item of pairState.items){
+     for(let i=0;i<3;i++){await credit(db,pairToken,item.id,uuid());await staff();}
+   }
+   assert.equal(await val('(select count(*)::int from homework_watch_stamps where assignment_id=$1)',pair.id),6);
+   assert.deepEqual((await load()).find(r=>r.id===pair.id).items.map(i=>i.views.length),[3,3]);
+   console.log('PASS 217/218 history, playlist order, two videos x three views and stamps');
+ }finally{await db.exec('rollback')}
  console.log('PASS 216: existing records, weekend, chosen days, no eligible days, access, retries, multi-video, watch credits, teacher schedule');
 }
