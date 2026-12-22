@@ -17,7 +17,8 @@ function PriceBreakdown({ row, en }: { row: AdminBillingRow; en: boolean }) {
   return (
     <div className="space-y-1">
       {known ? <p className="font-semibold text-deep-navy">
-        {en ? 'Base' : '기본요금'} {won(row.base_amount_krw!)} + {en ? 'Students' : '학생'} {row.billed_student_count}{en ? '' : '명'} × {won(row.student_unit_amount_krw!)} = {won(row.amount_krw)}
+        {en ? 'Base' : '기본요금'} {won(row.base_amount_krw!)} + {en ? 'Students' : '학생'} {row.billed_student_count}{en ? '' : '명'} × {won(row.student_unit_amount_krw!)}
+        {!!row.referral_credit_krw && <> − {en ? 'Referral credit' : '추천 적립금'} {won(row.referral_credit_krw)}</>} = {won(row.amount_krw)}
       </p> : <>
         <p className="font-semibold text-deep-navy">{en ? 'Total' : '총액'} {won(row.amount_krw)}</p>
         <p className="text-on-surface-variant">{en ? 'Pricing breakdown was not recorded.' : '세부 산정 내역이 기록되지 않았어요.'}</p>

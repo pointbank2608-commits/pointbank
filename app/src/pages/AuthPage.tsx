@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
 import PortalLinks from '../components/PortalLinks';
 import BrandMark from '../components/BrandMark';
@@ -24,9 +24,33 @@ const INPUT =
 
 /** 로그인·회원가입 — 시안(01_login_selected): 왼쪽 브랜드 문구·삽화, 오른쪽 흰 카드. 인증 흐름은 그대로다. */
 export default function AuthPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const en = i18n.language.startsWith('en');
+  const linkCode = useParams().code?.trim().toUpperCase() ?? '';
+  const [code,setCode] = useState(linkCode);
+  const [verified,setVerified] = useState<boolean | null>(null);
+  const [visitor] = useState(() => {
+    if (!linkCode) return null;
+    const id = crypto.randomUUID();
+    try {
+      const saved = localStorage.getItem('classddak.referral.visitor');
+      if (saved && /^[0-9a-f-]{36}$/.test(saved)) return saved;
+      localStorage.setItem('classddak.referral.visitor',id);
+    } catch { /* Storage is optional. */ }
+    return id;
+  });
+  const invalid = en ? 'Check your referral code or clear it to continue.' : '추천 코드를 확인하거나 비워 두고 가입해 주세요.';
+  useEffect(() => {
+    if (!/^[A-F0-9]{10}$/.test(code)) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void supabase.rpc('check_referral',{p_code:code,p_visitor:code===linkCode ? visitor : null})
+        .then(({data,error})=>{ if(active && !error) setVerified(data===true); });
+    }, code===linkCode ? 0 : 250);
+    return () => { active=false; window.clearTimeout(timer); };
+  },[code,linkCode,visitor]);
   const { sessionReplaced } = useAuth();
-  const [mode, setMode] = useState<Mode>('login');
+  const [mode, setMode] = useState<Mode>(linkCode ? 'signup' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
@@ -53,14 +77,26 @@ export default function AuthPage() {
           setError(t('auth.invalidMobile'));
           return;
         }
+        if (code) {
+          if (!/^[A-F0-9]{10}$/.test(code)) { setError(invalid); return; }
+          const check = await supabase.rpc('check_referral',{p_code:code,p_visitor:code===linkCode ? visitor : null});
+          if (check.error) throw check.error;
+          if (!check.data) { setError(invalid); return; }
+        }
         const visit = signupTrafficVisit();
         const { data, error } = await supabase.auth.signUp({
           email, password,
           options: { data: {
             teacher_contact_v1: { mobile, marketing_sms: marketingSms },
+            ...(code ? { referral_code:code, referral_visitor:code===linkCode ? visitor : null } : {}),
             ...(visit ? { traffic_visit: visit } : {}),
           } },
         });
+        if (error && code && error.message.includes('Database error')) {
+          setError(en ? 'Could not apply this referral. Check your code and use a new phone number, or remove the code.' :
+            '추천 가입을 완료하지 못했어요. 코드와 신규 가입용 휴대폰 번호를 확인하거나 추천 코드를 지워 주세요.');
+          return;
+        }
         if (error) throw error;
         setPhone('');
         setMarketingSms(false);
@@ -212,6 +248,22 @@ export default function AuthPage() {
                       value={phone} onChange={e => setPhone(e.target.value)} placeholder="010-1234-5678"
                       aria-describedby="mobile-purpose" className={INPUT} />
                     <p id="mobile-purpose" className="mt-2 text-sm text-on-surface-variant">{t('auth.mobilePurpose')}</p>
+                  </div>
+                  <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                    <label htmlFor="referral-code" className="mb-2 block font-bold text-deep-navy">
+                      {en ? 'Referral code (optional)' : '추천 코드 (선택)'}
+                    </label>
+                    <input id="referral-code" type="text" autoComplete="off" maxLength={10} spellCheck={false}
+                      value={code} disabled={busy} className={INPUT} aria-describedby="referral-hint"
+                      onChange={e=>{setVerified(null);setCode(e.target.value.trim().toUpperCase());}}
+                      placeholder={en ? 'Enter a 10-character code' : '선생님에게 받은 10자리 코드'} />
+                    <p id="referral-hint" role="status" className="mt-2 text-sm font-bold text-primary">
+                      {verified ? (en ? 'Code verified · 21 days free when you create your academy' : '코드 확인 완료 · 새 학원을 만들면 총 21일 무료 체험')
+                        : verified===false || code.length>0 && !/^[A-F0-9]{1,10}$/.test(code) ? invalid
+                        : en ? 'Get 7 extra days on your 14-day trial.' : '기본 14일에 무료 체험 7일을 더 드려요.'}
+                    </p>
+                    <p className="mt-1 text-sm text-on-surface-variant">{en ? 'For new academies only. Previously registered phone numbers are ineligible. Your first paid subscription earns the referring academy ₩5,000.' :
+                      '새 학원 전용 혜택으로, 이미 가입한 휴대폰 번호로는 받을 수 없어요. 첫 구독료를 결제하면 추천한 학원에 5,000원이 적립돼요.'}</p>
                   </div>
                   <div className="rounded-xl border border-outline-variant bg-surface-container-low p-4">
                     <label className="flex cursor-pointer items-start gap-3 font-bold text-deep-navy">

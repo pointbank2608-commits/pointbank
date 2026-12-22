@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import ClassScheduleEditor from '../components/ClassScheduleEditor';
 import TeacherSeatInvites from '../components/TeacherSeatInvites';
+import ReferralCard from '../components/ReferralCard';
+import { useReferral } from '../lib/referrals';
 import TeacherSmsPreferences from '../components/TeacherSmsPreferences';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -32,6 +34,7 @@ const MAX_LOGO_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 
 export default function SettingsPage() {
   const { academy, profile, refresh, isPaid, hasFullAccess } = useAuth();
+  const referral = useReferral(profile?.id);
   const { notify, run } = useToast();
   const { t } = useTranslation();
   const watermarkOn = usePrintWatermark();
@@ -208,6 +211,7 @@ export default function SettingsPage() {
         </span>
       </Link>
 
+      <ReferralCard referral={referral} />
       {profile && <TeacherSmsPreferences key={profile.id} userId={profile.id} />}
 
       <div className="bg-surface-container-lowest rounded-xl p-5 shadow-card space-y-4">

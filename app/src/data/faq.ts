@@ -265,6 +265,16 @@ export const FAQ: FaqItem[] = [
     },
   },
   {
+    id: 'billing-referral',
+    category: 'billing',
+    q: { ko: '친구 선생님 추천 혜택은 어떻게 받나요?', en: 'How do teacher referrals work?' },
+    a: {
+      ko: '설정 → 친구 선생님 추천하기에서 링크나 코드를 공유하세요. 친구가 가입할 때 코드를 입력하고 새 학원을 만들면 21일 무료로 체험해요. 첫 구독료 결제가 성공하면 추천한 학원에 5,000원이 한 번 적립되고, 매월 정기결제에서 5,000원씩 자동 차감돼요. 첫 결제를 전액 취소하면 적립도 취소돼요. 기존 학원에 합류하는 선생님 초대와 자리 추가 결제는 대상에서 제외돼요.',
+      en: 'Share a link or code under Settings → Refer a teacher. New academies get a 21-day trial. Their first successful subscription payment earns your academy ₩5,000 once. Each monthly renewal uses ₩5,000 in credit if available. A full refund reverses the reward. Staff invitations and seat add-ons do not qualify.',
+    },
+    link: '/settings',
+  },
+  {
     id: 'billing-plan',
     category: 'billing',
     q: { ko: '무료와 유료는 무엇이 다른가요?', en: 'What is the difference between free and paid?' },

@@ -272,6 +272,7 @@ function AppRoutes() {
         <Route path="/free" element={<LandingPage key="free" freeSlug="" />} />
         <Route path="/free/:slug" element={<FreeLanding />} />
         <Route path="/login" element={<AuthPage />} />
+        <Route path="/refer/:code" element={<AuthPage key={pathname} />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/refund-policy" element={<RefundPolicyPage />} />

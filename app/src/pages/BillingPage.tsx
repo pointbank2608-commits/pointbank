@@ -10,6 +10,8 @@ import '../styles/billing-plans.css';
 import { issueBillingKey } from '../lib/portone';
 import HomeworkSeatBilling, { useSeatPlan } from '../components/HomeworkSeatBilling';
 import HomeworkSeatGuide from '../components/HomeworkSeatGuide';
+import ReferralCard from '../components/ReferralCard';
+import { useReferral } from '../lib/referrals';
 import type { BillingHistoryRow } from '../lib/types';
 
 function formatKrw(n: number): string {
@@ -34,6 +36,8 @@ export default function BillingPage() {
   const [tier,setTier]=useState<SubscriptionTier>('standard');
   const [limitInput, setLimitInput] = useState('');
   const isOwner = profile?.role === 'owner';
+  const referral = useReferral(profile?.id);
+  const discount = academy?.plan_status === 'active' && academy.next_billing_at ? referral.info?.nextCredit ?? 0 : 0;
   const seatBilling = useSeatPlan(isOwner ? academy?.id : undefined);
   const hasSubscription = isPaid && !!academy?.next_billing_at;
   const currentQuote = quote?.academyId === academy?.id && (hasSubscription || quote?.tier===tier) ? quote : null;
@@ -131,7 +135,7 @@ export default function BillingPage() {
         {t('billing.backToSettings')}
       </Link>
 
-      {seatBilling.plan && <HomeworkSeatBilling key={seatBilling.plan.academy_id} plan={seatBilling.plan} name={academy?.name ?? ''} reload={seatBilling.reload}/>}
+      {seatBilling.plan && <HomeworkSeatBilling key={seatBilling.plan.academy_id} plan={seatBilling.plan} name={academy?.name ?? ''} reload={seatBilling.reload} discount={discount}/>}
       {!seatBilling.plan && <section className="billing-comparison" aria-labelledby="plan-comparison-title">
         <header className="billing-comparison-header">
           <h2 id="plan-comparison-title">{t('settings.billingTitle')}</h2>
@@ -201,7 +205,8 @@ export default function BillingPage() {
               <p>{t('billing.nextBillingDate', { date: formatDate(academy.next_billing_at) })}</p>
             )}
             {hasSubscription && currentQuote && <>
-              <p>{t('billing.estimatedAmount', { amount: formatKrw(currentQuote.amountKrw) })}</p>
+              <p>{t('billing.estimatedAmount', { amount: formatKrw(currentQuote.amountKrw-discount) })}</p>
+              {discount>0 && <p className="font-bold text-primary">{t('billing.referralApplied',{amount:formatKrw(discount)})}</p>}
               {!seatBilling.plan && <p>{currentQuote.limit === null ? t('billing.legacyPrice') : t('billing.approvedLimit', { count: currentQuote.limit })}</p>}
               {!seatBilling.plan && academy?.plan_status === 'active' && <div className="space-y-2">
                 <label className="flex items-center gap-2">{t('billing.limitLabel')}
@@ -268,6 +273,7 @@ export default function BillingPage() {
         )}
       </div>
 
+      <ReferralCard referral={referral}/>
       <div className="bg-surface-container-lowest rounded-xl p-5 shadow-card">
         <h4 className="mb-3 font-title-md text-title-md text-on-surface">{t('billing.historyTitle')}</h4>
         {history.length === 0 ? (
@@ -288,7 +294,9 @@ export default function BillingPage() {
                   <tr key={row.id} className="border-b border-outline-variant/30">
                     <td className="py-2 pr-4">{formatDate(row.billed_at)}</td>
                     <td className="py-2 pr-4 tabular-nums">{row.student_count}</td>
-                    <td className="py-2 pr-4 tabular-nums">{formatKrw(row.amount_krw)}</td>
+                    <td className="py-2 pr-4 tabular-nums">{formatKrw(row.amount_krw)}
+                      {!!row.referral_credit_krw && <div className="text-xs text-primary">{t('billing.referralApplied',{amount:formatKrw(row.referral_credit_krw)})}</div>}
+                    </td>
                     <td className="py-2 pr-4">
                       <span
                         className={`rounded-full px-2 py-0.5 font-caption text-caption ${

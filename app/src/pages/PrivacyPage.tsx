@@ -15,7 +15,7 @@ export default function PrivacyPage() {
 
       <main className="mx-auto max-w-3xl px-5 py-12">
         <h1 className="mb-2 font-headline-lg-mobile text-headline-lg-mobile text-on-surface">개인정보처리방침</h1>
-        <p className="mb-10 font-caption text-caption text-on-surface-variant">개정일: 2026년 12월 8일</p>
+        <p className="mb-10 font-caption text-caption text-on-surface-variant">개정일: 2026년 12월 21일</p>
 
         <div className="space-y-8 font-body-md text-body-md leading-7 text-on-surface">
           <section>
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
             <div className="space-y-3">
               <div>
                 <p className="font-bold">가. 선생님(회원) 계정</p>
-                <p>필수: 이메일 주소, 비밀번호(암호화 저장), 학원(기관)명. 신규 가입 시 계정 문의 응대용 휴대폰 번호를 수집해 탈퇴 시까지 보관합니다.</p>
+                <p>필수: 이메일 주소, 비밀번호(암호화 저장), 학원(기관)명. 신규 가입 시 계정 문의 응대와 추천 혜택 중복 확인을 위해 휴대폰 번호를 수집해 탈퇴 시까지 보관합니다.</p>
                 <p>선택: 이벤트·혜택 문자 수신 여부, 선택 일시 및 안내문 버전을 기록합니다. 동의한 경우에만 휴대폰 번호로 수업뚝딱의 광고성 문자를 보냅니다. 동의하지 않아도 가입·이용할 수 있으며, 설정에서 철회하면 광고성 문자에 번호를 사용하는 것을 중단합니다.</p>
                 <p>결제 시(유료 플랜): 결제수단 정보는 회사가 직접 저장하지 않으며, 전자지급결제대행사가 암호화하여 보관합니다.</p>
               </div>
@@ -85,6 +85,12 @@ export default function PrivacyPage() {
                   체험 후 가입과 첫 게임 저장 여부를 연결하며, 원장·선생님의 이용은 계정 단위로 집계합니다.
                   방문 통계 전용 기록은 90일이 지나면 일일 정리 시 삭제합니다.</p>
               </div>
+              <div>
+                <p className="font-bold">친구 선생님 추천</p>
+                <p>추천 링크 방문은 추천 코드와 브라우저의 임의 식별자로 집계하며, 방문 기록은 90일 후 정리합니다.
+                  추천 코드를 사용해 가입하면 가입 계정과 학원, 첫 게임 저장 여부, 첫 구독 결제·취소 및 적립 내역을 연결합니다.
+                  중복 혜택 확인에 가입 시 입력한 휴대폰 번호를 사용합니다. 추천한 선생님에게는 가입자 수와 적립 실적만 표시하며 가입자의 연락처는 제공하지 않습니다.</p>
+              </div>
               <p>수집 방법: 회원가입·서비스 이용 과정에서 이용자가 직접 입력하거나, 서비스 이용 중 자동으로 생성되어 수집됩니다.</p>
             </div>
           </section>
@@ -99,6 +105,7 @@ export default function PrivacyPage() {
               <li>학생 녹음 보관 및 학부모 공유(보호자 동의 시)</li>
               <li>수업 중 선생님과 학생 사이 대화·반 공지 전달(30일 보관)</li>
               <li>유료 플랜 이용 시 요금 산정·청구·결제 및 환불 처리</li>
+              <li>추천 실적 분석, 체험 기간 연장, 적립금 지급·사용·취소 및 중복 혜택 방지</li>
               <li>공지사항 전달, 문의 응대, 서비스 개선을 위한 통계 분석</li>
               <li>선택 동의한 선생님에게 수업뚝딱 이벤트·혜택 문자 발송</li>
             </ol>

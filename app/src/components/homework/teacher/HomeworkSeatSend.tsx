@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../../../lib/supabase';
+import { useRenewalDiscount } from '../../../lib/referrals';
 import { purchaseSeats, useSeatPaymentReturn } from '../../../lib/seatCheckout';
 import { assignDraft } from '../../../lib/homework/blockApi';
 import type { HomeworkDraft } from '../../../lib/homework/blocks';
@@ -26,6 +27,7 @@ export function HomeworkSeatSendProvider({academyId,academyName,owner,children,o
 }) {
   const en=useTranslation().i18n.language.startsWith('en');
   const [entries,setEntries]=useState<Entry[]>([]),[quote,setQuote]=useState<Quote|null>(null);
+  const discount=useRenewalDiscount(owner && !!quote);
   const [busy,setBusy]=useState(false),[paying,setPaying]=useState(false),[message,setMessage]=useState('');
   const callback=useRef<((result:Assignment|null)=>void)|null>(null);
   const locking=useRef(false);
@@ -118,7 +120,8 @@ export function HomeworkSeatSendProvider({academyId,academyName,owner,children,o
         <p>{en?`Recipients ${quote.count} · Already seated ${quote.held} · Prepaid seats to use ${quote.free} · Additional seats ${quote.needed}`:
           `받을 학생 ${quote.count}명 · 이미 배정 ${quote.held}명 · 사용할 빈자리 ${quote.free}개 · 부족한 자리 ${quote.needed}개`}</p>
         {owner&&quote.needed>0&&<><p>{en?'Due today':'오늘 결제할 차액'} <b>{quote.todayTotal?.toLocaleString('ko-KR')??'—'}원</b></p>
-          <p>{en?'Next payment':'다음 결제'} {quote.end} · {quote.nextTotal.toLocaleString('ko-KR')}원</p></>}
+          <p>{en?'Next payment':'다음 결제'} {quote.end} · {(quote.nextTotal-discount).toLocaleString('ko-KR')}원
+            {discount>0 && (en?' (includes ₩5,000 credit)':' (추천 적립금 5,000원 할인 반영)')}</p></>}
         <p>{en?'Your draft and recipient list are saved.':'작성한 숙제와 받을 학생 명단은 저장됩니다.'}</p>
         {message&&<p role="alert">{message} <Link to="/settings/billing">{en?'Plan and billing':'플랜 및 결제'}</Link></p>}
         <button disabled={busy} className="mr-3 rounded border p-2" onClick={()=>done(null)}>{en?'Close':'닫기'}</button>

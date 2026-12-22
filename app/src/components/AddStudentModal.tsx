@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { useRenewalDiscount } from '../lib/referrals';
 import { fetchSubscriptionQuote, type SubscriptionQuote } from '../lib/api';
 import { monthlyFee } from '../lib/planLimits';
 import type { SeatPlan } from './HomeworkSeatBilling';
@@ -54,6 +55,7 @@ export default function AddStudentModal({
     return ()=>{current=false;};
   },[tierPlan,academyId,quoteAttempt]);
   const seatQuote = capacity && capacity.free===0 ? seatPurchaseQuote(capacity.plan,1) : null;
+  const discount = useRenewalDiscount(!!seatQuote || pricedOwner);
   const addition = pricedOwner && quote && quote.limit != null
     ? { due: quote.firstChargeOn, total: monthlyFee(quote.studentCount + 1) } : undefined;
   const [name, setName] = useState(student?.name ?? '');
@@ -153,11 +155,12 @@ export default function AddStudentModal({
         {pricedOwner && !quote && <p role="status">{t(priceError ? 'billing.quoteFailed' : 'billing.quoteLoading')}
           {priceError && <button type="button" className="ml-2 underline" onClick={() => setQuoteAttempt(v => v+1)}>{t('billing.retryQuote')}</button>}</p>}
         {tierPlan && !capacity && <p role="status">{capacityError?'학생 자리 수를 확인할 수 없어요.':'학생 자리 확인 중…'} {capacityError && <button type="button" onClick={()=>setQuoteAttempt(v=>v+1)}>다시 확인</button>}</p>}
-        {capacity && (seatQuote ? <p>학생 자리 1개를 추가합니다. 오늘 {seatQuote.remaining}일분 {seatQuote.total.toLocaleString()}원 · {capacity.plan.period_end}부터 월 {seatQuote.nextTotal.toLocaleString()}원입니다.
+        {capacity && (seatQuote ? <p>학생 자리 1개를 추가합니다. 오늘 {seatQuote.remaining}일분 {seatQuote.total.toLocaleString()}원 · {capacity.plan.period_end} 결제 예정액은 {(seatQuote.nextTotal-discount).toLocaleString()}원입니다.
           {!seatQuote.available && ' 첫 정기결제 완료 후 결제 기간 내에 추가할 수 있어요.'}</p> : <p>결제한 빈자리에 등록합니다. 오늘 추가 결제는 0원입니다.</p>)}
         {addition && <p className="rounded-lg bg-surface-container-low p-3 text-sm">{t('billing.studentAddConsent', {
-          date: addition.due, amount: addition.total.toLocaleString(),
+          date: addition.due, amount: (addition.total-discount).toLocaleString(),
         })}</p>}
+        {discount>0 && (addition || seatQuote) && <p>{t('billing.referralApplied',{amount:'₩'+discount.toLocaleString()})}</p>}
         {sameName && <p className="rounded-lg bg-warm-yellow/25 p-3 text-sm">{t('addStudent.sameName')}</p>}
         {student && !loading && !loadFailed && loginLast4 && <div className="space-y-1">
           <SavedPhone key={student.id} label={t('parentPortal.savedLoginPhone')} last4={loginLast4} canReveal={canReveal}

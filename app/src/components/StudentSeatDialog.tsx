@@ -5,6 +5,7 @@ import AccessibleDialog from './AccessibleDialog';
 import type { SeatPlan } from './HomeworkSeatBilling';
 import { purchaseSeats, seatMonthlyTotal, seatPurchaseQuote } from '../lib/seatCheckout';
 import { supabase } from '../lib/supabase';
+import { useRenewalDiscount } from '../lib/referrals';
 
 export type SeatSelection = { mode: 'withdraw' | 'assign'; id: string } | { mode: 'reduce' };
 type RosterStudent = { id: string; name: string; className: string | null; slot: number | null };
@@ -16,6 +17,7 @@ export default function StudentSeatDialog({ academyId, academyName, classId, sel
 }) {
   const { t } = useTranslation();
   const [roster,setRoster] = useState<Roster | null>(null);
+  const discount = useRenewalDiscount();
   const [version,setVersion] = useState(0);
   const [choice,setChoice] = useState<'keep' | 'transfer' | 'reduce'>('keep');
   const [target,setTarget] = useState('');
@@ -117,8 +119,9 @@ export default function StudentSeatDialog({ academyId, academyName, classId, sel
         {selection.mode==='reduce' && !canReduce && <p>{t('seatRoster.noEmptyRenewal')}</p>}
         {willReduce && (canReduce || selection.mode==='withdraw') && <p>{t('seatRoster.untilRenewal',{date:plan.period_end})}</p>}
         <p className="rounded-lg bg-surface-container-low p-3">{t('seatRoster.quote',{
-          date:plan.period_end, count:nextCount, amount:seatMonthlyTotal(plan,nextCount).toLocaleString(),
+          date:plan.period_end, count:nextCount, amount:(seatMonthlyTotal(plan,nextCount)-discount).toLocaleString(),
         })}</p>
+        {discount>0 && <p>{t('billing.referralApplied',{amount:'₩'+discount.toLocaleString()})}</p>}
       </>}
       {error && <p role="alert">{error} <button className="underline" onClick={()=>{
         setError('');setRoster(null);setChoice('keep');setTarget('');setVersion(v=>v+1);

@@ -72,6 +72,7 @@ export interface BillingHistoryRow {
   student_unit_amount_krw?: number | null;
   billed_student_count?: number | null;
   price_snapshot_source?: 'recorded' | 'reconstructed' | null;
+  referral_credit_krw?: number;
   status: 'success' | 'failed';
   portone_payment_id: string | null;
   failure_reason: string | null;
