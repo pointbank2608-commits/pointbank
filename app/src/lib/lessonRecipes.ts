@@ -1,3 +1,4 @@
+import type { PreparationWrites } from './lessonPreparation';
 import { lessonBoard, lessonTitleSlide } from './lessonCanvas';
 import { createGameTemplate } from './api';
 import { grammarPoint, sentencesForUnscramble } from './grammar';
@@ -488,6 +489,7 @@ export async function buildSelectedClipLesson(ctx:RecipeContext,clip:VideoClip,s
 
 /** 문법 레시피가 쓰는 "문장 배열하기" 게임 내용 만들기(예문으로) */
 export async function makeUnscrambleTemplate(params: {
+  writes?: PreparationWrites;
   grammarId: string;
   academyId: string;
   classId: string | null;
@@ -498,7 +500,7 @@ export async function makeUnscrambleTemplate(params: {
   if (!point) return null;
   const sentences = sentencesForUnscramble(point, []);
   if (sentences.length === 0) return null;
-  const tpl = await createGameTemplate({
+  const tpl = await (params.writes?.game ?? createGameTemplate)({
     academyId: params.academyId,
     classId: params.classId,
     gameType: 'unscramble',

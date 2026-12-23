@@ -20,11 +20,29 @@ export interface LessonStyle {
   createdAt: string;
   /** 틀을 만든 수업 이름(참고용) */
   fromLesson: string;
+  targetMinutes?: number;
   /** 재료를 뺀 슬라이드 */
   slides: LessonSlide[];
 }
 
 export type StyleRole = 'words' | 'game' | 'material' | 'fixed';
+
+export const personalStyleKey = (academy: string, teacher: string) => academy + '.teacher.' + teacher;
+
+/** 자동 준비는 모든 학습 내용을 새 단어장으로 교체할 수 있는 틀만 허용한다. */
+export function supportsWordStyle(slides: LessonSlide[]) {
+  return slides.some(s => s.kind !== 'attendance') && slides.every(s => {
+    if (s.helpers?.some(h => h.type === 'title')) return false;
+    switch (s.kind) {
+      case 'attendance': case 'study': return true;
+      case 'wordshow': return !s.videoUrl;
+      case 'game': return canBuildFromWords(s.gameType) &&
+        !['airport', 'restaurant', 'doctor', 'icecream', 'shopping', 'unscramble', 'catchsentence'].includes(s.gameType);
+      case 'material': return s.materialId === 'worksheet' && !s.grammarWords && !s.topic && !s.worksheetOptions?.coloringTitle;
+      default: return false;
+    }
+  });
+}
 
 export function roleOf(slide: LessonSlide): StyleRole {
   if (slide.kind === 'wordshow' || slide.kind === 'study') return 'words';

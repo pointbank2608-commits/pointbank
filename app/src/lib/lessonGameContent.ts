@@ -36,6 +36,7 @@ export function lessonGameSources(slides: LessonSlide[], wordList: WordList | nu
 }
 
 export interface LessonGameMatch {
+  staged?: boolean;
   content: GameContent | null;
   grammarId: string | null;
   hasGrammarSlide?: boolean;

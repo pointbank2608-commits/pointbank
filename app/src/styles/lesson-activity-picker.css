@@ -88,3 +88,34 @@ body:has(.worksheet-replacement){overflow:hidden}
 @container (min-width:420px){.worksheet-replacement-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .video-activity-scene{aspect-ratio:16/9;background:url('/phonics-course/clay-classroom-v1.png') center/cover;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:8px}.video-example-line{background:#fff9eb;padding:8px 14px;border-radius:10px;font-size:clamp(17px,2vw,26px);font-weight:800;color:#173b5f;box-shadow:0 3px 0 #d0b189}.video-example-controls{font-size:12px;background:#f8fcffdd;border-radius:8px;padding:5px 8px}.video-activity-starts{display:grid;gap:6px;padding:0 10px 12px}.video-activity-starts button{min-height:42px;border:1px solid #97b9e7;border-radius:8px;padding:6px;color:#1757a1;font-weight:700;font-size:13px}.video-activity-starts button.video-activity-primary{background:#1465d8;color:white;border-color:#1465d8}.video-activity-setup{padding:24px;min-height:240px}.classroom-dialog:has(.video-activity-setup){width:min(900px,calc(100vw - 24px))}.video-activity-setup>header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.video-activity-setup h2{font-size:20px;font-weight:800}.video-activity-setup>header>button{min-height:44px;padding:8px}.video-activity-setup input,.video-activity-setup textarea{font-size:16px}
+
+[data-assembling] [data-slide-id] { cursor: default; }
+@media (min-width: 1024px) {
+  [data-prepared-editor] > div:first-child { max-height: max(270px, calc(100dvh - 292px)); }
+  [data-assembling] > div:first-child { max-height: max(270px, calc(100dvh - 220px)); }
+}
+[data-prepared-slide="game"] { height: auto; }
+[data-prepared-slide="game"] .activity-example-tags { padding: 0 10px 10px; }
+[data-prepared-slide="game"] .activity-example-large { min-height: clamp(220px, 34dvh, 420px); }
+[data-prepared-slide="game"] .activity-game-example { min-height: 250px; gap: 16px; }
+[data-prepared-slide="game"] .activity-game-example > b { font-size: clamp(20px, 2.2vw, 32px); }
+[data-prepared-slide="game"] .activity-game-choices > span { font-size: 16px; padding: 8px 14px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-assembling] [data-slide-id] { animation: insert-lesson-slide .36s ease-out both; }
+  [data-assembling] [data-prepared-slide] { animation: fill-lesson-slide .32s ease-out both; }
+  [data-assembling] .activity-game-example > b { animation: select-lesson-text .95s ease-out both; }
+  [data-assembling] .activity-game-choices > span { animation: fill-lesson-slide .32s .22s ease-out both; }
+  [data-assembling] .activity-game-choices > span:nth-child(2) { animation-delay: .36s; }
+  [data-assembling] .activity-game-choices > span:nth-child(3) { animation-delay: .5s; }
+  [data-assembling] .activity-game-choices > span:nth-child(n+4) { animation-delay: .64s; }
+}
+@keyframes insert-lesson-slide {
+  from { opacity: 0; translate: 0 -18px; scale: .92; }
+}
+@keyframes fill-lesson-slide {
+  from { opacity: 0; translate: 16px 6px; }
+}
+@keyframes select-lesson-text {
+  0% { opacity: 0; translate: -18px 0; }
+  35%, 70% { background: #fff1ac; box-shadow: 0 0 0 4px #fff1ac; }
+}

@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import type { LessonPreparation } from '../lib/lessonPreparation';
 import AnimationSessionQuestionButton from './AnimationSessionQuestionButton';
 import {
   closestCenter,
@@ -180,6 +182,8 @@ interface Props {
   academyId: string;
   /** 이 수업을 하는 반 — 게임 내용(game_templates)을 이 반 기준으로 고르고 만든다. */
   classId: string | null;
+  assembling?: boolean;
+  preparation?: LessonPreparation;
   lessonName: string;
   slides: LessonSlide[];
   onChange: (slides: LessonSlide[]) => void;
@@ -200,6 +204,8 @@ type AddMode = 'library' | 'wordset' | null;
 /** 캔바 프레젠테이션 편집 화면처럼 — 왼쪽 세로 슬라이드 썸네일 레일(드래그로 순서 변경) +
  * 오른쪽 선택된 슬라이드 상세 패널. 이미지·유튜브·게임·수업 자료실 4종을 자유 순서로 섞어 배치한다. */
 export default function LessonSlideSorter({
+  assembling = false,
+  preparation,
   sentenceList,
   academyId,
   classId,
@@ -222,8 +228,16 @@ export default function LessonSlideSorter({
   const gameBase = cards.length > 0 ? cards : slideWords;
   const gameCards = useWordBankEnriched(gameBase);
   const gameSources = useMemo(() => lessonGameSources(slides, wordList, gameCards), [slides, wordList, gameCards]);
-  const gameMatches = useMemo(() => new Map(slides.flatMap(slide => slide.kind === 'game'
-    ? [[slide.id, resolveLessonGame(slide, slides, gameSources)] as const] : [])), [slides, gameSources]);
+  const gameMatches = useMemo(() => new Map(slides.flatMap(slide => {
+    if (slide.kind !== 'game') return [];
+    const match = resolveLessonGame(slide, slides, gameSources);
+    const pending = slide.templateId && preparation?.games.get(slide.templateId);
+    if (pending) {
+      match.content = { items: pending.items, config: pending.config };
+      match.staged = true;
+    }
+    return [[slide.id, match] as const];
+  })), [slides, gameSources, preparation]);
   const [previewOpen, setPreviewOpen] = useState(false);
   const editGrammarTitle = useRef<(() => void) | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -311,7 +325,26 @@ export default function LessonSlideSorter({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const selected = slides.find((s) => s.id === selectedId) ?? null;
+  const rail = useRef<HTMLDivElement>(null);
+  const sourceSlide = slides.find((s) => s.id === selectedId) ?? null;
+  // 임시 ID는 편집기의 서버 조회·게임 실행 경로에 넘기지 않는다.
+  const staged = sourceSlide?.kind === 'game' && gameMatches.get(sourceSlide.id)?.staged;
+  const selected = sourceSlide?.kind === 'game' && staged ? { ...sourceSlide, templateId: undefined } : sourceSlide;
+  useLayoutEffect(() => {
+    if (!assembling || !slides.length) return;
+    setSelectedId(slides[slides.length - 1].id);
+    const strip = rail.current;
+    const el = strip?.querySelectorAll<HTMLElement>('[data-slide-id]').item(slides.length - 1);
+    if (!strip || !el) return;
+    const frame = strip.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    // 새 장의 등장 효과가 끝난 위치까지 여유를 두고, 목록 안에서만 이동한다.
+    strip.scrollBy({
+      top: Math.max(0, box.top + el.offsetHeight + 32 - frame.bottom),
+      left: Math.max(0, box.left + el.offsetWidth + 8 - frame.right),
+      behavior: 'smooth',
+    });
+  }, [assembling, slides]);
   const needsPhonics = pickerOpen || selected?.kind === 'material';
   useEffect(() => {
     if (!needsPhonics || phonicsLoaded) return;
@@ -387,6 +420,7 @@ export default function LessonSlideSorter({
   const historyKeysRef = useRef({ undoSlides, redoSlides });
   historyKeysRef.current = { undoSlides, redoSlides };
   useEffect(() => {
+    if (assembling) return;
     function onKey(e: KeyboardEvent) {
       if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.altKey) return;
       const el = e.target as HTMLElement | null;
@@ -402,7 +436,7 @@ export default function LessonSlideSorter({
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [assembling]);
 
   /* ---------- 종류 바꾸기(2026-09-26) ----------
    * 슬라이드 상세의 "종류 바꾸기" → 추가 패널을 "바꾸기"로 연다. 고른 슬라이드가 새로 붙지 않고 그 자리에
@@ -604,9 +638,9 @@ export default function LessonSlideSorter({
       setPowerPoint(null);
     }} />}
 
-    <div className="flex flex-col gap-4 lg:flex-row">
+    <div className="flex flex-col gap-4 lg:flex-row" data-prepared-editor={!!preparation || undefined} data-assembling={assembling || undefined} inert={assembling}>
       {/* 왼쪽 슬라이드 레일 */}
-      <div className="flex shrink-0 flex-row gap-2 overflow-x-auto pb-2 lg:w-56 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pb-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start">
+      <div ref={rail} className="flex shrink-0 flex-row gap-2 overflow-x-auto pb-2 lg:w-56 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:pb-0 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start">
         <div className="flex shrink-0 flex-col justify-center gap-1 self-center lg:w-full lg:flex-row lg:self-auto">
           <button
             type="button"
@@ -790,10 +824,11 @@ export default function LessonSlideSorter({
                 </button>
               )}
             </div>
-            {previewOpen && <LessonSlidePreview key={`preview-${selected.id}`} slide={selected} lessonSlides={slides} title={slideThumbLabel(selected, t).label}
+            {(assembling || staged || previewOpen) && <LessonSlidePreview inline={!previewOpen} key={`preview-${selected.id}`} slide={selected} lessonSlides={slides} title={slideThumbLabel(selected, t).label}
               cards={cards} entries={phonicsEntries} gameMatch={gameMatches.get(selected.id)}
               phonicsTopic={selected.kind === 'phonicsGame' ? lessonPhonicsTopic(slides, selected) : undefined}
               academyId={academyId} classId={classId} onClose={() => setPreviewOpen(false)} />}
+            {!assembling && <>
             <SlideDetail
               editGrammarTitle={editGrammarTitle}
               sentenceList={sentenceList}
@@ -840,6 +875,7 @@ export default function LessonSlideSorter({
               />}
               <SlideHelpersEditor helpers={selected.helpers ?? []} onChange={(next) => updateSlide(selected.id, { helpers: next })} />
             </div>
+            </>}
             </>
           ))}
       </div>

@@ -20,7 +20,8 @@ import { buildStage1Course } from '../data/phonicsStage1';
 import Stage1SlideView from './phonicsStage1/Stage1SlideView';
 import { Stage1WorkbookPage } from './phonicsStage1/Stage1Workbook';
 
-export default function LessonSlidePreview({ slide, lessonSlides, title, cards, entries, gameMatch, phonicsTopic, academyId, classId, onClose }: {
+export default function LessonSlidePreview({ slide, lessonSlides, title, cards, entries, gameMatch, phonicsTopic, academyId, classId, onClose, inline = false }: {
+  inline?: boolean;
   slide: LessonSlide;
   lessonSlides: LessonSlide[];
   title: string;
@@ -50,7 +51,15 @@ export default function LessonSlidePreview({ slide, lessonSlides, title, cards, 
   if (slide.kind === 'game' || slide.kind === 'phonicsGame') {
     const block = blockOfSlide(slide);
     const match = template && gameMatch ? { ...gameMatch, content: { items: template.items, config: template.config } } : gameMatch;
-    content = !block || loadFailed ? <p>{t('lessonUx.previewUnavailable')}</p>
+    const game = inline && match?.staged ? match.content : null;
+    const question = game?.config?.questions?.[0];
+    const pair = game?.config?.pairs?.[0];
+    const prompt = question?.question ?? pair?.left ?? game?.items[0]?.label;
+    const options = question?.choices ?? (pair ? [pair.right] : game?.items.slice(1, 4).map(item => item.label) ?? []);
+    content = prompt ? <div className="activity-game-example">
+      <b>{prompt}</b>
+      <div className="activity-game-choices">{options.map((option, i) => <span key={i}>{option}</span>)}</div>
+    </div> : !block || loadFailed ? <p>{t('lessonUx.previewUnavailable')}</p>
       : templateId && !template ? <p>{t('common.loading')}</p>
       : <LessonActivityExample block={block} selected={slide} cards={cards} entries={entries} gameMatch={match}
           phonicsMatch={slide.kind === 'phonicsGame' ? phonicsSlideState(slide.gameId, slide.unitId, cards, t('lessonUx.language') !== 'ko', undefined, phonicsTopic) : undefined}
@@ -70,8 +79,14 @@ export default function LessonSlidePreview({ slide, lessonSlides, title, cards, 
   } else if (slide.kind === 'attendance') {
     content = <AttendanceBoard academyId={academyId} classId={classId} teacherId={null} themeId={slide.boardTheme} interactive={false} />;
   } else {
-    content = <LessonSlideContent slide={slide} lessonSlides={lessonSlides} words={cards} lessonName={title} attendance={null} fill preview />;
+    const previewSlide = inline && slide.kind === 'wordshow' ? { ...slide, autoSpeak: false } : slide;
+    content = <LessonSlideContent slide={previewSlide} lessonSlides={lessonSlides} words={cards} lessonName={title} attendance={null} fill preview />;
   }
+  if (inline) return (
+    <div data-prepared-slide={slide.kind} className="relative mb-3 h-[clamp(260px,42dvh,520px)] overflow-auto rounded-xl bg-surface-container-lowest">
+      <PresentSyncContext.Provider value={null}>{content}</PresentSyncContext.Provider>
+    </div>
+  );
   return (
     <AccessibleDialog label={t('curriculum.slides.previewTitle')} onClose={onClose}>
       <div className="lesson-slide-preview flex max-h-[94dvh] flex-col" onKeyDown={event => {

@@ -1,6 +1,9 @@
 import '../styles/lesson-activity-picker.css';
 import BackButton from '../components/BackButton';
 import { useFeature } from '../lib/features';
+import { practiceSuggestion, type PreparedLesson } from '../lib/preparedLesson';
+import SaveWordStyle from '../components/SaveWordStyle';
+import { personalStyleKey } from '../lib/lessonStyles';
 import QuickLessonWizard from '../components/QuickLessonWizard';
 import StartCheck, { startCheckSkipped } from '../components/StartCheck';
 import LessonWrapUp, { type WrapUpInfo } from '../components/LessonWrapUp';
@@ -69,7 +72,7 @@ const LESSON_SORT_KEY = 'classbank.lessonSort2';
 const firstDir = (k: LessonSortKey): 'asc' | 'desc' => (k === 'name' ? 'asc' : 'desc');
 
 export default function CurriculumPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
   const { start } = useLessonRunner();
   const { academy, profile } = useAuth();
@@ -101,7 +104,13 @@ export default function CurriculumPage() {
     }
   };
 
-  const [wordLists, setWordLists] = useState<WordList[]>([]);
+  const [loadedLists, setWordLists] = useState<WordList[]>([]);
+  const [prepared, setPrepared] = useState<PreparedLesson | null>(null);
+  const [assembling, setAssembling] = useState(false);
+  const [prepareFailed, setPrepareFailed] = useState(false);
+  const ko = i18n.language.startsWith('ko');
+  const wordLists = prepared?.list && !loadedLists.some(l => l.id === prepared.list?.id)
+    ? [prepared.list, ...loadedLists] : loadedLists;
   const [lessons, setLessons] = useState<CurriculumLesson[]>([]);
   const [showAllClasses, setShowAllClasses] = useState(false);
   const groupView = mode === 'group' || !soloOpen;
@@ -205,6 +214,49 @@ export default function CurriculumPage() {
   const classWordLists = wordLists.filter(list => !list.class_id || list.class_id === formClassId || list.id === wordListId);
   const sentenceLists = wordLists.filter(list => list.kind === 'sentence' && (!list.class_id || list.class_id === formClassId));
   const [playlist, setPlaylist] = useState<LessonSlide[]>([]);
+  const pendingList = prepared?.writes.isPendingList(wordListId);
+  const practice = prepared && !assembling && practiceSuggestion(playlist,
+    wordListId === prepared.list?.id ? prepared.cards : wordListToCards(wordLists.find(l => l.id === wordListId) ?? null), ko);
+
+  function prepareLesson(next: PreparedLesson) {
+    resetForm();
+    setQuickOpen(true);
+    setPrepared(next);
+    if (next.classId !== staffClassId) selectClass(next.classId);
+    setShowAllClasses(false);
+    setFormTarget({ id: next.classId });
+    setName(next.name);
+    setWordListId(next.list?.id ?? '');
+    const play = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setAssembling(play);
+    setPlaylist(play ? next.slides.slice(0, 1) : next.slides);
+    setSavedSnapshot('');
+    setShowForm(true);
+  }
+
+  useEffect(() => {
+    if (!prepared || !assembling) return;
+    const delay = playlist.at(-1)?.kind === 'attendance' ? 850 : 1500;
+    const timer = window.setTimeout(() => {
+      if (playlist.length < prepared.slides.length) setPlaylist(prepared.slides.slice(0, playlist.length + 1));
+      else setAssembling(false);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [prepared, assembling, playlist]);
+
+  function finishPreparation() {
+    if (!prepared) return;
+    setPlaylist(prepared.slides);
+    setAssembling(false);
+  }
+
+  function chooseEditorList(id: string) {
+    if (prepared && id !== wordListId) {
+      setPlaylist(prev => prev.map(s => s.kind === 'game' && s.autoWordListId === wordListId && !s.ownWordListId
+        ? { ...s, templateId: undefined, autoWordListId: undefined } : s));
+    }
+    setWordListId(id);
+  }
   const [submitting, setSubmitting] = useState(false);
   const saveLock = useRef(false);
   const [highlightedLesson, setHighlightedLesson] = useState<string | null>(null);
@@ -300,7 +352,7 @@ export default function CurriculumPage() {
 
   // 바뀐 내용을 잠깐 모았다가 저장(타자 칠 때마다 쓰지 않게). 바뀐 게 없으면(방금 저장함) 초안을 지운다.
   useEffect(() => {
-    if (!draftKey || !showForm) return;
+    if (!draftKey || !showForm || prepared) return;
     if (!dirty) {
       // 방금 저장했거나 바꾼 게 없음 — 단, 지금 여는 수업의 초안일 때만 지운다(다른 수업 초안은 남긴다).
       const current = readDraft();
@@ -317,7 +369,7 @@ export default function CurriculumPage() {
     }, 400);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftKey, showForm, dirty, name, wordListId, sentenceListId, level, videoUrl, playlist, editingId]);
+  }, [draftKey, showForm, dirty, name, wordListId, sentenceListId, level, videoUrl, playlist, editingId, prepared]);
 
   // 편집 화면이 닫혀 있을 때 남은 초안이 있으면 알려 준다.
   useEffect(() => {
@@ -380,10 +432,18 @@ export default function CurriculumPage() {
 
   const editReturn=useRef<{y:number;trigger:HTMLElement|null}|null>(null);
   const editForm=useRef<HTMLDivElement>(null);
-  useEffect(()=>{if(showForm){requestAnimationFrame(()=>{editForm.current?.scrollIntoView({block:'start'});editForm.current?.querySelector<HTMLInputElement>('input')?.focus({preventScroll:true});});}
+  useEffect(()=>{if(showForm){requestAnimationFrame(()=>{
+      const status = editForm.current?.querySelector<HTMLElement>('[data-preparation]');
+      (status ?? editForm.current)?.scrollIntoView({block:'start'});
+      (status ?? editForm.current?.querySelector<HTMLInputElement>('input'))?.focus({preventScroll:true});
+    });}
     else if(editReturn.current){const saved=editReturn.current;editReturn.current=null;requestAnimationFrame(()=>{window.scrollTo({top:saved.y});if(saved.trigger?.isConnected)saved.trigger.focus({preventScroll:true});});}
   },[showForm,editingId]);
   function resetForm() {
+    setPrepared(null);
+    setAssembling(false);
+    setPrepareFailed(false);
+    setQuickOpen(false);
     setReopenSlideId(null);
     setFormTarget({id:staffClassId??null});
     setEditingId(null);
@@ -405,7 +465,7 @@ export default function CurriculumPage() {
 
   function handleCancel() {
     if (dirty && !confirm(t('curriculum.discardConfirm'))) return;
-    clearDraft();
+    if (!prepared) clearDraft();
     resetForm();
   }
 
@@ -548,7 +608,7 @@ export default function CurriculumPage() {
         out.push({ ...slide, templateId: undefined, autoWordListId: undefined });
         continue;
       }
-      const tpl = await createGameTemplate({
+      const tpl = await (prepared?.writes.game ?? createGameTemplate)({
         academyId: academy.id,
         classId: formClassId,
         gameType: slide.gameType,
@@ -564,7 +624,7 @@ export default function CurriculumPage() {
 
   /** 저장만 하고 폼은 그대로 둔다 — 저장된 레슨을 돌려준다(실패하면 null). */
   async function saveLesson(): Promise<CurriculumLesson | null> {
-    if (!academy?.id || !profile || saveLock.current) return null;
+    if (!academy?.id || !profile || saveLock.current || assembling) return null;
     if (!name.trim()) {
       notify(t('curriculum.nameRequiredError'), 'error');
       return null;
@@ -589,7 +649,7 @@ export default function CurriculumPage() {
           prev.map((l) => (l.id === editingId ? { ...l, ...patch, updated_at: new Date().toISOString() } : l)),
         );
       } else {
-        const lesson = await createCurriculumLesson({
+        const input = {
           academyId: academy.id,
           classId: formClassId,
           name: name.trim(),
@@ -599,17 +659,30 @@ export default function CurriculumPage() {
           level: level.trim() || null,
           playlist: finalPlaylist,
           teacherId: profile.id,
-        });
+        };
+        const result = prepared ? await prepared.writes.commit(input) : null;
+        const lesson = result?.lesson ?? await createCurriculumLesson(input);
+        if (result) {
+          setPrepared(null);
+          setQuickOpen(false);
+          setPlaylist(effectiveSlides(lesson));
+          setWordListId(lesson.word_list_id ?? '');
+          setWordLists(prev => [...result.lists, ...prev]);
+          setSavedSnapshot(JSON.stringify({ name, wordListId: lesson.word_list_id ?? '', level, playlist: lesson.playlist }));
+        }
         setLessons((prev) => [...prev, lesson]);
         setFormTarget({id:lesson.class_id});
         setEditingId(lesson.id);
         saved = lesson;
       }
-      setSavedSnapshot(JSON.stringify({ name, wordListId, level, playlist: finalPlaylist }));
-      clearDraft(); // 서버에 저장했으니 임시저장 초안은 필요 없다
+      if (!prepared) {
+        setSavedSnapshot(JSON.stringify({ name, wordListId, level, playlist: finalPlaylist }));
+        clearDraft();
+      }
     }, t('lessonUx.saved'));
     saveLock.current = false;
     setSubmitting(false);
+    if (!ok && prepared) setPrepareFailed(true);
     return ok ? saved : null;
   }
 
@@ -627,7 +700,7 @@ export default function CurriculumPage() {
   async function handlePresentFrom(slideId: string) {
     const saved = await saveLesson();
     if (!saved) return;
-    const wordList = wordLists.find((wl) => wl.id === saved.word_list_id) ?? null;
+    const wordList = prepared?.writes.savedList(wordListId) ?? wordLists.find((wl) => wl.id === saved.word_list_id) ?? null;
     start(saved, wordList, saved.class_id ?? staffClassId ?? null, { startSlideId: slideId, returnToEdit: true });
     try {
       await document.documentElement.requestFullscreen();
@@ -783,6 +856,8 @@ export default function CurriculumPage() {
       )}
       {quickOpen && academy?.id && profile && (
         <QuickLessonWizard
+          preparing={!!prepared}
+          onPrepare={prepareLesson}
           academyId={academy.id}
           teacherId={profile.id}
           classes={classes}
@@ -881,7 +956,7 @@ export default function CurriculumPage() {
             <span className="relative z-10 block min-w-0 max-w-[60%]">
               <span className="block font-display-lg text-[clamp(1.35rem,2.2vw,1.9rem)] font-black leading-tight">{t('curriculum.bannerQuick')}</span>
               <span className="mt-1 flex items-center gap-1 font-body-md text-[15px] text-white/90">
-                {t('curriculum.bannerQuickDesc')}
+                {i18n.language.startsWith('ko') ? '자동 수업 준비 · 활동이 만들어지는 과정을 보고 내 스타일로 바꿔요.' : 'Auto-prepare a lesson, review the activities and save your style.'}
                 <span className="material-symbols-outlined text-[20px]" aria-hidden>chevron_right</span>
               </span>
             </span>
@@ -967,6 +1042,7 @@ export default function CurriculumPage() {
 
       {!showForm ? null : (
         <div ref={editForm} data-lesson-edit-form inert={submitting} className="bg-surface-container-lowest rounded-xl p-5 shadow-card space-y-4">
+          <div inert={assembling} className="contents">
           <BackButton onClick={handleCancel} to={t('curriculum.backToList')} />
           {homeworkOpen && <button type="button" className="min-h-11 rounded-xl bg-warm-yellow px-4 font-bold text-deep-navy" onClick={async () => { const saved = await saveLesson(); if (saved) navigate('/homework', { state: { fromLessonId: saved.id, fromClassId: saved.class_id ?? staffClassId } }); }}>{t('studentHw.importLesson', { defaultValue: '저장하고 숙제로 가져오기' })}</button>}
           <h3 className="font-title-md text-title-md text-on-surface">
@@ -991,7 +1067,7 @@ export default function CurriculumPage() {
               </label>
               <select
                 value={wordListId}
-                onChange={(e) => setWordListId(e.target.value)}
+                onChange={(e) => chooseEditorList(e.target.value)}
                 className="w-56 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               >
                 <option value="">{t('curriculum.wordListPlaceholder')}</option>
@@ -1012,7 +1088,7 @@ export default function CurriculumPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={!wordListId}
+                  disabled={!wordListId || pendingList}
                   onClick={() => void handleEditWordList()}
                   className="flex items-center gap-1 rounded-full border border-outline-variant px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:border-primary hover:text-primary disabled:opacity-40"
                 >
@@ -1079,8 +1155,9 @@ export default function CurriculumPage() {
           </div>
           )}
 
+          </div>
           <div>
-            {!editingId && playlist.length === 0 && academy?.id && profile && (
+            {!editingId && !prepared && playlist.length === 0 && academy?.id && profile && (
               <div className="mb-4">
                 <LessonRecipePicker
                   autoClip={autoClip}
@@ -1169,9 +1246,50 @@ export default function CurriculumPage() {
                 />
               </div>
             )}
-            <div className="mb-2 font-caption text-caption text-on-surface-variant">{t('curriculum.playlistLabel')}</div>
+            {prepared && (
+              <div data-preparation tabIndex={-1} className="mb-3 scroll-mt-24 space-y-2 outline-none">
+                <div className="flex flex-wrap items-center gap-2">
+                  <strong role="status" className="mr-auto text-sm text-primary">
+                    {name && <span className="mr-2 inline-block max-w-48 truncate align-middle text-deep-navy">{name}</span>}
+                    {assembling ? (ko ? '슬라이드를 만들고 있어요' : 'Building slides') : (ko ? '수업 초안' : 'Lesson draft')}
+                    {' · '}{playlist.length}{assembling ? ' / ' + prepared.slides.length : ko ? '장' : ' slides'}
+                    {prepared.minutes && ' · ' + (ko ? '목표 ' : 'Target ') + prepared.minutes + t('quickLesson.min')}
+                  </strong>
+                  <button type="button" className="min-h-11 rounded-full border border-outline-variant px-4 text-sm font-bold" onClick={() => {
+                    if (!assembling && (playlist !== prepared.slides || name !== prepared.name || wordListId !== (prepared.list?.id ?? '') || level || sentenceListId)
+                      && !confirm(t('curriculum.discardConfirm'))) return;
+                    resetForm();
+                    setQuickOpen(true);
+                  }}>{ko ? '설정으로' : 'Back to setup'}</button>
+                  {assembling ? <button type="button" className="min-h-11 rounded-full bg-primary px-4 text-sm font-bold text-on-primary" onClick={finishPreparation}>
+                    {ko ? '결과 바로 보기' : 'Skip to draft'}
+                  </button> : <>
+                    <button type="button" disabled={!playlist.length} className="min-h-11 rounded-full border border-primary px-4 text-sm font-bold text-primary" onClick={() => void handlePresentFrom(playlist[0].id)}>
+                      {t('quickLesson.startNow')}
+                    </button>
+                    <button type="button" disabled={!playlist.length} className="min-h-11 rounded-full bg-primary px-4 text-sm font-bold text-on-primary" onClick={handleSave}>
+                      {t('quickLesson.saveOnly')}
+                    </button>
+                  </>}
+                </div>
+                {assembling ? <progress className="block h-1.5 w-full accent-primary" aria-label={ko ? '슬라이드 구성' : 'Building slides'} max={prepared.slides.length} value={playlist.length} /> :
+                  <p className="text-sm text-on-surface-variant">{ko ? '슬라이드를 끌어 순서를 바꾸거나 내용을 바로 수정하세요. 저장하거나 발표하기 전에는 이 탭에만 남아요.' : 'Drag slides to reorder or edit in place. This draft stays in this tab until you save or present.'}</p>}
+                {prepareFailed && <p role="alert">{ko ? '일부 자료가 저장됐을 수 있어요. 여기서 다시 시도하면 저장된 자료를 재사용해요.' : 'Some resources may be saved. Retry here to reuse them.'}</p>}
+                {!!prepared.skipped.length && <p className="text-sm text-amber-800">{ko ? '자료가 부족해 제외한 게임' : 'Skipped due to insufficient data'} · {prepared.skipped.join(', ')}</p>}
+                {practice && <details className="text-sm">
+                  <summary className="font-bold text-primary">{ko ? '복습 숙제 제안 보기 · 배정되지 않아요' : 'Review suggestion · not assigned'}</summary>
+                  <p className="mt-2">{practice}</p>
+                </details>}
+              </div>
+            )}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 font-caption text-caption text-on-surface-variant">
+              {t('curriculum.playlistLabel')}
+              {!assembling && academy?.id && profile && <SaveWordStyle scope={personalStyleKey(academy.id, profile.id)} slides={playlist} minutes={prepared?.minutes} />}
+            </div>
             {academy?.id && (
               <LessonSlideSorter
+                assembling={assembling}
+                preparation={prepared?.writes}
                 academyId={academy.id}
                 classId={formClassId}
                 lessonName={name}
@@ -1205,11 +1323,11 @@ export default function CurriculumPage() {
             )}
           </div>
 
-          {dirty && <p role="status" className="text-sm font-bold text-primary">{t('lessonUx.unsaved')}</p>}
+          {dirty && !assembling && <p role="status" className="text-sm font-bold text-primary">{t('lessonUx.unsaved')}</p>}
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting || assembling || (!!prepared && !playlist.length)}
               onClick={handleSave}
               className="px-5 py-2.5 rounded-full bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md shadow-sm transition-colors disabled:opacity-50"
             >

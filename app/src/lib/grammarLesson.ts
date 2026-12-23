@@ -1,3 +1,4 @@
+import type { PreparationWrites } from './lessonPreparation';
 import { lessonBoard } from './lessonCanvas';
 import { createGameTemplate } from './api';
 import { recommendGrammarGames } from './grammarGamesB';
@@ -146,6 +147,7 @@ function grammarWordSlides(selection: GrammarWordSelection, t: TFn): LessonSlide
 
 /** 문법 수업이 쓰는 게임 내용 두 가지를 만든다: 문장 배열하기(예문 + 추가 예문) · 팀 대항 퀴즈(B 세트 고르기, 없으면 A 뒷부분) */
 export async function makeGrammarGameTemplates(params: {
+  writes?: PreparationWrites;
   grammarId: string;
   academyId: string;
   classId: string | null;
@@ -163,7 +165,7 @@ export async function makeGrammarGameTemplates(params: {
   const extra = (sheet?.buildExtra ?? []).concat(sheet?.b?.build ?? []).map((x) => plainText(x.en));
   const sentences = [...new Set([...base, ...extra.flatMap((s) => s.split(/(?<=[.?!])\s+(?=[A-Z])/)).map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 3 && /[.?!]$/.test(s))])];
   if (sentences.length > 0) {
-    const tpl = await createGameTemplate({
+    const tpl = await (params.writes?.game ?? createGameTemplate)({
       academyId: params.academyId, classId: params.classId, gameType: 'unscramble', name: params.name(point.name),
       items: sentences.map((label) => ({ id: uid(), label })), teacherId: params.teacherId,
     });
@@ -172,7 +174,7 @@ export async function makeGrammarGameTemplates(params: {
   const quizSource = sheet?.b?.choose?.length ? sheet.b.choose : sheet?.choose.slice(10) ?? [];
   const quiz = (quizSource.length >= 6 ? quizSource : sheet?.choose ?? []).slice(0, 10);
   if (quiz.length >= 6) {
-    const tpl = await createGameTemplate({
+    const tpl = await (params.writes?.game ?? createGameTemplate)({
       academyId: params.academyId, classId: params.classId, gameType: 'gameshowquiz' as GameType, name: params.teamName(point.name),
       items: [], config: { questions: chooseToQuiz(quiz) }, teacherId: params.teacherId,
     });
@@ -182,7 +184,7 @@ export async function makeGrammarGameTemplates(params: {
   const best = recommendGrammarGames(params.grammarId)[0];
   if (best) {
     try {
-      const tpl = await createGameTemplate({
+      const tpl = await (params.writes?.game ?? createGameTemplate)({
         academyId: params.academyId, classId: params.classId, gameType: best as GameType,
         name: params.focusName ? params.focusName(best as GameType, point.name) : params.name(point.name),
         items: [{ id: `grammar-${params.grammarId}`, label: point.name }], config: { grammarId: params.grammarId }, teacherId: params.teacherId,

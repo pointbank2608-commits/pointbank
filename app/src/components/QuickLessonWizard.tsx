@@ -19,6 +19,7 @@ import {
   buildSentenceBankSlides,
   createQuickHelpers,
   parsePastedWords,
+  prepareReading,
   planQuickLesson,
   quickRowsToSlides,
   quickGameChoices,
@@ -36,10 +37,17 @@ import { enrichCards, loadWordBank } from '../lib/wordBankCache';
 import { useToast } from '../context/ToastContext';
 import GrammarWordPicker from './GrammarWordPicker';
 
+import { LessonPreparation } from '../lib/lessonPreparation';
+import { deleteStyle, loadStyles, personalStyleKey, styleFromLesson, supportsWordStyle } from '../lib/lessonStyles';
+import { parseReadingText } from '../lib/readingLines';
+import type { PreparedLesson } from '../lib/preparedLesson';
+
 type Source = 'paste' | 'mine' | 'topic';
 export type QuickAction = 'start' | 'save' | 'edit';
 
 interface Props {
+  preparing: boolean;
+  onPrepare: (draft: PreparedLesson) => void;
   academyId: string;
   teacherId: string;
   classes: ClassRow[];
@@ -67,7 +75,7 @@ const uid = () => crypto.randomUUID();
 const KIND_MINUTES: Record<string, number> = { grammar: 30, phonics: 40, bank: 25, video: 45, song: 40, contest: 40, review: 10 };
 
 /** 질문 3개(반 · 무엇을 · 몇 분)로 수업 구성을 만든다. 종류(단어·문법·파닉스·상황 표현·영상·노래)마다 있는 수업 구성을 그대로 쓴다. */
-export default function QuickLessonWizard({ academyId, teacherId, classes, defaultClassId, onClose, onDone }: Props) {
+export default function QuickLessonWizard({ academyId, teacherId, classes, defaultClassId, onClose, onDone, preparing, onPrepare }: Props) {
   const { t, i18n } = useTranslation();
   const { notify } = useToast();
   const ko = i18n.language.startsWith('ko');
@@ -106,6 +114,22 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
   const [songId, setSongId] = useState('');
   const [busy, setBusy] = useState(false);
   const [swapRow, setSwapRow] = useState<number | null>(null);
+
+  const [reading, setReading] = useState('');
+  const [readingTitle, setReadingTitle] = useState('');
+  const scope = personalStyleKey(academyId, teacherId);
+  const [revision, setRevision] = useState(0);
+  const refresh = () => setRevision(r => r + 1);
+  const styles = useMemo(() => [
+    ...loadStyles(scope).map(s => ({ ...s, personal: true })),
+    ...loadStyles(academyId).map(s => ({ ...s, personal: false })),
+  ].filter(s => supportsWordStyle(s.slides)), [scope, academyId, revision, preparing]);
+  const [styleId, setStyleId] = useState('');
+  const normalTimeline = kind === 'vocab' && vocabStyle === 'normal';
+  const style = normalTimeline ? styles.find(s => s.id === styleId) : undefined;
+  const [quiz, setQuiz] = useState(true);
+  const [worksheetChoice, setWorksheet] = useState<boolean | null>(null);
+  const worksheet = worksheetChoice ?? minutes !== 20;
 
   const { clips } = useVideoClips();
   const wordSets = useMemo(() => LESSON_SETS.filter((s) => s.kind === 'word').slice(0, 12), []);
@@ -157,6 +181,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
     !!classId &&
     (kind === 'vocab'
       ? wordsReady
+      : kind === 'reading' ? parseReadingText(reading).some(line => /[a-z]/i.test(line.en))
       : kind === 'grammar'
         ? !!grammarId && (!grammarCandidates.length || wordDecision !== null)
         : kind === 'phonics'
@@ -174,12 +199,14 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
     return s ? (ko ? s.ko : s.en) : id;
   };
 
-  async function make(action: QuickAction) {
+  async function make(action: QuickAction | 'preview') {
     if (!ready || busy) return;
     setBusy(true);
     try {
       const bank = await loadWordBank();
-      const helpers = createQuickHelpers({ academyId, classId, teacherId, t });
+      const writes = action === 'preview' ? new LessonPreparation() : undefined;
+      const helpers = createQuickHelpers({ academyId, classId, teacherId, t, writes });
+
       const ctx = (extra: Partial<RecipeContext> = {}): RecipeContext => ({
         t,
         hasWords: false,
@@ -198,7 +225,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
       let cards: FullCardItem[] = [];
 
       async function listFromCards(parsed: FullCardItem[], name: string): Promise<WordList> {
-        const l = await createWordList({
+        const l = await (writes?.list ?? createWordList)({
           academyId,
           classId,
           name,
@@ -230,13 +257,38 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
         if (vocabStyle === 'normal' || vocabStyle === 'review') {
           const newWords = assignWords ? cards.filter(card => roleFor(card.id) === 'new') : cards;
           const reviewWords = assignWords ? cards.filter(card => roleFor(card.id) === 'review') : [];
-          slides = quickRowsToSlides(vocabStyle === 'review' ? planQuickLesson(10) : rows,newWords,reviewWords,gameCards);
+          if (style) {
+            slides = styleFromLesson('', '', style.slides).slides.map(step => {
+              const id = uid();
+              if (step.kind === 'game') gameCards.set(id, newWords);
+              if (step.kind === 'wordshow' || step.kind === 'study' || step.kind === 'material') {
+                const words = step.kind === 'wordshow' && step.recall === 'check' ? newWords.slice(0,4) :
+                  step.kind === 'wordshow' && step.recall === 'word' && reviewWords.length ? reviewWords : newWords;
+                return { ...step, id, words };
+              }
+              return { ...step, id };
+            });
+          } else {
+            slides = quickRowsToSlides(vocabStyle === 'review' ? planQuickLesson(10) : rows,newWords,reviewWords,gameCards);
+            if (writes && normalTimeline) {
+              if (quiz && !slides.some(s => s.kind === 'game' && s.gameType === 'quiz')) {
+                const id = uid();
+                slides.push({ id, kind: 'game', gameType: 'quiz' });
+                gameCards.set(id, newWords);
+              }
+              if (worksheet) slides.push({ id: uid(), kind: 'material', materialId: 'worksheet', worksheetTab: 'match', boardTheme: 'whiteboard', words: newWords });
+            }
+          }
+          if (writes) cards = newWords;
           lessonName = t('quickLesson.lessonName', { list: listName });
           if (vocabStyle === 'review') lessonName = t('quickLesson.nameReview', {list:listName});
         } else {
           slides = (await recipe(vocabStyle)!.build(ctx({ hasWords: true }))) as LessonSlide[];
           lessonName = t(vocabStyle === 'contest' ? 'quickLesson.nameContest' : 'quickLesson.nameReview', { list: listName });
         }
+      } else if (kind === 'reading') {
+        lessonName = readingTitle.trim() || (ko ? '원서 읽기' : 'Reading');
+        slides = await recipe('reading')!.build(ctx({ reading: { source: prepareReading(reading), title: lessonName } }));
       } else if (kind === 'grammar') {
         const point = grammarPoint(grammarId);
         if (!point) throw new Error('grammar');
@@ -279,11 +331,11 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
         } else {
           const sentences = bankSentences(sit.id, bankLevel);
           const label = `${sitName(sit.id)} · ${t(`quickLesson.bankLevel_${bankLevel}`)}`;
-          slides = await buildSentenceBankSlides({ sentences, academyId, classId, teacherId, name: label });
+          slides = await buildSentenceBankSlides({ sentences, academyId, classId, teacherId, name: label, writes });
           lessonName = t('quickLesson.lessonName', { list: label });
         }
       } else if (kind === 'video') {
-        const clip = clips?.find((c) => c.id === clipId) ?? null;
+        const clip = videoMode === 'library' ? clips?.find((c) => c.id === clipId) ?? null : null;
         slides = await recipe('video')!.build(
           ctx(
             clip
@@ -311,8 +363,14 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
       if (!list && made.length > 0) list = made[made.length - 1];
       if (cards.length === 0 && list) cards = enrichCards(wordListToCards(list), bank);
 
-      slides = await attachQuickGames({ slides, cards, gameCards, academyId, classId, teacherId, lessonName, listName: list?.name ?? lessonName });
-      const lesson = await createCurriculumLesson({
+      const unlinked = new Set(slides.filter(s => s.kind === 'game' && !s.templateId).map(s => s.id));
+      slides = await attachQuickGames({ slides, cards, gameCards, academyId, classId, teacherId, lessonName, listName: list?.name ?? lessonName, writes });
+      if (writes && list) {
+        for (const slide of slides) {
+          if (slide.kind === 'game' && slide.templateId && unlinked.has(slide.id)) slide.autoWordListId = list.id;
+        }
+      }
+      const input = {
         academyId,
         classId,
         name: lessonName,
@@ -321,9 +379,28 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
         level: null,
         playlist: slides,
         teacherId,
-      });
-      reportTourSuccess('lessonSaved', lesson.id);
-      onDone(lesson, created, action);
+      };
+      if (action === 'preview' && writes) {
+        const skipped: string[] = [];
+        input.playlist = slides.filter(s => {
+          if (s.kind !== 'game' || s.templateId || !['vocab', 'phonics', 'video', 'song'].includes(kind)) return true;
+          skipped.push(t(getGameCatalogEntry(s.gameType)?.nameKey ?? s.gameType));
+          return false;
+        });
+        if (!input.playlist.some(s => s.kind !== 'attendance')) {
+          notify(ko ? '이 구성에는 단어나 뜻이 더 필요해요. 단어장을 확인해 주세요.' : 'Add more words or meanings to use this plan.', 'error');
+        } else {
+          onPrepare({ writes, slides: input.playlist, name: lessonName, classId, list, cards, skipped,
+            minutes: style ? style.targetMinutes : normalTimeline ? minutes : approx ?? undefined });
+        }
+        setBusy(false);
+        return;
+      }
+      if (action !== 'preview') {
+        const lesson = await createCurriculumLesson(input);
+        reportTourSuccess('lessonSaved', lesson.id);
+        onDone(lesson, created, action);
+      }
     } catch {
       notify(t('quickLesson.failed'), 'error');
       setBusy(false);
@@ -338,10 +415,11 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
   const flowKey = kind === 'vocab' ? (vocabStyle === 'normal' ? null : vocabStyle) : kind === 'situation' ? (sit?.type === 'bank' ? 'bank' : sit ? 'role' : null) : kind;
   const approx = flowKey ? KIND_MINUTES[flowKey] : null;
   const showTimeline = kind === 'vocab' && vocabStyle !== 'contest';
+  if (preparing) return null;
 
   return (
     <div role="dialog" aria-modal="true" aria-label={t('quickLesson.title')} className="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/50 p-4">
-      <div className="max-h-[92dvh] w-full max-w-3xl space-y-5 overflow-y-auto rounded-2xl bg-surface-container-lowest p-6 shadow-xl">
+      <div inert={busy} aria-busy={busy} className="max-h-[92dvh] w-full max-w-3xl space-y-5 overflow-y-auto rounded-2xl bg-surface-container-lowest p-6 shadow-xl">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="font-headline-lg-mobile text-headline-lg-mobile text-deep-navy">{t('quickLesson.title')}</h2>
@@ -397,13 +475,20 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
                   <span className="material-symbols-outlined text-[20px]" aria-hidden>
                     {k.icon}
                   </span>
-                  {t(`quickLesson.kind_${k.id}`)}
+                  {k.id === 'reading' ? (ko ? '원서 읽기' : 'Reading') : t(`quickLesson.kind_${k.id}`)}
                 </span>
-                <span className="text-[13px] leading-4 text-on-surface-variant">{t(`quickLesson.kindDesc_${k.id}`)}</span>
+                <span className="text-[13px] leading-4 text-on-surface-variant">{k.id === 'reading' ? (ko ? '지문 읽기와 빈칸 연습' : 'Text and gap fill') : t(`quickLesson.kindDesc_${k.id}`)}</span>
               </button>
             ))}
           </div>
 
+          {kind === 'reading' && (
+            <div className="space-y-2 rounded-xl bg-surface-container-low p-3">
+              <input value={readingTitle} onChange={e => setReadingTitle(e.target.value)} className="w-full rounded-lg p-3" placeholder={ko ? '지문 제목 (선택)' : 'Title (optional)'} />
+              <textarea rows={5} value={reading} onChange={e => setReading(e.target.value)} className="w-full rounded-lg p-3" aria-label={ko ? '영어 지문' : 'English text'} placeholder="I can **see** the stars." />
+              <p className="text-sm">{ko ? '한 줄에 한 문장씩 넣어 주세요. **단어**를 표시하지 않으면 각 문장에서 긴 단어 하나를 가립니다.' : 'One sentence per line. Mark **words** or a long word per line will be hidden.'}</p>
+            </div>
+          )}
           {kind === 'vocab' && (
             <div className="space-y-2 rounded-xl bg-surface-container-low p-3">
               <div className="flex flex-wrap gap-2">
@@ -639,7 +724,24 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
           )}
         </section>
 
-        {showTimeline ? (
+        {normalTimeline && styles.length > 0 && (
+          <section className="space-y-2 rounded-xl bg-primary/5 p-4">
+            <label className="block font-bold">{ko ? '내 수업 스타일' : 'My lesson styles'}
+              <select value={styleId} onChange={e => setStyleId(e.target.value)} className="mt-2 block min-h-11 w-full rounded-lg bg-white px-3">
+                <option value="">{ko ? '시간에 맞춰 추천받기' : 'Plan by duration'}</option>
+                {styles.map(s => <option key={s.id} value={s.id}>{s.name} · {s.slides.length}{ko ? '개 활동' : ' activities'}{s.targetMinutes ? ' · ' + s.targetMinutes + t('quickLesson.min') : ''}</option>)}
+              </select>
+            </label>
+            {style && <p className="text-sm">{ko ? '활동 순서와 설정은 유지하고 지금 선택한 단어로 내용을 바꿔요.' : 'Keep this order and settings with your current words.'}</p>}
+            {style?.personal && <button type="button" className="min-h-11 text-sm underline" onClick={() => {
+              if (!window.confirm(ko ? '이 스타일을 삭제할까요?' : 'Delete this style?')) return;
+              deleteStyle(scope, style.id);
+              setStyleId('');
+              refresh();
+            }}>{ko ? '스타일 삭제' : 'Delete style'}</button>}
+          </section>
+        )}
+        {style ? null : showTimeline ? (
           <>
             {!reviewTimeline && <section className="space-y-2">
               <h3 className="font-title-md text-title-md text-on-surface">3. {t('quickLesson.q3')}</h3>
@@ -723,12 +825,22 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
               {t('quickLesson.flowTitle')}
               {approx ? ` · ${t('quickLesson.approxMin', { n: approx })}` : ''}
             </h3>
-            <p className="font-body-md text-body-md text-on-surface-variant">{flowKey ? t(`quickLesson.flow_${flowKey}`) : t('quickLesson.flowPick')}</p>
+            <p className="font-body-md text-body-md text-on-surface-variant">{kind === 'reading' ? (ko ? '한 줄씩 읽기 → 빈칸 채우기' : 'Read line by line → Fill the gaps') : flowKey ? t(`quickLesson.flow_${flowKey}`) : t('quickLesson.flowPick')}</p>
             <p className="font-caption text-caption text-on-surface-variant">{t('quickLesson.flowNote')}</p>
           </section>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        {normalTimeline && !style && <div className="space-y-2">
+          <p className="text-sm font-bold">{ko ? '자동 준비에 추가할 활동' : 'Include in automatic preparation'}</p>
+          <div className="flex flex-wrap gap-5">
+            <label><input type="checkbox" checked={quiz} onChange={e => setQuiz(e.target.checked)} /> {ko ? '마무리 퀴즈' : 'Final quiz'}</label>
+            <label><input type="checkbox" checked={worksheet} onChange={e => setWorksheet(e.target.checked)} /> {ko ? '활동지' : 'Worksheet'}</label>
+          </div>
+        </div>}
+        <button type="button" disabled={!ready || busy} onClick={() => void make('preview')} className="min-h-14 w-full rounded-2xl bg-primary px-5 font-bold text-on-primary disabled:opacity-50">
+          {busy ? t('quickLesson.making') : ko ? '자동으로 수업 준비하기' : 'Auto-prepare lesson'}
+        </button>
+        {!style && <div className="flex flex-wrap gap-2">
           <button type="button" disabled={!ready || busy} onClick={() => void make('start')} className="min-h-12 rounded-full bg-primary px-6 font-label-md text-label-md text-on-primary hover:bg-primary-container disabled:opacity-50">
             {busy ? t('quickLesson.making') : `▶ ${t('quickLesson.startNow')}`}
           </button>
@@ -738,7 +850,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
           <button type="button" disabled={!ready || busy} onClick={() => void make('edit')} className="min-h-12 rounded-full border border-outline-variant px-6 font-label-md text-label-md text-on-surface-variant disabled:opacity-50">
             {t('quickLesson.editMore')}
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

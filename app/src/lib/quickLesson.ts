@@ -1,3 +1,5 @@
+import { parseReadingText } from './readingLines';
+import type { PreparationWrites } from './lessonPreparation';
 import { createGameTemplate, createWordList } from './api';
 import { makeUnscrambleTemplate } from './lessonRecipes';
 import { makeGrammarGameTemplates, type GrammarGames } from './grammarLesson';
@@ -124,6 +126,7 @@ export function quickRowsToSlides(rows: QuickRow[], words?: FullCardItem[], revi
 
 /** 게임 슬라이드마다 단어장으로 게임 내용(템플릿)을 만들어 붙인다(내용을 만들 수 없는 게임은 그대로) */
 export async function attachQuickGames(params: {
+  writes?: PreparationWrites;
   slides: LessonSlide[];
   cards: FullCardItem[];
   gameCards?: Map<string,FullCardItem[]>;
@@ -144,7 +147,7 @@ export async function attachQuickGames(params: {
       out.push(slide);
       continue;
     }
-    const tpl = await createGameTemplate({
+    const tpl = await (params.writes?.game ?? createGameTemplate)({
       academyId: params.academyId,
       classId: params.classId,
       gameType: slide.gameType,
@@ -201,7 +204,7 @@ export function parsePastedWords(text: string, bank: WordBankEntry[]): FullCardI
 /* ---------------- 수업 종류(질문 2) ---------------- */
 
 /** 가르칠 것의 종류 — 종류마다 이미 있는 수업 구성(레시피·노래·영상 수업)을 그대로 쓴다. */
-export type QuickKind = 'vocab' | 'grammar' | 'phonics' | 'situation' | 'video' | 'song';
+export type QuickKind = 'vocab' | 'grammar' | 'phonics' | 'situation' | 'video' | 'song' | 'reading';
 export const QUICK_KINDS: { id: QuickKind; icon: string }[] = [
   { id: 'vocab', icon: 'abc' },
   { id: 'grammar', icon: 'rule' },
@@ -209,6 +212,7 @@ export const QUICK_KINDS: { id: QuickKind; icon: string }[] = [
   { id: 'situation', icon: 'forum' },
   { id: 'video', icon: 'movie' },
   { id: 'song', icon: 'music_note' },
+  { id: 'reading', icon: 'menu_book' },
 ];
 
 /** 상황 표현 — 역할극 수업(레시피 있음) */
@@ -217,6 +221,17 @@ export type RoleplaySituation = (typeof ROLEPLAY_SITUATIONS)[number];
 
 /** 단어 수업의 진행 방식 */
 export type VocabStyle = 'normal' | 'contest' | 'review';
+
+/** 직접 표시한 낱말이 없으면 문장별 긴 낱말 하나를 가린다. 시간표시와 번역은 보존한다. */
+export function prepareReading(source: string) {
+  if (/\*\*[^*\n]+\*\*/.test(source)) return source;
+  return source.split(/\r?\n/).map(line => {
+    const en = parseReadingText(line)[0]?.en;
+    if (!en) return line;
+    const word = en.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g)?.sort((a, b) => b.length - a.length)[0];
+    return word ? line.replace(en, () => en.replace(word, '**' + word + '**')) : line;
+  }).join('\n');
+}
 
 export interface QuickHelpers {
   makeWordList: (words: FullCardItem[], name: string) => Promise<boolean>;
@@ -229,14 +244,14 @@ export interface QuickHelpers {
 }
 
 /** 수업 레시피·노래·영상 수업이 요구하는 "만들어 주는 함수"를 (학원·반·선생님)에 맞춰 만든다. */
-export function createQuickHelpers(p: { academyId: string; classId: string; teacherId: string; t: (k: string, o?: Record<string, unknown>) => string }): QuickHelpers {
+export function createQuickHelpers(p: { writes?: PreparationWrites; academyId: string; classId: string; teacherId: string; t: (k: string, o?: Record<string, unknown>) => string }): QuickHelpers {
   const lists: WordList[] = [];
   return {
     createdLists: () => lists,
     makeWordList: async (words, name) => {
       try {
         lists.push(
-          await createWordList({
+          await (p.writes?.list ?? createWordList)({
             academyId: p.academyId,
             classId: p.classId,
             name,
@@ -259,6 +274,7 @@ export function createQuickHelpers(p: { academyId: string; classId: string; teac
     },
     makeGrammarGames: (grammarId) =>
       makeGrammarGameTemplates({
+        writes: p.writes,
         grammarId,
         academyId: p.academyId,
         classId: p.classId,
@@ -269,6 +285,7 @@ export function createQuickHelpers(p: { academyId: string; classId: string; teac
       }),
     makeUnscramble: (grammarId) =>
       makeUnscrambleTemplate({
+        writes: p.writes,
         grammarId,
         academyId: p.academyId,
         classId: p.classId,
@@ -277,7 +294,7 @@ export function createQuickHelpers(p: { academyId: string; classId: string; teac
       }).catch(() => null),
     makeUnscrambleFromSentences: async (sentences, name) => {
       try {
-        const tpl = await createGameTemplate({
+        const tpl = await (p.writes?.game ?? createGameTemplate)({
           academyId: p.academyId,
           classId: p.classId,
           gameType: 'unscramble',
@@ -294,7 +311,7 @@ export function createQuickHelpers(p: { academyId: string; classId: string; teac
       const content = buildGameContent(gameType, words);
       if (!content) return null;
       try {
-        const tpl = await createGameTemplate({ academyId: p.academyId, classId: p.classId, gameType, name, items: content.items, config: content.config, teacherId: p.teacherId, });
+        const tpl = await (p.writes?.game ?? createGameTemplate)({ academyId: p.academyId, classId: p.classId, gameType, name, items: content.items, config: content.config, teacherId: p.teacherId, });
         return tpl.id;
       } catch {
         return null;
@@ -305,6 +322,7 @@ export function createQuickHelpers(p: { academyId: string; classId: string; teac
 
 /** 문장 은행의 상황 문장으로 연습 수업: 문장 배열하기 · 문장 잡기 · 번개 피하기 */
 export async function buildSentenceBankSlides(p: {
+  writes?: PreparationWrites;
   sentences: { en: string; ko: string }[];
   academyId: string;
   classId: string;
@@ -314,7 +332,7 @@ export async function buildSentenceBankSlides(p: {
   const slides: LessonSlide[] = [{ id: crypto.randomUUID(), kind: 'attendance', boardTheme: 'green' }];
   const make = async (gameType: GameType, label: (s: { en: string; ko: string }) => string) => {
     try {
-      const tpl = await createGameTemplate({
+      const tpl = await (p.writes?.game ?? createGameTemplate)({
         academyId: p.academyId,
         classId: p.classId,
         gameType,
