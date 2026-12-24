@@ -769,7 +769,7 @@ export default function LessonSlideSorter({
             </div>
           ) : (
             <>
-            <div className="mb-3 flex flex-wrap items-center gap-2 border-b border-outline-variant/40 pb-3">
+            <div data-slide-tools className="mb-3 flex flex-wrap items-center gap-2 border-b border-outline-variant/40 pb-3">
               <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-inverse-surface px-2 font-label-md text-label-md text-inverse-on-surface">
                 {slides.findIndex((s) => s.id === selected.id) + 1}
               </span>

@@ -236,7 +236,8 @@ export default function CurriculumPage() {
 
   useEffect(() => {
     if (!prepared || !assembling) return;
-    const delay = playlist.at(-1)?.kind === 'attendance' ? 850 : 1500;
+    const kind = playlist.at(-1)?.kind;
+    const delay = kind === 'attendance' ? 850 : kind === 'game' ? 1750 : 2050;
     const timer = window.setTimeout(() => {
       if (playlist.length < prepared.slides.length) setPlaylist(prepared.slides.slice(0, playlist.length + 1));
       else setAssembling(false);

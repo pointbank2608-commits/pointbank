@@ -86,7 +86,7 @@ export default function AttendanceBoard({
       <CanvasStageBox fitParent className="rounded-xl shadow-[0_8px_28px_rgba(0,0,0,0.15)]">
         <div className="absolute inset-0" style={boardSlideStyle(th)} />
         <div className="absolute inset-0 flex flex-col gap-[3cqh]" style={{ padding: th.frame ? '5cqh 6cqh' : '4cqh 5cqh', color: th.text, fontFamily: font }}>
-          <div className="flex items-center gap-[2cqh]">
+          <div data-build="title" className="flex items-center gap-[2cqh]">
             <span className="material-symbols-outlined" style={{ fontSize: '6cqh' }}>
               how_to_reg
             </span>
@@ -102,7 +102,7 @@ export default function AttendanceBoard({
           ) : list.length === 0 ? (
             <div style={{ fontSize: '3.4cqh', color: th.muted }}>{classId ? t('curriculum.attendance.noStudents') : t('curriculum.attendance.noClass')}</div>
           ) : (
-            <div className="grid min-h-0 flex-1 content-start gap-[2cqh] overflow-hidden" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+            <div data-build="roll" className="grid min-h-0 flex-1 content-start gap-[2cqh] overflow-hidden" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
               {list.map((s) => {
                 const on = present(s.id);
                 return (

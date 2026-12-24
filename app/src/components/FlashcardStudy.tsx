@@ -36,6 +36,7 @@ export default function FlashcardStudy({
   cards,
   onClose,
   inline = false,
+  keyboard = true,
   startShuffled = false,
 }: {
   title: string;
@@ -44,6 +45,7 @@ export default function FlashcardStudy({
   onClose?: () => void;
   /** true 면 전체 화면 덮개 대신 부모 칸(position:relative)을 꽉 채운다 — 커리큘럼 "카드로 외우기" 슬라이드. */
   inline?: boolean;
+  keyboard?: boolean;
   /** 섞은 순서로 시작 */
   startShuffled?: boolean;
 }) {
@@ -84,6 +86,7 @@ export default function FlashcardStudy({
   // → ← · PageDown/PageUp(발표 클리커)로 카드를 넘긴다. 커리큘럼 발표 중이면 첫·마지막 카드에서는
   // 키를 흘려보내 진행바가 이전·다음 슬라이드로 넘긴다(capture 단계에서 처리한 키만 전파를 막음).
   useEffect(() => {
+    if (!keyboard) return;
     function onKey(e: KeyboardEvent) {
       if (followerRef.current) return;
       const forward = e.key === 'ArrowRight' || e.key === 'PageDown';
@@ -107,7 +110,7 @@ export default function FlashcardStudy({
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onClose, cards.length]);
+  }, [onClose, cards.length, keyboard]);
 
   if (cards.length === 0) return null;
   const current = cards[order[pos]];
@@ -116,7 +119,7 @@ export default function FlashcardStudy({
   return (
     <div className={`${inline ? 'absolute inset-0' : 'fixed inset-0 z-50'} flex flex-col bg-inverse-surface p-4 sm:p-6`}>
       <div className="flex items-center justify-between text-inverse-on-surface">
-        <div className="font-label-md text-label-md tabular-nums">
+        <div data-build="title" className="font-label-md text-label-md tabular-nums">
           {title} · {pos + 1}/{cards.length}
         </div>
         <div className="flex items-center gap-2">
@@ -164,11 +167,11 @@ export default function FlashcardStudy({
             className="relative h-full w-full transition-transform duration-500 ease-in-out motion-reduce:transition-none [transform-style:preserve-3d]"
             style={{ transform: flipped ? 'rotateY(180deg)' : undefined }}
           >
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-8 rounded-3xl bg-surface-container-lowest px-8 py-10 shadow-xl [backface-visibility:hidden]">
+            <div data-build="card" className="absolute inset-0 flex flex-col items-center justify-center gap-8 rounded-3xl bg-surface-container-lowest px-8 py-10 shadow-xl [backface-visibility:hidden]">
               {current.image_url && (
                 <img src={current.image_url} alt="" className="max-h-[48%] max-w-full rounded-2xl object-contain" />
               )}
-              <div className="flex items-center gap-4">
+              <div data-build="word" className="flex items-center gap-4">
                 {current.front ? (
                   current.front
                 ) : (

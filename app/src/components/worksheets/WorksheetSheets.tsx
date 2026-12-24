@@ -193,7 +193,7 @@ function MatchSheet({ page, pictureMode, title, instruction, showMeaning = false
         title={title ?? t('materials.worksheet.sheet.matchTitle')}
         instruction={instruction ?? t(pictureMode ? 'materials.worksheet.sheet.matchPictureWord' : 'materials.worksheet.sheet.matchWordMeaning')}
       />
-      <div className="flex justify-between px-[4mm]">
+      <div data-build="match" className="flex justify-between px-[4mm]">
         <div className="flex w-fit flex-col gap-[5mm]">
           {page.left.map((side, i) => (
             <MatchCell key={i} side={side} label={String(i + 1)} dot="left" compact showCaption={showMeaning} />

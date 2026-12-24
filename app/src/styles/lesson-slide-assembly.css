@@ -1,0 +1,156 @@
+/* Only the live draft uses this choreography. Keep each element's final layout
+   from the first frame so late images and successive rows don't push text around. */
+[data-assembling] [data-slide-tools] > button { display: none; }
+[data-assembling] [data-prepared-slide] {
+  overflow: hidden;
+  container-type: inline-size;
+}
+[data-assembling] [data-prepared-slide="material"] {
+  container-type: size;
+  background: #e9eff8;
+}
+@media (min-width: 1024px) {
+  [data-assembling] [data-prepared-slide="material"] { height: clamp(300px, 56dvh, 620px); }
+}
+@media (max-width: 640px) {
+  [data-assembling] [data-lesson-slide-detail] { padding: 8px; }
+  [data-assembling] [data-prepared-slide]:is([data-prepared-slide="wordshow"], [data-prepared-slide="reading"], [data-prepared-slide="qna"], [data-prepared-slide="attendance"], [data-prepared-slide="drill"]) {
+    height: auto;
+    aspect-ratio: 16/10;
+  }
+}
+/* Fit a complete print page in the slide. PaperViewport scales its real contents. */
+[data-assembling] .lesson-paper-preview > :not(.lesson-paper-viewport) { display: none; }
+[data-assembling] .lesson-paper-viewport {
+  max-width: calc(68cqh - 8px);
+  margin-inline: auto;
+}
+[data-assembling] [data-prepared-slide="game"] .activity-game-example {
+  min-height: clamp(240px, 35dvh, 420px);
+  gap: 24px;
+}
+[data-assembling] [data-prepared-slide="game"] .activity-game-example > b {
+  max-width: 100%;
+  font-size: clamp(24px, 5.5cqw, 48px);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+[data-assembling] [data-prepared-slide="game"] .activity-game-choices > span {
+  padding: 10px clamp(10px, 2.5cqw, 24px);
+  font-size: clamp(15px, 2.6cqw, 22px);
+}
+[data-assembling] [data-build="card"] {
+  gap: 8px;
+  padding: 8px;
+}
+[data-assembling] [data-build="card"] [data-build="word"] {
+  min-width: 0;
+  max-width: 100%;
+  gap: 4px;
+}
+[data-assembling] [data-build="card"] [data-build="word"] > :first-child {
+  font-size: clamp(22px, min(9cqw, 5dvh), 54px);
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+[data-assembling] [data-build="card"] :is(button, .font-caption) { display: none; }
+[data-assembling] .activity-game-choices { gap: clamp(5px, 1.5cqw, 14px); }
+[data-assembling] .activity-game-choices > span { overflow-wrap: anywhere; max-width: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-assembling] [data-prepared-slide] {
+    --settle: cubic-bezier(.18,.84,.26,1.09);
+    --ink: #2468ff;
+    animation: lesson-paper .18s ease-out backwards;
+
+    &[data-prepared-slide="wordshow"], &[data-prepared-slide="reading"],
+    &[data-prepared-slide="drill"], &[data-prepared-slide="qna"] { --ink: #72f6df; }
+
+    & :is([data-build="title"], .tv-title, .workshop-chapter, .print-board header h3, .grammar-word-print-page h2) {
+      animation: lesson-write .32s .06s steps(12,end) backwards;
+    }
+    & [data-build="recall"] { animation: lesson-write .42s .13s steps(18,end) backwards; }
+    & :is([data-build="image"], [data-build="card"], .tv-video, .activity-word-example img) {
+      --from-x: -32px;
+      animation: lesson-place .46s .2s var(--settle) backwards, lesson-select .57s .22s ease-out backwards;
+    }
+    & :is([data-build="word"], [data-build="line"], [data-build="qa"] > :first-child,
+          .activity-game-example > b, .activity-word-example > b, .workshop-body > h2, .tv-en) {
+      --start: .24s;
+      animation: lesson-write .38s var(--start) steps(12,end) backwards,
+                 lesson-select .48s calc(var(--start) + .34s) ease-out backwards;
+    }
+    & [data-build="word"] { --start: .5s; width: fit-content; max-width: 100%; }
+    & [data-build="recall"] ~ * [data-build="word"] { --start: .92s; }
+    & [data-build="recall"] ~ * [data-build="meaning"] { animation-delay: .51s, .55s; }
+    & .activity-game-example > b { --start: .1s; }
+    & :is([data-build="word"], .activity-game-example > b) {
+      position: relative;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -7px;
+        pointer-events: none;
+        --handle: radial-gradient(circle, white 2px, var(--ink) 2.5px 3.5px, transparent 4px);
+        background: var(--handle) top left, var(--handle) top right,
+                    var(--handle) bottom left, var(--handle) bottom right;
+        background-size: 8px 8px;
+        background-repeat: no-repeat;
+        animation: lesson-handles .48s calc(var(--start) + .34s) ease-out both;
+      }
+    }
+    & :is([data-build="meaning"], [data-build="qa"] > :last-child, .tv-ko, .workshop-prompt) {
+      --from-x: 24px;
+      animation: lesson-place .36s .85s var(--settle) backwards, lesson-select .52s .89s ease-out backwards;
+    }
+    & [data-build="example"] { animation: lesson-write .42s 1.2s steps(18,end) backwards; }
+    & :is([data-build="card"] img, .print-board header p) {
+      animation: lesson-place .32s .36s var(--settle) backwards;
+    }
+    & :is([data-build="rows"], [data-build="roll"], [data-build="match"] > div,
+          .activity-game-choices, .activity-ttt, .activity-balls, .activity-balloons,
+          .activity-sg-choice, .guided-practice, .grammar-scene-grid, .grammar-word-print-page ol) > *,
+    & .print-card {
+      --order: 8;
+      --start: calc(var(--base, .48s) + var(--order) * var(--step, .095s));
+      animation: lesson-place .34s var(--start) var(--settle) backwards,
+                 lesson-select .36s calc(var(--start) + .08s) ease-out backwards;
+      &:nth-child(1) { --order: 0; }
+      &:nth-child(2) { --order: 1; }
+      &:nth-child(3) { --order: 2; }
+      &:nth-child(4) { --order: 3; }
+      &:nth-child(5) { --order: 4; }
+      &:nth-child(6) { --order: 5; }
+      &:nth-child(7) { --order: 6; }
+      &:nth-child(8) { --order: 7; }
+    }
+    & [data-build="roll"] { --base: .16s; --step: .025s; }
+    & [data-build="rows"] { --base: .65s; }
+    & [data-build="rows"] button { animation: lesson-place .32s 1.18s var(--settle) backwards; }
+    & [data-build="match"] > :first-child { --from-x: -28px; }
+    & [data-build="match"] > :last-child { --base: .68s; --from-x: 28px; }
+    & .activity-game-choices { --step: .17s; }
+    & .activity-game-choices > :nth-child(n+5) { --order: 4; }
+    & .activity-game-choices > :nth-child(odd) { --from-x: -18px; }
+    & .activity-game-choices > :nth-child(even) { --from-x: 18px; }
+    & :is(.activity-ttt, .activity-balls) { --base: .16s; --step: .11s; }
+    & .activity-example-tags { animation: lesson-place .25s 1.22s ease-out backwards; }
+  }
+}
+
+@keyframes lesson-paper { from { opacity: .35; } }
+@keyframes lesson-handles {
+  0%, 100% { opacity: 0; }
+  22%, 66% { opacity: 1; }
+}
+@keyframes lesson-write {
+  from { clip-path: inset(-6px 100% -6px -6px); }
+  to { clip-path: inset(-6px); }
+}
+@keyframes lesson-place {
+  from { opacity: 0; translate: var(--from-x, 0px) 18px; scale: .91; }
+}
+@keyframes lesson-select {
+  0%, 100% { outline: 2px solid transparent; outline-offset: 6px; }
+  22%, 66% { outline: 2px solid var(--ink); outline-offset: 2px; }
+}

@@ -171,7 +171,7 @@ export default function QnaBoard({
       <CanvasStageBox fitParent className="rounded-xl shadow-[0_8px_28px_rgba(0,0,0,0.15)]">
         <div className="absolute inset-0" style={boardSlideStyle(th)} />
         <div className="absolute inset-0 flex flex-col" style={{ padding: th.frame ? '5cqh 6cqh' : '4cqh 5cqh', color: th.text, fontFamily: font }}>
-          <div className="flex items-center gap-[1.5cqh]" style={{ fontSize: '2.6cqh', color: th.muted }}>
+          <div data-build="title" className="flex items-center gap-[1.5cqh]" style={{ fontSize: '2.6cqh', color: th.muted }}>
             <span className="material-symbols-outlined" style={{ fontSize: '1.2em' }}>
               forum
             </span>
@@ -181,7 +181,7 @@ export default function QnaBoard({
             </span>
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col justify-center gap-[4cqh]">
+          <div data-build="qa" className="flex min-h-0 flex-1 flex-col justify-center gap-[4cqh]">
             <div className="flex items-start gap-[2cqh]">
               <span className="shrink-0 rounded-[1.5cqh] px-[1.6cqh] font-bold" style={{ fontSize: long ? '5cqh' : '6.5cqh', background: th.accent, color: textOnAccent(th.accent) }}>
                 Q

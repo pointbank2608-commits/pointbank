@@ -177,7 +177,7 @@ export default function WordShowBoard({
       <CanvasStageBox fitParent className="rounded-xl shadow-[0_8px_28px_rgba(0,0,0,0.15)]">
         <div className="absolute inset-0" style={boardSlideStyle(th)} />
         <div className="absolute inset-0 flex flex-col" style={{ padding: th.frame ? '5cqh 6cqh' : '4cqh 5cqh', color: th.text, fontFamily: font }}>
-          <div className="flex items-center gap-[1.5cqh]" style={{ fontSize: '2.6cqh', color: th.muted }}>
+          <div data-build="title" className="flex items-center gap-[1.5cqh]" style={{ fontSize: '2.6cqh', color: th.muted }}>
             <span className="material-symbols-outlined" style={{ fontSize: '1.2em' }}>
               menu_book
             </span>
@@ -186,7 +186,7 @@ export default function WordShowBoard({
               {Math.min(idx, list.length - 1) + 1} / {list.length}
             </span>
           </div>
-          {recall && <p className="text-center font-bold" style={{fontSize:'3.4cqh'}}>
+          {recall && <p data-build="recall" className="text-center font-bold" style={{fontSize:'3.4cqh'}}>
             {recallPrompt}
             {recall === 'sentence' && card.example?.toLowerCase().includes(card.word.toLowerCase()) &&
               <span className="mt-1 block">{card.example.replace(new RegExp(card.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '_____')}</span>}
@@ -194,20 +194,20 @@ export default function WordShowBoard({
           <div key={card.id} className={`flex min-h-0 flex-1 items-center gap-[5cqh] ${withImage ? '' : 'justify-center text-center'}`}>
             {card.imageUrl && (
               <div
-                className="flex h-[62cqh] w-[62cqh] shrink-0 items-center justify-center overflow-hidden rounded-[3cqh] transition-all duration-500"
+                data-build="image" className="flex h-[62cqh] w-[62cqh] shrink-0 items-center justify-center overflow-hidden rounded-[3cqh] transition-all duration-500"
                 style={{ background: '#ffffff', opacity: has('image') ? 1 : 0, transform: has('image') ? 'scale(1)' : 'scale(0.9)' }}
               >
                 <img src={card.imageUrl} alt="" className="h-full w-full object-contain p-[2cqh]" />
               </div>
             )}
             <div className={`flex min-w-0 flex-1 flex-col gap-[3cqh] ${withImage ? '' : 'items-center'}`}>
-              <div aria-hidden={!has('word')} className="flex items-center gap-[2cqh] transition-opacity duration-300" style={{ opacity: has('word') ? 1 : 0 }}>
+              <div data-build="word" aria-hidden={!has('word')} className="flex items-center gap-[2cqh] transition-opacity duration-300" style={{ opacity: has('word') ? 1 : 0 }}>
                 <span className="font-bold leading-none" style={{ fontSize: card.word.length > 12 ? '9cqh' : '13cqh' }}>
                   {card.patternMarked ? <PhonicsMarkedWord pattern={card.patternMarked} /> : card.word}
                 </span>
                 {has('word') && speakBtn(card.word, '8cqh')}
               </div>
-              <div aria-hidden={!has('meaning')} className="flex flex-wrap items-baseline gap-[1.5cqh] transition-opacity duration-300" style={{ opacity: has('meaning') ? 1 : 0 }}>
+              <div data-build="meaning" aria-hidden={!has('meaning')} className="flex flex-wrap items-baseline gap-[1.5cqh] transition-opacity duration-300" style={{ opacity: has('meaning') ? 1 : 0 }}>
                 {card.partOfSpeech && (
                   <span className="rounded-full px-[1.6cqh] py-[0.4cqh]" style={{ fontSize: '3cqh', background: th.chip, color: th.muted }}>
                     {card.partOfSpeech}
@@ -216,7 +216,7 @@ export default function WordShowBoard({
                 <span style={{ fontSize: '7cqh', color: th.accent }}>{card.meaning}</span>
               </div>
               {card.example && (
-                <div aria-hidden={!has('example')} className="flex items-start gap-[1.5cqh] transition-opacity duration-300" style={{ opacity: has('example') ? 1 : 0 }}>
+                <div data-build="example" aria-hidden={!has('example')} className="flex items-start gap-[1.5cqh] transition-opacity duration-300" style={{ opacity: has('example') ? 1 : 0 }}>
                   <span className="min-w-0">
                     <span className="block" style={{ fontSize: '4.6cqh', lineHeight: 1.35 }}>{card.example}</span>
                     {card.exampleKo && (

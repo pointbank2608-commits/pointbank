@@ -50,6 +50,7 @@ export default function LessonSlideContent({
   onCanvasAudio,
   onGrammarCue,
   preview = false,
+  assemblyPreview = false,
 }: {
   slide: LessonSlide;
   /** 수업 단어(카드로 외우기·단어 소개·문법 "우리 단어장 예문") */
@@ -66,6 +67,8 @@ export default function LessonSlideContent({
   onCanvasAudio?: () => void;
   onGrammarCue?: (action: 'shown' | 'submitted' | 'hint' | 'revealed', stageIndex: number) => void;
   preview?: boolean;
+  /** Show the complete first example without starting classroom interactions. */
+  assemblyPreview?: boolean;
 }) {
   const { t } = useTranslation();
   const runner=useOptionalLessonRunner()?.runner;
@@ -128,7 +131,7 @@ export default function LessonSlideContent({
         <DrillBoard
           key={slide.id}
           slide={clipPack?.grammar && clipPack.grammar.sentence === slide.sentence ? { ...slide, time: clipPack.grammar.time } : slide}
-          interactive
+          interactive={!assemblyPreview}
           videoUrl={student ? undefined : slide.videoUrl}
         />
       </div>
@@ -144,7 +147,7 @@ export default function LessonSlideContent({
           title={slide.title}
           videoUrl={student ? undefined : slide.videoUrl}
           themeId={slide.boardTheme ?? 'green'}
-          interactive
+          interactive={!assemblyPreview}
           initialShowKo={!!slide.showKo}
           observation={grammarWordObservation}
         />
@@ -166,6 +169,7 @@ export default function LessonSlideContent({
     return (
       <div className={fill?boardBox:"h-[560px] w-full max-w-5xl"}>
         <ShadowBoard
+          interactive={!assemblyPreview}
           key={slide.id}
           rememberKey={preview ? undefined : `lesson:${slide.id}`}
           source={slide.source}
@@ -185,6 +189,7 @@ export default function LessonSlideContent({
     return (
       <div className={boardBox}>
         <ReadingBoard
+          interactive={!assemblyPreview}
           key={slide.id}
           source={slide.source}
           title={slide.title}
@@ -205,6 +210,7 @@ export default function LessonSlideContent({
     return (
       <div className={boardBox}>
         <GrammarBoard
+          interactive={!assemblyPreview}
           key={slide.id}
           point={point}
           mode="classroom"
@@ -225,7 +231,7 @@ export default function LessonSlideContent({
           key={slide.id}
           words={words}
           themeId={slide.boardTheme ?? 'green'}
-          interactive
+          interactive={!assemblyPreview}
           shuffle={!!slide.shuffle}
           autoSpeak={slide.autoSpeak !== false}
           recall={slide.recall}
@@ -265,7 +271,7 @@ export default function LessonSlideContent({
     }
     return (
       <div className={fill ? 'absolute inset-0' : 'relative h-[80vh] overflow-hidden rounded-2xl'}>
-        <FlashcardStudy key={slide.id} inline startShuffled={!!slide.shuffle} title={t('curriculum.slides.kindStudy')} cards={studyCards} />
+        <FlashcardStudy key={slide.id} inline keyboard={!assemblyPreview} startShuffled={!!slide.shuffle} title={t('curriculum.slides.kindStudy')} cards={studyCards} />
       </div>
     );
   }

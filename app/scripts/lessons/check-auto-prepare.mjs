@@ -34,6 +34,7 @@ try {
   assert.equal(await form.locator('[data-assembling] [data-lesson-slide-detail]').count(),1);
   await page.screenshot({path:'output/lesson-ux/prepare-building.png'});
   await click('결과 바로 보기');
+  assert.equal(await form.locator('[data-assembling]').count(),0);
   assert.equal(await steps.count(),10);
   await steps.nth(8).click();
   const options = form.locator('[data-prepared-slide] .activity-game-choices span');
@@ -72,6 +73,7 @@ try {
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.setViewportSize({width:390,height:844});
   await click('자동으로 수업 준비하기');
+  assert.equal(await form.locator('[data-assembling]').count(),0);
   await steps.nth(8).click();
   assert.equal(await steps.count(),9);
   const choices = await options.allTextContents();
@@ -144,11 +146,33 @@ try {
   await click('다른 반');
   await click('내 단어장');
   await list.selectOption('words-c');
+  // Watch real preview parts, excluding the thumbnail copy and the regular player.
+  await page.evaluate(() => {
+    window.buildEvents = [];
+    document.addEventListener('animationstart', event => {
+      const el = event.target;
+      if (!['lesson-write', 'lesson-place'].includes(event.animationName)) return;
+      const preview = el.closest('[data-assembling] [data-prepared-slide]');
+      const part = el.dataset.build || (el.matches('.activity-game-choices > span') ? 'choice'
+        : el.matches('[data-build="match"] > div > div') ? 'cell' : null);
+      if (part) window.buildEvents.push([preview?.dataset.preparedSlide, part, el.textContent]);
+    });
+  });
   await click('자동으로 수업 준비하기');
   await form.locator('[data-assembling]').waitFor();
   await form.locator('[data-assembling]').waitFor({state:'hidden',timeout:30000});
   assert.equal(await steps.count(),10);
   assert.ok(await steps.last().evaluate(s => s.classList.contains('border-primary')));
+  const events = await page.evaluate(() => window.buildEvents);
+  assert.ok(events.every(([kind]) => kind), 'animations must stay inside the active preview');
+  const words = events.filter(([kind]) => kind === 'wordshow');
+  assert.ok(words.some(([,part,word]) => part === 'word' && /red|blue|green|yellow/.test(word)));
+  assert.ok(words.some(([,part]) => part === 'meaning'));
+  assert.ok(events.filter(([,part]) => part === 'choice').length >= 2);
+  assert.ok(events.filter(([,part]) => part === 'cell').length >= 2);
+  assert.equal(await form.evaluate(el => el.getAnimations({subtree:true})
+    .some(a => a.animationName?.startsWith('lesson-'))), false);
+  console.log('PASS word, meaning, game choices and worksheet cells animate only during preparation');
   assert.equal((await data()).templates.length,pasted.templates.length);
   await form.locator('input[type="text"]').first().fill('다른 반 색깔 수업');
   await steps.nth(8).click();

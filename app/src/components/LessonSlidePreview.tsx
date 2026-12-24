@@ -7,6 +7,7 @@ import { phonicsSlideState, type lessonPhonicsTopic } from '../lib/phonicsLesson
 import { PresentSyncContext } from '../lib/presentSync';
 import type { FullCardItem, GameTemplate, LessonSlide, PhonicsBankEntry } from '../lib/types';
 import { GRAMMAR_WORD_SHEET } from '../lib/grammarCoreWords';
+import '../styles/lesson-slide-assembly.css';
 import AccessibleDialog from './AccessibleDialog';
 import AttendanceBoard from './AttendanceBoard';
 import { LessonActivityExample } from './LessonActivityExample';
@@ -79,8 +80,7 @@ export default function LessonSlidePreview({ slide, lessonSlides, title, cards, 
   } else if (slide.kind === 'attendance') {
     content = <AttendanceBoard academyId={academyId} classId={classId} teacherId={null} themeId={slide.boardTheme} interactive={false} />;
   } else {
-    const previewSlide = inline && slide.kind === 'wordshow' ? { ...slide, autoSpeak: false } : slide;
-    content = <LessonSlideContent slide={previewSlide} lessonSlides={lessonSlides} words={cards} lessonName={title} attendance={null} fill preview />;
+    content = <LessonSlideContent slide={slide} lessonSlides={lessonSlides} words={cards} lessonName={title} attendance={null} fill preview assemblyPreview={inline} />;
   }
   if (inline) return (
     <div data-prepared-slide={slide.kind} className="relative mb-3 h-[clamp(260px,42dvh,520px)] overflow-auto rounded-xl bg-surface-container-lowest">

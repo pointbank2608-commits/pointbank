@@ -138,7 +138,7 @@ export default function ReadingBoard({
             <span className="material-symbols-outlined" style={{ fontSize: '1.2em' }}>
               {mode === 'cloze' ? 'hearing' : 'lyrics'}
             </span>
-            <span className="truncate">{title || t('curriculum.reading.defaultTitle')}</span>
+            <span data-build="title" className="truncate">{title || t('curriculum.reading.defaultTitle')}</span>
             {mode === 'lines' && lines.length > 0 && (
               <span className="ml-auto rounded-full px-[1.4cqh]" style={{ background: th.chip }}>
                 {idx + 1} / {lines.length}
@@ -157,7 +157,7 @@ export default function ReadingBoard({
             </div>
           ) : mode === 'lines' ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-[3cqh] text-center">
-              <div className="font-bold leading-snug" style={{ fontSize: plainText(line.en).length > 40 ? '6cqh' : '7.5cqh' }}>
+              <div data-build="line" className="font-bold leading-snug" style={{ fontSize: plainText(line.en).length > 40 ? '6cqh' : '7.5cqh' }}>
                 <Marked text={line.en} />
               </div>
               {showKo && line.ko && (
@@ -165,7 +165,7 @@ export default function ReadingBoard({
               )}
             </div>
           ) : (
-            <ol className="mt-[2cqh] flex min-h-0 flex-1 flex-col justify-center gap-[1cqh] overflow-y-auto pb-[6cqh]" style={{ fontSize: `${clozeSize}cqh` }}>
+            <ol data-build="rows" className="mt-[2cqh] flex min-h-0 flex-1 flex-col justify-center gap-[1cqh] overflow-y-auto pb-[6cqh]" style={{ fontSize: `${clozeSize}cqh` }}>
               {pageLines.map((l, pi) => {
                 const li = pageStart + pi;
                 return (

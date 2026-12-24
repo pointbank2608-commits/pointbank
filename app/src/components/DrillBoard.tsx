@@ -94,7 +94,7 @@ export default function DrillBoard({
       <CanvasStageBox fitParent className="rounded-xl shadow-[0_8px_28px_rgba(0,0,0,0.15)]">
         <div className="absolute inset-0" style={boardSlideStyle(th)} />
         <div className="absolute inset-0 flex flex-col" style={{ padding: th.frame ? '5cqh 6cqh' : '4cqh 5cqh', color: th.text, fontFamily: font }}>
-          <div className="flex items-center gap-[1.5cqh]" style={{ fontSize: '2.6cqh', color: th.muted }}>
+          <div data-build="title" className="flex items-center gap-[1.5cqh]" style={{ fontSize: '2.6cqh', color: th.muted }}>
             <span className="material-symbols-outlined" style={{ fontSize: '1.2em' }}>
               swap_horiz
             </span>
@@ -108,14 +108,14 @@ export default function DrillBoard({
 
           {/* 본보기 문장은 늘 위에 작게(첫 화면에선 크게) */}
           <div className={`flex flex-col ${shown === 0 ? 'min-h-0 flex-1 justify-center gap-[3cqh]' : 'gap-[0.8cqh] pt-[2cqh]'}`}>
-            <div className="font-bold leading-tight" style={{ fontSize: shown === 0 ? (slide.sentence.length > 50 ? '7cqh' : '9cqh') : '3.6cqh' }}>
+            <div data-build="line" className="font-bold leading-tight" style={{ fontSize: shown === 0 ? (slide.sentence.length > 50 ? '7cqh' : '9cqh') : '3.6cqh' }}>
               “{slide.sentence}”
             </div>
             {slide.sentenceKo && (
               <div style={{ fontSize: shown === 0 ? '4.2cqh' : '2.6cqh', color: th.muted }}>{slide.sentenceKo}</div>
             )}
             <div
-              className="self-start rounded-[1.5cqh] px-[2cqh] py-[1cqh]"
+              data-build="meaning" className="self-start rounded-[1.5cqh] px-[2cqh] py-[1cqh]"
               style={{ fontSize: shown === 0 ? '4.8cqh' : '2.8cqh', background: th.chip, color: th.accent }}
             >
               {slide.point}
