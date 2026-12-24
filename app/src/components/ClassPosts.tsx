@@ -40,7 +40,7 @@ function PostVideo({media, postId, token}: {media:PostMedia; postId:string; toke
   return <video controls autoPlay playsInline className="max-h-96 w-full rounded-lg bg-black" src={url}/>;
 }
 
-function PostCard({post,token,onRefresh}: {post:ClassPost;token?:string;onRefresh:()=>Promise<void>}) {
+function PostCard({post,token,onRefresh,fullBody}: {post:ClassPost;token?:string;onRefresh:()=>Promise<void>;fullBody?:boolean}) {
   const label = useLabels();
   const [editing,setEditing]=useState(false);
   const [body,setBody]=useState(post.body);
@@ -81,7 +81,9 @@ function PostCard({post,token,onRefresh}: {post:ClassPost;token?:string;onRefres
       <label className="block"><input type="checkbox" role="switch" checked={open} onChange={e=>setOpen(e.target.checked)}/> {label('학부모 댓글 허용','Allow parent comments')}</label>
       <button className={button} disabled={busy} onClick={()=>setEditing(false)}>{label('취소','Cancel')}</button>{' '}
       <button className={primary} disabled={busy||(!body.trim()&&!post.attachments.length)} onClick={()=>void save()}>{label('저장','Save')}</button>
-    </div> : post.body && <PostBody body={post.body}/>}
+    </div> : post.body && (fullBody
+      ? <p className="whitespace-pre-wrap text-base leading-6 [overflow-wrap:anywhere]">{post.body}</p>
+      : <PostBody body={post.body}/>)}
     <PhotoGallery photos={post.attachments.filter(m=>m.kind==='image')} postId={post.id} token={token}/>
     {post.attachments.filter(m=>m.kind==='video').map(media=><PostVideo key={media.path} media={media} postId={post.id} token={token}/>)}
     {!token && !editing && <button className={button} onClick={()=>{setBody(post.body);setOpen(post.comments_open);setEditing(true)}}>{label('게시물 수정','Edit post')}</button>}
@@ -123,6 +125,7 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
   const [body,setBody]=useState('');
   const [open,setOpen]=useState(true);
   const [files,setFiles]=useState<FileDraft[]>([]);
+  const [photoOverflow,setPhotoOverflow]=useState(0);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   const lock=useRef(false);
@@ -159,10 +162,15 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
     });
   }
   function add(list:FileList|null) {
-    if((list?.length??0)>20-files.length) {
-      setError(label('사진을 '+(20-files.length)+'장 더 추가할 수 있어요.','You can add '+(20-files.length)+' more photos.'));
+    const excess=files.length+(list?.length??0)-20;
+    if(excess>0) {
+      if(kind==='lesson') {
+        setError('');
+        setPhotoOverflow(excess);
+      } else setError(label('사진을 '+(20-files.length)+'장 더 추가할 수 있어요.','You can add '+(20-files.length)+' more photos.'));
       return;
     }
+    setPhotoOverflow(0);
     const valid: FileDraft[]=[];
     let invalid=false;
     for(const file of Array.from(list??[])) {
@@ -178,6 +186,7 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
     lock.current = true;
     setBusy(true);
     setError('');
+    setPhotoOverflow(0);
     try {
       await discardPostMedia(removed.filter(f => f.status !== 'ready').map(f => f.path));
       if (close) cancel();
@@ -259,6 +268,10 @@ function Composer({classId,classes,userId,kind,done,cancel}:TeacherProps & {kind
       </div>{f.status==='failed' && <small>{label('업로드 실패','Upload failed')}</small>}</li>)}</ol>
     <label className={button+' inline-flex cursor-pointer items-center focus-within:ring-2'}>＋ {label('사진 추가','Add photos')}
       <input className="sr-only" type="file" multiple accept={Object.keys(mediaTypes).filter(t=>t.startsWith('image/')).join(',')} onChange={e=>{add(e.target.files);e.target.value=''}}/></label>
+    {photoOverflow>0 && <p role="alert" className="text-error">{label(
+      '사진은 최대 20장까지 첨부할 수 있어요. '+photoOverflow+'장을 빼고 다시 선택해 주세요.',
+      'You can attach up to 20 photos. Please select '+photoOverflow+' fewer and try again.'
+    )}</p>}
     <label className="block"><input type="checkbox" role="switch" checked={open} onChange={e=>setOpen(e.target.checked)}/> {label('학부모 댓글 허용','Allow parent comments')}</label>
     {error && <p role="alert" className="text-error">{error}</p>}
     </fieldset><footer className="flex flex-wrap items-center justify-between gap-2 border-t">
@@ -294,7 +307,7 @@ function Feed({classId,token,kind,legacy=[],author='',postId,onOpen}: {classId?:
       <strong>{p.title?.trim() || p.body.trim().split(/\r?\n/)[0] || label('첨부 게시글','Post with attachments')}</strong>
       <time dateTime={p.created_at}>{new Date(p.created_at).toLocaleDateString(label('ko-KR','en'),{month:'short',day:'numeric',timeZone:'Asia/Seoul'})}</time>
       <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-    </button> : <PostCard key={p.id} post={p} onRefresh={reload} token={token}/>)}
+    </button> : <PostCard key={p.id} post={p} onRefresh={reload} token={token} fullBody={!token && !!postId && kind==='lesson'}/>)}
     {posts && visible.length===0 && !error && <p>{kind==='announcement'?label('아직 등록된 공지가 없어요.','No announcements yet.'):label('아직 등록된 수업 소식이 없어요.','No class news yet.')}</p>}
   </>;
 }
@@ -314,6 +327,7 @@ export function TeacherClassPosts({kind,onKind,...props}:TeacherProps & {kind:Po
     onKind(post.kind);
     setRevision(n=>n+1);
   }
+  const lessonDetail=detail?.kind==='lesson';
   function closeDetail() {
     setDetail(null);
     setRevision(n=>n+1);
@@ -337,8 +351,10 @@ export function TeacherClassPosts({kind,onKind,...props}:TeacherProps & {kind:Po
     <Feed key={kind+'/'+revision} classId={props.classId} kind={kind} onOpen={post=>setDetail({id:post.id,classId:props.classId,kind})}/>
     {writing && <Composer {...props} kind={writing} cancel={()=>setWriting(null)} done={onPublished}/>}
     {detail && <AccessibleDialog label={heading(detail.kind)} onClose={closeDetail}>
-      <header className="flex items-center justify-between gap-3"><h2 className="font-bold">{props.classes.find(c=>c.id===detail.classId)?.name} · {heading(detail.kind)}</h2>
-        <button type="button" className={button} onClick={closeDetail}>{label('닫기','Close')}</button></header>
+      <header className={'flex items-center justify-between gap-3'+(lessonDetail?' px-4 pt-4 sm:px-6':'')}>
+        <h2 className={'font-bold'+(lessonDetail?' min-w-0 [overflow-wrap:anywhere]':'')}>{props.classes.find(c=>c.id===detail.classId)?.name} · {heading(detail.kind)}</h2>
+        <button type="button" className={button+(lessonDetail?' shrink-0':'')} onClick={closeDetail}>{label('닫기','Close')}</button>
+      </header>
       <Feed key={detail.id} classId={detail.classId} postId={detail.id} kind={detail.kind}/>
     </AccessibleDialog>}
   </section>;
