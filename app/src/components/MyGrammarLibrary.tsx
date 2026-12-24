@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
-import { grammarBoardContent, grammarSlidePoint, GRAMMAR_POINTS } from '../lib/grammar';
 import { listMyGrammar, saveMyGrammar, type GrammarPreset, type SavedGrammar } from '../lib/myGrammar';
-import GrammarContentEditor from './GrammarContentEditor';
-import GrammarBoard, {type GrammarBoardPosition} from './GrammarBoard';
+import {FocusBoard} from './grammar/focus/FocusBoard';
+import {FocusEditor} from './grammar/focus/FocusPicker';
+import {ChooseFocus} from './grammar/focus/ChooseFocus';
+import {resolveFocus,focusPreset} from './grammar/focus/resolve';
+import type {FocusPlan} from './grammar/focus/catalog';
 import AccessibleDialog from './AccessibleDialog';
 import { AiGrammarCreateButton } from './AiGrammarCreator';
 
-export default function MyGrammarLibrary({ onPick, onEdit, query = '' }: { onPick?: (block: GrammarPreset) => void; onEdit?:(block:GrammarPreset)=>void; query?: string }) {
+export default function MyGrammarLibrary({ onPick, query = '' }: { onPick?: (block: GrammarPreset) => void; query?: string }) {
   const { academy, profile } = useAuth();
   const { t } = useTranslation();
   const [refresh, setRefresh] = useState(0);
@@ -16,10 +18,19 @@ export default function MyGrammarLibrary({ onPick, onEdit, query = '' }: { onPic
   const [saved, setSaved] = useState('');
   const [rows, setRows] = useState<SavedGrammar[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [baseId, setBaseId] = useState(GRAMMAR_POINTS[0].id);
-  const [opened, setOpened] = useState<{ mode:'preview'|'edit'; block: GrammarPreset; previous?: SavedGrammar } | null>(null);
-  const previewPosition = useRef<GrammarBoardPosition | undefined>(undefined);
-  const point=opened && grammarSlidePoint({...opened.block,kind:'grammar',id:opened.block.grammarId});
+  const [choosing,setChoosing]=useState(false);
+  const [opened,setOpened]=useState<{plan:FocusPlan;edit:boolean;previous?:SavedGrammar}|null>(null);
+  const [saving,setSaving]=useState(false);
+  const [failure,setFailure]=useState(false);
+  async function store(plan:FocusPlan){
+    if(!academy||!profile||saving)return;
+    setSaving(true);setFailure(false);
+    try{
+      await saveMyGrammar(academy.id,profile.id,focusPreset(plan,opened?.previous?.block),opened?.previous);
+      setOpened(null);setSaved(scope);setRefresh(n=>n+1);
+    }catch{setFailure(true);setOpened(current=>current&&({...current,plan,edit:true}))}
+    finally{setSaving(false)}
+  }
   useEffect(() => {
     let active = true;
     setRows([]);
@@ -33,23 +44,14 @@ export default function MyGrammarLibrary({ onPick, onEdit, query = '' }: { onPic
   const [libraryQuery, setLibraryQuery] = useState('');
   const search = (onPick ? query : libraryQuery).trim().toLowerCase().split(/\s+/);
   const visible = rows.filter(({ block }) => {
-    const point = grammarSlidePoint({ ...block, kind: 'grammar', id: block.grammarId });
-    const text = [point?.grade, block.content.name, block.content.pattern, block.content.explain,
+    const point = resolveFocus(block);
+    const text = [point?.title, block.content.name, block.content.pattern, block.content.explain,
       ...(block.content.usage ?? []), ...block.content.examples].join(' ').toLowerCase();
     return search.every(term => text.includes(term));
   });
   return <section className="space-y-3">
     {!onPick && <div className="flex flex-wrap items-end gap-2">
-      <label className="grid gap-1 text-sm font-bold">{t('myGrammar.base')}
-        <select className="max-w-full rounded-lg border bg-white p-2" value={baseId} onChange={e => setBaseId(e.target.value)}>
-          {GRAMMAR_POINTS.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </label>
-      <button type="button" className="rounded-lg border border-primary px-4 py-2 font-bold text-primary" onClick={() => {
-        const point = GRAMMAR_POINTS.find(p => p.id === baseId)!;
-        previewPosition.current = undefined;
-        setOpened({ mode:'edit', block: { grammarId: point.id, content: grammarBoardContent(point), boardTheme:'green' } });
-      }}>{t('myGrammar.create')}</button>
+      <button type="button" className="rounded-lg border border-primary px-4 py-2 font-bold text-primary" onClick={()=>setChoosing(true)}>{t('myGrammar.create')}</button>
       <AiGrammarCreateButton onSaved={() => { setLibraryQuery(''); setSaved(scope); setRefresh(n => n + 1); }} />
     </div>}
     {!onPick && <input type="search" className="w-full rounded-lg border p-2" value={libraryQuery}
@@ -62,32 +64,33 @@ export default function MyGrammarLibrary({ onPick, onEdit, query = '' }: { onPic
     <div className="grid gap-2 sm:grid-cols-2">{visible.map(row => <div key={row.id} className="grid gap-1"><button type="button"
       className="rounded-xl border border-outline-variant bg-white p-3 text-left hover:border-primary"
       onClick={() => {
-        if(onPick && profile && academy){
-          onPick({ ...structuredClone(row.block), librarySource:{id:row.id,revision:row.revision,owner:profile.id,academy:academy.id} });
+        const plan=resolveFocus(row.block);
+        if(onPick && profile && academy && plan){
+          onPick({ ...structuredClone(focusPreset(plan,row.block)), librarySource:{id:row.id,revision:row.revision,owner:profile.id,academy:academy.id} });
           return;
         }
-        previewPosition.current = undefined;
-        setOpened({mode:'preview', block:row.block, previous:row});
+        if(plan){setFailure(false);setOpened({plan,edit:false,previous:row})}
       }}>
       <strong className="block">{row.block.content.name}</strong><span className="text-sm">{row.block.content.pattern.replaceAll('**','')}</span>
-    </button>{onEdit&&profile&&academy&&<button type="button" className="justify-self-end text-sm text-primary" onClick={()=>onEdit({...structuredClone(row.block),librarySource:{id:row.id,revision:row.revision,owner:profile.id,academy:academy.id}})}>문법 내용 수정</button>}</div>)}</div>
-    {opened?.mode==='preview' && point && <AccessibleDialog className="grammar-library-preview" label={t('myGrammar.preview')} onClose={()=>setOpened(null)}>
+    </button></div>)}</div>
+    {choosing&&<AccessibleDialog label="문법 선택" onClose={()=>setChoosing(false)}>
       <div className="space-y-3 p-4">
-        <header className="workshop-edit-toolbar">
-          <strong>{point.name}</strong>
-          <button type="button" onClick={()=>setOpened(null)}>{t('common.cancel')}</button>
-          <button type="button" className="workshop-save" onClick={()=>setOpened({...opened,mode:'edit'})}>{t('myGrammar.startEditing')}</button>
-        </header>
-        <div className="workshop-reading">
-          <GrammarBoard point={point} mode="prepare" keyboard={false} onPositionChange={next => { previewPosition.current = next; }}/>
-        </div>
+        <button type="button" onClick={()=>setChoosing(false)}>취소</button>
+        <ChooseFocus onChoose={plan=>{setChoosing(false);setFailure(false);setOpened({plan,edit:true})}}/>
       </div>
     </AccessibleDialog>}
-    {opened?.mode==='edit' && point && <GrammarContentEditor point={point} initialPosition={previewPosition.current} themeId={opened.block.boardTheme} saveLabel={t('myGrammar.save')} onClose={() => setOpened(null)}
-      onSave={async content => {
-        if (!academy || !profile) throw new Error('Missing account');
-        await saveMyGrammar(academy.id, profile.id, { ...opened.block, content }, opened.previous);
-        setRefresh(n => n+1);
-      }} />}
+    {opened&&<AccessibleDialog className="grammar-library-preview" label={t('myGrammar.preview')} onClose={()=>{if(!saving)setOpened(null)}}>
+      <fieldset disabled={saving} className="min-w-0 space-y-3 p-4">
+        {failure&&<p role="alert">{t('myGrammar.saveFailed')}</p>}
+        {opened.edit?<FocusEditor academyId={academy?.id} key={String(failure)+String(saving)} start plan={opened.plan} onSave={store} saveLabel={t('myGrammar.save')} onCancel={()=>setOpened(null)}/>:<>
+          <header className="workshop-edit-toolbar">
+            <strong>{opened.plan.title}</strong>
+            <button type="button" onClick={()=>setOpened(null)}>{t('common.cancel')}</button>
+            <button type="button" className="workshop-save" onClick={()=>setOpened({...opened,edit:true})}>{t('myGrammar.startEditing')}</button>
+          </header>
+          <FocusBoard plan={opened.plan}/>
+        </>}
+      </fieldset>
+    </AccessibleDialog>}
   </section>;
 }

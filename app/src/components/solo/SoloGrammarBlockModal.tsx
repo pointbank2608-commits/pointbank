@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GRAMMAR_POINTS } from '../../lib/grammar';
-import { curriculumFor, SCHOOLS, type SchoolId } from '../../lib/curriculumGrammar';
-import { buildFixErrorSteps, fixErrorItems, pitfallCount } from '../../lib/grammarBlocks';
-import type { SoloStep } from '../../lib/soloLessons';
-import { buildCondWriteSteps, buildOrderWriteSteps, sentencesForPointIds, writeSentenceCount } from '../../lib/writeBlocks';
+import { ChooseFocus } from '../grammar/focus/ChooseFocus';
+import { library,sentence } from '../grammar/focus/catalog';
+import { units } from '../grammar/focus/units';
+import { mistakes } from '../grammar/focus/mistakes';
+import { practice } from '../grammar/focus/practice';
+import { looseNorm, type SoloStep } from '../../lib/soloLessons';
+import { buildCondWriteSteps,buildOrderWriteSteps } from '../../lib/writeBlocks';
 import SoloPrintModal from './SoloPrintModal';
 
 type Kind = 'fix' | 'order' | 'cond';
@@ -16,30 +18,29 @@ type Kind = 'fix' | 'order' | 'cond';
  * 화면에서 풀거나 인쇄할 수 있다.
  */
 export default function SoloGrammarBlockModal({ lessonName, onCreate, onClose }: { lessonName: string; onCreate: (steps: SoloStep[]) => void; onClose: () => void }) {
-  const { t, i18n } = useTranslation();
-  const ko = i18n.language.startsWith('ko');
+  const { t } = useTranslation();
   const [kind, setKind] = useState<Kind>('fix');
-  const [school, setSchool] = useState<SchoolId>('middle');
-  const [gradeIdx, setGradeIdx] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [count, setCount] = useState(8);
   const [printing, setPrinting] = useState(false);
 
-  const grades = useMemo(() => curriculumFor(school, GRAMMAR_POINTS), [school]);
-  const grade = grades[Math.min(gradeIdx, Math.max(0, grades.length - 1))];
-  const ids = useMemo(() => [...picked], [picked]);
-  const itemsOf = (p: (typeof GRAMMAR_POINTS)[number]): number => (kind === 'fix' ? pitfallCount(p) : writeSentenceCount(p));
-
-  const steps = useMemo(() => {
-    if (kind === 'fix') return buildFixErrorSteps(ids, count);
-    const sentences = sentencesForPointIds(ids);
-    return kind === 'order' ? buildOrderWriteSteps(sentences, count) : buildCondWriteSteps(sentences, count);
-  }, [kind, ids, count]);
-  const available = useMemo(
-    () => (kind === 'fix' ? fixErrorItems(GRAMMAR_POINTS.filter((p) => picked.has(p.id))).length : sentencesForPointIds(ids).length),
-    [kind, picked, ids],
-  );
-
+  const selected=library.filter(t=>picked.has(t.id));
+  const items=useMemo(()=>{
+    const ids=[...new Set(library.filter(t=>picked.has(t.id)).flatMap(t=>t.ids))];
+    const errors:SoloStep[]=[];
+    const sentences=ids.flatMap(id=>{
+      const u=units[id];
+      const [wrong,right,why]=mistakes[id];
+      if(looseNorm(wrong)!==looseNorm(right))errors.push({t:'fixError',wrong,right,why,ko:right===u.example?u.translation:''});
+      return [[sentence(id),u.meaning],[u.example,u.translation],practice[id]]
+        .filter(([en,ko])=>ko&&en.split(/\s+/).length>=3&&en.split(/\s+/).length<=14)
+        .map(([en,ko])=>({en,ko,source:u.title}));
+    });
+    return {errors,sentences:sentences.filter((v,i)=>sentences.findIndex(s=>s.en===v.en)===i)};
+  },[picked]);
+  const steps=useMemo(()=>kind==='fix'?items.errors.slice(0,count):kind==='order'?
+    buildOrderWriteSteps(items.sentences,count):buildCondWriteSteps(items.sentences,count),[kind,items,count]);
+  const available=kind==='fix'?items.errors.length:items.sentences.length;
   const toggle = (id: string) =>
     setPicked((cur) => {
       const n = new Set(cur);
@@ -47,16 +48,6 @@ export default function SoloGrammarBlockModal({ lessonName, onCreate, onClose }:
       else n.add(id);
       return n;
     });
-  const toggleMany = (list: string[], on: boolean) =>
-    setPicked((cur) => {
-      const n = new Set(cur);
-      for (const id of list) {
-        if (on) n.add(id);
-        else n.delete(id);
-      }
-      return n;
-    });
-
   const chip = (on: boolean) => `rounded-full px-4 py-1.5 font-label-md text-label-md ${on ? 'bg-primary text-on-primary' : 'border border-outline-variant text-on-surface-variant hover:border-primary hover:text-primary'}`;
   const kindName = t(`soloGrammar.kind_${kind}`);
 
@@ -83,57 +74,10 @@ export default function SoloGrammarBlockModal({ lessonName, onCreate, onClose }:
           <p className="mt-1 font-caption text-caption text-on-surface-variant">{t(`soloGrammar.intro_${kind}`)}</p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {SCHOOLS.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => {
-                setSchool(s.id);
-                setGradeIdx(0);
-              }}
-              className={chip(school === s.id)}
-            >
-              {ko ? s.ko : s.en}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">{selected.map(t=><button type="button" className={chip(true)} key={t.id} onClick={()=>toggle(t.id)}>{t.title} ×</button>)}</div>
+        <div className="fg-scroll max-h-80 overflow-y-auto">
+          <ChooseFocus label="추가" onChoose={plan=>setPicked(old=>new Set([...old,plan.topic]))}/>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {grades.map((g, i) => (
-            <button key={g.grade} type="button" onClick={() => setGradeIdx(i)} className={chip(gradeIdx === i)}>
-              {g.grade}
-            </button>
-          ))}
-        </div>
-
-        <div className="max-h-[34vh] space-y-3 overflow-y-auto rounded-xl border border-outline-variant/50 p-3">
-          {grade && grade.units.length === 0 && <p className="font-caption text-caption text-on-surface-variant">{t('soloGrammar.noUnits')}</p>}
-          {grade?.units.map(({ unit, points }) => {
-            const usable = points.filter((p) => itemsOf(p) > 0);
-            if (usable.length === 0) return null;
-            const allOn = usable.every((p) => picked.has(p.id));
-            return (
-              <div key={unit.id}>
-                <label className="flex items-center gap-2 font-label-md text-label-md font-bold text-deep-navy">
-                  <input type="checkbox" checked={allOn} onChange={(e) => toggleMany(usable.map((p) => p.id), e.target.checked)} className="h-4 w-4" />
-                  {ko ? unit.ko : unit.en}
-                </label>
-                <ul className="mt-1 space-y-0.5 pl-6">
-                  {usable.map((p) => (
-                    <li key={p.id}>
-                      <label className="flex items-center gap-2 font-label-md text-label-md text-on-surface">
-                        <input type="checkbox" checked={picked.has(p.id)} onChange={() => toggle(p.id)} className="h-4 w-4" />
-                        <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                        <span className="shrink-0 font-caption text-caption text-on-surface-variant">{t('soloGrammar.itemCount', { n: itemsOf(p) })}</span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
-
         <div>
           <div className="mb-1.5 font-label-md text-label-md font-bold text-on-surface">{t('soloText.countLabel')}</div>
           <div className="flex flex-wrap gap-2">

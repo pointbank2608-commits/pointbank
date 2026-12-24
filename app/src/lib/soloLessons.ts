@@ -25,7 +25,11 @@ export interface SoloPass {
   gate: boolean;
 }
 
-interface SoloQuestionPresentation {
+interface PracticeMetadata {
+  practiceItem?: string;
+  practiceExplanation?: string;
+}
+interface SoloQuestionPresentation extends PracticeMetadata {
   tip?: string;
   prompt?: string;
   /** Reuse the question's ordinary grading while presenting it as solo practice. */
@@ -42,7 +46,7 @@ type SoloQuestionBase =
   | { t: 'fillBlank'; sentence: string; meaning: string; options: string[]; answer: number }
   | { t: 'dictation'; word: string; length: number }
   | { t: 'translatePick'; sentence: string; options: string[]; answer: number }
-  | { t: 'pickCorrect'; options: string[]; answer: number; why: string }
+  | { t: 'pickCorrect'; imageUrl?: string; options: string[]; answer: number; why: string }
   | { t: 'unscramble'; sentence: string; words: string[]; clip?: SoloClip }
   | { t: 'sayPick'; situation: string; options: string[]; answer: number; imageUrl?: string }
   | { t: 'pickPos'; word: string; sentence?: string; options: string[]; answer: number };
@@ -57,6 +61,7 @@ export type SoloTestItem = SoloQuestionStep & { area: TestArea; sec: number };
 export type TestScope = 'lesson';
 
 interface SoloRuleStep {
+  focus?: import('../components/grammar/focus/catalog').FocusPlan;
   practice?: GuidedPractice;
   t: 'rule';
   title: string;
@@ -83,11 +88,11 @@ export type SoloStep =
   | { t: 'rainbowSpeak'; itemId: string }
   | { t: 'rainbowStructure'; itemId: string }
   /** 가사·대사 빈칸 쓰기 — 문장 속 빈칸에 들어갈 낱말을 직접 쓴다(어려운 판). 영상 구간이 있으면 그 줄을 들려 준다. */
-  | { t: 'gapType'; sentence: string; word: string; ko: string; length: number; first: string; clip?: SoloClip }
+  | (PracticeMetadata & { t: 'gapType'; sentence: string; word: string; ko: string; length: number; first: string; clip?: SoloClip })
   /** 단어 배열 영작 — 우리말 뜻(ko)을 보고 주어진 낱말(words, 섞임)로 영어 문장을 쓴다. answer 는 정답(여럿이면 " / ") */
-  | { t: 'orderWrite'; ko: string; words: string[]; answer: string }
+  | (PracticeMetadata & { t: 'orderWrite'; ko: string; words: string[]; answer: string })
   /** 조건 영작 — 우리말을 조건(conditions)에 맞게 영작한다. 조건은 낱말·단어 수만 자동 검사하고, 예시 답(model)은 풀고 나서 보여 준다 */
-  | { t: 'condWrite'; ko: string; conditions: WriteCondition[]; model: string }
+  | (PracticeMetadata & { t: 'condWrite'; ko: string; conditions: WriteCondition[]; model: string })
   /** 어법 오류 고치기 — 틀린 문장(wrong)을 학생이 고쳐 쓴다. right 가 정답(대소문자·문장부호는 무시). why 는 이유 설명. */
   | { t: 'fixError'; wrong: string; right: string; why: string; ko: string }
   /** 줄 순서 맞추기 — lines 는 정답 순서, pieces 는 학생에게 보이는 섞인 순서 */
@@ -147,7 +152,7 @@ type SoloPublicQuestionBase =
   | { t: 'fillBlank'; sentence: string; meaning: string; options: string[] }
   | { t: 'dictation'; word: string; length: number }
   | { t: 'translatePick'; sentence: string; options: string[] }
-  | { t: 'pickCorrect'; options: string[]; why: string }
+  | { t: 'pickCorrect'; imageUrl?: string; options: string[]; why: string }
   | { t: 'unscramble'; words: string[]; clip?: SoloClip }
   | { t: 'sayPick'; situation: string; options: string[]; imageUrl?: string }
   | { t: 'pickPos'; word: string; sentence?: string; options: string[] };
@@ -169,11 +174,11 @@ export type SoloPublicStep =
   | { t: 'roleplay'; title: string; imageUrl?: string; lines: RoleplayLine[]; speakFirst?: boolean }
   | { t: 'rainbowSpeak'; itemId: string }
   | { t: 'rainbowStructure'; itemId: string }
-  | { t: 'gapType'; sentence: string; ko: string; length: number; first: string; clip?: SoloClip }
+  | (PracticeMetadata & { t: 'gapType'; sentence: string; ko: string; length: number; first: string; clip?: SoloClip })
   | { t: 'lineOrder'; pieces: string[]; clip?: SoloClip }
   | { t: 'fixError'; wrong: string; why: string; ko: string }
-  | { t: 'orderWrite'; ko: string; words: string[] }
-  | { t: 'condWrite'; ko: string; conditions: WriteCondition[] }
+  | (PracticeMetadata & { t: 'orderWrite'; ko: string; words: string[] })
+  | (PracticeMetadata & { t: 'condWrite'; ko: string; conditions: WriteCondition[] })
   | { t: 'test'; title: string; scope: TestScope; timed: boolean; verifiedListening?: boolean; items: SoloPublicTestItem[] };
 
 /** 보기에서 번호로 고르는 단계 */
@@ -709,6 +714,11 @@ export function soloCorrectText(step: SoloStep): string | null {
 
 export function toPublicStep(step: SoloStep): SoloPublicStep {
   const pub = toPublicStepBase(step);
+  if ('practiceItem' in step) {
+    const {practiceItem,practiceExplanation}=step;
+    const prompt='prompt' in step?step.prompt:undefined;
+    return {...pub,practiceItem,practiceExplanation,prompt} as SoloPublicStep;
+  }
   if ('practiceGame' in step || 'prompt' in step) {
     const { practiceGame, prompt, tip } = step;
     return { ...pub, practiceGame, prompt, tip } as SoloPublicQuestion;
@@ -756,7 +766,7 @@ function toPublicStepBase(step: SoloStep): SoloPublicStep {
     case 'translatePick':
       return { t: step.t, sentence: step.sentence, options: step.options };
     case 'pickCorrect':
-      return { t: step.t, options: step.options, why: step.why };
+      return { t: step.t, options: step.options, why: step.why, ...(step.imageUrl && {imageUrl:step.imageUrl}) };
     case 'unscramble':
       return { t: step.t, words: step.words, clip: step.clip };
     case 'sayPick':

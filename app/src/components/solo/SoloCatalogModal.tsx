@@ -1,13 +1,14 @@
+import { FocusPicker } from '../grammar/focus/FocusPicker';
+import { FocusBoard } from '../grammar/focus/FocusBoard';
+import { resolveFocus } from '../grammar/focus/resolve';
+import { withExercises } from '../grammar/focus/photo';
+import { practiceSteps } from '../../lib/grammarPractice';
+import type { FocusPlan } from '../grammar/focus/catalog';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../context/ToastContext';
-import { grammarLevelTag, grammarSlidePoint, type GrammarPoint } from '../../lib/grammar';
 import {GradeSettings} from '../grammar/WorkshopEditor';
 import MyGrammarLibrary from '../MyGrammarLibrary';
-import GrammarContentEditor from '../GrammarContentEditor';
-import { SoloGrammarPrepOverview } from '../grammar/GrammarPrepOverview';
-import {useAuth} from '../../context/AuthContext';
-import {saveMyGrammar,type GrammarPreset} from '../../lib/myGrammar';
 import { LESSON_LEVELS, levelMatches, useLessonLevel, type LessonLevel } from '../../lib/lessonLevel';
 import { LESSON_SETS, pickSetWords } from '../../lib/lessonSets';
 import { buildSoloScenarioLesson, SOLO_SCENARIOS } from '../../lib/soloScenarios';
@@ -19,16 +20,14 @@ import {
   buildSoloWordSteps,
   moe800Chunks,
   songTimedLineCount,
-  SOLO_GRAMMAR_POINTS,
   type SoloStep,
   type SoloWordStyle,
 } from '../../lib/soloLessons';
 import { parseShadowText } from '../../lib/shadowLines';
-import { buildBasicGrammarLesson } from '../../lib/soloGrammarBank';
-import { buildStagedGrammarLesson, buildStagedWordLesson, DEFAULT_STAGED_PASS, type StagedGame } from '../../lib/soloCurriculum';
+import { buildStagedWordLesson, DEFAULT_STAGED_PASS, type StagedGame } from '../../lib/soloCurriculum';
 import type { SoloPass } from '../../lib/soloLessons';
 import StagedGameSlots from './StagedGameSlots';
-import { buildStandardGrammarLesson, buildStandardTopicLesson, buildStandardVideoLesson, buildStandardWordLesson } from '../../lib/soloStandard';
+import { buildStandardTopicLesson, buildStandardVideoLesson, buildStandardWordLesson } from '../../lib/soloStandard';
 import { withSource } from '../../lib/soloBoard';
 import type { VideoClip } from '../../lib/videoClips';
 import VideoClipLibrary from '../VideoClipLibrary';
@@ -70,7 +69,7 @@ interface Entry {
   haystack: string;
   /** 어느 대상용인지 */
   levels: LessonLevel[];
-  build: () => Promise<{ lessons: BatchLesson[]; level: string; source: string; grammar?: GrammarPoint[] } | null>;
+  build: () => Promise<{ lessons: BatchLesson[]; level: string; source: string } | null>;
 }
 
 /** 주제 묶음 — 단어 수업(w-…)과 일상 대화(talk-…)를 한곳에 */
@@ -113,8 +112,6 @@ export default function SoloCatalogModal({
 }) {
   const { t, i18n } = useTranslation();
   const { notify } = useToast();
-  const {profile}=useAuth();
-  const [editGrammar,setEditGrammar]=useState<{point:GrammarPoint;preset?:GrammarPreset}|null>(null);
   const ko = i18n.language.startsWith('ko');
   const [view, setView] = useState<View>({ id: 'home' });
   // 수업 대상(단체수업 만들기와 같은 선택을 기억해 쓴다)
@@ -123,8 +120,14 @@ export default function SoloCatalogModal({
   const [query, setQuery] = useState('');
   const [grammarGrade,setGrammarGrade]=useState(7);
   const [grammarCounts,setGrammarCounts]=useState<Record<number,number>>({});
-  function forClass(point:GrammarPoint){
-    return point.workshop?{...point,workshop:{...point.workshop,grade:grammarGrade,count:grammarCounts[grammarGrade]??5}}:point;
+  function prepareGrammar(plan:FocusPlan){
+    const included=plan.pages.includes('exercises')?plan.exercises:undefined;
+    const exercise=included??(!plan.exercises?withExercises(plan,grammarCounts[grammarGrade]??5,grammarGrade).exercises:undefined);
+    const focus={...plan,pages:plan.pages.filter(p=>p!=='exercises'),exercises:undefined};
+    const steps:SoloStep[]=focus.pages.length?[{t:'rule',title:plan.title,pattern:'문법',explain:plan.title,lines:[],tip:'',focus}]:[];
+    if(exercise)steps.push(...practiceSteps(exercise));
+    setPending({title:plan.title,lessons:[{name:plan.title,steps,minutes:Math.ceil(steps.length*.8+focus.pages.length*2)}],
+      level:'문법',source:'solo-grammar-'+plan.topic});
   }
   /** 수업 구성: 기본(약 15분) / 표준 50분 흐름 / 교과과정 3단계(기본 → 심화 → 총정리, 2026-10-13) */
   type LengthMode = 'basic' | 'standard' | 'stages';
@@ -153,14 +156,8 @@ export default function SoloCatalogModal({
   /** 3단계 틀의 기본·심화 그룹 합격선(null = 없음) */
   const [stagePass, setStagePass] = useState<SoloPass | null>(DEFAULT_STAGED_PASS);
   const stagedOpts = { games: gameSlots, pass: stagePass };
-  async function buildChosenGrammar(point:GrammarPoint){
-    if(point.workshop)return buildBasicGrammarLesson(point);
-    if(stages)return buildStagedGrammarLesson(point,stagedOpts);
-    if(standard)return buildStandardGrammarLesson(point,await loadWordBank());
-    return buildBasicGrammarLesson(point);
-  }
   /** 만들 수업 묶음 — 블록 조립기에서 켜고 끄고 만든다 */
-  const [pending, setPending] = useState<{ title: string; lessons: BatchLesson[]; level: string; source: string; grammar?: GrammarPoint[] } | null>(null);
+  const [pending, setPending] = useState<{ title: string; lessons: BatchLesson[]; level: string; source: string } | null>(null);
   const [videoDraft, setVideoDraft] = useState<SoloVideoDraft | null>(initialVideoDraft?.draft ?? null);
   const [videoGames, setVideoGames] = useState<VideoReviewGames>(() => initialVideoDraft?.draft.finalReview || initialVideoDraft?.caillouCourse ? DEFAULT_CAILLOU_GAMES : {});
   const reviewOptionsId = useId();
@@ -263,25 +260,6 @@ export default function SoloCatalogModal({
         build: async () => ({ lessons: [buildSoloRainbowLesson(k, t(`rainbow.mode_${k}`))], level: t('solo.rainbowLevel'), source: `rainbow-${k}` }),
       });
     }
-    for (const p of SOLO_GRAMMAR_POINTS) {
-      const guided = !!p.steps?.[0]?.practice;
-      list.push({
-        key: `g-${p.id}`,
-        type: 'grammar',
-        icon: 'rule',
-        title: p.name,
-        desc: grammarLevelTag(p),
-        minutes: guided ? 12+Math.ceil((grammarCounts[grammarGrade]??5)*0.8) : stages ? 40 : standard ? 50 : 25,
-        haystack: `${p.name} ${p.pattern ?? ''} ${grammarLevelTag(p)}`,
-        levels: p.stage === 'elementary' ? ['elementary'] : p.stage === 'middle' ? ['middle'] : p.stage === 'high' ? ['high'] : ['elementary', 'middle', 'high'],
-        build: async () => ({
-          lessons: [await buildChosenGrammar(forClass(p))],
-          grammar: [forClass(p)],
-          level: grammarLevelTag(p),
-          source: `solo-grammar-${p.id}${guided ? '' : stages ? '-stages' : standard ? '-std' : ''}`,
-        }),
-      });
-    }
     return list;
   }, [ko, i18n.language, t, standard, stages, gameSlots, stagePass,grammarGrade,grammarCounts]);
   const visible = useMemo(() => entries.filter((e) => levelMatches(level, e.levels)), [entries, level]);
@@ -359,30 +337,6 @@ export default function SoloCatalogModal({
         return;
       }
       setPending({ title: songTitle.trim(), lessons: [lesson], level: t('solo.songLevel'), source: 'solo-song' });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  /* ---------- 문법 묶음 ---------- */
-  const grammarGroups = useMemo(() => {
-    const map = new Map<string, typeof SOLO_GRAMMAR_POINTS>();
-    for (const p of SOLO_GRAMMAR_POINTS) {
-      const stageLevels: LessonLevel[] = p.stage === 'elementary' ? ['elementary'] : p.stage === 'middle' ? ['middle'] : p.stage === 'high' ? ['high'] : ['elementary', 'middle', 'high'];
-      if (!levelMatches(level, stageLevels)) continue;
-      const key = p.stage === 'elementary' ? `L${p.level}` : `G${p.level}`;
-      map.set(key, [...(map.get(key) ?? []), p]);
-    }
-    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [level]);
-  async function makeGrammarAll(points: typeof SOLO_GRAMMAR_POINTS, label: string) {
-    setBusy(label);
-    try {
-      const grammar = points.map(forClass);
-      const lessons=await Promise.all(grammar.map(buildChosenGrammar));
-      setPending({ title: label, lessons, grammar, level: label, source: `solo-grammar-${points[0]?.id ?? ''}` });
-    } catch {
-      notify(t('solo.buildFailed'),'error');
     } finally {
       setBusy(null);
     }
@@ -609,7 +563,6 @@ export default function SoloCatalogModal({
     );
   } else if (pending) {
     body = (<>
-      {pending.grammar && <SoloGrammarPrepOverview points={pending.grammar}/>}
       <SoloBlockAssembler
         academyId={academyId}
         title={pending.title}
@@ -625,7 +578,7 @@ export default function SoloCatalogModal({
         }}
       />
     </>);
-  } else if (q) {
+  } else if (q && !(view.id==='purpose'&&view.purpose==='grammar')) {
     body = results.length === 0 ? (
       <p className="py-8 text-center font-body-md text-on-surface-variant">{t('solo.cat_searchEmpty')}</p>
     ) : (
@@ -740,59 +693,13 @@ export default function SoloCatalogModal({
     } else if (p === 'grammar') {
       body = (
         <div className="space-y-2">
-          <p className="font-caption text-caption text-on-surface-variant">{t('solo.grammarHint')}</p>
           <GradeSettings grade={grammarGrade} count={grammarCounts[grammarGrade]??5} max={15} onChange={(g,n)=>{
             if(g===grammarGrade)setGrammarCounts(prev=>({...prev,[g]:n}));setGrammarGrade(g);
           }}/>
-          <details><summary>내 문법에서 불러오기</summary><MyGrammarLibrary onPick={async preset=>{
-            const point=grammarSlidePoint({...preset,id:preset.grammarId,kind:'grammar'});
-            if(point)try{
-              setPending({title:point.name,lessons:[await buildChosenGrammar(point)],grammar:[point],level:grammarLevelTag(point),source:'solo-grammar-'+point.id});
-            }catch{notify(t('solo.buildFailed'),'error');}
-          }} onEdit={preset=>{
-            const point=grammarSlidePoint({...preset,id:preset.grammarId,kind:'grammar'});
-            if(point)setEditGrammar({point,preset});
-          }}/></details>
-          {grammarGroups.map(([key, points]) => {
-            const label = grammarLevelTag(points[0]);
-            return (
-              <details key={key} className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest">
-                <summary className="flex cursor-pointer items-center gap-2 px-3 py-2 font-label-md text-label-md text-on-surface">
-                  <span className="flex-1">
-                    {label} <span className="font-caption text-caption text-on-surface-variant">· {t('solo.grammarCount', { count: points.length })}</span>
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      void makeGrammarAll(points, label);
-                    }}
-                    className="rounded-full border border-primary px-3 py-1 font-label-md text-label-md text-primary hover:bg-primary/10 disabled:opacity-50"
-                  >
-                    {busy === label ? t('common.loading') : t('solo.makeAll')}
-                  </button>
-                </summary>
-                <div className="grid gap-1.5 px-3 pb-3 sm:grid-cols-2">
-                  {points.map((pt) => <div key={pt.id} className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => {
-                        const e = byKey.get(`g-${pt.id}`);
-                        if (e) void run(e);
-                      }}
-                      className="truncate rounded-lg border border-outline-variant/50 px-3 py-2 text-left font-body-sm text-body-sm text-on-surface transition-colors hover:border-primary hover:bg-primary/5 disabled:opacity-50"
-                    >
-                      {pt.name}
-                    </button>
-                    <button type="button" className="shrink-0 rounded px-2 text-sm text-primary" aria-label={pt.name+' 내용 수정'}
-                      onClick={()=>setEditGrammar({point:forClass(pt)})}>수정</button>
-                  </div>)}
-                </div>
-              </details>
-            );
-          })}
+          <details><summary>내 문법에서 불러오기</summary>
+            <MyGrammarLibrary query={query} onPick={preset=>{const plan=resolveFocus(preset);if(plan)prepareGrammar(plan)}}/>
+          </details>
+          <FocusPicker single="선택" query={query} onClear={()=>setQuery('')} onAdd={([plan])=>prepareGrammar(plan)}/>
         </div>
       );
     } else if (p === 'talk') {
@@ -1020,15 +927,9 @@ export default function SoloCatalogModal({
         </div>
         )}
 
+        {pending?.lessons[0]?.steps.map((step,i)=>step.t==='rule'&&step.focus?<FocusBoard key={i} plan={step.focus}/>:null)}
         {body}
-        {editGrammar&&<GrammarContentEditor point={editGrammar.point} onClose={()=>setEditGrammar(null)} saveLabel="내 문법에 저장하고 수업에 사용" onSave={async content=>{
-          if(!profile)throw Error('Missing teacher');
-          const point={...editGrammar.point,...content};
-          const lesson=await buildChosenGrammar(point);
-          const source=editGrammar.preset?.librarySource;
-          await saveMyGrammar(academyId,profile.id,{...editGrammar.preset,librarySource:undefined,grammarId:point.id,content},source?.owner===profile.id&&source.academy===academyId?source:undefined);
-          setPending({title:point.name,lessons:[lesson],grammar:[point],level:grammarLevelTag(point),source:'solo-grammar-'+point.id});
-        }}/>}
+
       </div>
     </div>
   );

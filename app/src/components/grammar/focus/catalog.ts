@@ -24,7 +24,29 @@ export const areas:Record<string,string> = {
   S: '품사 기초',
 }
 export const types = ['세부','종합','비교','총정리'] as const
-export type FocusPlan = {version:1; topic:string; title:string; pages:string[]; members:string[]}
+export type SceneCard = {
+  title:string; scene:string; meaning:string; why:string; image?:string; response?:string
+  chunks:[string,string][]; focus:number
+}
+export type FocusPlan = {
+  version:1; topic:string; title:string; pages:string[]; members:string[]
+  // A saved collection can span more than one area. Never fill it out with unrelated units.
+  collection?:string[]
+  cards?:Record<string,SceneCard>
+  examples?:[string,string,string?][]
+  notes?:[string,string][]
+  exercises?:import('../../../lib/grammarPractice').PracticePlan
+  grade?:number
+}
+export function planLabels(plan:FocusPlan):Record<string,string>{
+  const labels:Record<string,string> = plan.collection
+    ? { ...(plan.members.length>1?{overview:'쓰임 한눈에'}:{}),scene:'그림으로 이해',parts:'문장 구조',examples:'다양한 예문',
+       ...(plan.members.every(k=>units[k])?{errors:'자주 하는 실수',quiz:'확인 문제',exam:'내신 연습'}:{}) }
+    : pageLabels(plan.topic,plan.members)
+  if(plan.notes?.length)labels.notes='더 알아보기'
+  if(plan.exercises?.questions.length)labels.exercises='연습 문제'
+  return labels
+}
 export const library = Object.keys({...units,...sets})
   .filter(id=>id[0] in areas)
   .map(id=>({id, area:areas[id[0]], kind:(sets[id]?.kind??'세부') as typeof types[number], title:(sets[id]??units[id]).title,
@@ -33,9 +55,9 @@ export const library = Object.keys({...units,...sets})
 
 const normalized=(s:string)=>s.toLowerCase().replace(/[’‘]/g,"'").replace(/[\s·,()~.?–—-]/g,'')
 const aliases=new Map<string,string[]>()
-for(const [,grade,title,ids] of originalTopics)for(const id of ids) {
+for(const [,grade,,ids] of originalTopics)for(const id of ids) {
   const names=aliases.get(id)??[]
-  names.push(grade+' '+title)
+  names.push(grade)
   aliases.set(id,names)
 }
 const rules:Record<string,string>={
@@ -56,10 +78,16 @@ const restored:Record<string,[string,string,string][]>={
   M09:[['항상','I always walk.','늘 걸어요.'],['보통','I usually walk.','대개 걸어요.'],['자주','I often walk.','자주 걸어요.'],['가끔','I sometimes walk.','걸을 때도 있어요.'],['전혀 안 해요','I never walk.','걸어 다니지 않아요.']],
 }
 const keywords:Record<string,string>={
+  BS2:'can you 부탁 요청 수락 거절',B03:'요청',BT:'can may must should will 조동사 종합',
   G27:'부정 의문문 대답', G28:'선택 의문문 대답', M11:'형용사 후치수식 something new', M12:'이어동사', M13:'이어동사',
   M17:'말하는 사람의 태도 필자의 의견 입장 표현', M18:'말하는 사람의 태도 필자의 태도 fortunately',
   MV7:'말하는 사람의 태도 필자의 태도 사실과 의견', N23:'연결어 대조', N24:'연결어 결과', N25:'연결어 추가',
   N26:'접속부사 연결어 대조', K24:'독립 분사구문', B36:'조동사 능력', B39:'선호', I15:'동사 ing 철자 규칙',
+}
+const legacyNames=new Map<string,string[]>()
+for(const [,,title,ids] of originalTopics){
+  const key=normalized(title)
+  legacyNames.set(key,[...legacyNames.get(key)??[],...ids])
 }
 const searchable=library.map(item=>{
   const raw=[item.title,item.area,item.goal,item.kind,keywords[item.id]??'',...(restored[item.id]?.flat()??[]),...(aliases.get(item.id)??[])]
@@ -70,12 +98,13 @@ const searchable=library.map(item=>{
 export function findTopics(query:string){
   const terms=query.trim().split(/\s+/).map(normalized).filter(Boolean)
   const full=normalized(query)
+  const legacy=legacyNames.get(full)
   const matches=searchable.flatMap(({item,fields,words})=>{
-    if(!terms.every(term=>fields.some(field=>field.includes(term))))return []
+    if(!terms.every(term=>fields.some(field=>field.includes(term))))return legacy?.includes(item.id)?[{item,rank:4}]:[]
     // Keep partial matches as a fallback, e.g. “hers” should find hers before others.
     const partial=terms.some(t=>/^[a-z]+(?:'[a-z]+)?$/.test(t)&&!words.has(t))
     const rank=fields[0]===full?0:partial?5:fields[0].startsWith(full)?1:fields[0].includes(full)?2:terms.every(t=>fields.slice(0,5).some(f=>f.includes(t)))?3:4
-    return [{item,rank}]
+    return [{item,rank:legacy?.includes(item.id)?Math.min(4,rank):rank}]
   }).sort((a,b)=>a.rank-b.rank)
   return matches.filter(m=>m.rank<5||matches[0].rank===5).map(r=>r.item)
 }
@@ -100,7 +129,7 @@ export function pageLabels(topic:string,members:string[]) {
   return pages
 }
 export function createPlan(topic:string):FocusPlan {
-  const group=sets[topic], members=group?.ids??[topic]
+  const group=sets[topic], members=topic==='BT'?[...new Set(['B03','B09','B12','B16',...group.ids])]:group?.ids??[topic]
   let pages=Object.keys(pageLabels(topic,members)).filter(k=>!['quiz','exam'].includes(k))
   if(topic==='AS1')pages=['scene','parts','A02','examples','errors']
   if(group?.kind==='비교')pages=['overview']

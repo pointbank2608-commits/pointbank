@@ -1,3 +1,4 @@
+import { FocusEditor } from '../grammar/focus/FocusPicker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../context/ToastContext';
@@ -393,6 +394,7 @@ export default function SoloStepForm({ step, academyId, classId = null, onChange
         </div>
       );
     case 'rule':
+      if(step.focus)return <FocusEditor plan={step.focus} onSave={focus=>set({focus,title:focus.title,explain:focus.title})}/>;
       return (
         <div className="space-y-4">
           {text(t('soloEdit.title'), step.title, 'title')}

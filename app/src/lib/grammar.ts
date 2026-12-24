@@ -1,3 +1,4 @@
+import {focusPreset,resolveFocus} from '../components/grammar/focus/resolve';
 import { useEffect, useMemo, useState } from 'react';
 import grammarData from '../data/grammarPoints.json';
 import { doYouCanYou, type GuidedPractice } from '../data/doYouCanYou';
@@ -113,6 +114,11 @@ export function classroomStep(point: GrammarPoint, index: number) {
 }
 
 export function grammarSlidePoint(slide: GrammarSlide): GrammarPoint | null {
+  const plan=resolveFocus(slide);
+  if(plan){
+    const stage=slide.content?.audience??'middle';
+    return {...grammarPoint(slide.grammarId),id:slide.grammarId,stage,level:0,grade:'',band:'entry',slots:null,...focusPreset(plan).content};
+  }
   const base = grammarPoint(slide.grammarId);
   if (!slide.content) return base;
   if (base) return workshopSnapshot({ ...base, ...slide.content, steps: slide.content.steps, workshop:slide.content.workshop }, base);

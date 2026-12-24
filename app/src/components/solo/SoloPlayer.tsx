@@ -1,3 +1,4 @@
+import { FocusBoard } from '../grammar/focus/FocusBoard';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import PagedWorkshopStage from '../grammar/PagedWorkshopStage';
@@ -1226,7 +1227,13 @@ export default function SoloPlayer({
             nextLabel={idx+1===steps.length?t('curriculum.play.finish'):t('myGrammar.next')}/></div>;
         })()}
 
-        {step.t === 'rule' && !step.practice && (
+        {step.t==='rule'&&step.focus&&<>
+          <FocusBoard key={idx} plan={step.focus} student onCue={action=>{if(action!=='shown')sensor(action)}}/>
+          <button type="button" disabled={busy} onClick={()=>void next()} className={btn+' w-full bg-[#3b5bdb] text-white'}>
+            {idx+1===steps.length?t('curriculum.play.finish'):t('myGrammar.next')}
+          </button>
+        </>}
+        {step.t === 'rule' && !step.practice && !step.focus && (
           <>
             <p className="text-lg text-[#5b6580]">{t('solo.rulePrompt')}</p>
             <h2 className="text-center text-2xl font-bold">{step.title}</h2>
@@ -1452,7 +1459,8 @@ export default function SoloPlayer({
 
         {step.t === 'pickCorrect' && !practiceGame && (
           <>
-            <p className="text-xl font-bold">{t('solo.correctQ')}</p>
+            {step.imageUrl && <img src={step.imageUrl} alt="비교할 두 대상" className="max-h-52 w-full object-contain" />}
+            <p className="whitespace-pre-line text-xl font-bold">{step.practiceItem ? step.prompt : t('solo.correctQ')}</p>
             <Options options={step.options} wrong={wrong} phase={phase} onPick={(i) => void choose(i)} />
             {answered && step.why && <p className="text-center text-lg text-[#5b6580]">💡 {step.why}</p>}
           </>
@@ -1460,15 +1468,15 @@ export default function SoloPlayer({
 
         {step.t === 'gapType' && (
           <>
-            <p className="text-xl font-bold">{t('solo.gapQ')}</p>
+            <p className="text-xl font-bold">{step.practiceItem ? step.ko : t('solo.gapQ')}</p>
             {step.clip && (
               <button type="button" disabled={clipPlaying} onClick={() => void playClip(step.clip!, step.sentence.replace('_____', ' '))} className="flex items-center gap-2 rounded-full bg-[#3b5bdb] px-5 py-2 text-lg font-bold text-white disabled:opacity-60">
                 <span className="material-symbols-outlined">{clipPlaying ? 'graphic_eq' : 'play_arrow'}</span>
                 {t('solo.listenLine')}
               </button>
             )}
-            <p className="w-full rounded-2xl bg-white shadow-sm ring-1 ring-[#eadfc5] px-4 py-4 text-center text-2xl font-bold leading-snug">{step.sentence}</p>
-            {step.ko && <p className="text-lg text-[#5b6580]">{step.ko}</p>}
+            <p className="w-full rounded-2xl bg-white shadow-sm ring-1 ring-[#eadfc5] px-4 py-4 text-center text-2xl font-bold leading-snug"><span className="whitespace-pre-line">{step.sentence}</span></p>
+            {!step.practiceItem && step.ko && <p className="text-lg text-[#5b6580]">{step.ko}</p>}
             <p className="font-mono text-2xl tracking-[0.3em] text-[#5b6580]" aria-label={t('solo.lettersHint', { n: step.length })}>
               {hintFirst ? `${step.first}${'_'.repeat(Math.max(0, step.length - 1))}` : '_'.repeat(step.length)}
             </p>
@@ -1506,12 +1514,12 @@ export default function SoloPlayer({
           return (
             <>
               <p className="text-xl font-bold">{t('solo.writeQ')}</p>
-              <p className="w-full rounded-2xl bg-white shadow-sm ring-1 ring-[#eadfc5] px-4 py-4 text-center text-2xl font-bold leading-snug">{step.ko}</p>
+              <p className="w-full rounded-2xl bg-white shadow-sm ring-1 ring-[#eadfc5] px-4 py-4 text-center text-2xl font-bold leading-snug whitespace-pre-line">{step.ko}</p>
               <p className="text-center text-base text-[#5b6580]">{t('solo.writeBank')}</p>
               <div className="flex w-full flex-wrap justify-center gap-2">
                 {step.words.map((w, n) => {
                   const key = looseNorm(w);
-                  const have = left.get(key) ?? 0;
+                  const have = step.practiceItem ? (' '+looseNorm(text)+' ').split(' '+key+' ').length - 1 : left.get(key) ?? 0;
                   // 같은 낱말이 여러 번 나와도 쓴 만큼만 흐려진다
                   const seenBefore = step.words.slice(0, n).filter((x) => looseNorm(x) === key).length;
                   const used = have > seenBefore;
@@ -1519,7 +1527,7 @@ export default function SoloPlayer({
                     <button
                       key={n}
                       type="button"
-                      disabled={answered || busy}
+                      disabled={answered || busy || (!!step.practiceItem && used)}
                       onClick={() => setText((cur) => `${cur.trim() ? `${cur.trim()} ` : ''}${w}`)}
                       className={`min-h-12 rounded-xl px-3 text-2xl font-bold [touch-action:manipulation] ${used ? 'bg-[#efe8d4] text-[#5b6580]' : 'bg-white text-deep-navy shadow-[0_4px_0_#9aa3b5]'}`}
                     >
@@ -1564,7 +1572,7 @@ export default function SoloPlayer({
         {step.t === 'condWrite' && (
           <>
             <p className="text-xl font-bold">{t('solo.condQ')}</p>
-            <p className="w-full rounded-2xl bg-white shadow-sm ring-1 ring-[#eadfc5] px-4 py-4 text-center text-2xl font-bold leading-snug">{step.ko}</p>
+            <p className="w-full rounded-2xl bg-white shadow-sm ring-1 ring-[#eadfc5] px-4 py-4 text-center text-2xl font-bold leading-snug whitespace-pre-line">{step.ko}</p>
             <ul className="w-full space-y-1.5 rounded-2xl bg-white ring-1 ring-[#eadfc5] px-4 py-3 text-left text-lg" aria-label={t('solo.condTitle')}>
               <li className="text-base font-bold text-[#5b6580]">{t('solo.condTitle')}</li>
               {step.conditions.map((c, i) => {
@@ -1778,7 +1786,10 @@ export default function SoloPlayer({
 
         {/* 결과 말풍선 */}
         {isQuestion && phase === 'wrong1' && <Banner tone="try">{replayingEvidence && !heard ? '답의 단서가 되는 문장만 다시 들어 봐요.' : hintFirst ? t('solo.tryAgainHint') : t('solo.tryAgain')}</Banner>}
-        {isQuestion && phase === 'right' && <Banner tone="ok">{t('solo.great')}</Banner>}
+        {isQuestion && phase === 'right' && <Banner tone="ok">{step.t==='condWrite' && step.practiceItem ? '분량 조건을 채웠어요. 예시와 뜻을 비교해 보세요.' : t('solo.great')}</Banner>}
+        {answered && 'practiceExplanation' in step && step.practiceExplanation && (
+          <div className="rounded-2xl bg-white p-4 text-lg text-deep-navy">{step.practiceExplanation}</div>
+        )}
         {isQuestion && phase === 'shown' && (
           <Banner tone="show">
             {t('solo.answerIs')} <span className="font-bold">{shownAnswer ?? ''}</span>
@@ -1798,7 +1809,7 @@ export default function SoloPlayer({
           </button>
         )}
 
-        {!history && step.t !== 'intro' && step.t !== 'test' && step.t !== 'watch' && step.t !== 'lineSing' && step.t !== 'fadeRead' && step.t !== 'roleplay' && step.t !== 'rainbowSpeak' && step.t !== 'rainbowStructure' && !answered && !needsEvidence && (
+        {!history && (!('practiceItem' in step) || phase==='wrong1') && step.t !== 'intro' && step.t !== 'test' && step.t !== 'watch' && step.t !== 'lineSing' && step.t !== 'fadeRead' && step.t !== 'roleplay' && step.t !== 'rainbowSpeak' && step.t !== 'rainbowStructure' && !answered && !needsEvidence && (
           <button
             type="button"
             disabled={busy}

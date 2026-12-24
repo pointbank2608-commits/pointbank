@@ -90,7 +90,7 @@ const learnBlocks: BlockDef[] = [
   {id:'learn.stem',role:'main',category:'learn',icon:'science',uses:['group','print'],status:'ready',name:{ko:'STEM 수업',en:'STEM lesson'},slide:{kind:'stem'}},
   { id: 'learn.wordShow', role: 'main', category: 'learn', icon: 'style', uses: ['group'], status: 'ready', name: { ko: '단어 소개', en: 'Word introduction' }, needs: { words: { min: 1 } }, slide: { kind: 'wordshow' }, concept: 'wordIntro' },
   { id: 'learn.study', role: 'main', category: 'learn', icon: 'view_carousel', uses: ['group'], status: 'ready', name: { ko: '카드로 외우기', en: 'Study cards' }, needs: { words: { min: 1 } }, slide: { kind: 'study' } },
-  { id: 'learn.grammar', role: 'main', category: 'learn', icon: 'rule', uses: ['group'], status: 'ready', name: { ko: '문법 칠판', en: 'Grammar board' }, slide: { kind: 'grammar' }, concept: 'grammarRule' },
+  { id: 'learn.grammar', role: 'main', category: 'learn', icon: 'rule', uses: ['group'], status: 'ready', name: { ko: '문법 블록', en: 'Grammar block' }, slide: { kind: 'grammar' }, concept: 'grammarRule' },
   { id: 'learn.reading.lines', role: 'main', category: 'learn', icon: 'lyrics', uses: ['group'], status: 'ready', name: { ko: '노래·지문 한 줄씩', en: 'Song or text, line by line' }, slide: { kind: 'reading', mode: 'lines' } },
   { id: 'learn.reading.cloze', role: 'main', category: 'learn', icon: 'hearing', uses: ['group'], status: 'ready', name: { ko: '빈칸 듣기', en: 'Listening cloze' }, slide: { kind: 'reading', mode: 'cloze' }, concept: 'clozeListen' },
   { id: 'learn.shadow', role: 'main', category: 'learn', icon: 'record_voice_over', uses: ['group'], status: 'ready', name: { ko: '쉐도잉', en: 'Shadowing' }, slide: { kind: 'shadow' }, concept: 'shadowLine' },

@@ -7,9 +7,9 @@ export function GradeSettings({grade,count,max,onChange,disabled=false}:{grade:n
     <label>대상 학년 <select value={grade} onChange={e=>onChange(Number(e.target.value),count)}>
       {Array.from({length:12},(_,i)=>i+1).map(g=><option key={g} value={g}>{g<=6?'초등 '+g:g<=9?'중등 '+(g-6):'고등 '+(g-9)}학년</option>)}
     </select></label>
-    <label>마지막 과제 뒤 심화 문제 <input type="number" className="w-20 rounded border p-1" min={0} max={max} step={1}
+    <label>연습 문제 <input type="number" className="w-20 rounded border p-1" min={0} max={max} step={1}
       value={count} onChange={e=>onChange(grade,Math.max(0,Math.min(max,Math.trunc(Number(e.target.value)||0))))}/> 개</label>
-    <span className="text-sm">0개를 고르면 여섯 단계로 끝나요. 최대 {max}개</span>
+    <span className="text-sm">0개를 고르면 연습 문제를 넣지 않아요. 최대 {max}개</span>
   </fieldset>;
 }
 function DrillTextField({label,value,onChange}:{label:string;value:string;onChange:(text:string)=>void}) {

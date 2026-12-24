@@ -1,3 +1,7 @@
+import { planForId } from '../components/grammar/focus/resolve';
+import { makeSlide } from '../components/grammar/focus/catalog';
+import { withExercises } from '../components/grammar/focus/photo';
+import { practiceSlide } from './grammarPractice';
 import type { PreparationWrites } from './lessonPreparation';
 import { lessonBoard, lessonTitleSlide } from './lessonCanvas';
 import { createGameTemplate } from './api';
@@ -273,9 +277,15 @@ export const LESSON_RECIPES: LessonRecipe[] = [
     minutes: 30,
     needsWords: false,
     input: 'grammar',
-    preview: ['how_to_reg', 'rule', 'reorder', 'menu_book'],
+    preview: ['how_to_reg', 'rule', 'quiz'],
     build: async (ctx) => {
       if (!ctx.grammarId) return [];
+      if(ctx.grammarId.startsWith('focus-v1-')){
+        const plan=planForId(ctx.grammarId);
+        if(!plan)return [];
+        const practice=withExercises(plan,5,7).exercises!;
+        return [{id:uid(),kind:'attendance',boardTheme:'green'},makeSlide(plan,uid()),practiceSlide(uid(),practice)];
+      }
       // 30분 수업(2026-11-03): 도입 → 개념 → 개념 확인 → 게임 ① → 심화 → 게임 ② 팀 대항 퀴즈 → 정리 (lib/grammarLesson.ts)
       const games: GrammarGames = ctx.makeGrammarGames
         ? await ctx.makeGrammarGames(ctx.grammarId).catch(() => ({ unscrambleId: null, teamQuizId: null, focus: null }))

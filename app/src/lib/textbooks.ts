@@ -137,10 +137,9 @@ export async function extractGrammar(academy: string, files: File[], first: numb
   body.set('grammarCount',String(count));
   request?.signal.throwIfAborted();
   request?.onRequest();
-  const result = await requestExtraction<{ content: import('./grammar').GrammarBoardContent }>(body, request?.signal);
-  if (result?.content?.steps?.length !== 6 || !result.content.examples?.length || result.content.workshop?.version!==1 ||
-    !result.content.steps.every(step=>step.practice)) throw new Error('extractionFailed');
-  return result.content;
+  const result = await requestExtraction<{focus:import('../../../supabase/functions/extract-textbook/focus').PhotoSource}>(body,request?.signal);
+  if(!result?.focus)throw Error('incompleteGrammar');
+  return result.focus;
 }
 
 export async function extractTextbook(academy: string, files: File[], first: number, last: number,

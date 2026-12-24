@@ -1,13 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import GrammarPickerPanel from './GrammarPickerPanel';
 import { QuestionBank } from './grammar/practice/Practice';
 import type { PracticePlan } from '../lib/grammarPractice';
 import { FocusPicker } from './grammar/focus/FocusPicker';
 import type { FocusPlan } from './grammar/focus/catalog';
-import { GradeSettings } from './grammar/WorkshopEditor';
-import { grammarPoint, grammarBoardContent } from '../lib/grammar';
-import { extensionPool } from '../../../supabase/functions/_shared/grammarWorkshop';
 import MyGrammarLibrary from './MyGrammarLibrary';
 import { AiGrammarCreateButton } from './AiGrammarCreator';
 import type { GrammarPreset } from '../lib/myGrammar';
@@ -94,24 +90,6 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
  const {t,i18n}=useTranslation(),ko=i18n.language.startsWith('ko');
  const [cat,setCat]=useState<PickerCategory>('recent'),[query,setQuery]=useState('');
  const [gameGroup, setGameGroup] = useState<GameBrowseGroup | 'all'>('all');
- const [customGrade,setCustomGrade]=useState(false);
- const [grade,setGrade]=useState(7);
- const [counts,setCounts]=useState<Record<number,number>>({});
- function pickGrammar(id:string,preset?:GrammarPreset){
-   if(locked.current)return;
-   locked.current=true;
-   if(customGrade){
-     const point=grammarPoint(id);
-     const content=preset?.content??(point&&grammarBoardContent(point));
-     if(content?.workshop){
-       const workshop={...content.workshop,grade,countsByGrade:{...content.workshop.countsByGrade,...counts}};
-       workshop.count=Math.min(counts[grade]??5,extensionPool(workshop).length);
-       onGrammarPick(id,{useWordList:cards.length>0,...preset,grammarId:id,content:{...content,workshop}});
-       return;
-     }
-   }
-   onGrammarPick(id,preset);
- }
  const [printTab,setPrintTab] = useState<PrintTab>('words');
  const printTabSections = printGroups[printTab].flatMap(key=>printSections.filter(section=>section.key===key));
  const [pdfBusy, setPdfBusy] = useState(false);
@@ -146,7 +124,6 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
    }
  }
  const [theme, setTheme] = useState<string | null>('green');
- const [myGrammar, setMyGrammar] = useState(false);
  const [focusOpen,setFocusOpen] = useState(true);
  const [grammarRevision, setGrammarRevision] = useState(0);
  const [preview, setPreview] = useState<{ block: BlockDef; layout?: CanvasExample; workbook?: MaterialSlide } | null>(null);
@@ -239,26 +216,17 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
      {cat==='bank'?<QuestionBank onPick={onPracticePick} query={query} onClear={()=>setQuery('')}/>:grammarOpen ? <>
        <h3>{t('lessonUx.grammar')}</h3>
        <div className="mb-3 flex flex-wrap gap-2">
-         <button type="button" aria-pressed={focusOpen} className={`min-h-10 rounded-lg border px-3 font-bold ${focusOpen?'bg-primary text-white':'bg-white text-primary'}`} onClick={()=>setFocusOpen(true)}>골라 담는 문법</button>
-         {([false,true] as const).map(mine => <button key={String(mine)} type="button" aria-pressed={!focusOpen&&myGrammar === mine}
-           className={`min-h-10 rounded-lg border px-3 font-bold ${!focusOpen&&myGrammar === mine ? 'bg-primary text-white' : 'bg-white text-primary'}`}
-           onClick={() => {setFocusOpen(false);setMyGrammar(mine)}}>{t(mine ? 'myGrammar.import' : 'myGrammar.catalog')}</button>)}
+         <button type="button" aria-pressed={focusOpen} className={`min-h-10 rounded-lg border px-3 font-bold ${focusOpen?'bg-primary text-white':'bg-white text-primary'}`} onClick={()=>{setFocusOpen(true);setQuery('')}}>골라 담는 문법</button>
+         <button type="button" aria-pressed={!focusOpen} className="min-h-10 rounded-lg border px-3 font-bold aria-pressed:bg-primary aria-pressed:text-white" onClick={()=>{setFocusOpen(false);setQuery('')}}>{t('myGrammar.import')}</button>
          <button type="button" className="min-h-10 rounded-lg border border-emerald-700 bg-white px-3 font-bold text-emerald-800" onClick={()=>setCat('bank')}>문제은행 열기</button>
          <AiGrammarCreateButton onSaved={() => {
            setFocusOpen(false);
            setQuery('');
-           setMyGrammar(true);
            setGrammarRevision(n => n + 1);
          }} />
        </div>
-       {focusOpen?<FocusPicker query={query} onClear={()=>setQuery('')} onAdd={onFocusPick}/>:<>
-       <label className="mb-2 flex items-center gap-2"><input type="checkbox" checked={customGrade} onChange={e=>setCustomGrade(e.target.checked)}/>이 수업의 학년·심화 문제 수 지정</label>
-       {customGrade&&<GradeSettings grade={grade} count={counts[grade]??5} max={15} onChange={(g,n)=>{
-         if(g===grade)setCounts(old=>({...old,[g]:n}));setGrade(g);
-       }}/>}
-       {myGrammar ? <MyGrammarLibrary key={grammarRevision} query={query} onPick={preset=>pickGrammar(preset.grammarId,preset)} />
-         : <GrammarPickerPanel searchQuery={query} onPick={id=>pickGrammar(id)} />}
-       </>}
+       {focusOpen?<FocusPicker query={query} onClear={()=>setQuery('')} onAdd={onFocusPick}/>:
+         <MyGrammarLibrary key={grammarRevision} query={query} onPick={preset=>{if(!locked.current){locked.current=true;onGrammarPick(preset.grammarId,preset)}}} />}
      </> : <>
      <h3>{t('lessonUx.'+(q?'results':cat==='recent'&&!recent.length?'defaults':cat))}</h3>
      <p className="activity-caption">{t(q?'lessonUx.allSearch':'lessonUx.chooseActivity')}</p>

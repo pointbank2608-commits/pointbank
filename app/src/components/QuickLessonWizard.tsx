@@ -4,10 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BANK_LEVELS, SENTENCE_BANK, bankSentences, type BankLevel } from '../data/sentenceBank';
 import { createCurriculumLesson, createWordList, fetchCurriculumLessons } from '../lib/api';
-import { curriculumFor, SCHOOLS, type SchoolId } from '../lib/curriculumGrammar';
+import { ChooseFocus } from './grammar/focus/ChooseFocus';
 import { getGameCatalogEntry } from '../lib/gameCatalog';
 import { wordListToCards } from '../lib/gameFromWords';
-import { grammarPoint } from '../lib/grammar';
+import { planForId } from './grammar/focus/resolve';
 import { grammarWordCandidates, grammarWordReview, grammarWordReviewQuestions, lessonGrammarWordSelection, selectGrammarWords, type GrammarWordSelection } from '../lib/grammarCoreWords';
 import { LESSON_RECIPES, type RecipeContext } from '../lib/lessonRecipes';
 import { LESSON_SETS, lessonSetName, pickSetWords } from '../lib/lessonSets';
@@ -91,7 +91,6 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
   const [minutes, setMinutes] = useState<QuickMinutes>(40);
   const [rows, setRows] = useState<QuickRow[]>(() => planQuickLesson(40));
   // 문법
-  const [school, setSchool] = useState<SchoolId>('elementary');
   const [grammarId, setGrammarId] = useState('');
   const [wordDecision, setWordDecision] = useState<string[] | null>(null);
   const [reviewOptions, setReviewOptions] = useState<{ id: string; name: string; selection: GrammarWordSelection }[]>([]);
@@ -139,7 +138,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
   const roleFor = (id: string) => wordRoles[id] ?? 'new';
   useEffect(()=>{setListId('');setWordRoles({});},[classId]);
   const pastedCount = useMemo(() => parsePastedWords(pasted, []).length, [pasted]);
-  const grades = useMemo(() => curriculumFor(school), [school]);
+  const chosenGrammar = planForId(grammarId);
   const grammarCandidates = useMemo(() => grammarWordCandidates(grammarId), [grammarId]);
   const review = reviewOptions.find(option => option.id === reviewId);
   useEffect(() => {
@@ -290,11 +289,11 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
         lessonName = readingTitle.trim() || (ko ? '원서 읽기' : 'Reading');
         slides = await recipe('reading')!.build(ctx({ reading: { source: prepareReading(reading), title: lessonName } }));
       } else if (kind === 'grammar') {
-        const point = grammarPoint(grammarId);
+        const point = chosenGrammar;
         if (!point) throw new Error('grammar');
-        const grammarWords = wordDecision?.length ? selectGrammarWords(grammarId, point.name, wordDecision) : undefined;
+        const grammarWords = wordDecision?.length ? selectGrammarWords(grammarId, point.title, wordDecision) : undefined;
         slides = await recipe('grammar')!.build(ctx({ grammarId, grammarWords }));
-        lessonName = t('quickLesson.lessonName', { list: point.name });
+        lessonName = t('quickLesson.lessonName', { list: point.title });
       } else if (kind === 'phonics') {
         const all = (await loadPhonicsBank()).filter((e) => e.step === phStep).sort((a, b) => a.sort_order - b.sort_order);
         // 소리 규칙을 골고루: 규칙별로 돌아가며 10개
@@ -556,36 +555,10 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
 
           {kind === 'grammar' && (
             <div className="space-y-2 rounded-xl bg-surface-container-low p-3">
-              <div className="flex flex-wrap gap-2">
-                {SCHOOLS.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={school === s.id}
-                    onClick={() => {
-                      setSchool(s.id);
-                      chooseGrammar('');
-                    }}
-                    className={chip(school === s.id)}
-                  >
-                    {ko ? s.ko : s.en}
-                  </button>
-                ))}
-              </div>
-              <select value={grammarId} onChange={(e) => chooseGrammar(e.target.value)} className="min-h-11 w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3">
-                <option value="">{t('quickLesson.pickGrammar')}</option>
-                {grades.map((g) =>
-                  g.units.map((u) => (
-                    <optgroup key={`${g.grade}-${u.unit.id}`} label={`${g.grade} · ${ko ? u.unit.ko : u.unit.en}`}>
-                      {u.points.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )),
-                )}
-              </select>
+              {chosenGrammar?<div className="flex items-center gap-3">
+                <strong>{chosenGrammar.title}</strong>
+                <button type="button" className={chip(false)} onClick={()=>chooseGrammar('')}>문법 바꾸기</button>
+              </div>:<ChooseFocus onChoose={plan=>chooseGrammar('focus-v1-'+plan.topic)}/>}
               {grammarCandidates.length > 0 && <GrammarWordPicker key={grammarId} candidates={grammarCandidates} decision={wordDecision} onDecision={setWordDecision} busy={busy} />}
             </div>
           )}

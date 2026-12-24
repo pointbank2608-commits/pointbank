@@ -1,11 +1,13 @@
+import { ChooseFocus } from '../components/grammar/focus/ChooseFocus';
+import { FocusBoard } from '../components/grammar/focus/FocusBoard';
+import { focusPreset } from '../components/grammar/focus/resolve';
+import { originalTopics } from '../components/grammar/focus/sourceMap';
+import type { FocusPlan } from '../components/grammar/focus/catalog';
+import { grammarPoint } from '../lib/grammar';
 import { useMemo, useState } from 'react';
-import { matchesGrammarSearch } from '../lib/grammar';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { BoardThemeChips } from '../components/CanvasSlideEditor';
 import ClassChipRow from '../components/ClassChipRow';
-import GrammarBoard from '../components/GrammarBoard';
-import GrammarExplainCard from '../components/GrammarExplainCard';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { createGameTemplate } from '../lib/api';
@@ -13,11 +15,6 @@ import { wordListToCards } from '../lib/gameFromWords';
 import {
   buildWordListSentences,
   cardUsableForGrammar,
-  GRAMMAR_LEVELS_BY_STAGE,
-  GRAMMAR_POINTS,
-  GRAMMAR_STAGES,
-  grammarLevelTag,
-  type GrammarStage,
   parseMarked,
   sentencesForUnscramble,
   useGrammarCards,
@@ -26,11 +23,6 @@ import {
 import { speak } from '../lib/speech';
 import { useMaterialsWordLists } from '../lib/useMaterialsWordLists';
 
-/**
- * 문법(/grammar) — 초등 영문법 43개를 Language Level 1~4 로 정리해 두고, 고르면 칠판 화면으로
- * 문장 틀·예문을 보여주고 읽어준다. 수업 단어장 낱말로 예문을 바꿔 보거나, 예문으로 문장 배열하기
- * 게임을 바로 만들 수 있다. 커리큘럼 "문법" 슬라이드와 같은 GrammarBoard 를 쓴다.
- */
 export default function GrammarPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -38,38 +30,26 @@ export default function GrammarPage() {
   const { notify } = useToast();
   const { classes, staffClassId, selectClass, reorderClasses, wordLists, wordListsLoading } = useMaterialsWordLists();
 
-  const [stage, setStage] = useState<GrammarStage>('elementary');
-  const [level, setLevel] = useState<number | null>(null);
-  const levels = GRAMMAR_LEVELS_BY_STAGE[stage];
-  const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState(GRAMMAR_POINTS[0].id);
-  const [themeId, setThemeId] = useState<string | null>('green');
+  const [plan,setPlan]=useState<FocusPlan>();
+  const [choosing,showList]=useState(true);
   const [wordListId, setWordListId] = useState('');
   const [seed, setSeed] = useState(0);
   const [showMine, setShowMine] = useState(true);
   const [big, setBig] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return GRAMMAR_POINTS.filter(
-      (g) =>
-        g.stage === stage &&
-        (level === null || g.level === level) &&
-        (!q || matchesGrammarSearch(g, q)),
-    );
-  }, [stage, level, query]);
-
-  const point = GRAMMAR_POINTS.find((g) => g.id === selectedId) ?? GRAMMAR_POINTS[0];
+  const source=plan&&originalTopics.find(row=>row[3].length===plan.members.length&&row[3].every(id=>plan.members.includes(id)));
+  const base=grammarPoint(source?.[0]);
+  const point=useMemo(()=>plan?{...base,...focusPreset(plan).content,id:base?.id??'focus-v1-'+plan.topic,slots:base?.slots??null} as GrammarPoint:null,[plan,base]);
   const wordList = wordLists.find((wl) => wl.id === wordListId) ?? null;
   const rawCards = useMemo(() => wordListToCards(wordList), [wordList]);
   // 품사 저장 전에 만든 단어장도 쓸 수 있게 사전에서 품사·카테고리를 채운다.
   const cards = useGrammarCards(rawCards);
-  const generated = useMemo(() => buildWordListSentences(point, cards, 6, seed), [point, cards, seed]);
+  const generated = useMemo(() => point?buildWordListSentences(point, cards, 6, seed):[], [point, cards, seed]);
   const usableCount = cards.filter(cardUsableForGrammar).length;
 
   async function openUnscramble() {
-    if (!academy?.id || !profile || !staffClassId || creating) return;
+    if (!point || !academy?.id || !profile || !staffClassId || creating) return;
     const sentences = sentencesForUnscramble(point, showMine ? generated : []);
     if (sentences.length === 0) {
       notify(t('grammar.noSentencesForGame'), 'error');
@@ -93,90 +73,18 @@ export default function GrammarPage() {
     }
   }
 
-  const extra = showMine ? generated : [];
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="font-headline-lg-mobile text-headline-lg-mobile text-deep-navy md:font-headline-lg md:text-headline-lg">
-          {t('grammar.title')}
-        </h2>
-        <p className="mt-1 font-body-md text-body-md text-on-surface-variant">{t('grammar.subtitle')}</p>
-      </div>
-
-      <div className="flex w-fit max-w-full flex-wrap gap-1 rounded-2xl bg-surface-container-low p-1">
-        {GRAMMAR_STAGES.map((st) => (
-          <button
-            key={st}
-            type="button"
-            onClick={() => {
-              setStage(st);
-              setLevel(null);
-              const first = GRAMMAR_POINTS.find((g) => g.stage === st);
-              if (first) setSelectedId(first.id);
-            }}
-            className={`rounded-full px-5 py-2 font-label-md text-label-md transition-colors ${
-              stage === st ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant'
-            }`}
-          >
-            {t(`grammar.stage_${st}`)}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        {levels.length > 1 && (
-        <>
-        <LevelChip active={level === null} onClick={() => setLevel(null)} label={t('grammar.levelAll')} />
-        {levels.map((lv) => (
-          <LevelChip
-            key={lv}
-            active={level === lv}
-            onClick={() => setLevel(lv)}
-            label={stage === 'elementary' ? `Lv.${lv} ${t(`grammar.level${lv}`)}` : t(`grammar.level${lv}`)}
-          />
-        ))}
-        </>
-        )}
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('grammar.searchPlaceholder')}
-          className="ml-auto w-56 max-w-full rounded-full border border-outline-variant bg-surface-container-lowest px-4 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-        />
-      </div>
-
-      <div className="flex flex-col gap-5 lg:flex-row">
-        {/* 문법 목록 */}
-        <div className="flex shrink-0 flex-col gap-4 lg:max-h-[calc(100vh-220px)] lg:w-80 lg:overflow-y-auto lg:pr-1">
-          {levels.filter((lv) => filtered.some((g) => g.level === lv)).map((lv) => (
-            <div key={lv}>
-              <div className="mb-1.5 font-label-md text-label-md text-on-surface-variant">
-                {stage === 'elementary' ? `Lv.${lv} · ${t(`grammar.level${lv}`)}` : t(`grammar.level${lv}`)}{' '}
-                <span className="font-caption text-caption">{t(`grammar.level${lv}Hint`)}</span>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                {filtered
-                  .filter((g) => g.level === lv)
-                  .map((g) => (
-                    <GrammarListItem key={g.id} point={g} active={g.id === point.id} onClick={() => setSelectedId(g.id)} />
-                  ))}
-              </div>
-            </div>
-          ))}
-          {filtered.length === 0 && <p className="font-body-md text-body-md text-on-surface-variant">{t('grammar.noResults')}</p>}
-        </div>
-
-        {/* 선택한 문법 */}
-        <div className="min-w-0 flex-1 space-y-4">
-          <div className={point.workshop ? 'workshop-reading' : 'aspect-video w-full'}>
-            <GrammarBoard key={`${point.id}:${seed}:${extra.length}`} point={point} mode="prepare" extra={extra} themeId={themeId} />
-          </div>
+  if(choosing||!plan||!point)return <div className="mx-auto max-w-6xl space-y-4">
+    <h2 className="text-2xl font-bold">{t('grammar.title')}</h2>
+    <ChooseFocus label="열기" onChoose={next=>{setPlan(next);showList(false);setWordListId('')}}/>
+  </div>
+  const current=showMine&&generated.length?{...plan,examples:generated.map(g=>[g.text,''] as [string,string])}:plan;
+  return (<div className="mx-auto max-w-6xl space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => navigate(`/materials/grammar-workbook?topic=${encodeURIComponent(point.id)}`)} className="rounded-full border-2 border-primary px-5 py-2 font-label-md text-label-md text-primary hover:bg-primary/10">
-              {t('workbook.create')}{point.id !== 'third-s' ? ` · ${t('workbook.preparing')}` : ''}
-            </button>
+            <button className="rounded-full border px-5 py-2" onClick={()=>showList(true)}>‹ 문법 목록</button>
+            <strong>{point.name}</strong>
+            {source&&<button type="button" onClick={() => navigate('/materials/grammar-workbook?topic='+encodeURIComponent(point.id))} className="rounded-full border-2 border-primary px-5 py-2">
+              {t('workbook.create')}
+            </button>}
             <button
               type="button"
               onClick={() => setBig(true)}
@@ -195,14 +103,7 @@ export default function GrammarPage() {
               {creating ? t('grammar.creatingGame') : t('grammar.toUnscramble')}
             </button>
           </div>
-          {!point.workshop && <>
-          <div className="space-y-1.5 rounded-xl bg-surface-container-lowest p-4 shadow-sm">
-            <div className="font-label-md text-label-md text-on-surface">{t('grammar.boardTitle')}</div>
-            <BoardThemeChips value={themeId} onChange={(th) => setThemeId(th?.id ?? 'green')} />
-          </div>
-
-          <GrammarExplainCard point={point} />
-
+          <FocusBoard plan={current}/>
           <div className="space-y-3 rounded-xl bg-surface-container-lowest p-4 shadow-sm">
             <div className="font-label-md text-label-md text-on-surface">{t('grammar.examplesTitle')}</div>
             <ul className="space-y-1">
@@ -298,10 +199,6 @@ export default function GrammarPage() {
               </>
             )}
           </div>
-          </>}
-        </div>
-      </div>
-
       {big && (
         <div className="fixed inset-0 z-50 flex flex-col bg-inverse-surface/95 p-3 sm:p-5">
           <div className="flex justify-end">
@@ -315,42 +212,10 @@ export default function GrammarPage() {
             </button>
           </div>
           <div className="min-h-0 flex-1">
-            <GrammarBoard point={point} mode="classroom" extra={extra} themeId={themeId} />
+            <FocusBoard plan={current} teach/>
           </div>
         </div>
       )}
     </div>
   );
 }
-
-function LevelChip({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-full px-4 py-2 font-label-md text-label-md transition-colors ${
-        active ? 'bg-primary text-on-primary' : 'bg-surface-container-lowest text-on-surface-variant shadow-sm hover:bg-secondary-container/40'
-      }`}
-    >
-      {label}
-    </button>
-  );
-}
-
-function GrammarListItem({ point, active, onClick }: { point: GrammarPoint; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-lg border px-3 py-2 text-left transition-colors ${
-        active ? 'border-primary bg-primary text-on-primary' : 'border-outline-variant/50 bg-surface-container-lowest text-on-surface hover:border-primary/60'
-      }`}
-    >
-      <div className="font-label-md text-label-md">{point.name}</div>
-      <div className={`font-caption text-caption ${active ? 'text-on-primary/80' : 'text-on-surface-variant'}`}>
-        {grammarLevelTag(point)} · {point.pattern.replace(/\*\*/g, '')}
-      </div>
-    </button>
-  );
-}
-

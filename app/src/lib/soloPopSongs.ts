@@ -1,5 +1,5 @@
-import { grammarPoint } from './grammar';
-import { soloGrammarStages, buildSoloWordSteps, options, shuffle, type SoloStep } from './soloLessons';
+import { planForId } from '../components/grammar/focus/resolve';
+import { buildSoloWordSteps, options, shuffle, type SoloStep } from './soloLessons';
 import { songWordCards, type SongLesson } from './songLessons';
 
 /**
@@ -26,10 +26,9 @@ export function buildSoloPopSongLesson(song: SongLesson): { name: string; steps:
     if (o.list.length >= 3) steps.push({ t: 'sayPick', situation: c.q, options: o.list, answer: o.answer });
   }
 
-  // 곡의 문법 항목도 쓰임 지도부터 독립 과제까지 한 블록으로 넣는다.
   for (const gid of song.grammarIds.slice(0, 2)) {
-    const point = grammarPoint(gid);
-    if (point) steps.push(...soloGrammarStages(point).steps);
+    const focus = planForId(gid);
+    if (focus) steps.push({ t:'rule', title:focus.title, pattern:'문법', explain:focus.title, lines:[], tip:'', focus });
   }
 
   // 문장 순서 맞추기(우리가 쓴 3~8낱말 문장)

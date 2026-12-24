@@ -26,7 +26,7 @@ import {
   rectSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { PowerPointImportError } from '../lib/lessonPowerPointTypes';
@@ -43,16 +43,16 @@ import { isSentenceList, prepareClassroomGame } from '../lib/gameWorkspace';
 import { enrichCards, loadWordBank, useWordBankEnriched } from '../lib/wordBankCache';
 import SlideHelpersEditor from './SlideHelpersEditor';
 import BlockOptionsPanel from './BlockOptionsPanel';
-import GrammarPickerPanel from './GrammarPickerPanel';
 import { practiceLabel, practiceSlide } from '../lib/grammarPractice';
 import { Practice, RelatedPractice } from './grammar/practice/Practice';
 import { FocusEditor } from './grammar/focus/FocusPicker';
-import { artwork, makeSlide } from './grammar/focus/catalog';
-import { units } from './grammar/focus/units';
+import type { GrammarSlide } from '../lib/types';
+import { ChooseFocus } from './grammar/focus/ChooseFocus';
+import { resolveFocus, imageFor, focusPreset } from './grammar/focus/resolve';
+import { type FocusPlan, makeSlide } from './grammar/focus/catalog';
 import LessonActivityPicker, { printSections, worksheetCards, type ActivityWorksheetOptions } from './LessonActivityPicker';
 import GameWorkspace from './GameWorkspace';
-import GrammarContentEditor from './GrammarContentEditor';
-import { saveMyGrammar, type GrammarPreset } from '../lib/myGrammar';
+import { saveMyGrammar } from '../lib/myGrammar';
 import LessonSlidePreview from './LessonSlidePreview';
 import { rememberActivity } from '../lib/lessonActivities';
 import { blockOfSlide } from '../lib/blocks/registry';
@@ -84,7 +84,6 @@ import { extractYoutubeId } from '../lib/youtube';
 import GameImagePicker from './GameImagePicker';
 import WebSlideView from './WebSlideView';
 import { GameEmbedContext } from '../context/GameEmbedContext';
-import GrammarBoard, { type GrammarBoardPosition } from './GrammarBoard';
 import ShadowBoard, { SHADOW_REPEATS, SHADOW_SPEEDS, SHADOW_SUBTITLES } from './ShadowBoard';
 import { parseShadowText, shadowSpeakers, toShadowSource } from '../lib/shadowLines';
 import { useClipTakenDown, type VideoClip } from '../lib/videoClips';
@@ -99,8 +98,6 @@ import { generateShadowScript } from '../lib/api';
 import { useAcademyAi } from '../lib/useAcademyAi';
 import ReadingBoard from './ReadingBoard';
 import { parseReadingText, transcriptClozeSource } from '../lib/readingLines';
-import GrammarExplainCard from './GrammarExplainCard';
-import { buildWordListSentences, GRAMMAR_LEVELS_BY_STAGE, GRAMMAR_POINTS, GRAMMAR_STAGES, grammarSlidePoint, sentencesForUnscramble, useGrammarCards } from '../lib/grammar';
 import { GAME_PAGES } from '../lib/gamePages';
 import CanvasSlideEditor, { BoardThemeChips } from './CanvasSlideEditor';
 import CanvasSlideView from './CanvasSlideView';
@@ -239,7 +236,6 @@ export default function LessonSlideSorter({
     return [[slide.id, match] as const];
   })), [slides, gameSources, preparation]);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const editGrammarTitle = useRef<(() => void) | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(
     initialSelectedId && slides.some((s) => s.id === initialSelectedId) ? initialSelectedId : slides[0]?.id ?? null,
   );
@@ -774,14 +770,7 @@ export default function LessonSlideSorter({
                 {slides.findIndex((s) => s.id === selected.id) + 1}
               </span>
               <span className="material-symbols-outlined text-[20px] text-primary">{slideThumbLabel(selected, t).icon}</span>
-              {selected.kind === 'grammar' && selected.grammarId && !selected.focus && !selected.practice ? (
-                <button type="button" onClick={() => editGrammarTitle.current?.()}
-                  aria-label={t('myGrammar.editTitle', { name: slideThumbLabel(selected, t).label })}
-                  className="flex min-w-0 flex-1 items-center gap-1 rounded text-left font-label-md text-label-md hover:text-primary">
-                  <span className="truncate">{slideThumbLabel(selected, t).label}</span>
-                  <span aria-hidden="true" className="material-symbols-outlined text-[18px] text-primary">edit</span>
-                </button>
-              ) : <span className="min-w-0 flex-1 truncate font-label-md text-label-md text-on-surface">{slideThumbLabel(selected, t).label}</span>}
+              <span className="min-w-0 flex-1 truncate font-label-md text-label-md text-on-surface">{slideThumbLabel(selected, t).label}</span>
               <button type="button" onClick={() => {
                 setReplaceTargetId(null);
                 setInsertAfterId(selected.id);
@@ -830,7 +819,6 @@ export default function LessonSlideSorter({
               academyId={academyId} classId={classId} onClose={() => setPreviewOpen(false)} />}
             {!assembling && <>
             <SlideDetail
-              editGrammarTitle={editGrammarTitle}
               sentenceList={sentenceList}
               key={selected.id}
               slide={selected}
@@ -901,7 +889,7 @@ function slideThumbLabel(slide: LessonSlide, t: TFunction): { icon: string; labe
   if (slide.kind === 'shadow') return { icon: 'record_voice_over', label: t(slide.roleTeams ? 'mediaV2.rolesLabel' : 'curriculum.slides.kindVideo') };
   if (slide.kind === 'reading')
     return { icon: slide.mode === 'cloze' ? 'hearing' : 'lyrics', label: t(slide.mode === 'cloze' ? 'curriculum.reading.mode_cloze' : 'curriculum.reading.defaultTitle') };
-  if (slide.kind === 'grammar') return { icon: 'rule', label: slide.practice ? practiceLabel(slide.practice) : slide.focus?.title ?? grammarSlidePoint(slide)?.name ?? t('curriculum.slides.kindGrammar') };
+  if (slide.kind === 'grammar') return { icon: 'rule', label: slide.practice ? practiceLabel(slide.practice) : resolveFocus(slide)?.title ?? t('curriculum.slides.kindGrammar') };
   if (slide.kind === 'canvas') {
     const firstText = slide.elements.find((el) => el.type === 'text' && el.text.trim());
     return {
@@ -1018,15 +1006,8 @@ function SlideThumb({
           <CanvasSlideView slide={slide} className="pointer-events-none" />
         ) : slide.kind === 'grammar' && slide.practice ? (
           <div className="grid h-full place-content-center bg-emerald-50 font-bold text-emerald-900">{practiceLabel(slide.practice)}</div>
-        ) : slide.kind === 'grammar' && slide.focus ? (
-          <img src={artwork(units[slide.focus.members[0]]?.art??'book')} alt="" className="h-full w-full object-contain bg-[#fffdf6]"/>
-        ) : slide.kind === 'grammar' && grammarSlidePoint(slide) ? (
-          <GrammarBoard
-            point={grammarSlidePoint(slide)!}
-            themeId={slide.boardTheme ?? 'green'}
-            interactive={false}
-            className="pointer-events-none"
-          />
+        ) : slide.kind === 'grammar' ? (
+          <FocusThumbnail slide={slide}/>
         ) : slide.kind === 'game' && GAME_CATALOG.find((g) => g.type === slide.gameType)?.cover ? (
           <img src={GAME_CATALOG.find((g) => g.type === slide.gameType)!.cover ?? undefined} alt="" className="h-full w-full object-cover" />
         ) : slide.kind === 'image' && slide.imageUrl ? (
@@ -1079,7 +1060,6 @@ function SlideThumb({
 }
 
 function SlideDetail({
-  editGrammarTitle,
   sentenceList,
   phonicsEntries,
   slide,
@@ -1099,7 +1079,6 @@ function SlideDetail({
   worksheetReplacementOpen,
   onWorksheetReplacementChange,
 }: {
-  editGrammarTitle: RefObject<(() => void) | null>;
   phonicsEntries: PhonicsBankEntry[];
   slide: LessonSlide;
   sentenceList?: WordList;
@@ -1203,25 +1182,7 @@ function SlideDetail({
 
   if (slide.kind === 'grammar') {
     if (slide.practice) return <Practice key={slide.id+JSON.stringify(slide.practice)} plan={slide.practice} onSave={practice=>onUpdate({practice})}/>;
-    if (slide.focus) return <>
-      <RelatedPractice key={slide.id} topic={slide.focus.topic} onPick={plan=>onInsertAfter(practiceSlide(uid(),plan))}/>
-      <FocusEditor key={slide.id} plan={slide.focus} onSave={focus=>onUpdate({focus})}/>
-    </>;
-    if (!slide.grammarId) return <GrammarPickerPanel onPick={grammarId => onUpdate({ grammarId })} />;
-    return (
-      <GrammarSlideDetail
-        key={slide.grammarId}
-        editGrammarTitle={editGrammarTitle}
-        slide={slide}
-        academyId={academyId}
-        classId={classId}
-        cards={cards}
-        wordList={wordList}
-        wordLists={wordLists}
-        onUpdate={(patch) => onUpdate(patch as Partial<LessonSlide>)}
-        onInsertAfter={onInsertAfter}
-      />
-    );
+    return <GrammarSlideDetail key={slide.id+slide.grammarId} slide={slide} academyId={academyId} onUpdate={onUpdate} onInsertAfter={onInsertAfter}/>;
   }
 
   if (slide.kind === 'wordshow') {
@@ -2289,219 +2250,49 @@ function ShadowSlideForm({ initial, onAdd, onChange }: { initial?: ShadowDraft; 
   );
 }
 
-/** 문법 슬라이드 상세 — 칠판 미리보기, 문법 바꾸기, 수업 단어장 예문, 배경, 문장 배열하기 게임 붙이기. */
-function GrammarSlideDetail({
-  editGrammarTitle,
-  slide,
-  academyId,
-  classId,
-  cards: rawCards,
-  wordList,
-  wordLists,
-  onUpdate,
-  onInsertAfter,
-}: {
-  editGrammarTitle: RefObject<(() => void) | null>;
-  slide: Extract<LessonSlide, { kind: 'grammar' }>;
-  academyId: string;
-  classId: string | null;
-  cards: FullCardItem[];
-  wordList: WordList | null;
-  wordLists: WordList[];
-  onUpdate: (patch: Partial<Extract<LessonSlide, { kind: 'grammar' }>>) => void;
-  onInsertAfter: (slide: LessonSlide) => void;
-}) {
-  const { t } = useTranslation();
-  const { profile } = useAuth();
-  const { notify } = useToast();
-  const [creating, setCreating] = useState(false);
-  const cards = useGrammarCards(slide.words ?? rawCards);
-  const point = useMemo(() => grammarSlidePoint(slide) ?? GRAMMAR_POINTS[0], [slide.grammarId, slide.content]);
-  const [contentMode, setContentMode] = useState<'edit' | 'library' | null>(null);
-  const [position, setPosition] = useState<GrammarBoardPosition>();
-  const titleInput = useRef<HTMLInputElement>(null);
-  const focusTitleOnOpen = useRef(false);
-  useImperativeHandle(editGrammarTitle, () => () => {
-    if (titleInput.current) titleInput.current.focus();
-    else {
-      focusTitleOnOpen.current = true;
-      setContentMode('edit');
-    }
-  }, []);
-  useEffect(() => {
-    if (contentMode === 'edit' && focusTitleOnOpen.current) {
-      titleInput.current?.focus();
-      focusTitleOnOpen.current = false;
-    }
-  }, [contentMode]);
-  const generated = useMemo(
-    () => (slide.useWordList ? buildWordListSentences(point, cards, 6, slide.seed ?? 0) : []),
-    [point, cards, slide.useWordList, slide.seed],
-  );
-  const possible = useMemo(() => buildWordListSentences(point, cards, 1, 0).length > 0, [point, cards]);
-
-  async function storeGrammar(content: GrammarPreset['content'], updateExisting: boolean) {
-    if (!profile) throw new Error('Missing account');
-    const { grammarId, useWordList, words, seed, boardTheme, showKo, revealAll } = slide;
-    const previous = slide.librarySource;
-    const source = await saveMyGrammar(academyId, profile.id, { grammarId, useWordList, words, seed, boardTheme, showKo, revealAll, content },
-      updateExisting && previous?.owner===profile.id && previous.academy===academyId ? previous : undefined);
-    return source;
-  }
-
-  async function addUnscrambleSlide() {
-    if (!profile || creating) return;
-    const sentences = sentencesForUnscramble(point, generated);
-    if (sentences.length === 0) {
-      notify(t('grammar.noSentencesForGame'), 'error');
-      return;
-    }
-    setCreating(true);
-    try {
-      const tpl = await createGameTemplate({
-        academyId,
-        classId,
-        gameType: 'unscramble',
-        name: t('grammar.gameTemplateName', { name: point.name }),
-        items: sentences.map((label) => ({ id: uid(), label })),
-        teacherId: profile.id,
-      });
-      onInsertAfter({ id: uid(), kind: 'game', gameType: 'unscramble', templateId: tpl.id });
-      notify(t('curriculum.grammarSlide.gameAdded'));
-    } catch (err) {
-      notify(err instanceof Error ? err.message : String(err), 'error');
-    } finally {
-      setCreating(false);
-    }
-  }
-
-  return (
-    <div className="space-y-3">
-      {contentMode !== 'edit' && <>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="rounded-lg border border-primary px-3 py-2 font-bold text-primary" onClick={() => setContentMode('edit')}>편집</button>
-          <button type="button" className="rounded-lg border px-3 py-2 font-bold" onClick={() => setContentMode('library')}>{t('myGrammar.saveCopy')}</button>
-        </div>
-        <div className={point.workshop ? 'workshop-reading' : 'aspect-video w-full max-w-3xl'}>
-          <GrammarBoard
-            point={point}
-            mode="prepare"
-            extra={generated}
-            initialPosition={position}
-            onPositionChange={setPosition}
-            themeId={slide.boardTheme ?? 'green'}
-            keyboard={false}
-            initialRevealAll={!!slide.revealAll}
-            initialShowKo={!!slide.showKo}
-          />
-        </div>
-      </>}
-      {contentMode && <GrammarContentEditor inline={contentMode === 'edit'} point={point} themeId={slide.boardTheme} onClose={() => setContentMode(null)}
-        titleRef={titleInput} initialPosition={position} onPositionChange={contentMode === 'edit' ? setPosition : undefined}
-        initialRevealAll={slide.revealAll} initialShowKo={slide.showKo}
-        saveLabel={contentMode === 'edit' ? '내 문법에 저장하고 수업에 적용' : t('myGrammar.save')}
-        onSave={async content => {
-          const source=await storeGrammar(content,contentMode==='edit');
-          onUpdate({ content,librarySource:source });
-          notify('내 문법에 저장하고 이 수업에 적용했어요.');
-        }} />}
-      {!point.workshop && <>
-      <div className="flex flex-wrap gap-x-5 gap-y-2 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3">
-        <div className="w-full font-label-md text-label-md text-on-surface">{t('curriculum.grammarSlide.startTitle')}</div>
-        <label className="flex items-center gap-1.5 font-label-md text-label-md text-on-surface">
-          <input type="checkbox" checked={!!slide.revealAll} onChange={(e) => onUpdate({ revealAll: e.target.checked })} className="h-4 w-4 accent-primary" />
-          {t('curriculum.grammarSlide.revealAll')}
-        </label>
-        <label className="flex items-center gap-1.5 font-label-md text-label-md text-on-surface">
-          <input type="checkbox" checked={!!slide.showKo} onChange={(e) => onUpdate({ showKo: e.target.checked })} className="h-4 w-4 accent-primary" />
-          {t('curriculum.grammarSlide.showKo')}
-        </label>
-      </div>
-      <details className="rounded-xl border border-outline-variant/50 bg-surface-container-lowest">
-        <summary className="cursor-pointer px-4 py-3 font-label-md text-label-md text-primary">
-          {t('curriculum.grammarSlide.explainToggle', { name: point.name })}
-        </summary>
-        <div className="px-1 pb-1">
-          <GrammarExplainCard point={point} />
-        </div>
-      </details>
-      </>}
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          value={point.id}
-          disabled={contentMode!==null}
-          onChange={(e) => onUpdate({ grammarId: e.target.value, content: undefined, librarySource: undefined })}
-          className="w-80 max-w-full rounded-lg border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface outline-none focus:border-primary"
-        >
-          {GRAMMAR_STAGES.flatMap((st) => GRAMMAR_LEVELS_BY_STAGE[st].map((lv) => ({ st, lv }))).map(({ st, lv }) => (
-            <optgroup key={lv} label={st === 'elementary' ? `Lv.${lv} ${t(`grammar.level${lv}`)}` : `${t(`grammar.stage_${st}`)} · ${t(`grammar.level${lv}`)}`}>
-              {GRAMMAR_POINTS.filter((g) => g.level === lv).map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-        <button
-          type="button"
-          disabled={creating}
-          onClick={() => void addUnscrambleSlide()}
-          className="flex items-center gap-1.5 rounded-full border-2 border-primary px-4 py-1.5 font-label-md text-label-md text-primary hover:bg-primary/10 disabled:opacity-50"
-        >
-          <span className="material-symbols-outlined text-[18px]">reorder</span>
-          {creating ? t('grammar.creatingGame') : t('curriculum.grammarSlide.addUnscramble')}
-        </button>
-      </div>
-      {!point.workshop && <>
-      <div className="space-y-2 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3">
-        <div className="font-label-md text-label-md text-on-surface">{t('grammar.wordListTitle')}</div>
-        {!point.slots ? (
-          <p className="font-caption text-caption text-on-surface-variant">{t('grammar.noSlots')}</p>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-1.5 font-label-md text-label-md text-on-surface">
-                <input
-                  type="checkbox"
-                  checked={!!slide.useWordList}
-                  onChange={(e) => onUpdate({ useWordList: e.target.checked })}
-                  className="h-4 w-4 accent-primary"
-                />
-                {t('grammar.showOnBoard')}
-              </label>
-              {slide.useWordList && generated.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onUpdate({ seed: (slide.seed ?? 0) + 1 })}
-                  className="flex items-center gap-1 rounded-full border border-outline-variant px-3 py-1 font-label-md text-label-md text-on-surface-variant hover:border-primary hover:text-primary"
-                >
-                  <span className="material-symbols-outlined text-[18px]">shuffle</span>
-                  {t('grammar.reshuffle')}
-                </button>
-              )}
-            </div>
-            {slide.useWordList && !possible && (
-              <p className="font-caption text-caption text-on-surface-variant">
-                {cards.length === 0 ? t('curriculum.study.needWordList') : t('grammar.noMatchingWords')}
-              </p>
-            )}
-            <p className="font-caption text-caption text-on-surface-variant">{t('grammar.wordListHint')}</p>
-            {slide.useWordList && <SlideOwnWords cards={rawCards} wordList={wordList} wordLists={wordLists} value={slide.words} sourceId={slide.ownWordListId}
-              onChange={(words, ownWordListId) => onUpdate({ words, ownWordListId })} />}
-          </>
-        )}
-      </div>
-      <div className="space-y-1.5 rounded-xl border border-outline-variant/50 bg-surface-container-low p-3">
-        <div className="font-label-md text-label-md text-on-surface">{t('grammar.boardTitle')}</div>
-        <BoardThemeChips value={slide.boardTheme ?? 'green'} onChange={(th) => onUpdate({ boardTheme: th?.id ?? 'green' })} />
-      </div>
-      </>}
-    </div>
-  );
+function FocusThumbnail({slide}:{slide:GrammarSlide}){
+  const plan=resolveFocus(slide);
+  if(!plan)return null;
+  return <img src={imageFor(plan,plan.members[0])} alt="" className="h-full w-full object-contain bg-[#fffdf6]"/>;
 }
 
-/** "카드로 외우기" 슬라이드 미리보기 — 발표 때 보일 첫 카드(그림 + 단어)를 작게. */
+function GrammarSlideDetail({slide,academyId,onUpdate,onInsertAfter}:{
+  slide:GrammarSlide;academyId:string;onUpdate:(patch:Partial<GrammarSlide>)=>void;onInsertAfter:(slide:LessonSlide)=>void;
+}){
+  const {profile}=useAuth();
+  const [changing,change]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const [message,setMessage]=useState('');
+  const plan=resolveFocus(slide);
+  if(!plan||changing)return <>
+    {plan&&<button type="button" onClick={()=>change(false)}>취소</button>}
+    <ChooseFocus label={plan?'교체':'선택'} onChoose={next=>{
+      onUpdate({...makeSlide(next,slide.id),content:undefined,librarySource:undefined,words:undefined,useWordList:false});
+      setMessage('');change(false);
+    }}/>
+  </>;
+  async function save(next:FocusPlan){
+    if(!profile||saving)return;
+    setSaving(true);
+    try{
+      const block=focusPreset(next,slide.content?{...slide,content:slide.content}:undefined);
+      const source=await saveMyGrammar(academyId,profile.id,block);
+      onUpdate({...block,librarySource:source});
+      setMessage('내 문법에 사본을 저장하고 수업에 적용했어요.');
+    }catch{setMessage('저장하지 못했어요. 다시 시도해 주세요.')}
+    finally{setSaving(false)}
+  }
+  return <fieldset disabled={saving} className="min-w-0 space-y-2">
+    <div className="fg fg-buttons">
+      <button type="button" onClick={()=>change(true)}>문법 바꾸기</button>
+      <button type="button" onClick={()=>void save(plan)}>내 문법에 사본 저장</button>
+      {message&&<span role="status">{message}</span>}
+    </div>
+    {!plan.collection&&<RelatedPractice key={plan.topic} topic={plan.topic} onPick={practice=>onInsertAfter(practiceSlide(uid(),practice))}/>}
+    <FocusEditor academyId={academyId} plan={plan} onSave={focus=>{onUpdate({focus,content:focusPreset(focus,slide.content?{...slide,content:slide.content}:undefined).content});setMessage('수업에 적용했어요.')}}/>
+  </fieldset>
+}
+
 function StudySlidePreview({ cards }: { cards: FullCardItem[] }) {
   const { t } = useTranslation();
   const first = cards[0];

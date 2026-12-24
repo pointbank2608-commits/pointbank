@@ -15,7 +15,7 @@ import { lessonSlideWords, ownLessonSlideWords, wordListToCards } from '../lib/g
 import { effectiveSlides } from '../lib/lessonSlides';
 import { lessonGameRequirement, lessonGameSources, resolveLessonGame } from '../lib/lessonGameContent';
 import { MATERIALS_CATALOG } from '../lib/materialsCatalog';
-import { grammarSlidePoint } from '../lib/grammar';
+import { resolveFocus } from '../components/grammar/focus/resolve';
 import { GRAMMAR_WORD_SHEET } from '../lib/grammarCoreWords';
 import type { CurriculumLesson, GameType, SlideHelper, WordList } from '../lib/types';
 
@@ -238,11 +238,11 @@ export function LessonRunnerProvider({ children }: { children: ReactNode }) {
             icon: slide.mode === 'cloze' ? 'hearing' : 'lyrics',
           });
         } else if (slide.kind === 'grammar') {
-          const point = grammarSlidePoint(slide);
+          const point = resolveFocus(slide);
           push({
             kind: 'grammar',
             path: `/curriculum/${lesson.id}/slide/${slide.id}`,
-            label: slide.practice ? practiceLabel(slide.practice) : slide.focus?.title ?? point?.name ?? t('curriculum.slides.kindGrammar'),
+            label: slide.practice ? practiceLabel(slide.practice) : point?.title ?? t('curriculum.slides.kindGrammar'),
             icon: 'rule',
             navState: slide.useWordList ? { materialsWords: slide.words ?? materialsWords } : undefined,
           });

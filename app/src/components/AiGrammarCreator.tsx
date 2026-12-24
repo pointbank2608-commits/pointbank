@@ -7,6 +7,8 @@ import { insertGrammarDraft, type GrammarPreset } from '../lib/myGrammar';
 import AccessibleDialog from './AccessibleDialog';
 import StudyListSourceForm from './StudyListSourceForm';
 import { GrammarCreationProgress, type GrammarProgress } from './GrammarCreationProgress';
+import { photoPlan } from './grammar/focus/photo';
+import { focusPreset } from './grammar/focus/resolve';
 import '../styles/textbooks.css';
 
 // Bound the whole operation, including PDF rendering and session acquisition before fetch.
@@ -81,7 +83,7 @@ function AiGrammarCreator({ academy, owner, onSaved, onClose }: {
           try { await persist(pending); } finally { lock.current = false; setBusy(false); }
         }}>{t('guide.retry')}</button>
       </> : <StudyListSourceForm academy={academy} busy={busy} onBusy={setBusy}
-        onGrammar={async (files, first, last, audience, grade, count, countsByGrade) => {
+        onGrammar={async (files, first, last, audience, grade, count) => {
           if (lock.current) return;
           lock.current = true;
           const started = Date.now();
@@ -100,9 +102,9 @@ function AiGrammarCreator({ academy, owner, onSaved, onClose }: {
               }));
             const seconds = Math.max(1, Math.round((Date.now() - started) / 1000));
             try { localStorage.setItem(key, String(seconds)); } catch { /* Storage is optional. */ }
-            if(content.workshop)content.workshop={...content.workshop,countsByGrade:{...countsByGrade,[grade]:count}};
+            const block=focusPreset(photoPlan(content,grade,count));
             const id = crypto.randomUUID();
-            await persist({ id, block: { grammarId: 'custom-' + id, content, boardTheme: 'green' } });
+            await persist({ id, block });
           } finally { lock.current = false; active.current = null; setProgress(null); }
         }} />}
       {progress && <GrammarCreationProgress progress={progress} stop={() => active.current?.abort(new Error('grammarStopped'))} />}

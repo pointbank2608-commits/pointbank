@@ -7,7 +7,7 @@ import StemFrameView from './stem/StemFrameView';
 import { useTranslation } from 'react-i18next';
 import { lessonPhonicsTopic, phonicsSlideState } from '../lib/phonicsLessonGame';
 import { lessonSlideWords, ownLessonSlideWords } from '../lib/gameFromWords';
-import { buildWordListSentences, grammarSlidePoint, useGrammarCards } from '../lib/grammar';
+
 import { usePhonicsFilled } from '../lib/phonicsFill';
 import { useClipPack, useClipTakenDown, withFreshQuestionTimes } from '../lib/videoClips';
 import { extractYoutubeId } from '../lib/youtube';
@@ -15,7 +15,7 @@ import type { FullCardItem, LessonSlide } from '../lib/types';
 import AttendanceBoard from './AttendanceBoard';
 import CanvasSlideView from './CanvasSlideView';
 import FlashcardStudy from './FlashcardStudy';
-import GrammarBoard from './GrammarBoard';
+import { resolveFocus } from './grammar/focus/resolve';
 import { Practice } from './grammar/practice/Practice';
 import { FocusBoard } from './grammar/focus/FocusBoard';
 import PhonicsMarkedWord from './PhonicsMarkedWord';
@@ -74,7 +74,6 @@ export default function LessonSlideContent({
   const runner=useOptionalLessonRunner()?.runner;
   if (slide.kind === 'wordshow' || slide.kind === 'study') words = ownLessonSlideWords(slide) ?? words;
   if (slide.kind === 'grammar') words = slide.words ?? words;
-  const grammarCards = useGrammarCards(words);
   const studyWords = usePhonicsFilled(words);
   const {clips:videoClips} = useVideoClips(slide.kind === 'video' && !!slide.clipId);
   const animationClip = slide.kind === 'video' ? videoClips?.find(clip=>clip.id===slide.clipId) : undefined;
@@ -203,25 +202,9 @@ export default function LessonSlideContent({
 
   if (slide.kind === 'grammar') {
     if(slide.practice) return <div className={boardBox}><Practice key={slide.id} plan={slide.practice} present student={student} onCue={student||preview?undefined:onGrammarCue}/></div>;
-    if(slide.focus) return <div className={boardBox}><FocusBoard key={slide.id} plan={slide.focus} teach onCue={onGrammarCue}/></div>;
-    const point = grammarSlidePoint(slide);
-    if (!point) return <div className="font-body-md text-body-md text-on-surface-variant">{t('curriculum.play.notFound')}</div>;
-    const extra = slide.useWordList ? buildWordListSentences(point, grammarCards, 6, slide.seed ?? 0) : [];
-    return (
-      <div className={boardBox}>
-        <GrammarBoard
-          interactive={!assemblyPreview}
-          key={slide.id}
-          point={point}
-          mode="classroom"
-          onCue={onGrammarCue}
-          extra={extra}
-          themeId={slide.boardTheme ?? 'green'}
-          initialShowKo={!!slide.showKo}
-          initialRevealAll={!!slide.revealAll}
-        />
-      </div>
-    );
+    const plan=resolveFocus(slide);
+    if(!plan)return <p>{t('curriculum.play.notFound')}</p>;
+    return <div className={boardBox} inert={assemblyPreview}><FocusBoard key={slide.id} plan={plan} teach student={student} onCue={preview||assemblyPreview?undefined:onGrammarCue}/></div>;
   }
 
   if (slide.kind === 'wordshow') {

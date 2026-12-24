@@ -2,17 +2,16 @@ import type { VideoClip } from '../lib/videoClips';
 import VideoClipLibrary from './VideoClipLibrary';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChooseFocus } from './grammar/focus/ChooseFocus';
+import { planForId } from './grammar/focus/resolve';
 import { grammarPoint } from '../lib/grammar';
 import { LESSON_RECIPES, type LessonRecipe, type RecipeContext } from '../lib/lessonRecipes';
 import { findSetClip, LESSON_SETS, lessonSetDesc, lessonSetName, pickSetWords, type LessonSet } from '../lib/lessonSets';
 import { loadWordBank } from '../lib/wordBankCache';
 import type { LessonSlide } from '../lib/types';
-import GrammarPickerPanel from './GrammarPickerPanel';
-import CurriculumGrammarSets from './CurriculumGrammarSets';
 import CurriculumWordSets from './CurriculumWordSets';
 import { setToCards } from '../lib/curriculumWords';
 import type { WordBankEntry } from '../lib/types';
-import { GRAMMAR_POINTS } from '../lib/grammar';
 import { useToast } from '../context/ToastContext';
 import { generateShadowScript } from '../lib/api';
 import { useAcademyAi } from '../lib/useAcademyAi';
@@ -105,7 +104,7 @@ export default function LessonRecipePicker({
         keepWordList: hasWords && keepMyList,
         grammarId: grammarId ?? undefined,
         grammarWords: recipe.id === 'grammar' && grammarId && grammarWords?.length
-          ? selectGrammarWords(grammarId, grammarPoint(grammarId)?.name ?? grammarId, grammarWords)
+          ? selectGrammarWords(grammarId, planForId(grammarId)?.title ?? grammarPoint(grammarId)?.name ?? grammarId, grammarWords)
           : undefined,
         reading: { source: reading.source, title: reading.title.trim() || undefined, videoUrl: reading.videoUrl.trim() || null },
         makeUnscramble,
@@ -118,7 +117,7 @@ export default function LessonRecipePicker({
         makeGameFromWords,
       });
       if (slides.length === 0) return;
-      const extra = recipe.id === 'grammar' && grammarId ? grammarPoint(grammarId)?.name : recipe.id === 'reading' ? reading.title.trim() : recipe.id === 'video' ? (clip ? `${clip.series} · ${clip.title}` : video.title.trim()) : '';
+      const extra = recipe.id === 'grammar' && grammarId ? planForId(grammarId)?.title ?? grammarPoint(grammarId)?.name : recipe.id === 'reading' ? reading.title.trim() : recipe.id === 'video' ? (clip ? `${clip.series} · ${clip.title}` : video.title.trim()) : '';
       onApply(slides, extra ? `${t(`recipes.${recipe.id}Name`)} · ${extra}` : t(`recipes.${recipe.id}Name`));
     } finally {
       setBusy(false);
@@ -326,17 +325,10 @@ export default function LessonRecipePicker({
                 )}
               </div>
               {kind === 'grammar' && curOpen.grammar && (
-                <CurriculumGrammarSets
-                  key={`g-${level}`}
-                  initialSchool={level === 'all' ? 'elementary' : level}
-                  disabled={busy}
-                  onPick={(grammarId) => {
-                    const p = GRAMMAR_POINTS.find((g) => g.id === grammarId);
-                    if (!p) return;
-                    // 교과과정 문법 항목 → 문법 수업 세트와 같은 방식으로 만든다
-                    void applySet({ id: `cg-${p.id}`, kind: 'grammar', icon: 'rule', minutes: 30, ko: p.name, en: p.name, koDesc: p.explain, enDesc: p.explain, grammarId: p.id });
-                  }}
-                />
+                <ChooseFocus onChoose={plan=>{
+                  chooseGrammar('focus-v1-'+plan.topic);
+                  setPicked(LESSON_RECIPES.find(recipe=>recipe.id==='grammar')??null);
+                }}/>
               )}
               {kind === 'word' && curOpen.word && (
                 <CurriculumWordSets
@@ -358,7 +350,7 @@ export default function LessonRecipePicker({
                 kind !== 'grammar' && <p className="font-caption text-caption text-on-surface-variant">{t('recipes.levelNoSets')}</p>
               ) : null}
               <div className={`grid gap-2 sm:grid-cols-2 xl:grid-cols-4 ${kind === 'song' ? 'hidden' : ''}`}>
-                {LESSON_SETS.filter((s) => s.kind === kind && levelMatches(level, s.levels)).map((s) => (
+                {LESSON_SETS.filter((s) => s.kind !== 'grammar' && s.kind === kind && levelMatches(level, s.levels)).map((s) => (
                   <button
                     key={s.id}
                     type="button"
@@ -426,13 +418,13 @@ export default function LessonRecipePicker({
               {grammarId ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-lg bg-primary-fixed/40 px-3 py-2">
                   <span className="material-symbols-outlined text-[18px] text-primary">rule</span>
-                  <span className="font-label-md text-label-md">{grammarPoint(grammarId)?.name}</span>
+                  <span className="font-label-md text-label-md">{planForId(grammarId)?.title ?? grammarPoint(grammarId)?.name}</span>
                   <button type="button" onClick={() => chooseGrammar(null)} className="ml-auto font-caption text-caption text-on-surface-variant hover:text-primary">
                     {t('recipes.changeGrammar')}
                   </button>
                 </div>
               ) : (
-                <GrammarPickerPanel onPick={chooseGrammar} />
+                <ChooseFocus onChoose={plan=>chooseGrammar('focus-v1-'+plan.topic)}/>
               )}
               {grammarCandidates.length > 0 && <GrammarWordPicker key={grammarId} candidates={grammarCandidates} decision={grammarWords} onDecision={setGrammarWords} busy={busy} />}
             </>
