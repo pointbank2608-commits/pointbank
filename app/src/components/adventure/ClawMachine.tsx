@@ -1,8 +1,9 @@
 import {useGameHistorySnapshot, useGameHistoryState} from '../../context/GameHistoryContext';
-import {useRef, type CSSProperties, type KeyboardEvent} from 'react';
+import {useEffect, useRef, type CSSProperties, type KeyboardEvent} from 'react';
 import { wordKey, type AdventureConfig, type AdventureRound } from '../../lib/adventureGames';
 import type { AdventureEngine } from '../../lib/useAdventureEngine';
 import { shuffled } from '../../lib/storybook';
+import GameFitText from '../GameFitText';
 
 const COLUMNS = 3;
 const DROP_DURATION = 2400;
@@ -29,7 +30,7 @@ function Grabber() {
   </span>;
 }
 
-export default function ClawMachine({c,e,r}:{c:AdventureConfig;e:AdventureEngine;r:Draw}) {
+export default function ClawMachine({c,e,r,scene}:{scene:boolean;c:AdventureConfig;e:AdventureEngine;r:Draw}) {
  /* game-history-adapter */
  useGameHistorySnapshot('src/components/adventure/ClawMachine.tsx:ClawMachine',()=>({state:{words,selected,collected,pick},refs:{}}),(snapshot,elapsed)=>{historySetWords(()=>snapshot.state.words);setSelected(()=>snapshot.state.selected);setCollected(()=>snapshot.state.collected);setPick(()=>snapshot.state.pick);void elapsed;});
 
@@ -81,19 +82,78 @@ export default function ClawMachine({c,e,r}:{c:AdventureConfig;e:AdventureEngine
   }
 
   function move(delta: number) {
+    if(scene){
+      const next=selected+delta;
+      if(next<0||next>=words.length|| (Math.abs(delta)===1&&Math.floor(next/COLUMNS)!==Math.floor(selected/COLUMNS))) return;
+      select(next);
+      glass.current?.focus({preventScroll:true});
+      return;
+    }
     select((selected+delta+words.length)%words.length);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.target!==event.currentTarget) return;
+    if (scene ? e.phase!=='playing'||e.busy : event.target!==event.currentTarget) return;
     const control = controls.find(control=>control.key===event.key);
     if (control) {
       event.preventDefault();
       move(control.delta);
-    } else if (event.key===' ' || event.key==='Enter') {
+    } else if ((!scene||event.target===glass.current)&&(event.key===' ' || event.key==='Enter')) {
       event.preventDefault();
       drop(selected);
     }
+  }
+
+  // A freshly opened round may still have focus on the page, outside the machine.
+  useEffect(()=>{
+    if(!scene||e.paused||e.expired||e.busy||e.phase!=='playing') return;
+    function arrow(event: globalThis.KeyboardEvent) {
+      if(event.target!==document.body||event.altKey||event.ctrlKey||event.metaKey) return;
+      const key=controls.find(control=>control.key===event.key);
+      if(key){event.preventDefault();move(key.delta);}
+    }
+    document.addEventListener('keydown',arrow);
+    return ()=>document.removeEventListener('keydown',arrow);
+  });
+  if (scene) {
+    const review = e.phase==='review';
+    const rows = Math.ceil(words.length/COLUMNS);
+    const prize = active ?? (review ? pick : undefined);
+    return <div className="pink-arcade" onKeyDown={onKeyDown} style={{...style,
+      '--rows':rows, '--cell':(rows>2?23:18)/rows+'%', '--lift':rows>2?'31%':'34%',
+      '--prize-color':capsuleColors[(prize?.index??0)%capsuleColors.length],
+      '--prize-x':(prize?.x??0)+'%', '--prize-y':(prize?.y??0)+'%',
+    } as CSSProperties}>
+      <div className="arcade-question">
+        {r.picture?<img data-picture-word src={r.picture.imageUrl} alt="그림에 맞는 단어를 뽑으세요"/>:
+          <strong><GameFitText text={r.word.meaning} maxSize={38} wrapLongWord/></strong>}
+        <span className="arcade-count">{e.index+1} / {e.total}{e.remaining>0&&c.seconds>0&&' · '+Math.ceil(e.remaining)+'초'}</span>
+        <small>{e.reaction==='wrong'?e.notice:r.picture?'그림에 맞는 단어를 뽑으세요.':'뜻에 맞는 영어 단어를 뽑으세요.'}</small>
+      </div>
+      <div ref={glass} className="arcade-machine" tabIndex={0} aria-label="집게 조종" data-pick={active?active.correct?'catch':'miss':'idle'}>
+        <div className="arcade-grid">
+          {words.map((word,index)=><button type="button" key={word.id}
+            ref={node=>{capsules.current[index]=node;}} data-word={word.word}
+            className="arcade-ball" style={{'--prize-color':capsuleColors[index%capsuleColors.length],
+              visibility:prize?.index===index?'hidden':'visible'} as CSSProperties}
+            aria-pressed={selected===index} disabled={e.busy||review}
+            onClick={()=>c.simpleClaw?drop(index):select(index)}><GameFitText text={word.word} singleLine maxSize={32}/></button>)}
+        </div>
+        <div className="arcade-rig"><div className="arcade-hand" aria-hidden="true">
+          <svg viewBox="0 0 120 76" preserveAspectRatio="none">
+            {['#5c4562','#ffe5ba'].map((stroke,i)=><path key={stroke} stroke={stroke} strokeWidth={i?5:9} fill="none"
+              strokeLinecap="round" d="M57 13 Q-7 20 10 60 L17 69 M63 13 Q127 20 110 60 L103 69"/>)}
+            <rect x="44" y="2" width="32" height="18" rx="5" fill="#ebe5fc" stroke="#785880" strokeWidth="3"/>
+          </svg>
+        </div></div>
+        <button type="button" className="arcade-drop" hidden={review} disabled={e.busy||review} onClick={()=>drop(selected)}>집게 내리기</button>
+        {prize&&<div className="arcade-ball arcade-carry" data-read={review} aria-live="polite">
+          <GameFitText text={words[prize.index].word} singleLine maxSize={115}/>
+        </div>}
+        {review&&<button className="arcade-next" onClick={e.next}>다음 문제 →</button>}
+      </div>
+      <p>{c.simpleClaw?'단어를 누르면 집게가 바로 내려가요.':'단어를 눌러 집게를 옮긴 뒤, 집게 내리기를 눌러요. · 키보드 방향키도 가능해요.'}</p>
+    </div>;
   }
 
   return <>

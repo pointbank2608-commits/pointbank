@@ -4,6 +4,7 @@ import {type CSSProperties} from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGameWorkspace } from '../../context/GameWorkspaceContext';
 
+import { speak } from '../../lib/speech';
 import { shuffled } from '../../lib/storybook';
 import { ADVENTURE_NAMES, adventureErrors, correctionAccepted, detectiveGaps, detectiveSentence, sentenceOrderCorrect, targetKey, targetPoint, wordKey, type AdventureConfig, type AdventureRound, type AdventureType } from '../../lib/adventureGames';
 import { useAdventureEngine, type AdventureEngine } from '../../lib/useAdventureEngine';
@@ -17,6 +18,7 @@ import './adventure.css';
 import './balloon.css';
 import './fishing.css';
 import './claw-machine.css';
+import './classroom-scenes.css';
 
 const worlds:Record<AdventureType,string>={balloonpop:'balloon',wordtrain:'train',wordfishing:'fishing',sentencerocket:'rocket',grammardetective:'detective',treasurehunt:'island',wordclaw:'arcade'};
 function englishSpeak(text:string,fallback?:()=>void){
@@ -31,36 +33,43 @@ export default function AdventureGame({type,config:c,onRestart,onContinue,onHome
   const e=useAdventureEngine(type,c,!!workspace&&(!workspace.running||!!workspace.panel),preparedRounds);
   const errors=preparedRounds ? (preparedRounds.length ? [] : ['그림 문제를 준비해 주세요.']) : adventureErrors(type,c);
   const {phase,start}=e;
+  const scene = !onContinue && !onHomeworkFinish && (type==='wordclaw'||type==='wordtrain'||type==='sentencerocket');
+  const backdrop = scene && type==='wordtrain' ? 'spring-meadow' : scene && type==='sentencerocket' ? 'launch-sky' : worlds[type];
+  const percent = e.total ? Math.floor(100*e.records.length/e.total) : 0;
   useGameHistoryEffect(()=>{if((workspace?.running||autoStart)&&phase==='ready'&&!errors.length)start();}, [workspace?.running,autoStart,phase,start,errors.length], false, "app/src/components/adventure/AdventureGame.tsx:effect1");
-  return <section className={`ad-game ad-${type} ${onContinue || onHomeworkFinish ? 'ad-in-lesson' : ''} ${e.paused?'ad-paused':''} ad-phase-${e.phase}`} data-reaction={e.reaction} aria-label={ADVENTURE_NAMES[type][0]}>
+  return <section data-game-contained={scene?true:undefined} className={`ad-game ad-${type} ${scene?'classroom-scene':''} ${onContinue || onHomeworkFinish ? 'ad-in-lesson' : ''} ${e.paused?'ad-paused':''} ad-phase-${e.phase}`} data-reaction={e.reaction} aria-label={ADVENTURE_NAMES[type][0]}>
     <span className="ad-ambient ad-ambient-one" aria-hidden="true">✦</span><span className="ad-ambient ad-ambient-two" aria-hidden="true">✧</span>
-    {(type==='balloonpop'||type==='wordclaw')&&<img className={`ad-buddy ${e.reaction}`} src={`/skins/adventure/${type==='balloonpop'?'bunny':'kitten'}.webp`} alt=""/>}
-    <img className="ad-world" src={`/skins/adventure/${worlds[type]}.webp`} alt=""/>
+    {(type==='balloonpop'||(type==='wordclaw'&&!scene))&&<img className={`ad-buddy ${e.reaction}`} src={`/skins/adventure/${type==='balloonpop'?'bunny':'kitten'}.webp`} alt=""/>}
+    {(!scene||type!=='wordclaw')&&<img className="ad-world" src={`/skins/adventure/${backdrop}.webp`} alt=""/>}
+    {scene&&type==='sentencerocket'&&<div className="launch-pad">
+      <div className="launch-fuel">FUEL<b>{percent}%</b><span><i style={{height:percent+'%'}}/></span></div>
+      <div className="launch-ship"><img src="/skins/adventure/puppy-rocket.webp" alt="강아지가 탄 로켓"/></div>
+    </div>}
     <header className="ad-header"><div><small>수업뚝딱 · ENGLISH ADVENTURE</small><h1>{ADVENTURE_NAMES[type][0]}</h1></div><span>{Math.min(e.index+1,e.total)} / {e.total} {e.remaining>0&&c.seconds>0&&<b> · {Math.ceil(e.remaining)}초</b>}</span></header>
     <div className="ad-progress"><i style={{width:`${e.total?e.records.length/e.total*100:0}%`}}/></div>
     {errors.length?<div className="ad-overlay"><h2>게임을 준비해 주세요</h2>{errors.map(v=><p key={v}>{v}</p>)}</div>:<>
-      {(e.phase==='playing'||e.phase==='review')&&<div className="ad-play" inert={e.paused||e.phase==='review'||e.expired}>
-        <Round key={e.current.id} type={type} c={c} e={e} round={e.current} homework={!!onHomeworkFinish}/>
+      {(e.phase==='playing'||e.phase==='review')&&<div className="ad-play" inert={e.paused||(!scene&&e.phase==='review')||e.expired}>
+        <Round scene={scene} key={e.current.id} type={type} c={c} e={e} round={e.current} homework={!!onHomeworkFinish}/>
       </div>}
       {e.phase==='ready'&&!workspace&&!onHomeworkFinish&&<div className="ad-overlay"><h2>{ADVENTURE_NAMES[type][1]}</h2><p>클릭·터치·키보드로 함께 배워요.</p><button className="ad-primary" onClick={e.start}>게임 시작</button></div>}
       {e.phase==='review'&&onHomeworkFinish&&<HomeworkAdvance advance={()=> {
         if(e.index+1===e.total) onHomeworkFinish(e.records.filter(row=>row.mistakes===0).length);
         else e.next();
       }}/>}
-      {e.phase==='review'&&!onHomeworkFinish&&<AdventureOutcome className="ad-review"><span className="ad-medal">★</span><h2>{type==='grammardetective'?'사건 해결!':'잘했어요!'}</h2><p className="ad-learned">{e.records.at(-1)?.answer}</p>{e.current.kind==='case'&&<p>{e.current.item.explanation}</p>}<Voice text={e.records.at(-1)?.answer||''}/><button className="ad-primary" onClick={e.next}>{e.index+1===e.total?(type==='sentencerocket'?'로켓 발사':'결과 보기'):'다음 문제 →'}</button></AdventureOutcome>}
-      {e.phase==='finale'&&<RocketFinale finish={e.finish} sound={e.sound}/>}
+      {e.phase==='review'&&!onHomeworkFinish&&!scene&&<AdventureOutcome className="ad-review"><span className="ad-medal">★</span><h2>{type==='grammardetective'?'사건 해결!':'잘했어요!'}</h2><p className="ad-learned">{e.records.at(-1)?.answer}</p>{e.current.kind==='case'&&<p>{e.current.item.explanation}</p>}<Voice text={e.records.at(-1)?.answer||''}/><button className="ad-primary" onClick={e.next}>{e.index+1===e.total?(type==='sentencerocket'?'로켓 발사':'결과 보기'):'다음 문제 →'}</button></AdventureOutcome>}
+      {e.phase==='finale'&&<RocketFinale scene={scene} finish={e.finish} sound={e.sound}/>}
       {e.phase==='finished'&&<AdventureOutcome className="ad-results"><span className="ad-medal">🏆</span><h2>모험 완료!</h2><p>{type==='wordclaw'?`${e.total}개 단어 뽑기 완료`:`${e.total}개 미션 완료 · 다시 도전한 횟수 ${e.mistakes}회`}</p>{type==='grammardetective'&&<p>한 번에 오류를 찾은 문제 {e.records.filter(record=>record.detective?.foundOnFirstTry).length}개 · 한 번에 고친 문제 {e.records.filter(record=>record.detective?.repairedOnFirstTry).length}개</p>}<ol>{e.records.map((r,i)=><li key={i}>{r.answer}</li>)}</ol><button className="ad-primary" onClick={onHomeworkFinish ? ()=>onHomeworkFinish(e.records.filter(row=>row.mistakes===0).length) : onContinue ?? onRestart}>{onContinue || onHomeworkFinish ? t('solo.next') : '다시 플레이'}</button></AdventureOutcome>}
       {e.expired&&<div className="ad-overlay"><h2>잠깐 쉬었다 다시 도전해요!</h2><p>아직 같은 문제예요. 단어를 다시 살펴봐요.</p><button className="ad-primary" onClick={e.retry}>같은 문제 다시 도전</button></div>}
-      {e.phase==='playing'&&<p className={`ad-notice ${e.reaction}`} role="status" aria-live="polite">{e.notice||'천천히 살펴보고 도전해요.'}</p>}
+      {e.phase==='playing'&&!scene&&<p className={`ad-notice ${e.reaction}`} role="status" aria-live="polite">{e.notice||'천천히 살펴보고 도전해요.'}</p>}
     </>}
   </section>;
 }
-function Round({type,c,e,round:r,homework}:{type:AdventureType;c:AdventureConfig;e:AdventureEngine;round:AdventureRound;homework:boolean}){
+function Round({type,c,e,round:r,homework,scene}:{scene:boolean;type:AdventureType;c:AdventureConfig;e:AdventureEngine;round:AdventureRound;homework:boolean}){
   if(r.kind==='vocab')return <Vocabulary type={type} c={c} e={e} r={r}/>;
-  if(r.kind==='sentence')return <Sentence type={type} e={e} r={r} homework={homework}/>;
+  if(r.kind==='sentence')return <Sentence scene={scene} type={type} e={e} r={r} homework={homework}/>;
   if(r.kind==='case')return <Detective c={c} e={e} r={r}/>;
   if(r.kind==='clue')return <Hunt c={c} e={e} r={r}/>;
-  return <ClawMachine c={c} e={e} r={r}/>;
+  return <ClawMachine scene={scene} c={c} e={e} r={r}/>;
 }
 function Vocabulary({type,c,e,r}:{type:AdventureType;c:AdventureConfig;e:AdventureEngine;r:Extract<AdventureRound,{kind:'vocab'}>}){
  /* game-history-adapter */
@@ -97,7 +106,7 @@ function Vocabulary({type,c,e,r}:{type:AdventureType;c:AdventureConfig;e:Adventu
       })}
     </div>{streak&&<span className="ad-gold">{fishing?<><img src="/skins/adventure/goldfish.webp" alt=""/> 황금 물고기 보너스!</>:'★ 연속 정답! 반짝반짝 별 보너스!'}</span>}<p className="ad-control-help">정답을 누르세요. Tab으로 선택하고 Enter로도 답할 수 있어요.</p></>;
 }
-function Sentence({type,e,r,homework}:{type:AdventureType;e:AdventureEngine;r:Extract<AdventureRound,{kind:'sentence'}>;homework:boolean}){
+function Sentence({type,e,r,homework,scene}:{scene:boolean;type:AdventureType;e:AdventureEngine;r:Extract<AdventureRound,{kind:'sentence'}>;homework:boolean}){
  /* game-history-adapter */
  useGameHistorySnapshot('src/components/adventure/AdventureGame.tsx:Sentence',()=>({state:{order},refs:{}}),(snapshot,elapsed)=>{setOrder(()=>snapshot.state.order);void elapsed;});
 
@@ -108,6 +117,29 @@ function Sentence({type,e,r,homework}:{type:AdventureType;e:AdventureEngine;r:Ex
   function checkSentence() {
     const correct = sentenceOrderCorrect(r.sentence, order);
     e.judge(correct, '문장 완성', r.sentence.text, { duration: train && !correct ? 1050 : 1800 });
+  }
+  if(scene) {
+    const review = e.phase==='review';
+    const solved = e.reaction==='correct';
+    const answer = <div className="scene-answer"><GameFitText text={r.sentence.text} maxSize={86} wrapLongWord/></div>;
+    return <>
+      <div className="scene-cue" data-success={solved} role="status">
+        {solved?'✓ 잘했어요!':e.reaction==='wrong'?e.notice:train?'객차 순서를 바꿔 문장을 완성하세요.':'문장 블록을 연결해 로켓 연료를 채워요.'}
+      </div>
+      {train||!solved ? <ArrangePieces sentence={r.sentence} disabled={e.busy||review} train={train} onOrder={setOrder} sound={e.sound}
+        controls={solved ? null : <button className="scene-primary" disabled={e.busy} onClick={checkSentence}>
+          {train?'출발! 문장 확인':'연료 채우기 · 문장 확인'}
+        </button>}/> : null}
+      {solved && <>
+        {answer}
+        <div className="scene-actions">
+          <button onClick={()=>speak(r.sentence.text)}>🔊 문장 듣기</button>
+          <button className="scene-primary" disabled={!review} onClick={e.next}>
+            {e.index+1===e.total?(train?'결과 보기':'로켓 발사'):'다음 문제 →'}
+          </button>
+        </div>
+      </>}
+    </>;
   }
   return <><div className="ad-prompt">{train?`🚉 STATION ${e.index+1} · 단어 객차를 연결해 문장을 완성해요.`:'문장 블록을 연결해 로켓 연료를 채워요.'}</div>{!train&&<div className="ad-fuel"><span>🚀 FUEL</span><meter min={0} max={e.total} value={fuel}/><b>{Math.round(fuel/e.total*100)}%</b></div>}
     <div className={`ad-assembly ${rocking ? 'ad-train-rocking' : e.reaction==='correct' ? 'ad-depart' : ''}`}>{train&&<span className="ad-engine" aria-hidden="true"><img src="/skins/adventure/engine.webp" alt=""/><i className="ad-smoke">☁</i></span>}<ArrangePieces sentence={r.sentence} disabled={e.busy} train={train} onOrder={setOrder} sound={e.sound}/></div>
@@ -208,12 +240,13 @@ function Hunt({c,e,r}:{c:AdventureConfig;e:AdventureEngine;r:Extract<AdventureRo
     <span className="ad-pirate" style={{left:`${location.x}%`,top:`${location.y}%`}}><img src="/skins/adventure/pirate.webp" alt="해적 탐험가"/></span>{opened&&e.index+1===e.total&&<span className="ad-open-chest" style={{left:`${location.x}%`,top:`${location.y}%`}}><svg viewBox="0 0 100 90" aria-label="열린 보물 상자"><rect x="10" y="43" width="80" height="40" rx="7" fill="#b97b42" stroke="#f6d987" strokeWidth="5"/><path d="M25 45v35m50-35v35" stroke="#f6d987" strokeWidth="7"/><g className="ad-chest-lid"><path d="M10 43V25Q50-5 90 25v18Z" fill="#c68c51" stroke="#ffe4a0" strokeWidth="5"/></g><circle cx="50" cy="56" r="8" fill="#ffd664"/></svg></span>}{opened&&<span className="ad-coins">✦ 🪙 ✨</span>}
   </div><p className="ad-control-help">힌트를 읽고 장소의 앞·뒤·위·아래에 있는 빛나는 지점을 선택해요.</p></>;
 }
-function RocketFinale({finish,sound}:{finish:()=>void;sound:AdventureEngine['sound']}){
+function RocketFinale({finish,sound,scene}:{scene:boolean;finish:()=>void;sound:AdventureEngine['sound']}){
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
  useGameHistorySnapshot('src/components/adventure/AdventureGame.tsx:RocketFinale',()=>({state:{count},refs:{value:captureGameRef(value.current)}}),(snapshot,elapsed)=>{setCount(()=>snapshot.state.count);restoreGameRef(value,snapshot.refs.value,elapsed);});
 
   const [count,setCount]=useGameHistoryState("app/src/components/adventure/AdventureGame.tsx:RocketFinale:count",3);const value=useGameHistoryRef("app/src/components/adventure/AdventureGame.tsx:RocketFinale:value",3);
   useGameHistoryEffect(()=>{value.current=3;sound('countdown');const id=historyClock.setInterval(()=>{value.current--;setCount(value.current);if(value.current>0)sound('countdown');else if(value.current===0)sound('launch');},1000),end=historyClock.setTimeout(finish,6500);return()=>{historyClock.clearInterval(id);historyClock.clearTimeout(end);};}, [finish,sound], false, "app/src/components/adventure/AdventureGame.tsx:effect3");
+  if(scene) return <h2 className="launch-message" data-launch={count<=0}>{count>0?count:'Blast off!'}</h2>;
   return <div className={`ad-overlay ad-launch ${count<=0?'is-launching':''}`}><h2>{count>0?count:'새로운 행성으로 출발!'}</h2><span className="ad-launch-rocket"><img src="/skins/adventure/rocket-sprite.webp" alt="강아지 우주비행사 로켓"/><i className="ad-flame"/></span>{count<-2&&<p>🪐 영어 행성 도착!</p>}</div>;
 }

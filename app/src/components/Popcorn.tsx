@@ -3,7 +3,7 @@ import { usePictureWordTurn } from './PictureWordTurn';
 import {popcornDeck as buildDeck} from '../lib/popcorn';
 import {useNativeGameTurn} from '../context/GameTurnContext';
 import {useGameWorkspace} from '../context/GameWorkspaceContext';
-import {type CSSProperties} from 'react';
+import './popcorn-cinema.css';
 import { TEAM_ORDER_EVENT, isShowOrderOn } from '../lib/teamOrder';
 import { useTranslation } from 'react-i18next';
 import { colorFor } from '../lib/wheel';
@@ -32,7 +32,7 @@ interface Props {
 type Team = 'blue' | 'red';
 type Card = GameItem | 'pop';
 
-const KETTLE_SRC = '/skins/popcorn-kettle.png?v=2';
+const KETTLE_SRC = '/skins/adventure/cinema-tub.webp';
 const KERNEL_SRC = '/skins/popcorn-kernel.png';
 
 const PLAYER_COLORS = ['#e5604d', '#e39a1b', '#3aa66b', '#1f9d94', '#3b82d6', '#8a63d2', '#d9558f', '#5b7083'];
@@ -212,7 +212,7 @@ export default function Popcorn({
               {t('gameAdmin.editHintItems')}
             </div>
           )}
-          <div className="pc-stage relative flex w-full max-w-[960px] flex-col items-center justify-center">
+          <div data-game-contained className="pc-stage pc-cinema relative flex w-full max-w-[960px] flex-col items-center justify-center">
       {lastCard === 'pop' && (
         <button
           type="button"
@@ -238,7 +238,7 @@ export default function Popcorn({
         </button>
       )}
       {teamsOn && players && sharedTurn && (
-        <div className="mb-5 flex max-w-[900px] flex-wrap items-center justify-center gap-3">
+        <div className="pc-player-scores mb-5 flex max-w-[900px] flex-wrap items-center justify-center gap-3">
           {players.map((name, i) => {
             const now = i === sharedTurn.index;
             return (
@@ -300,65 +300,23 @@ export default function Popcorn({
         </div>
       </div>}
 
+      <div className="pc-marquee" aria-live="polite">
+        {lastCard && lastCard !== 'pop' && <div key={hop} className="pc-result result-pop">
+          <GameFitText text={lastCard.label} wrapLongWord/>
+        </div>}
+      </div>
       <button
         type="button"
         onClick={() => pictureTurn(draw)}
         disabled={roundComplete || lastCard === 'pop'}
-        data-skin-object="popcorn"
         aria-label={t('gamePopcorn.drawButton')}
-        className="pc-kettle relative mb-4 w-[min(440px,92%)] overflow-visible transition-transform enabled:hover:scale-[1.03] enabled:active:scale-[0.98]"
+        className="pc-tub"
       >
-        <img
-          key={`kettle-${hop}`}
-          src={KETTLE_SRC}
-          alt=""
-          draggable={false}
-          className={`w-full select-none ${hop > 0 ? 'pc-hop' : ''}`}
-          style={{ filter: 'drop-shadow(0 10px 14px rgba(90, 50, 18, 0.26))' }}
-        />
-        {hop > 0 && (
-          <img
-            key={`kernel-${hop}`}
-            src={KERNEL_SRC}
-            alt=""
-            draggable={false}
-            className="pc-kernel select-none"
-            style={
-              {
-                ['--pc-x']: `${hop % 3 === 0 ? 78 : hop % 3 === 1 ? -72 : 58}px`,
-              } as CSSProperties
-            }
-          />
-        )}
+        <img src={KETTLE_SRC} alt="" draggable={false}/>
+        {hop > 0 && <img key={hop} src={KERNEL_SRC} alt="" draggable={false} className="pc-pop-kernel"/>}
       </button>
 
-      {lastCard && lastCard !== 'pop' && (
-        <div key={hop} className="pc-result result-pop mb-5 w-[min(420px,92%)] text-center">
-          <div
-            className="flex items-center justify-center px-2 py-2"
-            style={{
-              borderRadius: 22,
-              background: 'var(--game-wood, linear-gradient(115deg, #f3e3c8, #e9d0ac))',
-              boxShadow: woodShadow,
-            }}
-          >
-            <span
-              className="flex min-h-[64px] w-full items-center justify-center px-4 py-2"
-              style={{
-                borderRadius: 16,
-                background: 'var(--game-paper, #fffdf6)',
-                boxShadow: 'var(--game-paper-shadow, inset 0 1px 0 #fff)',
-              }}
-            >
-              <span className="block w-full min-h-[64px]">
-                <GameFitText text={lastCard.label} fit="block" />
-              </span>
-            </span>
-          </div>
-        </div>
-      )}
-
-      <div className="pc-round flex flex-col items-center gap-2 text-center">
+      <div className="pc-round grid items-center justify-items-center text-center">
         <p className="font-bold tabular-nums" aria-live="polite">
           {t('gamePopcorn.roundProgress', { round, drawn: deckIndex, total: deck.length })}
         </p>

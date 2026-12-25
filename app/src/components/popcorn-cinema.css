@@ -1,0 +1,30 @@
+.classroom-play[data-game="popcorn"]:has(.pc-cinema) [data-game-backdrop]+[aria-hidden] {
+  background-image:url(/skins/adventure/cinema-stage.webp)!important;
+  background-size:100% 100%!important;
+}
+.pc-stage.pc-cinema { max-width:760px; color:#fff7e5; gap:9px }
+.pc-cinema .pc-marquee { width:min(520px,94%); height:89px }
+.pc-cinema .pc-marquee .pc-result {
+  height:100%; width:100%; color:#34202a; background:#fffaed; border-radius:15px; padding:2px 14px;
+  border:2px solid #ffcf84; box-shadow:0 5px 18px #18051f59;
+}
+.pc-cinema .pc-tub { width:230px; position:relative; filter:drop-shadow(0 8px 9px #0f001f59) }
+.pc-cinema .pc-tub>img:first-child { width:100% }
+.pc-pop-kernel { position:absolute; width:16%; top:19%; left:69%; animation:cinema-pop .85s ease-out both }
+@keyframes cinema-pop {
+  0% { transform:translate(-60%,25%); opacity:0 }
+  12% { opacity:1 }
+  65% { transform:translate(208%,-134%) rotate(105deg); opacity:1 }
+  100% { transform:translate(285%,-68%) rotate(190deg); opacity:0 }
+}
+.pc-cinema .pc-round { grid-template-rows:auto 56px; gap:5px; color:#fff2d4; text-shadow:0 2px 3px #2b0529 }
+.pc-cinema .pc-round button { grid-row:2; grid-column:1/-1 }
+.pc-cinema .pc-round:has([role="status"]) { grid-template-columns:auto auto; column-gap:16px }
+.pc-cinema .pc-round p { color:inherit }
+.classroom-play[data-game="popcorn"] .pc-cinema .pc-round button { background:linear-gradient(#ffe1a2,#efb342)!important; color:#411628; box-shadow:0 3px 0 #8e5026; border-radius:14px }
+.pc-cinema>div:has([data-skin-object="score-card"]) { margin-bottom:0 }
+
+.pc-cinema [data-skin-object="score-card"] { display:flex; align-items:center; justify-content:center; gap:10px; min-height:52px }
+.pc-cinema [data-skin-object="score-card"] .tabular-nums { min-width:2ch }
+.pc-cinema [data-skin-object="score-card"] button { margin-top:0 }
+.pc-cinema .pc-player-scores [data-skin-object="score-card"] { width:225px }
