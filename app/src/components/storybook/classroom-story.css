@@ -1,0 +1,59 @@
+/* Only the classroom bridge and the monster's wrong answer use these scenes. */
+.sb-sentencebridge[data-classroom-story] .sb-prompt {
+  width: min(86%, 1150px);
+  padding: 10px 2.5% 12px;
+}
+.sb-sentencebridge[data-classroom-story] .sb-prompt p {
+  margin-top: 14px;
+  font-size: clamp(30px, 6cqw, 74px);
+  font-weight: 700;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.sb-sentencebridge[data-classroom-story] .sb-blank {
+  min-width: 1.6em;
+  max-width: 100%;
+  color: #a43a68;
+  border-bottom: 2px solid #e8679b;
+  vertical-align: baseline;
+}
+.sb-sentencebridge[data-classroom-story][data-reaction=correct] .sb-blank { border-color: transparent }
+
+.sb-spit .sb-card.is-wrong {
+  z-index: 5;
+  pointer-events: none;
+  animation: feed-return var(--feed-cycle) ease-in-out both;
+}
+.sb-grimace { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+@keyframes feed-grimace { 0%,60% { opacity:0 } 48% { opacity:1 } }
+.sb-spit .sb-grimace { transform-origin:50% 90%; animation:feed-grimace var(--feed-cycle) steps(1) both, feed-taste var(--feed-cycle) ease-in-out both }
+.sb-spit .sb-monster.is-wrong { animation: feed-taste var(--feed-cycle) ease-in-out both }
+.sb-spit .sb-monster-image.is-active { animation: feed-face var(--feed-cycle) steps(1) both }
+.sb-spit .sb-monster-image.sb-mouth-art { animation: feed-mouth var(--feed-cycle) steps(1) both }
+.sb-yuck {
+  position:absolute; top:8%; left:85%; z-index:3;
+  padding:.25em .6em; font-size:clamp(18px, 2cqw, 30px); font-weight:900;
+  border-radius:1em; background:#fff8e8; color:#ad3965;
+  animation: feed-yuck var(--feed-cycle) both;
+}
+.sb-spit .sb-feedback.wrong {
+  animation: feed-retry var(--feed-cycle) both;
+  color:#9d2e54;
+}
+@keyframes feed-return {
+  0%, 74%, 100% { transform:none; opacity:1 }
+  19%, 56% { transform:translate(var(--bite-x),var(--bite-y)) scale(.1); opacity:0 }
+  15%, 59% { transform:translate(var(--bite-x),var(--bite-y)) scale(.62) rotate(-12deg); opacity:1 }
+  66% { transform:translate(calc(var(--bite-x) * .52),calc(var(--bite-y) * .83)) rotate(14deg); opacity:1 }
+}
+@keyframes feed-taste {
+  0%,19%,28%,37%,46%,74%,100% { transform:none }
+  23%,32%,41% { transform:scale(1.09,.89) }
+  51% { transform:rotate(-6deg) scale(1.06,.95) }
+  56% { transform:rotate(5deg) scale(.98,1.06) }
+  61% { transform:scale(1.12,.9) }
+}
+@keyframes feed-mouth { 0%,48% { opacity:1 } 19%,63% { opacity:0 } }
+@keyframes feed-face { 0%,48% { opacity:0 } 19%,63% { opacity:1 } }
+@keyframes feed-yuck { 0%,47%,69%,100% { visibility:hidden; opacity:0 } 48%,65% { visibility:visible; opacity:1 } }
+@keyframes feed-retry { 0%,75% { visibility:hidden; opacity:0 } 77%,100% { visibility:visible; opacity:1 } }

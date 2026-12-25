@@ -2,20 +2,36 @@
   background-image:url(/skins/adventure/cinema-stage.webp)!important;
   background-size:100% 100%!important;
 }
-.pc-stage.pc-cinema { max-width:760px; color:#fff7e5; gap:9px }
-.pc-cinema .pc-marquee { width:min(520px,94%); height:89px }
-.pc-cinema .pc-marquee .pc-result {
-  height:100%; width:100%; color:#34202a; background:#fffaed; border-radius:15px; padding:2px 14px;
-  border:2px solid #ffcf84; box-shadow:0 5px 18px #18051f59;
+.classroom-play[data-game="popcorn"]:not(.game-fs) .pc-stage.pc-cinema { min-height:0 }
+.pc-stage.pc-cinema { max-width:760px; color:#fff7e5; gap:6px }
+/* Reserve the same turn and score rows with or without teams. */
+[data-game=popcorn]:has(.pc-cinema) .game-turn-display {
+  padding:2px 16px; min-height:40px; margin:4px auto;
 }
-.pc-cinema .pc-tub { width:230px; position:relative; filter:drop-shadow(0 8px 9px #0f001f59) }
+[data-game=popcorn]:has(.pc-cinema) .game-turn-person { flex-direction:row; align-items:center; gap:10px }
+[data-game=popcorn]:has(.pc-cinema) .game-turn-person strong { font-size:1.4rem }
+[data-game=popcorn]:has(.pc-cinema) .game-turn-upcoming small { width:auto }
+[data-game=popcorn]:not(:has(.game-turn-display)) [data-game-preview]:has(.pc-cinema) { margin-top:48px }
+.pc-stage.pc-cinema:not(:has([data-skin-object="score-card"])) { padding-top:50px }
+.pc-cinema .pc-tub { width:min(330px,66%); position:relative; filter:drop-shadow(0 8px 9px #0f001f59) }
 .pc-cinema .pc-tub>img:first-child { width:100% }
-.pc-pop-kernel { position:absolute; width:16%; top:19%; left:69%; animation:cinema-pop .85s ease-out both }
+.pc-cinema .pc-tub .pc-result {
+  position:absolute; left:-17%; top:49%; width:134%; height:24%;
+  color:#34202a; background:#fffaed; border-radius:15px; padding:2px 14px;
+  border:2px solid #ffcf84; box-shadow:0 5px 18px #18051f59;
+  animation:cinema-reveal .25s 1.24s both;
+}
+.pc-pop-kernel { position:absolute; width:23%; top:17%; left:65%; animation:cinema-pop 1.24s ease-out both }
+.pc-cinema:has([data-skin-object="score-card"]) .pc-pop-kernel { --peak:-95% }
 @keyframes cinema-pop {
   0% { transform:translate(-60%,25%); opacity:0 }
   12% { opacity:1 }
-  65% { transform:translate(208%,-134%) rotate(105deg); opacity:1 }
-  100% { transform:translate(285%,-68%) rotate(190deg); opacity:0 }
+  56% { transform:translate(156%,var(--peak,-156%)) rotate(105deg); opacity:1 }
+  100% { transform:translate(256%,5%) rotate(190deg); opacity:0 }
+}
+@keyframes cinema-reveal {
+  from { visibility:hidden; opacity:0; transform:scale(.86) }
+  to { visibility:visible; opacity:1; transform:scale(1) }
 }
 .pc-cinema .pc-round { grid-template-rows:auto 56px; gap:5px; color:#fff2d4; text-shadow:0 2px 3px #2b0529 }
 .pc-cinema .pc-round button { grid-row:2; grid-column:1/-1 }
@@ -24,7 +40,7 @@
 .classroom-play[data-game="popcorn"] .pc-cinema .pc-round button { background:linear-gradient(#ffe1a2,#efb342)!important; color:#411628; box-shadow:0 3px 0 #8e5026; border-radius:14px }
 .pc-cinema>div:has([data-skin-object="score-card"]) { margin-bottom:0 }
 
-.pc-cinema [data-skin-object="score-card"] { display:flex; align-items:center; justify-content:center; gap:10px; min-height:52px }
+.pc-cinema [data-skin-object="score-card"] { display:flex; align-items:center; justify-content:center; gap:10px; min-height:44px; padding-block:6px }
 .pc-cinema [data-skin-object="score-card"] .tabular-nums { min-width:2ch }
 .pc-cinema [data-skin-object="score-card"] button { margin-top:0 }
 .pc-cinema .pc-player-scores [data-skin-object="score-card"] { width:225px }

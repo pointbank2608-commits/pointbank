@@ -1,7 +1,7 @@
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 
-import {} from 'react';
+import { useGameSoundOn } from '../lib/gameSfx';
 import { useTranslation } from 'react-i18next';
 import LotteryMachine, { LOTTERY_FLY_MS } from './LotteryMachine';
 import { playMusic } from '../lib/gameMusic';
@@ -48,14 +48,17 @@ export default function OrderPicker({ pool, music, resultSound }: Props) {
   const drawnList = order ? order.slice(0, drawnCount) : [];
   const remaining = order ? order.length - drawnCount : pool.length;
 
-  // 배경음악(선생님이 고른 "섞기" 사운드)도 기계가 도는 내내(뽑는 도중까지) 반복 재생하고,
-  // 기계가 멈추는 순간(phase가 idle로 돌아가는 순간) 같이 멈춘다.
+  // 두 반복음 모두 게임 시계에 연결해 일시정지와 설정 변경을 함께 따른다.
+  const soundOn = useGameSoundOn();
   useGameHistoryEffect(() => {
-    if (phase !== 'mixing') return;
-    const stop = playMusic(music, { loop: true, pauseWithGame: true });
-    return () => stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase], false, "app/src/components/OrderPicker.tsx:effect1");
+    if (phase !== 'mixing' || !soundOn) return;
+    const options = { loop: true, pauseWithGame: true };
+    const stopMusic = playMusic(music, options);
+    const stopBalls = playMusic({
+      kind: 'upload', path: 'lottery-mix.wav', name: 'lottery-mix', url: '/sounds/lottery-mix.wav?v=1',
+    }, options);
+    return () => { stopBalls(); stopMusic(); };
+  }, [phase, soundOn, music], false, "app/src/components/OrderPicker.tsx:effect1");
 
   function mix() {
     if (!canMix || phase === 'mixing') return;
@@ -91,7 +94,7 @@ export default function OrderPicker({ pool, music, resultSound }: Props) {
 
   return (
     <div className="flex w-full flex-col items-center pt-1.5 pb-2">
-      <LotteryMachine pool={pool} drawnList={drawnList} active={phase === 'mixing'} />
+      <LotteryMachine pool={pool} drawnList={drawnList} flying={flying} active={phase === 'mixing'} />
 
       <button
         onClick={() => drawReady ? pictureTurn(drawOne) : mix()}

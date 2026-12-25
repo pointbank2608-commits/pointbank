@@ -1,0 +1,43 @@
+[data-game=order]:has(.draw-machine) [data-game-backdrop],
+[data-game=order]:has(.draw-machine) [data-game-backdrop]+[aria-hidden] {
+  background:linear-gradient(#9675bc,#dba2bb 68%,#ecadb9 85%,#c18fb1) !important;
+}
+.draw-machine { position:relative; isolation:isolate; container-type:inline-size; width:min(100%,1000px) }
+.draw-machine .draw-drum {
+  width:100%; position:absolute; top:-7cqw; left:0; pointer-events:none;
+  mask-image:linear-gradient(90deg,transparent,#000 26% 74%,transparent),linear-gradient(#000 83%,transparent);
+  mask-composite:intersect;
+}
+.draw-pool { position:absolute; top:19.7cqw; left:49.35%; width:0; height:0 }
+.draw-candidate, .draw-empty, .draw-rolling {
+  position:absolute; aspect-ratio:1; translate:-50% -50%; pointer-events:none;
+}
+.draw-core { position:absolute; inset:0 }
+.mixing { animation:draw-spin 4s linear infinite }
+.mixing .draw-core { animation:draw-spin 4s linear infinite reverse }
+@keyframes draw-spin { to { transform:rotate(1turn) } }
+.draw-machine .draw-label {
+  position:absolute; background:radial-gradient(#fffef8,#ffead5); font-size:2.95cqw;
+  inset:23% 8%; border-radius:50%; font-weight:900; color:#221734; padding-inline:2%;
+}
+.draw-rolling { z-index:2; animation:draw-roll var(--roll-time) linear both }
+@keyframes draw-roll {
+  0% { left:var(--start-x); top:var(--start-y); width:var(--start-size); transform:rotate(0); animation-timing-function:ease-in-out }
+  31% { left:49%; top:32cqw; width:8.6cqw; transform:rotate(110deg); animation-timing-function:ease-in }
+  58% { left:50.2%; top:47.5cqw; width:calc(var(--slot-size) * .9); transform:rotate(510deg); animation-timing-function:ease-out }
+  81% { left:var(--end-x); top:52cqw; transform:rotate(655deg) }
+  90% { left:var(--end-x); top:calc(var(--end-y) - 1cqw); width:calc(var(--slot-size) * .9); transform:rotate(704deg); animation-timing-function:ease-out }
+  100% { left:var(--end-x); top:var(--end-y); width:calc(var(--slot-size) * .9); transform:rotate(720deg) }
+}
+.draw-slots {
+  position:relative; display:grid; justify-content:center; gap:.95cqw;
+  margin:53cqw auto 0; max-height:max(23cqw, calc(var(--slot-size) * 3 + 2cqw)); overflow:auto; overscroll-behavior:contain;
+}
+.draw-slot {
+  position:relative; display:grid; place-items:center;
+  height:var(--slot-size); background:#fff3d6; border:.18cqw solid #f9c475; border-radius:1.8cqw;
+  box-shadow:inset 0 .4cqw .55cqw #fff;
+}
+.draw-slot b { position:absolute; z-index:4; top:0; left:.6cqw; font-size:1.45cqw; color:#39234c }
+.draw-slot>span { position:relative; width:calc(var(--slot-size) * .9); height:calc(var(--slot-size) * .9); z-index:3 }
+.draw-machine+button { position:relative; background:linear-gradient(#eb4938,#ae231f); color:white; margin-top:8px }

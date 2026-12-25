@@ -5,7 +5,9 @@ import {useCallback} from 'react';
 import { useMiniGameSfx } from './miniGameSfx';
 import { shuffled, type StorybookConfig, type StoryGame } from './storybook';
 
-export function useStoryRound(type: StoryGame, config: StorybookConfig, paused: boolean) {
+export const MONSTER_RETRY_MS = 5400;
+
+export function useStoryRound(type: StoryGame, config: StorybookConfig, paused: boolean, retryMs = 850) {
   const homeworkFeedback=useHomeworkGameFeedback();
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
@@ -50,7 +52,7 @@ export function useStoryRound(type: StoryGame, config: StorybookConfig, paused: 
       setPicked(''); setReaction('idle'); setRemaining(config.seconds); locked.current = false;
     };
     if (homeworkFeedback) homeworkFeedback(current.id,correct,advance);
-    else timer.current = historyClock.setTimeout(advance, correct ? 1450 : 850);
+    else timer.current = historyClock.setTimeout(advance, correct ? 1450 : retryMs);
   }
   function retry() { setExpired(false); setRemaining(config.seconds);sounds.play('next'); }
   return { deck, phase, index, reaction, picked, mistakes, remaining, expired, choices, start, submit, retry,sound:sounds.play, total: deck.length };

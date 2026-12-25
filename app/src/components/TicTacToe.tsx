@@ -1,9 +1,9 @@
 import {useGameHistorySnapshot, useGameHistoryEffect, useGameHistoryState} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 import {useNativeGameTurn} from '../context/GameTurnContext';
-import {forwardRef, useImperativeHandle} from 'react';
+import {forwardRef, useImperativeHandle, useLayoutEffect, useRef} from 'react';
 import { useTranslation } from 'react-i18next';
-import GameFitText from './GameFitText';
+import './tic-board.css';
 import { useGamePlay } from './GameThemeFrame';
 import { playMusic } from '../lib/gameMusic';
 import { colorFor } from '../lib/wheel';
@@ -28,22 +28,6 @@ type Team = 'blue' | 'red';
 type Mark = Team | null;
 
 const BOARD_SRC = '/skins/tic-board.png';
-const O_SRC = '/skins/tic-o.png';
-const X_SRC = '/skins/tic-x.png';
-
-/** 스킨 이미지에서 측정한 9칸. 값은 이미지 너비/높이 대비 비율. */
-const CELLS = [
-  { left: 0.091, top: 0.093, width: 0.255, height: 0.248 },
-  { left: 0.38, top: 0.093, width: 0.246, height: 0.248 },
-  { left: 0.661, top: 0.093, width: 0.256, height: 0.248 },
-  { left: 0.091, top: 0.38, width: 0.255, height: 0.244 },
-  { left: 0.381, top: 0.38, width: 0.245, height: 0.244 },
-  { left: 0.662, top: 0.38, width: 0.255, height: 0.244 },
-  { left: 0.092, top: 0.664, width: 0.254, height: 0.248 },
-  { left: 0.381, top: 0.664, width: 0.245, height: 0.248 },
-  { left: 0.662, top: 0.664, width: 0.255, height: 0.248 },
-] as const;
-
 const LINES = [
   [0, 1, 2],
   [3, 4, 5],
@@ -66,15 +50,16 @@ function pickBoardItems(items: GameItem[]): GameItem[] {
   return Array.from({ length: 9 }, (_, i) => pool[i % pool.length]);
 }
 
-function checkWinner(marks: Mark[]): Team | null {
-  for (const [a, b, c] of LINES) {
-    if (marks[a] && marks[a] === marks[b] && marks[b] === marks[c]) return marks[a];
+function winningLine(marks: Mark[]) {
+  for (const line of LINES) {
+    const [a,b,c] = line;
+    if (marks[a] && marks[a] === marks[b] && marks[b] === marks[c]) return line;
   }
   return null;
 }
 
 /**
- * 틱택토. 등록한 단어를 3×3 나무 판에 올려 두고, 두 팀이 번갈아 칸을 차지한다.
+ * 틱택토. 등록한 단어를 3×3 판에 올려 두고, 두 팀이 번갈아 칸을 차지한다.
  */
 const TicTacToe = forwardRef<UndoHandle, Props>(function TicTacToe(
   { items, editable, onEditItem, templateName, onRenameTemplate, onAddItem, onRemoveItem, placeSound },
@@ -84,7 +69,7 @@ const TicTacToe = forwardRef<UndoHandle, Props>(function TicTacToe(
  useGameHistorySnapshot('src/components/TicTacToe.tsx:TicTacToe',()=>({state:{board,marks,turn,prevSnapshot},refs:{}}),(snapshot,elapsed)=>{setBoard(()=>snapshot.state.board);setMarks(()=>snapshot.state.marks);setTurn(()=>snapshot.state.turn);setPrevSnapshot(()=>snapshot.state.prevSnapshot);void elapsed;});
 
   const pictureTurn = usePictureWordTurn();
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
   const { itemsHidden } = useGamePlay();
   const [board, setBoard] = useGameHistoryState<GameItem[]>("app/src/components/TicTacToe.tsx:TicTacToe:board",() => pickBoardItems(items));
   const [marks, setMarks] = useGameHistoryState<Mark[]>("app/src/components/TicTacToe.tsx:TicTacToe:marks",() => Array(9).fill(null));
@@ -93,9 +78,35 @@ const TicTacToe = forwardRef<UndoHandle, Props>(function TicTacToe(
   const [itemDrafts, setItemDrafts] = useGameHistoryState<Record<string, string>>("app/src/components/TicTacToe.tsx:TicTacToe:itemDrafts",{});
   const [editingTemplateName, setEditingTemplateName] = useGameHistoryState("app/src/components/TicTacToe.tsx:TicTacToe:editingTemplateName",false);
   const [templateNameDraft, setTemplateNameDraft] = useGameHistoryState("app/src/components/TicTacToe.tsx:TicTacToe:templateNameDraft",'');
-  const winner = checkWinner(marks);
+  const line = winningLine(marks);
+  const winner = line ? marks[line[0]] : null;
+  const grid = useRef<HTMLDivElement>(null);
+  // Measure all labels in the smaller space available under a mark, even before claiming.
+  useLayoutEffect(()=>{
+    const el=grid.current;
+    if(!el) return;
+    const labels=Array.from(el.querySelectorAll<HTMLElement>('.tic-text'));
+    const fit=()=>{
+      let low=1, high=el.clientWidth*.082;
+      for(let step=0;step<10;step++){
+        const mid=(low+high)/2;
+        el.style.setProperty('--tic-size',mid+'px');
+        if(labels.some(label=>label.scrollHeight>label.clientHeight+1||label.scrollWidth>label.clientWidth+1)) high=mid;
+        else low=mid;
+      }
+      el.style.setProperty('--tic-size',low+'px');
+    };
+    fit();
+    const observer=new ResizeObserver(fit);
+    observer.observe(el);
+    document.fonts.addEventListener('loadingdone',fit);
+    return ()=>{observer.disconnect();document.fonts.removeEventListener('loadingdone',fit)};
+  },[board,items.length]);
   const isDraw = !winner && marks.every((m) => m !== null);
-  useNativeGameTurn({current:t('gameTicTacToe.'+(turn==='blue'?'teamBlue':'teamRed')),next:t('gameTicTacToe.'+(turn==='blue'?'teamRed':'teamBlue')),index:turn==='blue'?0:1,total:2,enabled:items.length>0&&!winner&&!isDraw});
+  const teamLabel = (team: Team) => t('gameTicTacToe.' + (team === 'blue' ? 'teamBlue' : 'teamRed'));
+  const english=i18n.language.startsWith('en');
+  useNativeGameTurn({current:teamLabel(winner||turn),next:winner?(english?'Game over':'게임 종료'):teamLabel(turn==='blue'?'red':'blue'),
+    title:winner?(english?'Winning team':'승리 팀'):undefined,index:turn==='blue'?0:1,total:2,enabled:items.length>0&&!isDraw});
 
   useGameHistoryEffect(() => {
     setItemDrafts(Object.fromEntries(items.map((i) => [i.id, i.label])));
@@ -147,7 +158,6 @@ const TicTacToe = forwardRef<UndoHandle, Props>(function TicTacToe(
     },
   }));
 
-  const teamLabel = (team: Team) => (team === 'blue' ? t('gameTicTacToe.teamBlue') : t('gameTicTacToe.teamRed'));
   const pill =
     'px-10 py-3 rounded-full bg-secondary hover:bg-on-secondary-container text-on-secondary font-title-md text-title-md shadow-sm transition-colors';
 
@@ -194,94 +204,28 @@ const TicTacToe = forwardRef<UndoHandle, Props>(function TicTacToe(
             </div>
           )}
 
-      {!winner && !isDraw && (
-        <div
-          className={`mb-4 rounded-full px-6 py-2.5 font-title-md text-title-md shadow-sm transition-colors ${
-            turn === 'blue' ? 'bg-secondary text-on-secondary' : 'text-white'
-          }`}
-          style={turn === 'red' ? { backgroundColor: '#f28b73' } : undefined}
-        >
-          {t('gameTicTacToe.turnLabel', { team: teamLabel(turn) })}
+      <div className="tic-match" data-game-contained data-won={winner||undefined}>
+        <div className="tic-status" data-team={winner||turn} role="status">
+          {winner ? t('gameTicTacToe.winMessage',{team:teamLabel(winner)})
+            : isDraw ? t('gameTicTacToe.drawMessage') : t('gameTicTacToe.turnLabel',{team:teamLabel(turn)})}
         </div>
-      )}
-
-      {(winner || isDraw) && (
-        <div className="mb-4 flex flex-col items-center gap-3">
-          {winner ? (
-            <div
-              className="result-pop rounded-2xl px-9 py-4 text-center"
-              style={{
-                backgroundColor: winner === 'blue' ? '#3dbea8' : '#f28b73',
-                border: '3px solid #f0d7a8',
-                boxShadow: '0 3px 0 #c4925c, 0 8px 14px rgba(110,62,18,0.16)',
-              }}
-            >
-              <div className="font-title-md text-[22px] font-bold text-white">
-                {t('gameTicTacToe.winMessage', { team: teamLabel(winner) })}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-full bg-[#f3eee4] px-6 py-2.5 font-title-md text-title-md text-on-surface">
-              {t('gameTicTacToe.drawMessage')}
-            </div>
-          )}
-          <button onClick={newRound} className={pill}>
-            {t('gameTicTacToe.playAgainButton')}
-          </button>
+        <div ref={grid} className="tic-grid" data-skin-stage="board">
+          {board.map((item,i)=><button key={item.id+i} type="button" data-skin-object="cell"
+              data-team={marks[i]||undefined} disabled={!!marks[i]||!!winner||isDraw}
+              onClick={()=>pictureTurn(()=>claim(i))}>
+            {marks[i]&&<span className="tic-mark">{marks[i]==='blue'?'X':'O'}</span>}
+            <span className="tic-text"><span>{item.label}</span></span>
+          </button>)}
+          {line&&<svg className="tic-win" viewBox="0 0 300 300" aria-hidden="true">
+            <line x1={line[0]%3*100+50} y1={Math.floor(line[0]/3)*100+30}
+              x2={line[2]%3*100+50} y2={Math.floor(line[2]/3)*100+30}/>
+          </svg>}
         </div>
-      )}
-
-      <div
-        data-skin-stage="board"
-        className="relative mb-3 w-[min(420px,92vw)]"
-        style={{ filter: 'drop-shadow(0 10px 14px rgba(90, 50, 18, 0.28))' }}
-      >
-        <img src={BOARD_SRC} alt="" draggable={false} className="pointer-events-none w-full select-none" />
-        {board.map((item, i) => {
-          const mark = marks[i];
-          const cell = CELLS[i];
-          return (
-            <button
-              key={item.id + String(i)}
-              type="button"
-              onClick={() => pictureTurn(() => claim(i))}
-              disabled={!!mark || !!winner || isDraw}
-              data-skin-object="cell"
-              className={`absolute flex flex-col items-center justify-center px-1.5 text-center transition-transform ${
-                mark || winner || isDraw ? 'cursor-default' : 'cursor-pointer hover:scale-[1.03]'
-              }`}
-              style={{
-                left: `${cell.left * 100}%`,
-                top: `${cell.top * 100}%`,
-                width: `${cell.width * 100}%`,
-                height: `${cell.height * 100}%`,
-              }}
-            >
-              {mark ? (
-                <>
-                  <img
-                    src={mark === 'blue' ? O_SRC : X_SRC}
-                    alt=""
-                    draggable={false}
-                    className="pointer-events-none h-[58%] w-[58%] select-none object-contain"
-                  />
-                  <span className="mt-0.5 h-[34%] w-full min-h-0">
-                    <GameFitText text={item.label} />
-                  </span>
-                </>
-              ) : (
-                <span className="h-[86%] w-full min-h-0">
-                  <GameFitText text={item.label} />
-                </span>
-              )}
-            </button>
-          );
-        })}
+        <div className="tic-footer">
+          {winner||isDraw ? <button onClick={newRound} className={pill}>{t('gameTicTacToe.playAgainButton')}</button>
+            : t('gameTicTacToe.boardHint')}
+        </div>
       </div>
-
-      {!winner && !isDraw && (
-        <div className="mt-1 font-caption text-caption text-on-surface-variant">{t('gameTicTacToe.boardHint')}</div>
-      )}
         </div>
 
         {editable && !itemsHidden && (

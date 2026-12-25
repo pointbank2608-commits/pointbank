@@ -32,8 +32,8 @@ interface Props {
 type Team = 'blue' | 'red';
 type Card = GameItem | 'pop';
 
-const KETTLE_SRC = '/skins/adventure/cinema-tub.webp';
-const KERNEL_SRC = '/skins/popcorn-kernel.png';
+const KETTLE_SRC = '/skins/adventure/cinema-popcorn-bucket.png';
+const KERNEL_SRC = '/skins/adventure/cinema-popcorn-kernel.png';
 
 const PLAYER_COLORS = ['#e5604d', '#e39a1b', '#3aa66b', '#1f9d94', '#3b82d6', '#8a63d2', '#d9558f', '#5b7083'];
 const woodShadow = 'var(--game-wood-shadow, 0 4px 0 #c6a982)';
@@ -300,11 +300,6 @@ export default function Popcorn({
         </div>
       </div>}
 
-      <div className="pc-marquee" aria-live="polite">
-        {lastCard && lastCard !== 'pop' && <div key={hop} className="pc-result result-pop">
-          <GameFitText text={lastCard.label} wrapLongWord/>
-        </div>}
-      </div>
       <button
         type="button"
         onClick={() => pictureTurn(draw)}
@@ -314,6 +309,11 @@ export default function Popcorn({
       >
         <img src={KETTLE_SRC} alt="" draggable={false}/>
         {hop > 0 && <img key={hop} src={KERNEL_SRC} alt="" draggable={false} className="pc-pop-kernel"/>}
+        <span aria-live="polite">
+          {lastCard && lastCard !== 'pop' && <span key={hop} className="pc-result">
+            <GameFitText text={lastCard.label} wrapLongWord/>
+          </span>}
+        </span>
       </button>
 
       <div className="pc-round grid items-center justify-items-center text-center">

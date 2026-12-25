@@ -1,0 +1,34 @@
+[data-game=tictactoe]:has(.tic-match) [data-game-backdrop]+[aria-hidden],
+[data-game=tictactoe]:has(.tic-match) [data-game-backdrop] {
+  background:radial-gradient(ellipse 11% 5% at 0 25%,#ffffff90,transparent),
+    radial-gradient(ellipse 15% 7% at 100% 68%,#ffffff90,transparent),
+    linear-gradient(160deg,#d4f4ff,#a6e5fb) !important;
+}
+[data-game=tictactoe]:has(.tic-match[data-won]) .game-turn-upcoming :is(span,small) { visibility:hidden }
+.tic-match { width: min(550px,89vw); text-align:center; color:#162e49; font-weight:800; container-type:inline-size }
+.tic-status { width:fit-content; margin:0 auto 1.6cqw; font-size:4.4cqw; line-height:1.35; padding:1.7cqw 7cqw; background:#076859; color:white; border-radius:9cqw }
+.tic-status[data-team=red],.tic-match[data-won=red] { --team:#bd2951 }
+.tic-match[data-won=blue] { --team:#145fac }
+.tic-status[data-team=red],.tic-match[data-won] .tic-status { background:var(--team) }
+.tic-grid {
+  position:relative; isolation:isolate; display:grid; aspect-ratio:1;
+  grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));
+  overflow:hidden; background:#b2d0e5; gap:.36cqw;
+  border:1.5cqw solid #193650; border-radius:6cqw; box-shadow:0 1cqw 2cqw #18588a22;
+}
+.tic-grid button {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-width:0; color:inherit; padding:0; background:var(--cell,white); font:inherit;
+}
+.tic-grid button:enabled:hover { background:#f1fbff }
+.tic-grid [data-team=red] { --cell:#ffe2ea; --ink:#be2752 }
+.tic-grid [data-team=blue] { --cell:#d6ebff; --ink:#155aab }
+.tic-mark { z-index:2; font:bold 14cqw/1 system-ui; height:49%; color:var(--ink); display:flex; align-items:center }
+.tic-text {
+  z-index:2; width:92%; height:43%; display:grid; align-items:center;
+  font-size:var(--tic-size,7.9cqw); font-weight:800; line-height:1.04; overflow-wrap:anywhere;
+}
+.tic-text span { background:var(--cell); border-radius:1cqw }
+.tic-win { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1; stroke:var(--team); stroke-opacity:.69; stroke-width:6; stroke-linecap:round }
+.tic-footer { height:10cqw; font-size:2.65cqw; display:grid; place-items:center }
+.tic-footer button { padding:1cqw 4cqw; font-size:3.2cqw }
