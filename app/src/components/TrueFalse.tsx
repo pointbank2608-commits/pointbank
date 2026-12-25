@@ -1,3 +1,4 @@
+import './ox-play.css';
 import {useGameHistorySnapshot, useGameHistoryEffect, useGameHistoryState} from '../context/GameHistoryContext';
 import { usePictureWordDeck } from './PictureWordTurn';
 import {useMemo} from 'react';
@@ -28,7 +29,7 @@ export default function TrueFalse({ statements: sourceStatements, onContinue }: 
  /* game-history-adapter */
  useGameHistorySnapshot('src/components/TrueFalse.tsx:TrueFalse',()=>({state:{order,pos,selected,score},refs:{}}),(snapshot,elapsed)=>{setOrder(()=>snapshot.state.order);setPos(()=>snapshot.state.pos);setSelected(()=>snapshot.state.selected);setScore(()=>snapshot.state.score);void elapsed;});
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const deck = usePictureWordDeck();
   const questions = useMemo(() => deck.map(row => ({ ...row, decoy: (row.correctIndex + 1) % row.choices.length })), [deck]);
   const statements = useMemo(() => questions.length ? questions.map((row, index) => ({ id: row.id, text: '', isTrue: index % 2 === 0, explanation: row.choices[row.correctIndex] })) : sourceStatements, [questions, sourceStatements]);
@@ -125,6 +126,47 @@ export default function TrueFalse({ statements: sourceStatements, onContinue }: 
   const decoy = picture?.choices[picture.decoy];
   const revealed = selected !== null;
   const gotItRight = selected === current.isTrue;
+
+  if (!onContinue && !picture) {
+    const ko = i18n.language.startsWith('ko');
+    const answer = current.isTrue ? 'O' : 'X';
+    return (
+      <div className="ox-play" data-game-contained>
+        <div className="ox-pos">{pos + 1} / {order.length}</div>
+        <div className="ox-question" data-skin-stage="board">
+          <GameFitText text={current.text} maxSize={80} wrapLongWord />
+        </div>
+        <div className="ox-feedback" role="status">
+          {revealed && <strong data-correct={gotItRight}>
+            {gotItRight ? t('gameTrueFalse.correctFeedback')
+              : ko ? `아쉬워요! 정답은 ${answer}예요.` : `Not quite! The answer is ${answer}.`}
+          </strong>}
+        </div>
+        <div className="ox-choices">
+          {[true, false].map(value => (
+            <button key={String(value)} type="button" disabled={revealed}
+              className={`tf-token ${tokenState(value)}`} data-skin-object="choice"
+              onClick={() => selectAnswer(value)}>
+              <span className={value ? 'tf-mark tf-mark-o' : 'tf-mark tf-mark-x'} />
+              <span className="tf-chip">{t(value ? 'gameTrueFalse.trueLabel' : 'gameTrueFalse.falseLabel')}</span>
+              {revealed && value === current.isTrue && (
+                <b className="ox-answer">✓{!gotItRight && (ko ? ' 정답' : ' Answer')}</b>
+              )}
+              {revealed && !gotItRight && value === selected && (
+                <b className="ox-pick">{ko ? '내 선택' : 'My choice'}</b>
+              )}
+            </button>
+          ))}
+        </div>
+        <div className="ox-footer">
+          {revealed && !gotItRight && current.explanation?.trim() && (
+            <div><b>{t('gameTrueFalse.explanationTitle')}</b> {current.explanation.trim()}</div>
+          )}
+          {revealed && <button onClick={next} className={pill}>{t('gameTrueFalse.nextButton')}</button>}
+        </div>
+      </div>
+    );
+  }
 
   function tokenState(value: boolean) {
     if (!revealed) return '';

@@ -1,0 +1,39 @@
+[data-game="passball"] > [data-game-backdrop] + div {
+  background: #e6f6ff url('/skins/bg/passball-gym.svg') center / 100% 100% no-repeat !important;
+}
+.pass-stage {
+  width: min(610px, 90vw);
+  color: #193957;
+  text-align: center;
+  container-type: inline-size;
+}
+.pass-ball {
+  position: relative;
+  width: 80%;
+  margin-inline: auto;
+  filter: drop-shadow(0 20px 17px #29498029);
+}
+.pass-ball canvas { width: 100%; aspect-ratio: 1; border-radius: 50%; }
+.pass-ball::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(ellipse 13% 9% at 32% 24%, #ffffffe0, transparent),
+    radial-gradient(circle at 36% 29%, #ffffff45, transparent 48%, #153f733b 74%, #12356655);
+  box-shadow: inset 5px 4px 17px #38577324, inset -8px -8px 30px #0b2e6525;
+}
+.pass-mission {
+  position: absolute; z-index: 1; inset: 50% -4% auto; transform: translateY(-50%);
+  background: #fffffffa; padding: 2cqw 3cqw; border-radius: 4cqw;
+  box-shadow: 0 8px 22px #30477028; font-weight: 800;
+  animation: mission-in .26s ease-out .28s both;
+}
+.pass-mission b { font-size: max(14px, 3cqw); color: #426784; }
+.pass-mission > div { height: 16cqw; }
+@keyframes mission-in {
+  from { opacity: 0; transform: translateY(-40%) scale(.94); }
+}
+.pass-caption {
+  height: 22cqw; margin-top: 4cqw; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 1cqw; font-weight: 800;
+}
+.pass-caption strong { font-size: 12cqw; line-height: 1.15; }
+.classroom-play .pass-caption button { background: #156bc9; box-shadow: 0 3px 0 #195da1; border: 0; }

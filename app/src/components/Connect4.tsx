@@ -4,7 +4,7 @@ import {useNativeGameTurn} from '../context/GameTurnContext';
 
 import {forwardRef, useImperativeHandle, type CSSProperties} from 'react';
 import { useTranslation } from 'react-i18next';
-import GameFitText from './GameFitText';
+import './four-play.css';
 import { useGamePlay } from './GameThemeFrame';
 import { colorFor } from '../lib/wheel';
 import type { GameItem, UndoHandle } from '../lib/types';
@@ -28,38 +28,8 @@ type Mark = Team | null;
 const ROWS = 6;
 const COLS = 7;
 const BOARD_SRC = '/skins/c4-board.png?v=5';
-const BLUE_SRC = '/skins/c4-blue.png';
-const RED_SRC = '/skins/c4-red.png';
-
-/** 정면 7×6 동일 원 구멍. 값은 이미지 너비/높이 대비 비율. */
-const COL_CENTER = [0.15072, 0.26693, 0.38314, 0.49935, 0.61556, 0.73177, 0.84798];
-const ROW_CENTER = [0.15088, 0.29004, 0.4292, 0.56787, 0.70703, 0.84619];
-const HOLE_W = 0.08557;
-const HOLE_H = 0.128355;
-/** 열 전체 클릭 영역(구멍 사이 나무 포함). */
-const COL_SPAN = 0.11621;
-/** 점토 원판이 구멍 가장자리까지 차도록. 클립은 구멍 원. */
-const DISC_FILL = 1.2;
-
-function well(r: number, c: number) {
-  return {
-    left: COL_CENTER[c] - HOLE_W / 2,
-    top: ROW_CENTER[r] - HOLE_H / 2,
-    width: HOLE_W,
-    height: HOLE_H,
-  };
-}
-
-function colHit(c: number) {
-  return { left: COL_CENTER[c] - COL_SPAN / 2, width: COL_SPAN };
-}
-
 function idx(r: number, c: number): number {
   return r * COLS + c;
-}
-
-function discSrc(team: Team): string {
-  return team === 'blue' ? BLUE_SRC : RED_SRC;
 }
 
 function dropMs(row: number): number {
@@ -123,8 +93,7 @@ const Connect4 = forwardRef<UndoHandle, Props>(function Connect4(
 
   const pictureTurn = usePictureWordTurn();
   const { t } = useTranslation();
-  const { fullscreen, itemsHidden } = useGamePlay();
-  const labelH = fullscreen ? 96 : 58;
+  const { itemsHidden } = useGamePlay();
   const [columns, setColumns] = useGameHistoryState<GameItem[]>("app/src/components/Connect4.tsx:Connect4:columns",() => pickColumnItems(items));
   const [marks, setMarks] = useGameHistoryState<Mark[]>("app/src/components/Connect4.tsx:Connect4:marks",() => Array(ROWS * COLS).fill(null));
   const [turn, setTurn] = useGameHistoryState<Team>("app/src/components/Connect4.tsx:Connect4:turn",'blue');
@@ -238,7 +207,7 @@ const Connect4 = forwardRef<UndoHandle, Props>(function Connect4(
       <div
         className={`flex w-full flex-col items-center gap-6 ${editable ? 'md:flex-row md:items-start md:justify-center' : ''}`}
       >
-        <div className="flex w-full max-w-[760px] flex-col items-center">
+        <div className="flex w-full max-w-[940px] flex-col items-center">
           {editable &&
             (editingTemplateName ? (
               <input
@@ -267,17 +236,6 @@ const Connect4 = forwardRef<UndoHandle, Props>(function Connect4(
               {t('gameAdmin.editHintItems')}
             </div>
           )}
-      {!winner && !isDraw && (
-        <div
-          className={`mb-4 rounded-full px-8 py-3 font-title-md text-[20px] font-bold shadow-sm transition-colors ${
-            turn === 'blue' ? 'bg-secondary text-on-secondary' : 'text-white'
-          }`}
-          style={turn === 'red' ? { backgroundColor: '#f28b73' } : undefined}
-        >
-          {t('gameConnect4.turnLabel', { team: teamLabel(turn) })}
-        </div>
-      )}
-
       {(winner || isDraw) && (
         <div className="mb-3 flex flex-col items-center gap-3">
           {winner ? (
@@ -304,182 +262,45 @@ const Connect4 = forwardRef<UndoHandle, Props>(function Connect4(
         </div>
       )}
 
-      <div className="relative mb-3 h-12 w-[min(760px,100%)]">
-        {Array.from({ length: COLS }, (_, c) => {
-          const disabled = !!winner || isDraw || busy || columnFull(c);
-          return (
-            <button
-              key={`col-${c}`}
-              type="button"
-              disabled={disabled}
-              onClick={() => pictureTurn(() => dropInColumn(c))}
-              data-skin-object="drop-button"
-              aria-label={t('gameConnect4.columnHint')}
-              className="absolute top-0 z-20 flex h-11 w-11 -translate-x-1/2 items-center justify-center rounded-full disabled:opacity-30"
-              style={{
-                left: `${COL_CENTER[c] * 100}%`,
-                backgroundColor: '#e8c48a',
-                boxShadow: '0 3px 0 #c4925c, 0 6px 10px rgba(110,62,18,0.16)',
-              }}
-            >
-              <span className="material-symbols-outlined text-[26px] font-bold text-[#3dbea8]">arrow_downward</span>
+      <div className="four-play" data-game-contained>
+        <div className="four-arrows">
+          {columns.map((_, c) => (
+            <button type="button" key={c} disabled={!!winner || isDraw || busy || columnFull(c)}
+              data-skin-object="drop-button" data-active={dropping?.col === c} aria-label={t('gameConnect4.columnHint')}
+              onClick={() => pictureTurn(() => dropInColumn(c))}>
+              <span className="material-symbols-outlined">arrow_downward</span>
             </button>
-          );
-        })}
-      </div>
-
-      <div
-        data-skin-stage="board"
-        className="relative w-[min(760px,100%)] overflow-hidden"
-        style={{ filter: 'drop-shadow(0 10px 14px rgba(90, 50, 18, 0.28))' }}
-      >
-        {/* 높이만 잡는 투명 스페이서. 원판은 나무 뒤에서 구멍으로 비친다. */}
-        <img src={BOARD_SRC} alt="" draggable={false} className="pointer-events-none invisible w-full select-none" />
-
-        <div
-          aria-hidden
-          className="pointer-events-none absolute rounded-[18px]"
-          style={{
-            left: `${(COL_CENTER[0] - HOLE_W * 0.85) * 100}%`,
-            top: `${(ROW_CENTER[0] - HOLE_H * 0.85) * 100}%`,
-            width: `${(COL_CENTER[6] - COL_CENTER[0] + HOLE_W * 1.7) * 100}%`,
-            height: `${(ROW_CENTER[5] - ROW_CENTER[0] + HOLE_H * 1.7) * 100}%`,
-            backgroundColor: '#fff8ec',
-          }}
-        />
-
-        {marks.map((mark, i) => {
-          if (!mark) return null;
-          const r = Math.floor(i / COLS);
-          const c = i % COLS;
-          const winning = win?.cells.includes(i);
-          const cell = well(r, c);
-          return (
-            <div
-              key={`disc-${i}`}
-              className="pointer-events-none absolute z-[1]"
-              style={{
-                left: `${(cell.left + cell.width / 2) * 100}%`,
-                top: `${(cell.top + cell.height / 2) * 100}%`,
-                width: `${cell.width * 100}%`,
-                aspectRatio: '1',
-                transform: 'translate(-50%, -50%)',
-              }}
-            >
-              <div className="c4-disc">
-                <img
-                  src={discSrc(mark)}
-                  alt=""
-                  draggable={false}
-                  className={`h-full w-full select-none object-cover ${winning ? 'c4-win' : ''}`}
-                  style={{ transform: `scale(${DISC_FILL})` }}
-                />
-              </div>
-            </div>
-          );
-        })}
-
-        {dropping && (
-          <div
-            className="pointer-events-none absolute z-[1]"
-            style={{
-              left: `${(well(dropping.row, dropping.col).left + well(dropping.row, dropping.col).width / 2) * 100}%`,
-              top: `${(well(dropping.row, dropping.col).top + well(dropping.row, dropping.col).height / 2) * 100}%`,
-              width: `${well(dropping.row, dropping.col).width * 100}%`,
-              aspectRatio: '1',
-              transform: 'translate(-50%, -50%)',
-            }}
-          >
-            <div
-              className="c4-disc c4-drop"
-              style={
-                {
-                  ['--c4-from']: `-${(well(dropping.row, dropping.col).top / well(dropping.row, dropping.col).height + 1.2) * 100}%`,
-                  ['--c4-ms']: `${dropMs(dropping.row)}ms`,
-                } as CSSProperties
-              }
-            >
-              <img
-                src={discSrc(dropping.team)}
-                alt=""
-                draggable={false}
-                className="h-full w-full select-none object-cover"
-                style={{ transform: `scale(${DISC_FILL})` }}
-              />
-            </div>
-          </div>
-        )}
-
-        <img
-          src={BOARD_SRC}
-          alt=""
-          draggable={false}
-          className="pointer-events-none absolute inset-0 z-[2] h-full w-full select-none object-contain"
-        />
-
-        {Array.from({ length: COLS }, (_, c) => {
-          const hit = colHit(c);
-          const disabled = !!winner || isDraw || busy || columnFull(c);
-          return (
-            <button
-              key={`hit-${c}`}
-              type="button"
-              disabled={disabled}
+          ))}
+        </div>
+        <div data-skin-stage="board" className="four-board">
+          {columns.map((_, c) => (
+            <button key={c} type="button" className="four-column"
+              disabled={!!winner || isDraw || busy || columnFull(c)}
               onClick={() => pictureTurn(() => dropInColumn(c))}
-              aria-label={t('gameConnect4.columnHint')}
-              className="absolute z-[3] cursor-pointer bg-transparent disabled:cursor-default"
-              style={{
-                left: `${hit.left * 100}%`,
-                top: 0,
-                width: `${hit.width * 100}%`,
-                height: '100%',
-              }}
-            />
-          );
-        })}
-      </div>
-
-      <div className={`relative mt-3 mb-1 w-[min(760px,100%)] ${fullscreen ? 'h-[120px]' : 'h-[78px]'}`}>
-        <div
-          aria-hidden
-          className="pointer-events-none absolute rounded-full"
-          style={{
-            left: `${(COL_CENTER[0] - COL_SPAN * 0.48) * 100}%`,
-            width: `${(COL_CENTER[6] - COL_CENTER[0] + COL_SPAN * 0.96) * 100}%`,
-            bottom: 6,
-            height: 22,
-            background: 'linear-gradient(180deg, #f6dfb0 0%, #e8c48a 38%, #d4a056 72%, #c4925c 100%)',
-            boxShadow: '0 5px 0 #a06b38, 0 10px 16px rgba(110,62,18,0.18)',
-          }}
-        />
-        {columns.map((item, c) => (
-          <div
-            key={item.id + String(c)}
-            className="absolute bottom-[16px] flex -translate-x-1/2 items-center justify-center"
-            style={{
-              left: `${COL_CENTER[c] * 100}%`,
-              width: `${COL_SPAN * 86}%`,
-              height: labelH,
-              padding: '8px 7px',
-              borderRadius: 20,
-              background: 'var(--game-wood, linear-gradient(115deg, #f3e3c8, #e9d0ac))',
-              boxShadow: '0 5px 0 #b07d3c, 0 10px 16px rgba(110,62,18,0.16)',
-            }}
-          >
-            <span
-              className="flex h-full w-full items-center justify-center px-1"
-              style={{
-                borderRadius: 13,
-                background: 'var(--game-paper, #fffdf6)',
-                boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.95), inset 0 -3px 4px rgba(166,112,48,0.18)',
-              }}
-            >
-              <span className="block h-full w-full min-h-0">
-                <GameFitText text={item.label} />
-              </span>
-            </span>
-          </div>
-        ))}
+              aria-label={t('gameConnect4.columnHint')}>
+              {Array.from({ length: ROWS }, (_, r) => {
+                const cell = idx(r, c);
+                const falling = dropping?.col === c && dropping.row === r;
+                const team = falling ? dropping.team : marks[cell];
+                return (
+                  <span key={r} className="four-slot">
+                    {team && <span className="four-disc" data-team={team}
+                      data-win={win?.cells.includes(cell)} data-falling={falling}
+                      style={falling ? {
+                        '--start': `${-(r + 1) * 100}%`,
+                        animationDuration: `${dropMs(r)}ms`,
+                      } as CSSProperties : undefined} />}
+                  </span>
+                );
+              })}
+            </button>
+          ))}
+        </div>
+        <div className="four-labels" data-long={columns.some(item => item.label.length > 7)}>
+          {columns.map((item, c) => (
+            <div key={c}>{item.label}</div>
+          ))}
+        </div>
       </div>
 
       {!winner && !isDraw && (

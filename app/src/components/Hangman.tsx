@@ -1,3 +1,4 @@
+import './sky-hangman.css';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 import { gameKeyboardAllowed } from '../lib/gameKeyboard';
@@ -364,7 +365,7 @@ const Hangman = forwardRef<UndoHandle, Props>(function Hangman(
   }
 
   const boardBody = (
-    <div className="flex flex-col items-center pt-1.5 pb-2">
+    <div className={`flex flex-col items-center pt-1.5 pb-2 ${onComplete ? '' : 'sky-hangman'}`}>
       <div className="mb-4 rounded-full bg-secondary px-4 py-1 font-title-md text-[14px] font-bold tabular-nums text-on-secondary">
         {pos + 1} / {order.length}
       </div>

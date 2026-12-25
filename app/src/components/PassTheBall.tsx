@@ -1,7 +1,8 @@
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 
-import {} from 'react';
+import BeachBall from './BeachBall';
+import './pass-ball.css';
 import { useTranslation } from 'react-i18next';
 import { playMusic } from '../lib/gameMusic';
 import { colorFor } from '../lib/wheel';
@@ -31,8 +32,6 @@ interface Props {
 type Phase = 'idle' | 'active' | 'revealed';
 
 const BALL_SRC = '/skins/passball.png';
-const woodShadow = 'var(--game-wood-shadow, 0 4px 0 #c6a982)';
-
 /**
  * 공 돌리기. 음악이 흐르는 동안(min~maxSec 사이 무작위 시각에 멈춤) 화면 밖에서 실제 공을
  * 돌리다가, 음악이 멈추면 무작위 "오늘의 미션 단어"가 공개된다 — 그 순간 공을 든 학생이 읽는다.
@@ -199,62 +198,34 @@ export default function PassTheBall({
               {t('gameAdmin.editHintItems')}
             </div>
           )}
-          <img
-            src={BALL_SRC}
-            alt=""
-            data-skin-object="ball"
-            draggable={false}
-            className={`mb-5 w-[min(280px,62vw)] select-none ${phase === 'active' ? 'pb-pass' : ''}`}
-            style={{ filter: 'drop-shadow(0 12px 16px rgba(90, 50, 18, 0.22))' }}
-          />
-
-          {phase === 'idle' && (
-            <button data-initial-game-start type="button" onClick={start} className={`${pill} min-h-20 !bg-primary !text-2xl`}>
-              {t('flow.startRound')}
-            </button>
-          )}
-
-          {phase === 'active' && (
-            <div className="px-4 text-center font-title-md text-[22px] font-bold text-deep-navy [word-break:keep-all]">
-              {t('gamePassBall.playingHint')}
+          <div className="pass-stage" data-game-contained>
+            <div className="pass-ball" data-skin-object="ball">
+              <BeachBall phase={phase} />
+              {phase === 'revealed' && missionWord && (
+                <div className="pass-mission">
+                  <b>{t('gamePassBall.missionLabel')}</b>
+                  <div><GameFitText text={missionWord.label} maxSize={94} wrapLongWord /></div>
+                </div>
+              )}
             </div>
-          )}
-
-          {phase === 'revealed' && missionWord && (
-            <>
-              <div className="result-pop mb-5 w-[min(420px,92%)] text-center">
-                <div className="mb-2 font-title-md text-[15px] font-bold text-secondary">
-                  {t('gamePassBall.missionLabel')}
-                </div>
-                <div
-                  className="flex items-center justify-center px-2 py-2"
-                  style={{
-                    borderRadius: 22,
-                    background: 'var(--game-wood, linear-gradient(115deg, #f3e3c8, #e9d0ac))',
-                    boxShadow: woodShadow,
-                  }}
-                >
-                  <span
-                    className="flex min-h-[72px] w-full items-center justify-center px-4 py-2"
-                    style={{
-                      borderRadius: 16,
-                      background: 'var(--game-paper, #fffdf6)',
-                      boxShadow: 'var(--game-paper-shadow, inset 0 1px 0 #fff)',
-                    }}
-                  >
-                    <span className="block w-full min-h-[72px]">
-                      <GameFitText text={missionWord.label} fit="block" />
-                    </span>
-                  </span>
-                </div>
-              </div>
-              <div className="mb-2 font-caption text-caption tabular-nums text-on-surface-variant">{t('gamePassBall.progressLabel', { n: shown, total: deck.length })}</div>
-              {shown >= deck.length && <div className="mb-2 font-title-md text-title-md font-bold text-secondary">{t('gamePassBall.roundDoneLabel')}</div>}
-              <button type="button" onClick={() => pictureTurn(resume)} className={pill}>
-                {shown >= deck.length ? t('gamePassBall.newRoundButton') : t('gamePassBall.continueButton')}
-              </button>
-            </>
-          )}
+            <div className="pass-caption">
+              {phase === 'idle' && (
+                <button data-initial-game-start type="button" onClick={start} className={`${pill} min-h-20 !bg-primary !text-2xl`}>
+                  {t('flow.startRound')}
+                </button>
+              )}
+              {phase === 'active' && <strong>Pass the ball</strong>}
+              {phase === 'revealed' && missionWord && (
+                <>
+                  <div className="font-caption text-caption tabular-nums text-on-surface-variant">{t('gamePassBall.progressLabel', { n: shown, total: deck.length })}</div>
+                  {shown >= deck.length && <div className="font-title-md text-title-md font-bold text-secondary">{t('gamePassBall.roundDoneLabel')}</div>}
+                  <button type="button" onClick={() => pictureTurn(resume)} className={pill}>
+                    {shown >= deck.length ? t('gamePassBall.newRoundButton') : t('gamePassBall.continueButton')}
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
         </div>
 
         {editable && !itemsHidden && (
