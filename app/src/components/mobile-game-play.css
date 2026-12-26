@@ -1,0 +1,171 @@
+/* Only classroom play with the compact toolbar. Leave the editor, lessons and PC layout intact. */
+[data-tools-toggle] { display: none; }
+
+@media (max-width: 600px), (max-width: 960px) and (max-height: 500px), (pointer: coarse) and (max-width: 1024px) {
+  .game-fs:has(> [data-mobile-tools]) {
+    padding: 4px;
+    & .game-fit-stage { padding: 4px; }
+    & [data-mobile-tools] {
+      padding: 4px;
+      border-radius: 14px;
+      & > div:first-child { gap: 4px; }
+      & > div:first-child > p {
+        font-size: 14px; flex: 1; padding-inline: 4px;
+        white-space: normal; line-height: 1.2; text-wrap: balance; max-height: 2.4em;
+      }
+      & > div:first-child button { padding-inline: 8px; font-size: 13px; min-height: 40px; }
+      & [data-tools-toggle] { display: block; color: #0755ce; background: #e8f2ff; }
+      & [role="group"] { justify-content: center; padding: 0; }
+      & [data-turn-bar] { margin-top: 4px; padding: 2px 6px; }
+    }
+    & [data-mobile-tools="closed"] > div:first-child {
+      & > [role="group"], & [data-game-history-controls], & .ml-auto > button:not([data-quick-control]) { display: none; }
+      & .ml-auto { gap: 4px; }
+    }
+    @media (max-width: 420px) {
+      & [data-mobile-tools] > div:first-child button { padding-inline: 5px; }
+      & [data-mobile-tools] > div:first-child > p { font-size: 13px; padding-inline: 0; }
+    }
+    @media (max-width: 350px) {
+      & [data-mobile-tools] > div:first-child button { padding-inline: 3px; font-size: 12px; min-width: 40px; }
+    }
+    & [data-mobile-tools="open"] > div:first-child > div {
+      flex-basis: 100%;
+      justify-content: center;
+    }
+    & .game-turn-display {
+      width: 100%; gap: 8px; margin: 4px auto 0; padding: 3px 8px; border-radius: 12px;
+      font-size: 13px;
+      & .game-turn-person, & .game-turn-upcoming {
+        flex-flow: row nowrap; align-items: center; gap: 6px; flex: 1 1 auto;
+      }
+      & .game-turn-upcoming { justify-content: end; }
+      & strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      & span, & small { flex: none; width: auto; }
+    }
+
+    /* Four stable columns. The wells scroll independently of the draggable pool. */
+    & .sort-board {
+      --card-height: clamp(46px, 8cqh, 64px);
+      & .sort-count { font-size: 15px; margin-bottom: 8px; padding-block: 3px; }
+      & .sort-bins [data-bin] { height: min(39cqh, 300px); border-radius: 12px; }
+      & .sort-bins strong { font-size: clamp(15px, 3cqw, 22px); }
+      & .sort-pool { width: 100%; min-height: 0; margin-top: 12px; row-gap: 8px; }
+      & .sort-card, & .sort-pool > span {
+        width: 23cqw; height: var(--card-height); border-radius: 9px;
+        font-size: clamp(15px, 3cqw, 22px);
+      }
+      & .sorted { margin-bottom: 6px; }
+    }
+
+    & .sundae-shop {
+      width: min(100%, 810px);
+      & .sundae-actions button { min-height: 46px; font-size: clamp(15px, 3cqw, 22px); padding-inline: 4cqw; }
+      & .sundae-count { font-size: max(20px, 4cqw); }
+    }
+
+    & .sog-field {
+      min-height: 0;
+      & [data-skin-object="score-card"] { width: min(40cqw, 280px); }
+      & .sog-flip-scene { width: min(600px, 84cqw); }
+      & .sog-balls { width: min(100%, 600px); gap: 8px; }
+      & .sog-balls button {
+        width: min(21cqw, 92px) !important;
+        height: min(21cqw, 92px) !important;
+      }
+      & .sog-clay-ball-num { font-size: min(8cqw, 34px) !important; }
+      & > button, & .sog-choice { min-height: 44px; margin-top: 0; font-size: 18px; }
+      & .sog-answer-actions button { padding: 9px 14px; min-height: 44px; font-size: 16px; }
+    }
+
+    & .fc-study > .flex > button { min-height: 46px; }
+    & .find-missing-round[data-buttercream] {
+      & [data-skin-stage="board"] { gap: 2cqw; }
+      & .missing-footer button { min-height: 42px; }
+    }
+
+    @media (orientation: portrait) and (max-width: 600px) {
+      & .sundae-track { height: 49cqw; }
+      & .sundae-label { height: 15cqw; }
+      & .find-missing-round[data-buttercream] [data-skin-stage="board"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+      & .matchup-clay__board { gap: 8px; padding: 6px; }
+      & .matchup-clay__column { padding: 2px; gap: 6px; }
+      & .matchup-clay__tile { min-height: 52px; }
+    }
+
+    /* Work with the actual play area after the toolbar and optional turn strip. */
+    @container (max-height: 440px) {
+      & .sort-board {
+        --card-height: clamp(36px, 16cqh, 52px);
+        & .sort-count { font-size: 13px; margin-bottom: 4px; padding-block: 1px; }
+        & .sort-bins [data-bin] { height: 37cqh; }
+        & .sort-bins strong { font-size: 16px; line-height: 1.5; }
+        & .sort-pool { margin-top: 6px; row-gap: 4px; }
+        & .sort-well { padding-block: 4px; }
+        & .sort-card { font-size: 17px; }
+      }
+
+      & .sundae-shop {
+        width: min(100%, 174cqh);
+        gap: 5px;
+        grid-template-columns: auto auto;
+        align-items: center;
+        & .sundae-track, & .sundae-actions { grid-column: 1 / -1; }
+        & .sundae-dots { width: 90%; }
+        & .sundae-actions button { min-height: 44px; font-size: 17px; }
+      }
+
+      & .sog-field {
+        & .sog-scores { margin-bottom: 3px; gap: 6px; }
+        & [data-skin-object="score-card"] {
+          width: min(32cqw, 195px); height: 58px;
+          & > .absolute { padding: 0; gap: 6px; }
+          & .rounded-full { width: 16px; height: 16px; }
+          & .text-left { display: flex; align-items: center; justify-content: space-around; gap: 4px; }
+          & .font-title-md { font-size: 23px; }
+          & .font-caption { font-size: 14px; }
+        }
+        & .sog-score-frame, & .sog-score-frame::before { border-radius: 16px; }
+        & .sog-turn { padding-block: 1px; margin-bottom: 3px; font-size: 13px; }
+        & .sog-balls { margin: 0; padding: 3px; gap: 6px; max-width: 95%; }
+        & .sog-balls button {
+          width: min(11cqw, 27cqh) !important;
+          height: min(11cqw, 27cqh) !important;
+        }
+        & .sog-balls .sog-clay-ball-num { font-size: min(4cqw, 11cqh) !important; }
+        & .sog-question { margin: 11px 0 4px; }
+        & .sog-question > .absolute { top: -12px; }
+        & .sog-question > .absolute > div { transform: scale(.62); transform-origin: top; }
+        & .sog-flip-scene { width: min(72cqw, 450px); height: 34cqh; min-height: 76px; }
+        & .sog-word-frame { border-width: 5px; border-radius: 20px; }
+        & .sog-hint { margin-bottom: 4px; font-size: 13px; line-height: 1.25; }
+      }
+
+      & .fc-study:not(:has([data-picture-word])) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        justify-items: center;
+        gap: 10px 22px;
+        padding: 0 12px;
+        & .fc-stack { grid-area: 1 / 1 / 5 / 2; height: 82cqh; margin: 0; }
+        & > :not(.fc-stack) { margin: 0; grid-column: 2; }
+        & > .flex > button { padding: 8px 14px; font-size: 15px; }
+      }
+
+      & .matchup-clay:not(.matchup-clay--tags) {
+        & .matchup-clay__intro, & .matchup-clay__column-title { display: none; }
+        & .matchup-clay__stats { margin-bottom: 3px; }
+        & .matchup-clay__progress { height: 4px; margin-bottom: 4px; }
+        & .matchup-clay__board { padding: 4px; gap: 14px; border-radius: 12px; }
+        & .matchup-clay__column { padding: 0; gap: 4px; }
+        & .matchup-clay__tile { min-height: 12.3cqh; font-size: 17px; padding-block: 2px; border-radius: 10px; }
+        & .matchup-clay__footer { min-height: 0; padding-top: 4px; font-size: 13px; }
+      }
+      & .find-missing-round[data-buttercream] {
+        padding: 0;
+        & > .grid:first-child { margin-bottom: 6px; }
+        & .missing-footer { height: 46px; }
+      }
+    }
+  }
+}

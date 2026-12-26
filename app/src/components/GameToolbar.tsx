@@ -1,3 +1,4 @@
+import './mobile-game-play.css';
 import { reportTourSuccess } from '../lib/teacherTour';
 import { configuredContestQuestions } from '../lib/liveQuiz';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -199,6 +200,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
   const lesson = useGameEmbed();
   const lessonMaterials = lesson?.materialActions;
   const soundOn = useGameSoundOn();
+  const [toolsExpanded, setToolsExpanded] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const [panelAnchor, setPanelAnchor] = useState<HTMLElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -274,6 +276,8 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
   }, []);
 
   const type = info?.gameType;
+  const compactTools = workspace.playing && !presenting && type &&
+    ['groupsort', 'saveorgive', 'matchup', 'baskin31', 'flashcards', 'findmissing'].includes(type);
   const quizPreviewQuestions = useMemo(() => {
     if (type !== 'quizshow' || !info?.selected || !contentDraft) return undefined;
     try { return configuredContestQuestions(gameEditContent(info.selected, contentDraft, nativeOptions).config.liveQuestions ?? [], nativeOptions.liveContestRounds); }
@@ -845,9 +849,15 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
   );
 
   return (
-    <div ref={toolbarRef} className="relative z-30 shrink-0 rounded-2xl border border-outline-variant bg-white/95 p-2 shadow-sm backdrop-blur" data-frame-controls data-play-controls data-game-toolbar>
+    <div ref={toolbarRef} className="relative z-30 shrink-0 rounded-2xl border border-outline-variant bg-white/95 p-2 shadow-sm backdrop-blur" data-frame-controls data-play-controls data-game-toolbar data-mobile-tools={compactTools ? (toolsExpanded ? "open" : "closed") : undefined}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="min-w-0 max-w-[14rem] truncate px-2 text-base font-extrabold text-deep-navy" role="status">{status}</p>
+        {compactTools && (
+          <button type="button" className={util} data-tools-toggle aria-expanded={toolsExpanded}
+            onClick={() => { close(); setToolsExpanded(value => !value); }}>
+            {text('도구', 'Tools')} <span aria-hidden>{toolsExpanded ? '▴' : '▾'}</span>
+          </button>
+        )}
         <div className="flex flex-wrap gap-1 rounded-xl bg-surface-container-low p-1" role="group" aria-label={text('설정', 'Settings')}>
           {hasContentButton && <button ref={contentButton} className={tab(open === 'content')} disabled={!!info?.sharedView} aria-expanded={open==='content'} onClick={event => toggle('content',event.currentTarget)}>{isGrammar && !unified ? text('문법', 'Grammar') : text('내 단어/문장', 'My words')}</button>}
           <button className={`${tab(open === 'class')} disabled:cursor-not-allowed disabled:opacity-40`} disabled={!!info?.sharedView || type === 'quizshow'} title={type === 'quizshow' ? text('학생은 QR코드나 입장번호로 참여해요.', 'Students join using the QR code or entry code.') : undefined} aria-expanded={open === 'class'} onClick={event => toggle('class',event.currentTarget)}>{text('반 설정', 'Class')}</button>
@@ -856,12 +866,12 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <GameHistoryButtons/>
-          {workspace.playing && <button type="button" className={`${util} ${workspace.running ? '' : 'bg-primary! text-white!'}`} disabled={workspace.pauseLocked || (!workspace.running && !workspace.canStart)} title={workspace.pauseLocked ? t('teacherGame.livePauseHint') : undefined} onClick={workspace.running ? workspace.pause : workspace.start}>
+          {workspace.playing && <button type="button" className={`${util} ${workspace.running ? '' : 'bg-primary! text-white!'}`} data-quick-control={compactTools || undefined} disabled={workspace.pauseLocked || (!workspace.running && !workspace.canStart)} title={workspace.pauseLocked ? t('teacherGame.livePauseHint') : undefined} onClick={workspace.running ? workspace.pause : workspace.start}>
             {t(workspace.running ? 'teacherGame.pause' : 'flow.resume')}
           </button>}
           {onRestart && <button className={util} onClick={onRestart} data-frame-restart>{text('다시하기', 'Restart')}</button>}
-          <button className={util} onClick={fullscreen ? onExitFullscreen : onFullscreen}>{text(fullscreen ? '전체화면 끄기' : '전체화면', fullscreen ? 'Exit fullscreen' : 'Fullscreen')}</button>
-          <button data-tour="exit-game" className={`${util} text-error`} onClick={() => {
+          <button className={util} data-quick-control={compactTools || undefined} onClick={fullscreen ? onExitFullscreen : onFullscreen}>{text(fullscreen ? '전체화면 끄기' : '전체화면', fullscreen ? 'Exit fullscreen' : 'Fullscreen')}</button>
+          <button data-tour="exit-game" data-quick-control={compactTools || undefined} className={`${util} text-error`} onClick={() => {
             if (presenting && !window.confirm(text('게임에서 나가고 수업 진행을 끝낼까요?', 'Leave the game and end the lesson?'))) return;
             close();
             workspace.exitPlay();

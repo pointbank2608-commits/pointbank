@@ -435,7 +435,7 @@ export default function SaveOrGiveIt({
             </div>
           )}
 
-          <div className="mb-4 flex flex-wrap justify-center gap-2.5">
+          <div className="sog-scores mb-4 flex flex-wrap justify-center gap-2.5">
             {players.map((p, i) => (
               <ScorePlaque
                 key={p.id}
@@ -449,7 +449,7 @@ export default function SaveOrGiveIt({
 
           {phase !== 'reveal' && (
             <div
-              className="mb-3 rounded-full px-6 py-2 font-label-md text-label-md text-white shadow-sm"
+              className="sog-turn mb-3 rounded-full px-6 py-2 font-label-md text-label-md text-white shadow-sm"
               style={{ backgroundColor: teamColor(turnIndex % players.length) }}
             >
               {t('gameSaveOrGive.turnLabel', { team: currentPlayer.label })}
@@ -466,7 +466,7 @@ export default function SaveOrGiveIt({
                 </button>
               </div>
             ) : (
-              <div className="mb-2 flex max-w-[min(560px,94vw)] flex-wrap justify-center gap-2.5 py-2">
+              <div className="sog-balls mb-2 flex max-w-[min(560px,94vw)] flex-wrap justify-center gap-2.5 py-2">
                 {items.map((item, i) => {
                   const used = usedIds.has(item.id);
                   return (
@@ -488,7 +488,7 @@ export default function SaveOrGiveIt({
           {(phase === 'cracking' || phase === 'open' || phase === 'picking' || phase === 'reveal') &&
             currentItem && (
             <>
-              <div className="relative mb-5 mt-5 overflow-visible">
+              <div className="sog-question relative mb-5 mt-5 overflow-visible">
                 {phase !== 'cracking' && (
                   <div className="absolute -top-5 left-1/2 z-30 -translate-x-1/2">
                     <NumberBall n={currentItemIndex + 1} color={colorFor(Math.max(currentItemIndex, 0))} size={44} />
@@ -542,7 +542,7 @@ export default function SaveOrGiveIt({
               </div>
 
               {phase === 'open' && !answeredCorrect && (
-                <div className="flex flex-wrap items-center justify-center gap-3">
+                <div className="sog-answer-actions flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     onClick={() => pictureTurn(markCorrect)}
@@ -562,7 +562,7 @@ export default function SaveOrGiveIt({
 
               {phase === 'open' && answeredCorrect && (
                 <>
-                  <div className="mb-4 font-body-md text-body-md text-on-surface-variant">{t('gameSaveOrGive.chooseAfterRead')}</div>
+                  <div className="sog-hint mb-4 font-body-md text-body-md text-on-surface-variant">{t('gameSaveOrGive.chooseAfterRead')}</div>
                   <div className="flex w-full max-w-[460px] items-center justify-center gap-4">
                     <button
                       type="button"
