@@ -45,6 +45,8 @@ import SlideHelpersEditor from './SlideHelpersEditor';
 import BlockOptionsPanel from './BlockOptionsPanel';
 import { practiceLabel, practiceSlide } from '../lib/grammarPractice';
 import { Practice, RelatedPractice } from './grammar/practice/Practice';
+import { IslandButton } from './grammar/practice/IslandSetup';
+import { IslandSlide } from './grammar/practice/IslandSlide';
 import { FocusEditor } from './grammar/focus/FocusPicker';
 import type { GrammarSlide } from '../lib/types';
 import { ChooseFocus } from './grammar/focus/ChooseFocus';
@@ -1181,7 +1183,9 @@ function SlideDetail({
   }
 
   if (slide.kind === 'grammar') {
-    if (slide.practice) return <Practice key={slide.id+JSON.stringify(slide.practice)} plan={slide.practice} onSave={practice=>onUpdate({practice})}/>;
+    if (slide.practice?.island) return <IslandSlide key={slide.id} plan={slide.practice} onSave={practice=>onUpdate({practice})}/>;
+    if (slide.practice) return <><IslandButton pinned={slide.practice.questions} onPick={plan=>onInsertAfter(practiceSlide(uid(),plan))}>이 문제로 보물섬 추가</IslandButton>
+      <Practice key={slide.id+JSON.stringify(slide.practice)} plan={slide.practice} onSave={practice=>onUpdate({practice})}/></>;
     return <GrammarSlideDetail key={slide.id+slide.grammarId} slide={slide} academyId={academyId} onUpdate={onUpdate} onInsertAfter={onInsertAfter}/>;
   }
 
@@ -2288,7 +2292,10 @@ function GrammarSlideDetail({slide,academyId,onUpdate,onInsertAfter}:{
       <button type="button" onClick={()=>void save(plan)}>내 문법에 사본 저장</button>
       {message&&<span role="status">{message}</span>}
     </div>
-    {!plan.collection&&<RelatedPractice key={plan.topic} topic={plan.topic} onPick={practice=>onInsertAfter(practiceSlide(uid(),practice))}/>}
+    {!plan.collection&&<div className="flex flex-wrap items-baseline gap-2">
+      <RelatedPractice key={plan.topic} topic={plan.topic} onPick={practice=>onInsertAfter(practiceSlide(uid(),practice))}/>
+      <IslandButton topics={[plan.topic]} onPick={next=>onInsertAfter(practiceSlide(uid(),next))}>이 문법으로 보물섬 추가</IslandButton>
+    </div>}
     <FocusEditor academyId={academyId} plan={plan} onSave={focus=>{onUpdate({focus,content:focusPreset(focus,slide.content?{...slide,content:slide.content}:undefined).content});setMessage('수업에 적용했어요.')}}/>
   </fieldset>
 }

@@ -10,7 +10,11 @@ export type PracticeQuestion = {
   | {mode:'order'; parts:string[]}
   | {mode:'word'|'write'}
 )
-export type PracticePlan = { version:1; topic:'grammar'; questions:PracticeQuestion[] }
+export type PracticePlan = {
+  version:1; topic:'grammar'; questions:PracticeQuestion[]
+  /** Classroom presentation of this exact question snapshot. */
+  island?: {version:1; teams:number}
+}
 
 // Save the selected version, including teacher edits, so that a later bank revision
 // cannot silently change an existing class or the answers of a saved assignment.
@@ -21,6 +25,7 @@ export function practiceSlide(id:string,practice:PracticePlan= recommendedPracti
   return {id, kind:'grammar', grammarId:'practice-v1',practice}
 }
 export function practiceLabel(plan:PracticePlan){
+  if(plan.island) return '보물섬 문법 탐험 · '+describe(plan.questions)+' · '+plan.questions.length+'문제'
   return describe(plan.questions)+' 연습 · '+plan.questions.length+'문제'
 }
 

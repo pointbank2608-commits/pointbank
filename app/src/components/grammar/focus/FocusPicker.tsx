@@ -3,6 +3,8 @@ import { areas, createPlan, findTopics, library, planLabels, types, type FocusPl
 import { units, sets } from './units'
 import { withExercises } from './photo'
 import { FocusBoard } from './FocusBoard'
+import { IslandButton } from '../practice/IslandSetup'
+import type { PracticePlan } from '../../../lib/grammarPractice'
 
 const sections=[
   ['기초와 문장', 'SDEFGJ'],
@@ -11,7 +13,7 @@ const sections=[
   ['문장 연결과 심화', 'NOPQR'],
 ]
 
-export function FocusPicker({query,onAdd,onClear,single}:{single?:string;query:string;onAdd:(plans:FocusPlan[])=>void;onClear:()=>void}){
+export function FocusPicker({query,onAdd,onClear,single,onIsland}:{single?:string;query:string;onAdd:(plans:FocusPlan[])=>void;onClear:()=>void;onIsland?:(plan:PracticePlan)=>void}){
   const [area,select]=useState('A')
   const [kind,filter]=useState('세부')
   const [browse,expand]=useState(true)
@@ -43,6 +45,7 @@ export function FocusPicker({query,onAdd,onClear,single}:{single?:string;query:s
     </div>)}</div>
     {!rows.length&&<p>짧은 문법명이나 영어 표현으로 검색해 보세요.</p>}
     {!single&&<div className="fg-basket"><div className="fg-buttons">{basket.map((id,i)=><button type="button" key={id} onClick={()=>toggle(id)}>{i+1}. {(sets[id]??units[id]).title} ×</button>)}</div>
+      {onIsland&&<IslandButton topics={basket} query={basket.length?'':query} onPick={onIsland}>{basket.length?'선택한 문법으로 보물섬':'보물섬 문법 탐험'}</IslandButton>}
       <button type="button" className="primary" disabled={!basket.length} onClick={()=>onAdd(basket.map(createPlan))}>{basket.length?basket.length+'개 ':''}수업에 담기</button></div>}
   </div>
 }

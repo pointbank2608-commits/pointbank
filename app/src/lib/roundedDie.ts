@@ -58,7 +58,7 @@ const dots = faces.map(face => ({
   })),
 }));
 
-export function drawRoundedDie(context: CanvasRenderingContext2D, rotation: DOMMatrixReadOnly, tint: 'blue' | 'red') {
+export function drawRoundedDie(context: CanvasRenderingContext2D, rotation: DOMMatrixReadOnly, tint: 'blue' | 'red' | 'white') {
   const size = context.canvas.width;
   const scale = size / 1.8;
   const rotate = ([x, y, z]: Vec3): Vec3 => [
@@ -83,7 +83,7 @@ export function drawRoundedDie(context: CanvasRenderingContext2D, rotation: DOMM
   context.clearRect(0, 0, size, size);
   context.lineWidth = 1;
   context.lineJoin = 'round';
-  const color = tint === 'blue' ? [44, 152, 244] : [252, 109, 103];
+  const color = tint === 'white' ? [254, 264, 283] : tint === 'blue' ? [44, 152, 244] : [252, 109, 103];
   for (const patch of surface) {
     const normal = rotate(patch.normal);
     if (!visible(rotate(patch.position), normal)) continue;
@@ -97,7 +97,7 @@ export function drawRoundedDie(context: CanvasRenderingContext2D, rotation: DOMM
     context.stroke();
   }
 
-  context.fillStyle = '#fffefa';
+  context.fillStyle = tint === 'white' ? '#172e60' : '#fffefa';
   for (const { normal, position, outlines } of dots) {
     if (!visible(rotate(position), rotate(normal))) continue;
     for (const outline of outlines) {

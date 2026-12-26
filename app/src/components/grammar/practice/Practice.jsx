@@ -2,6 +2,7 @@ import React, {useState, useEffect, useRef} from 'react'
 import {getBank,library,areas,areaTopics,topicName,describe,draw,searchQuestions,recommended} from './bank'
 import {levels} from './questions.mjs'
 import {IrregularReference} from './IrregularReference'
+import {IslandButton} from './IslandSetup'
 import './style.css'
 export const art={animals:'/grammar-scenes/animals.svg',height:'/grammar-scenes/height.svg',length:'/grammar-scenes/length.svg',weight:'/grammar-scenes/weight.svg'}
 const descriptions={animals:'기린 5m, 코끼리 3m',height:'지우 150cm, 민서 160cm',length:'빨간 연필 15cm, 파란 연필 10cm',weight:'파란 가방 4kg, 노란 가방 2kg'}
@@ -50,12 +51,11 @@ function Editor({item,save,close}){
     <button type="button" onClick={()=>change(getBank().byId.get(q.id))}><Icon name="undo"/>원래 문제로 되돌리기</button>
   </form>
 }
-const limit=60
-export function QuestionBank({files,onPick,query='',initialTopic='',onClear}) {
+export function QuestionBank({files,onPick,query='',initialTopic='',onClear,onIsland}) {
   return <>
     <IrregularReference kind="cmp" files={files}/>
     <IrregularReference kind="verbs" files={files}/>
-    <div className="cb-practice bank-host"><Setup inline query={query} onClear={onClear} initialTopic={initialTopic} items={getBank().bank} selection={[]}
+    <div className="cb-practice bank-host"><Setup inline query={query} onClear={onClear} initialTopic={initialTopic} items={getBank().bank} selection={[]} onIsland={onIsland}
     apply={(items,ids)=>onPick(snapshot(items,ids))}/></div></>
 }
 export function RelatedPractice({topic,onPick}){
@@ -66,7 +66,8 @@ export function RelatedPractice({topic,onPick}){
       apply={(items,ids)=>{open(false);onPick(snapshot(items,ids))}}/></div>}
   </>
 }
-function Setup({items,selection,apply,close,inline=false,query='',initialTopic='',onClear}){
+function Setup({items,selection,apply,close,inline=false,query='',initialTopic='',onClear,requiredCount,onIsland}){
+  const limit=requiredCount??60
   const [draft,setDraft]=useState(items)
   const [ids,setIds]=useState(selection)
   const [editing,edit]=useState(null)
@@ -149,7 +150,9 @@ function Setup({items,selection,apply,close,inline=false,query='',initialTopic='
         {q.choices&&<p>{q.choices.join(' / ')}</p>}<strong>{q.answer}</strong><p style={{whiteSpace:'pre-line'}}>{q.why}</p></details>
       </article>)}
     </section>
-    <div className="toolbar foot"><small>{ids.length} / {limit}문제 · 담은 순서대로 나와요.</small><button type="button" className="primary" disabled={!ids.length} onClick={()=>apply(draft,ids)}>{ids.length}문제 {inline||initialTopic?'수업에 넣기':'적용'}</button></div>
+    <div className="toolbar foot"><small>{ids.length} / {limit}문제 · {requiredCount?'칸 수에 맞게 담아 주세요.':'담은 순서대로 나와요.'}</small>
+      {onIsland&&<IslandButton pinned={ids.map(id=>selected.get(id))} topics={!ids.length&&topic?[topic]:undefined} onPick={onIsland}>보물섬으로 담기</IslandButton>}
+      <button type="button" className="primary" disabled={!ids.length||!!requiredCount&&ids.length!==requiredCount} onClick={()=>apply(draft,ids)}>{ids.length}문제 {inline||initialTopic?'수업에 넣기':'적용'}</button></div>
     </>}
   </Frame>
 }
@@ -207,7 +210,7 @@ function snapshot(items,ids){
  return {version:1,topic:'grammar',questions:ids.map(id=>lookup.get(id))}
 }
 export function PracticeConfig({plan,onSave,onClose}){
- return <div className="cb-practice"><Setup items={mergeBank(plan)} selection={plan.questions.map(q=>q.id)} apply={(items,ids)=>onSave(snapshot(items,ids))} close={onClose}/></div>
+ return <div className="cb-practice"><Setup items={mergeBank(plan)} selection={plan.questions.map(q=>q.id)} requiredCount={plan.island?plan.questions.length:undefined} apply={(items,ids)=>onSave(snapshot(items,ids))} close={onClose}/></div>
 }
 export function Practice({plan,student=false,present=false,onSave,onCue}){
  const root=useRef(null)

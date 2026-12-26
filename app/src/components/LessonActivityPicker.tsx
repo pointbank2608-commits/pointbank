@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QuestionBank } from './grammar/practice/Practice';
+import { IslandButton } from './grammar/practice/IslandSetup';
 import type { PracticePlan } from '../lib/grammarPractice';
 import { FocusPicker } from './grammar/focus/FocusPicker';
 import type { FocusPlan } from './grammar/focus/catalog';
@@ -146,6 +147,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
  const grammarOpen = cat === 'grammar'||cat==='bank';
  const searchLabel = cat==='bank'?'문법이나 문제 검색   예) can 부탁, 명사적 용법':t(grammarOpen ? 'grammar.searchPlaceholder' : 'lessonUx.search');
  const q=query.trim().toLocaleLowerCase();
+ const islandVisible=q ? '보물섬 문법 탐험 주사위 보드게임 treasure island'.includes(q) : cat==='games'&&(gameGroup==='all'||gameGroup==='grammar');
  const defaults=['learn.wordShow','learn.study','learn.shadow','practice.quiz','game.matchup','media.video','free.canvas','learn.stem'];
  const ids=recent.length?recent:defaults;
  const filtered=q?activities.filter(b=>`${name(b)} ${b.name?.ko??''} ${b.name?.en??''} ${ALIASES[b.id]??''} ${t('lessonUx.'+activityCategory(b))}`.toLocaleLowerCase().includes(q)):
@@ -213,7 +215,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
    <div className="activity-body">
     <nav aria-label={t('lessonUx.add')}>{CATEGORIES.map((c,i)=><button key={c} type="button" aria-pressed={cat===c&&(!q||grammarOpen)} onClick={()=>{if(cat!==c)setGameGroup('all');if(c==='print'&&(cat!==c||q))setPrintTab('words');setCat(c);setQuery('');setPreview(null);setStemOpen(false);setStemPreview(null);}}><span className="material-symbols-outlined" aria-hidden>{ICONS[i]}</span>{c==='bank'?'문제은행':t('lessonUx.'+c)}</button>)}</nav>
     <section ref={listRef} className="activity-list" tabIndex={0} aria-label={t('lessonUx.chooseActivity')}>
-     {cat==='bank'?<QuestionBank onPick={onPracticePick} query={query} onClear={()=>setQuery('')}/>:grammarOpen ? <>
+     {cat==='bank'?<QuestionBank onPick={onPracticePick} onIsland={onPracticePick} query={query} onClear={()=>setQuery('')}/>:grammarOpen ? <>
        <h3>{t('lessonUx.grammar')}</h3>
        <div className="mb-3 flex flex-wrap gap-2">
          <button type="button" aria-pressed={focusOpen} className={`min-h-10 rounded-lg border px-3 font-bold ${focusOpen?'bg-primary text-white':'bg-white text-primary'}`} onClick={()=>{setFocusOpen(true);setQuery('')}}>골라 담는 문법</button>
@@ -225,14 +227,14 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
            setGrammarRevision(n => n + 1);
          }} />
        </div>
-       {focusOpen?<FocusPicker query={query} onClear={()=>setQuery('')} onAdd={onFocusPick}/>:
+       {focusOpen?<FocusPicker query={query} onClear={()=>setQuery('')} onAdd={onFocusPick} onIsland={onPracticePick}/>:
          <MyGrammarLibrary key={grammarRevision} query={query} onPick={preset=>{if(!locked.current){locked.current=true;onGrammarPick(preset.grammarId,preset)}}} />}
      </> : <>
      <h3>{t('lessonUx.'+(q?'results':cat==='recent'&&!recent.length?'defaults':cat))}</h3>
      <p className="activity-caption">{t(q?'lessonUx.allSearch':'lessonUx.chooseActivity')}</p>
      {pdfBusy && <p role="status">{t('lessonUx.pdfUploading')}</p>}
      {pdfError && <p role="alert" className="text-error">{t(pdfError)}</p>}
-     {!shown.length&&!bundleShown&&<p>{t('lessonUx.empty')}</p>}
+     {!shown.length&&!bundleShown&&!islandVisible&&<p>{t('lessonUx.empty')}</p>}
      <div hidden={!!preview||stemOpen||!!worksheetBlock}>
      {!q && cat==='print' && <>
        <div className="activity-game-filters" role="group" aria-label={t('lessonUx.print')}>
@@ -242,7 +244,8 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
        {printTab==='sightwords'&&<SightWordWorksheets onAdd={(url,title)=>{if(!locked.current){locked.current=true;onSightWord(url,title);}}}/>}
      </>}
      {!q && cat==='games' && <GameCategoryFilters value={gameGroup} onChange={setGameGroup}
-       count={group=>group==='all'?gameCards.length:gameCards.filter(block=>belongsToGameGroup(block,group)).length} />}
+       count={group=>group==='all'?gameCards.length+1:gameCards.filter(block=>belongsToGameGroup(block,group)).length+Number(group==='grammar')} />}
+     {islandVisible&&<div className="mb-3"><IslandButton onPick={onPracticePick}>보물섬 문법 탐험 · 문법 골라 시작하기</IslandButton></div>}
      {canvasVisible && <div className="mb-3">
        <BoardThemeChips value={theme} onChange={value => setTheme(value?.id ?? null)} />
      </div>}
