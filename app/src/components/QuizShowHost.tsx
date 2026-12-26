@@ -1,4 +1,4 @@
-import {PartySetup,PartyLobby,type PartyLibrary} from './PartyLobby'
+import {PartyLobby,type PartyLibrary} from './PartyLobby'
 import PartyRace from './PartyRace'
 import {gameOf,gameNames,nextPartyStep} from '../lib/liveParty'
 import './quiz-show.css';
@@ -253,25 +253,43 @@ export default function QuizShowHost({ library, title, questions, classId, templ
     }
   }
 
-  async function start(questions: LiveQuestion[]) {
-    setQr(null);
+  async function start(questions: LiveQuestion[], replace=false) {
     if (preview) {
       const now = new Date(historyClock.dateNow()).toISOString();
       setSession({ id: 'preview', code: '------', title, questions, speed_bonus: speedBonus, phase: 'lobby', q_index: -1, q_started_at: null, created_at: now, ended_at: null });
       setPlayers([]);
       setAnswers([]);
-      setRoundIntro(null);
-      return;
+      return true;
     }
     setBusy(true);
     setError(null);
     try {
+      if(session&&!replace){
+        // Change only the unstarted room. Joined students retain the same code and token.
+        const {data,error}=await supabase.from('live_sessions').update({questions})
+          .eq('id',session.id).eq('phase','lobby').is('ended_at',null).select().single()
+        if(error)throw error
+        setSession(data as LiveSession)
+        history?.clear()
+        ping()
+        return true
+      }
+      if(session){
+        await liveHostSet(session.id,'ended',-1)
+        ping()
+        setSession(null)
+        setPlayers([])
+        setAnswers([])
+      }
+      setQr(null)
       const row = await liveHostCreate({ title, questions, classId, templateId, speedBonus });
       setSession(row);
       setRoundIntro(null);
       history?.clear();
+      return true;
     } catch (e) {
       setError(t(liveErrorKey(e)));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -390,7 +408,11 @@ export default function QuizShowHost({ library, title, questions, classId, templ
   const bigBtn =
     'flex items-center gap-2 rounded-full bg-warm-yellow px-7 py-3 text-[clamp(16px,1.6cqw,26px)] font-bold text-deep-navy shadow-lg transition-transform hover:scale-[1.03] disabled:opacity-50';
 
-  if (!session) return <PartySetup library={library} questions={questions} title={title} busy={busy} preview={preview} speedBonus={speedBonus} error={error} start={start}/>
+  if (!session || (phase==='lobby' && roundIntro==null)) return (
+    <PartyLobby library={library} questions={questions} title={title} busy={busy} preview={preview}
+      speedBonus={speedBonus} error={error} start={start} session={session} players={players}
+      qr={qr} next={next} end={endContest} kick={kick}/>
+  )
   const party=gameOf(qs[0])
   const upcoming=gameOf(qs[qIndex+1])
   const afterReveal=party?(!upcoming?'종합 순위 보기':upcoming===gameOf(current)?'다음 문제':'중간 순위 보기'):t('liveQuiz.showRanking')
@@ -426,10 +448,6 @@ export default function QuizShowHost({ library, title, questions, classId, templ
       </button>
     </div>
   );
-
-  if (phase === 'lobby' && roundIntro == null) {
-    return <PartyLobby session={session} players={players} preview={preview} error={error} qr={qr} busy={busy} next={next} end={endContest} kick={kick}/>
-  }
 
   // 라운드 소개
   if (roundIntro != null) {

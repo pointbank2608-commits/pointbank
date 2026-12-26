@@ -1,22 +1,28 @@
-import {useEffect,useMemo,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import type {LiveQuestion,WordList} from '../lib/types'
 import type {LivePlayer,LiveSession} from '../lib/liveQuiz'
-import {liveJoinUrl} from '../lib/liveQuiz'
 import {convert} from '../lib/partyMaterials'
 import {listMyGrammar,type SavedGrammar} from '../lib/myGrammar'
 import {gameNames,gameOf,initialPlan,materialQuestions,prepareSeries,type Plan} from '../lib/liveParty'
 import './live-party.css'
+import PartyPlaza from './PartyPlaza'
 
 export type PartyLibrary={owner:string;academy:string;lists:WordList[]}
-type SetupProps={library?:PartyLibrary;questions:LiveQuestion[];title:string;busy:boolean;preview:boolean;error:string|null;start:(questions:LiveQuestion[])=>void;speedBonus:boolean}
+type SetupProps={library?:PartyLibrary;questions:LiveQuestion[];title:string;busy:boolean;preview:boolean;error:string|null;start:(questions:LiveQuestion[],replace?:boolean)=>Promise<boolean>;speedBonus:boolean}
+type LobbyProps=SetupProps & {session:LiveSession|null;qr:string|null;players:LivePlayer[];next:()=>void;end:()=>void;kick:(p:LivePlayer)=>void}
 type SavedSet={name:string;plan:Plan[]}
 function readSets(key:string):SavedSet[]{
   try{return JSON.parse(localStorage.getItem(key)??'[]').filter((s:SavedSet)=>s.name&&s.plan?.length&&s.plan.every(p=>p.game==='quiz'||p.game==='race'))}
   catch{return []}
 }
 
-export function PartySetup({library,questions,title,busy,preview,error,start,speedBonus}:SetupProps){
-  const [plan,setPlan]=useState(initialPlan)
+export function PartyLobby(props:LobbyProps){
+  const {library,questions,title,busy,error,start,speedBonus,session}=props
+  const settings=useRef<HTMLDialogElement>(null)
+  const restored=(session?.questions[0] as (LiveQuestion & {partyPlan?:Plan[]})|undefined)?.partyPlan
+  const [applied,setApplied]=useState(restored??initialPlan)
+  useEffect(()=>{if(restored)setApplied(restored)},[restored])
+  const [plan,setPlan]=useState(applied)
   const [saved,setSaved]=useState<SavedGrammar[]>([])
   const [message,setMessage]=useState('')
   const key='classbank:party:v1:'+library?.academy+':'+library?.owner
@@ -37,7 +43,9 @@ export function PartySetup({library,questions,title,busy,preview,error,start,spe
   const series=useMemo(()=>{
     const sources=new Map([['current',questions]])
     for(const pack of packs) if(plan.some(p=>p.source===pack.id))sources.set(pack.id,materialQuestions(pack))
-    return prepareSeries(plan,sources)
+    // The first question carries the teacher configuration for a restored lobby.
+    // The student RPC returns only its allowlisted public fields.
+    return prepareSeries(plan,sources).map((q,i)=>i===0?{...q,partyPlan:plan}:q)
   },[questions,plan,packs])
   const ready=plan.every(p=>series.some(q=>gameOf(q)===p.game))
   function update(i:number,patch:Partial<Plan>){
@@ -48,8 +56,28 @@ export function PartySetup({library,questions,title,busy,preview,error,start,spe
     try{localStorage.setItem(key,JSON.stringify(items));setSets(items);setMessage('이 기기에 반영했어요.')}
     catch{setMessage('이 기기에서 저장할 수 없어요.')}
   }
-  return <div className="party">
-    <h2>온라인 참여 <strong>게임</strong></h2>
+  const showSettings=()=>{setPlan(applied);settings.current?.showModal()}
+  function label(source:string){
+    return source==='current'?title:packs.find(p=>p.id===source)?.label??'자료를 다시 선택하세요'
+  }
+  async function apply(){
+    if(session&&!await start(series))return
+    setApplied(plan)
+    settings.current?.close()
+  }
+  const active=session?.questions??series
+  const route=session?[...new Set(active.map(gameOf))]:applied.map(p=>p.game)
+  const cards=route.map(g=>{
+    const rows=active.filter(q=>gameOf(q)===g)
+    const seconds=new Set(rows.map(q=>q.kind==='buzzer'?0:q.seconds??20))
+    const time=seconds.size===1&&rows[0].kind!=='buzzer'?rows[0].seconds??20:0
+    return {game:g??'quiz' as const,label:label(applied.find(p=>p.game===g)?.source??'current'),count:rows.length,time}
+  })
+  return <>
+    <PartyPlaza {...props} cards={cards} ready={ready} settings={showSettings}
+      openRoom={()=>void start(session?.questions??series,!!session)}/>
+    <dialog className="cb-party-dialog" aria-label="게임 설정" ref={settings} onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>setPlan(applied)}>
+    <div className="party">
     <section className="party-panel">
       <div className="party-row"><b>오늘의 게임</b>
         {plan.length===2?<button onClick={()=>setPlan([...plan].reverse())}>⇄ 순서 바꾸기</button>:
@@ -98,38 +126,13 @@ export function PartySetup({library,questions,title,busy,preview,error,start,spe
       {message&&<p role="status">{message}</p>}
       <p>QR 한 번으로 끝까지 · {plan.length===1&&plan[0].game==='quiz'&&plan[0].source==='current'?'문제별 설정 점수':'게임당 1,000점 만점'} · 속도 보너스 {speedBonus?'켜짐':'꺼짐'}</p>
       {error&&<p role="alert">{error}</p>}
-      <button className="party-start" disabled={!ready||busy} onClick={()=>start(series)}>{preview?'대기실 미리보기':busy?'방을 열고 있어요…':'대회 열기 (QR 만들기)'}</button>
-    </section>
-  </div>
-}
+      <div className="party-row">
 
-type LobbyProps={session:LiveSession;qr:string|null;players:LivePlayer[];preview:boolean;busy:boolean;error:string|null;next:()=>void;end:()=>void;kick:(p:LivePlayer)=>void}
-export function PartyLobby({session,qr,players,preview,busy,error,next,end,kick}:LobbyProps){
-  const [copied,setCopied]=useState('')
-  const link=liveJoinUrl(session.code)
-  const games=[...new Set(session.questions.map(gameOf))]
-  return <div className="party">
-    <h2>온라인 참여 <strong>게임</strong></h2>
-    <div className="party-grid">
-      <section className="party-panel">
-        {preview?<><h3>대기실 미리보기</h3><p>실제 입장과 점수 저장 없이 진행해요.</p></>:<>
-          <h3>QR로 입장하기</h3>
-          {qr&&<img className="party-qr" src={qr} alt="학생 입장 QR 코드"/>}
-          <div>입장 번호 <b className="party-code">{session.code}</b></div>
-          <p>{liveJoinUrl('').replace(/\/$/,'')}</p>
-          <div className="party-row"><a target="_blank" rel="noopener noreferrer" href={link}>학생 화면 열기 ↗</a>
-          <button onClick={async()=>{try{await navigator.clipboard.writeText(link);setCopied('복사 완료')}catch{setCopied(link)}}}>{copied||'입장 주소 복사'}</button></div>
-        </>}
-      </section>
-      <section className="party-panel">
-        <div className="party-row"><b>참가 {players.length}명</b><button onClick={end}>대회 끝내기</button></div>
-        <div className="party-guests">{players.map(p=><button key={p.id} aria-label={p.nickname+' 내보내기'} onClick={()=>kick(p)}>{p.nickname} ×</button>)}
-        {!players.length&&<p>{preview?'선생님 화면으로 확인해 보세요.':'학생 입장을 기다리고 있어요.'}</p>}</div>
-        {games.map((g,i)=><div key={i} className={'party-art '+g}><b>{i+1} · {g?gameNames[g]:session.title} · {session.questions.filter(q=>gameOf(q)===g).length}문제</b></div>)}
-        <p>한 번 입장하면 다음 게임까지 자동으로 연결돼요.</p>
-        {error&&<p role="alert">{error}</p>}
-        <button className="party-start" disabled={busy||(!preview&&!players.length)} onClick={next}>게임 시작</button>
-      </section>
+        <button disabled={busy} onClick={()=>settings.current?.close()}>취소</button>
+        <button className="party-start" disabled={!ready||busy} onClick={apply}>{busy?'적용 중…':'설정 적용'}</button>
+      </div>
+    </section>
     </div>
-  </div>
+    </dialog>
+  </>
 }
