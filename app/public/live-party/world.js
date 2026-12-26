@@ -6,7 +6,8 @@ const scene=new T.Scene(),cam=new T.PerspectiveCamera(54,1,.08,260)
 const renderer=new T.WebGLRenderer({canvas:$('#world'),antialias:true,alpha:false,powerPreference:'high-performance'})
 function resize(){
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.45,1500/Math.max(innerWidth,innerHeight)));renderer.setSize(innerWidth,innerHeight,false)
+  const mobile=location.search==='?driver'
+  renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.25:1.45,(mobile?920:1500)/Math.max(innerWidth,innerHeight)));renderer.setSize(innerWidth,innerHeight,false)
 }
 resize();addEventListener('resize',resize)
 scene.fog=new T.FogExp2(0xc4eeff,.009)
@@ -59,7 +60,13 @@ function batch(g){
  }
 }
 const W=0xfffaf0,R=0xff3e39,N=0x153259,Y=0xffc321,A=0x08bfcd,B=0x1778de,P=0xff699a
-const path=s=>{const t=Math.max(0,s-13);return 8*(1-cos(t/25))*sin(t/54)+5*(1-cos(t/43))}
+// Repeat the waterfront for long question sets without running out of road.
+const circuit=4*140
+const path=s=>{
+ const pos=((s%circuit)+circuit)%circuit,t=Math.max(0,pos-13)
+ const blend=.5-.5*cos(PI*clamp((circuit-pos)/70,0,1))
+ return blend*(8*(1-cos(t/25))*sin(t/54)+5*(1-cos(t/43)))
+}
 const yaw=s=>-Math.atan((path(s+.25)-path(s-.25))*2)
 const relative=(p,s,x=0,y=0)=>{let o=group(p,path(s)+x,y,-s);o.rotation.y=yaw(s);return o}
 function palm(p,x,y,z,h){
@@ -126,7 +133,7 @@ function arch(p,finish){
 }
 const ocean=box(scene,0x02cee0,0,-1.52,-500,360,.5,1450)
 const chunks=[]
-for(let s=-40;s<1260;s+=40){
+for(let s=-40;s<circuit+160;s+=40){
  let p=group(scene);chunks.push({p,s})
  for(let j=s;j<s+40;j+=2){
   let u=relative(p,j+1),len=2.07/Math.cos(yaw(j+1))

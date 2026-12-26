@@ -1,0 +1,70 @@
+.driver-race {
+  min-height:100dvh; display:grid; grid-template-rows:auto minmax(36dvh,1fr) auto;
+  background:#101e42; color:white; font-weight:800; isolation:isolate;
+}
+.driver-race header {
+  display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  font-size:clamp(14px,3.7vw,20px);white-space:nowrap;
+}
+.driver-race header strong { overflow:hidden;text-overflow:ellipsis }
+.driver-race header span { margin-left:auto;color:#cbdbff;font-size:.9em }
+.driver-race header b { color:#ffdf46 }
+.driver-view { position:relative; overflow:hidden; background:#4bc9ff }
+.driver-view iframe,.driver-road { display:block;position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none }
+.driver-hud {
+  position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;pointer-events:none;
+  font-size:clamp(16px,4.5vw,23px);font-variant-numeric:tabular-nums;
+}
+.driver-hud b { padding:.28em .8em;background:#0e2154ed;border:2px solid white;border-radius:24px;box-shadow:0 3px 0 #10295c44 }
+.driver-hud b[data-urgent=true] { background:#c82245 }
+.driver-clock { position:absolute;inset:auto 0 0;height:6px;background:#0005 }
+.driver-clock div { height:100%;background:#ffde41;transition:width .25s linear }
+.driver-panel {
+  padding:12px max(12px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  display:flex;flex-direction:column;justify-content:center;text-align:center;gap:10px;background:linear-gradient(#20366c,#101e42);
+}
+.driver-status { color:#bddeff;font-size:clamp(14px,3.8vw,18px);line-height:1.35 }
+.driver-status[data-result=win] { color:#76ffcb }
+.driver-status[data-result=miss] { color:#ffcf95 }
+.driver-panel h1 { margin:0;white-space:pre-line;overflow-wrap:anywhere;font-size:clamp(20px,5.7vw,31px);line-height:1.32;font-weight:900 }
+.driver-options { display:flex;gap:9px;align-items:stretch }
+.driver-options button {
+  display:flex;flex:1;align-items:center;justify-content:center;gap:6px;min-width:0;
+  padding:10px 5px;min-height:clamp(76px,14dvh,124px);background:#fff;color:#122858;
+  border:3px solid white;border-radius:17px;box-shadow:0 5px #a9c1ed;
+  touch-action:manipulation;font-size:clamp(17px,4.8vw,26px);line-height:1.25;font-weight:900;
+}
+.driver-options button span { overflow-wrap:anywhere }
+.driver-options button b { flex:none;background:#155cce;color:#fff;border-radius:50%;width:1.55em;line-height:1.55;text-align:center;font-size:.86em }
+.driver-options button:active:not(:disabled),.driver-options button[aria-pressed=true] { background:#ffe470;box-shadow:0 4px #db8919 }
+.driver-options button[aria-pressed=true] b { background:#874006 }
+.driver-options button[data-wrong=true] { background:#ffcecf;box-shadow:0 4px #d34e66 }
+.driver-options button[data-correct=true] { background:#81ffce;box-shadow:0 4px #12a67c }
+.driver-options[data-long=true] { flex-direction:column }
+.driver-options[data-long=true] button { min-height:54px;padding:7px 10px;justify-content:flex-start;text-align:left }
+@media(max-width:540px) {
+  .driver-options[data-long=false] button { flex-direction:column }
+}
+@media(orientation:landscape) and (max-height:600px) {
+  .driver-race { grid-template-columns:55% 45%;grid-template-rows:auto 1fr }
+  .driver-race header { grid-column:1/-1;padding:6px 14px;font-size:15px }
+  .driver-panel { gap:8px }
+  .driver-panel h1 { font-size:20px }
+  .driver-options { flex-direction:column }
+  .driver-options button { min-height:48px;font-size:17px;padding:5px }
+  .driver-status { font-size:14px }
+}
+/* A lane-changing kart remains usable while loading and without WebGL. */
+.driver-road { background:linear-gradient(#50bcff,#d4f7ff 31%,#16c4ce 31%,#00a6c5);perspective:260px;overflow:hidden }
+.driver-road::before {
+  content:'';position:absolute;inset:31% 24% -100%;transform-origin:center top;transform:rotateX(62deg);
+  background:repeating-linear-gradient(#fff 0 24px,transparent 24px 48px) center / 3px 100%,#555e82;
+  border-inline:10px dashed #ffdb33;animation:driver-roll .65s linear infinite;
+}
+@keyframes driver-roll { to { background-position:center 48px } }
+.driver-kart {
+  position:absolute;bottom:15%;width:64px;height:36px;transform:translateX(-50%);transition:left .34s ease;
+  background:#ff4945;border:4px solid #932335;border-radius:14px;box-shadow:-12px 2px #192540,12px 2px #192540,0 10px 10px #10203c88;
+  text-align:center;font-size:18px;line-height:27px;
+}
+.driver-kart::before {content:'';position:absolute;bottom:100%;left:10%;width:80%;height:115%;border-radius:50% 50% 0 0;background:linear-gradient(#ffdf40 30%,#223b61 30% 70%,#ffdf40 70%);border:3px solid #fff}

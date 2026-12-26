@@ -421,7 +421,7 @@ export async function liveFetchPlayers(sessionId: string): Promise<LivePlayer[]>
     .from('live_players')
     .select('id, session_id, nickname, joined_at')
     .eq('session_id', sessionId)
-    .order('joined_at');
+    .order('joined_at').order('id');
   if (error) throw error;
   return (data ?? []) as LivePlayer[];
 }
@@ -478,6 +478,11 @@ export function liveJoinUrl(code: string): string {
 /* ---------------- 학생(휴대폰) ---------------- */
 
 export interface LiveStudentState {
+  race?: {
+    grid: { slot: number; me: boolean; rank: number; score: number }[];
+    pickedMs: number | null;
+    streak: number;
+  } | null;
   error?: string;
   title: string;
   phase: LivePhase | 'ended';

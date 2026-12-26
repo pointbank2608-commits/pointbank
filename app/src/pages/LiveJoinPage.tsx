@@ -1,4 +1,5 @@
 import {gameOf} from '../lib/liveParty';
+import DriverRace from '../components/DriverRace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
@@ -52,7 +53,9 @@ export default function LiveJoinPage() {
         setError(t('liveQuiz.err_no_player'));
         return;
       }
-      offsetRef.current = Date.parse(s.server_now) - Date.now();
+      const received=Date.now();
+      offsetRef.current = Date.parse(s.server_now) - received;
+      setNow(received);
       setState(s);
     } catch {
       /* 잠깐 끊김 — 다음 번에 */
@@ -280,6 +283,13 @@ export default function LiveJoinPage() {
     );
   }
 
+  // Keep the same 3D scene mounted through submission, reveal and the next lap.
+  if (gameOf(q)==='race' && q.kind==='choice' && q.choices?.length) {
+    return <DriverRace state={state} now={now + offsetRef.current} error={error}
+      pending={typeof pending==='number'?pending:null}
+      onPick={i=>void submit(i,null,'choice')}/>
+  }
+
   // 정답 공개
   if (state.phase === 'reveal') {
     const ok = mine?.correct === true;
@@ -321,7 +331,7 @@ export default function LiveJoinPage() {
           ) : (
             <>
               <span className="material-symbols-outlined animate-pulse text-warm-yellow" style={{ fontSize: '72px' }}>schedule</span>
-              {gameOf(q)==='race' && <b>🏁 {q.round}</b>}<h2 className="text-2xl font-bold">{t('liveQuiz.submitted')}</h2>
+              <h2 className="text-2xl font-bold">{t('liveQuiz.submitted')}</h2>
               {mine.text && <div className="rounded-xl bg-white/10 px-4 py-2 text-xl font-bold">{mine.text}</div>}
               <p className="text-white/70">{t('liveQuiz.waitReveal')}</p>
             </>
@@ -349,7 +359,6 @@ export default function LiveJoinPage() {
           </span>
         )}
       </div>
-      {gameOf(q)==='race'&&<div aria-hidden className="mx-4 mt-2 rounded-2xl" style={{height:'clamp(64px,16dvh,160px)',background:'url(/live-party/party-games.webp) right 30% / 200% auto'}}/>}
       <div className="whitespace-pre-line px-4 py-3 text-center text-2xl font-bold leading-snug">{q.prompt}</div>
       {error && <p className="mx-4 rounded-lg bg-error px-3 py-2 text-center text-sm">{error}</p>}
 
@@ -365,7 +374,6 @@ export default function LiveJoinPage() {
                 className={`flex min-h-[84px] items-center gap-3 rounded-2xl px-4 text-left text-xl font-bold shadow-lg active:scale-95 disabled:opacity-60 ${pending === i ? 'ring-4 ring-white' : ''}`}
                 style={{ background: 'white', color: '#102952' }}
               >
-                {gameOf(q)==='race'&&<b className="rounded-full bg-indigo-700 px-3 py-1 text-white">{i+1}</b>}
                 {q.style === 'picture' && <small className="text-blue-700">{liveChoiceLabel(i)}</small>}
                 <span className="min-w-0 flex-1 break-words">{c}</span>
               </button>

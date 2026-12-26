@@ -1,5 +1,5 @@
 import type {LiveQuestion} from './types'
-import type {LiveAnswer, LivePlayer} from './liveQuiz'
+import type {LiveAnswer, LivePlayer, LiveStudentState} from './liveQuiz'
 import type {convert} from './partyMaterials'
 
 export const gameNames = {quiz:'보카 대회', race:'3D 레이싱'}
@@ -71,6 +71,24 @@ export function nextPartyStep(qs:LiveQuestion[],index:number,phase:string) {
 export function boostMs(ms:number,streak:number) {
   if(!streak) return 0
   return (ms<=2000?4000:ms<=4000?3000:ms<=6000?2000:1000)+(streak>=5?2000:streak>=3?1000:0)
+}
+
+/** Keep the same kart number as the board. In oversized rooms reserve a
+ * local slot for the driver even when they are outside the top ten. */
+export function driverGrid(state:LiveStudentState) {
+  const race=state.race
+  const grid=race?.grid?.some(r=>r.me)?race.grid:[{slot:0,me:true,rank:1,score:0}]
+  const reveal=state.phase==='reveal'
+  const streak=reveal && state.my_answer?.correct ? race?.streak ?? 0 : 0
+  const boost=race?.pickedMs!=null?boostMs(race.pickedMs,streak):0
+  const players=grid.map(({slot,me,rank,score},index)=>({
+    i:state.players>10?index:slot, rank, name:String(slot+1), total:score*4,
+    ready:me && !!state.my_answer, boost:me?boost:0, streak:me?streak:0,
+    pickedAt:0, lane:null
+  }))
+  const own=players[grid.findIndex(r=>r.me)]
+  const [number,size]=state.question?.round?.match(/(\d+)\/(\d+)/)?.slice(1).map(Number)??[]
+  return {players,me:own.i,place:race?own.rank:null,boost,q:(number||1)-1,size:size||1}
 }
 
 export function raceRows(players:LivePlayer[],answers:LiveAnswer[],first:number,index:number,started:number){
