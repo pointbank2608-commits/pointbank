@@ -1,0 +1,99 @@
+[data-game="groupsort"]:has(.sort-board) > [data-game-backdrop] + div {
+  background: radial-gradient(ellipse at 45% 10%, #ecfaff, #baeaff 68%, #a9e6fc) !important;
+}
+.sort-board {
+  container-type: inline-size;
+  position: relative;
+  width: min(100%, 980px);
+  margin: 0 auto;
+  color: #102c50;
+  font-weight: 750;
+  user-select: none;
+}
+.sort-count {
+  margin: 0 auto 1.5cqw;
+  width: fit-content;
+  border-radius: 2em;
+  background: white;
+  padding: .4em 1.3em;
+  font-size: 1.7cqw;
+}
+.sort-bins, .sort-pool {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.4cqw;
+}
+.sort-bins [data-bin] {
+  width: 32cqw;
+  height: 26cqw;
+  overflow: hidden;
+  border: max(1px, .2cqw) solid #2673de;
+  border-radius: 1.7cqw;
+  background: #f6fcff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+.sort-bins strong {
+  display: block;
+  background: #d9ecff;
+  text-align: center;
+  font-size: 2.2cqw;
+  line-height: 1.9;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-inline: .5em;
+  flex: none;
+}
+.sort-bins .reject { border-color: #ff6763; box-shadow: 0 0 0 .35cqw #ff6763; }
+.sort-well {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.3cqw 0;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+}
+/* Reserve four rows so the classroom fit never enlarges a shorter set. */
+.sort-pool {
+  width: 78cqw;
+  min-height: 25.4cqw;
+  align-content: flex-start;
+  margin: 2.6cqw auto 0;
+  row-gap: 1cqw;
+}
+.sort-board .sort-card, .sort-pool > span {
+  display: grid;
+  place-items: center;
+  width: 18cqw;
+  height: 5.6cqw;
+  flex: none;
+}
+.sort-board .sort-card {
+  position: relative;
+  font: inherit;
+  font-size: 2.3cqw;
+  line-height: 1.08;
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: white;
+  color: #0b244a;
+  border: max(1px, .18cqw) solid #2c71cf;
+  border-radius: 1.2cqw;
+  box-shadow: 0 .25cqw .3cqw #14518322;
+  touch-action: none;
+  cursor: grab;
+}
+.sort-board .sorted {
+  background: #fff1be;
+  border-color: #d5a345;
+  margin: 0 auto .8cqw;
+  cursor: default;
+  touch-action: pan-y;
+}
+.sort-board .sort-card[aria-pressed="true"] { outline: .35cqw solid #0760ef; }
+.sort-board .sorting-ghost { position: absolute; top: 0; left: 0; }
+.sort-board :is(.dragging,.sorting-ghost) { pointer-events: none; z-index: 10; cursor: grabbing; }

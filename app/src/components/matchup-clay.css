@@ -101,3 +101,54 @@
   .matchup-clay__tile, .matchup-clay__progress::-webkit-progress-value { transition: none; }
   .matchup-clay__tile:not(:disabled):hover { transform: none; }
 }
+
+[data-game="matchup"]:has(.matchup-clay:not(.matchup-clay--tags)) > [data-game-backdrop] + div {
+  background: radial-gradient(ellipse,#e4faff,#b6e7ff) !important;
+  overflow: hidden;
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: min(21%,39vh);
+    height: 59%;
+    background-size: 100% 100%;
+    mask-image: linear-gradient(to right, black 87%, transparent), linear-gradient(transparent, black 12%);
+    mask-composite: intersect;
+  }
+  &::before { left: 0; background-image: url('/skins/matchup-left.webp'); }
+  &::after {
+    right: 0;
+    background-image: url('/skins/matchup-right.webp');
+    mask-image: linear-gradient(to left, black 87%, transparent), linear-gradient(transparent, black 12%);
+  }
+}
+
+[data-game="matchup"] .matchup-clay:not(.matchup-clay--tags) {
+  color: #10284a;
+  & .matchup-clay__stats, & .matchup-clay__stats strong { color: #054bbf; }
+  & .matchup-clay__round { background: #f4fcff; border-color: #c5e4fc; }
+  & .matchup-clay__progress, & .matchup-clay__progress::-webkit-progress-bar { background: white; }
+  & .matchup-clay__progress::-webkit-progress-value { background: #0762ef; }
+  & .matchup-clay__progress::-moz-progress-bar { background: #0762ef; }
+  & .matchup-clay__board { background: #ffffffdf; border: 1px solid white; box-shadow: 0 6px 18px #075baf24; }
+  & .matchup-clay__column {
+    --paper: #e5f3ff;
+    --edge: #1767de;
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+  }
+  & .matchup-clay__column:last-child { --paper: #fff3c8; --edge: #d5a347; }
+  & .matchup-clay__column-title { background: var(--paper); color: #10284a; border-radius: 14px; padding: 4px; }
+  & .matchup-clay__tile {
+    background: var(--paper);
+    border: 2px solid var(--edge);
+    color: #10284a;
+    box-shadow: 0 3px 4px #15275718;
+    transform: none;
+  }
+  & .matchup-clay__tile.is-sel { outline-color: #085cec; }
+  & .matchup-clay__tile.is-ok { background: #e0efff; border-color: #1364ed; }
+  & .matchup-clay__mark { border-color: var(--edge); color: #0b5bdb; }
+  & .is-ok .matchup-clay__mark { color: white; background: #005cef; border-color: #005cef; }
+}

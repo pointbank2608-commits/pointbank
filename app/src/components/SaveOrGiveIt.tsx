@@ -1,3 +1,4 @@
+import './save-or-give-field.css';
 import {useGameHistorySnapshot, useGameHistoryEffect, useGameHistoryClock, useGameHistoryState} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 import {useNativeGameTurn} from '../context/GameTurnContext';
@@ -52,11 +53,6 @@ function formatReward(r: SaveOrGiveReward, t: (key: string) => string): string {
 }
 
 const BALL_SRC = '/skins/sog-ball.png?v=5';
-const SCORE_SRC = '/skins/sog-score.png?v=2';
-const BOARD_SRC = '/skins/sog-board.png?v=3';
-const SAVE_SRC = '/skins/gift-save.png';
-const GIVE_SRC = '/skins/gift-give.png';
-
 const SCORE_TEXT = { left: '9%', top: '14%', width: '82%', height: '72%' };
 const BOARD_TEXT = { left: '10%', top: '16%', width: '80%', height: '68%' };
 
@@ -132,12 +128,7 @@ function ScorePlaque({
       className={`relative h-[168px] w-[350px] max-w-[46vw] transition-transform ${current ? 'scale-105' : ''}`}
       style={{ filter: 'drop-shadow(0 12px 16px rgba(90, 50, 18, 0.24))' }}
     >
-      <img
-        src={SCORE_SRC}
-        alt=""
-        draggable={false}
-        className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
-      />
+      <div className="sog-score-frame" style={{ '--team': color } as CSSProperties} />
       <div className="absolute z-10 flex items-center gap-4 px-4" style={SCORE_TEXT}>
         <span
           className="h-11 w-11 shrink-0 rounded-full"
@@ -187,12 +178,7 @@ function CrackingBall({ n, color }: { n: number; color: string }) {
 function BoardFace({ children }: { children: ReactNode }) {
   return (
     <>
-      <img
-        src={BOARD_SRC}
-        alt=""
-        draggable={false}
-        className="pointer-events-none absolute inset-0 h-full w-full select-none object-fill"
-      />
+      <div className="sog-word-frame" />
       <div className="absolute z-10 flex items-center justify-center px-3 text-center" style={BOARD_TEXT}>
         {children}
       </div>
@@ -412,6 +398,7 @@ export default function SaveOrGiveIt({
 
   const appliedPlayer = players.find((p) => p.id === appliedPlayerId) ?? null;
   const sidePanelVisible = !!editable && !itemsHidden;
+  const teamColor = (i: number) => i === 0 ? '#ff5363' : i === 1 ? '#0480fa' : players[i].color;
   const ballSize = items.length > 20 ? 72 : items.length > 12 ? 88 : items.length > 6 ? 104 : 120;
 
   return (
@@ -419,7 +406,7 @@ export default function SaveOrGiveIt({
       <div
         className={`flex w-full flex-col items-center gap-6 ${editable ? 'md:flex-row md:items-start md:justify-center' : ''}`}
       >
-        <div className="flex w-full max-w-[920px] flex-col items-center">
+        <div className="sog-field flex w-full max-w-[920px] flex-col items-center" data-game-contained>
           {editable && !itemsHidden && (editingTemplateName ? (
               <input
                 autoFocus
@@ -449,10 +436,10 @@ export default function SaveOrGiveIt({
           )}
 
           <div className="mb-4 flex flex-wrap justify-center gap-2.5">
-            {players.map((p) => (
+            {players.map((p, i) => (
               <ScorePlaque
                 key={p.id}
-                color={p.color}
+                color={teamColor(i)}
                 label={p.label}
                 score={scores[p.id] ?? 0}
                 current={phase !== 'reveal' && phase !== 'cracking' && p.id === currentPlayer.id}
@@ -463,7 +450,7 @@ export default function SaveOrGiveIt({
           {phase !== 'reveal' && (
             <div
               className="mb-3 rounded-full px-6 py-2 font-label-md text-label-md text-white shadow-sm"
-              style={{ backgroundColor: currentPlayer.color }}
+              style={{ backgroundColor: teamColor(turnIndex % players.length) }}
             >
               {t('gameSaveOrGive.turnLabel', { team: currentPlayer.label })}
             </div>
@@ -521,8 +508,8 @@ export default function SaveOrGiveIt({
                             <GameFitText
                               text={t('gameSaveOrGive.swapMessage', { a: currentPlayer.label, b: appliedPlayer?.label ?? '' })}
                               fit="box"
-                              maxSize={72}
-                              className="font-bold text-[#2a241c]"
+                              singleLine maxSize={72}
+                              className="font-bold text-[72px]"
                             />
                           </div>
                         ) : (
@@ -581,29 +568,17 @@ export default function SaveOrGiveIt({
                       type="button"
                       onClick={() => choose('save')}
                       aria-label={t('gameSaveOrGive.saveButton')}
-                      className="transition-transform hover:scale-105"
+                      className="sog-choice"
                     >
-                      <img
-                        src={SAVE_SRC}
-                        alt=""
-                        draggable={false}
-                        className="h-[72px] w-auto select-none"
-                        style={{ filter: 'drop-shadow(0 8px 10px rgba(90, 50, 18, 0.24))' }}
-                      />
+                      SAVE IT
                     </button>
                     <button
                       type="button"
                       onClick={() => choose('give')}
                       aria-label={t('gameSaveOrGive.giveButton')}
-                      className="transition-transform hover:scale-105"
+                      className="sog-choice sog-give"
                     >
-                      <img
-                        src={GIVE_SRC}
-                        alt=""
-                        draggable={false}
-                        className="h-[72px] w-auto select-none"
-                        style={{ filter: 'drop-shadow(0 8px 10px rgba(90, 50, 18, 0.24))' }}
-                      />
+                      GIVE IT
                     </button>
                   </div>
                 </>
@@ -631,7 +606,7 @@ export default function SaveOrGiveIt({
               )}
 
               {phase === 'reveal' && (
-                <button onClick={goToNextRound} className={pill}>
+                <button onClick={goToNextRound} className="sog-next">
                   {t('gameSaveOrGive.nextRoundButton')}
                 </button>
               )}

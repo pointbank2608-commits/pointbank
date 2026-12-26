@@ -1,0 +1,36 @@
+
+[data-game="flashcards"]:has(.fc-study) > [data-game-backdrop] + div {
+  background: linear-gradient(#ace7ff 84%,#9bdffa 86%,#caefff) !important;
+  overflow: hidden;
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: min(16%,31vh);
+    height: 32%;
+    background-size: 100% 100%;
+    mask-image: linear-gradient(to right, black 87%, transparent), linear-gradient(transparent, black 12%);
+    mask-composite: intersect;
+  }
+  &::before { left: 0; background-image: url('/skins/flashcards-left.webp'); }
+  &::after {
+    right: 0;
+    background-image: url('/skins/flashcards-right.webp');
+    mask-image: linear-gradient(to left, black 87%, transparent), linear-gradient(transparent, black 12%);
+  }
+}
+
+[data-game="flashcards"] .fc-study {
+  & > div:first-child { background: #045bec; color: white; font-weight: 800; }
+  & .fc-face:not(.is-back) {
+    background: white;
+    border: 3px solid #0759ea;
+    box-shadow: 0 4px 10px #004dba25;
+  }
+  & .fc-face:not(.is-back) .fc-inset { background: white; color: #0b2248; box-shadow: none; }
+  & .fc-behind { background: #ffefb4; box-shadow: 0 3px 5px #72520f30; }
+  & > .font-caption { color: #10284a; }
+  & > .flex > button { background: white; color: #0e2846; opacity: 1; }
+  & > .gap-3 > button:last-child, & > .gap-2 > button.bg-secondary { background: #065cf3; color: white; }
+  & > .flex > button:disabled { cursor: default; }
+}

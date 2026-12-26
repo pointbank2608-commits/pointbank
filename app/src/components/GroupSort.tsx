@@ -3,11 +3,11 @@ import { travelInHomework } from './homework/gameReaction';
 import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureGameRef,restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordTurn } from './PictureWordTurn';
 
-import {} from 'react';
+import GroupSortBoard from './GroupSortBoard';
 import { useTranslation } from 'react-i18next';
 import GameFitText from './GameFitText';
 import type { GroupSortGroup } from '../lib/types';
-import { playSfx, useGameSfx, useStepSounds } from '../lib/gameSfx';
+import { isGameSoundOn, playSfx, useGameSfx, useStepSounds } from '../lib/gameSfx';
 
 export type GroupSortStyle = 'crates' | 'baskets';
 
@@ -17,7 +17,7 @@ interface Props {
   boardStyle?: GroupSortStyle;
 }
 
-interface FlatItem {
+export interface FlatItem {
   id: string;
   text: string;
   groupId: string;
@@ -61,6 +61,7 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
   const { t } = useTranslation();
   const homeworkFeedback=useHomeworkGameFeedback();
   const baskets = boardStyle === 'baskets';
+  const classroomBoard = !baskets && !onHomeworkFinish && !homeworkFeedback;
   const [pool, setPool] = useGameHistoryState<FlatItem[]>("app/src/components/GroupSort.tsx:GroupSort:pool",() => shuffle(flatten(groups)));
   const [placed, setPlaced] = useGameHistoryState<Record<string, FlatItem[]>>("app/src/components/GroupSort.tsx:GroupSort:placed",() => emptyBuckets(groups));
   const [selectedId, setSelectedId] = useGameHistoryState<string | null>("app/src/components/GroupSort.tsx:GroupSort:selectedId",null);
@@ -88,7 +89,9 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
 
   const allItems = flatten(groups);
   const sfx = useGameSfx('groupsort');
-  useStepSounds(0, groups.length >= 2 && allItems.length >= 2 && pool.length === 0, undefined, sfx.finish);
+  // Keep the final landing visible before switching to the existing finish screen.
+  const finished = pool.length === 0 && !(classroomBoard && locked);
+  useStepSounds(0, groups.length >= 2 && allItems.length >= 2 && finished, undefined, sfx.finish);
 
   if (groups.length < 2 || allItems.length < 2) {
     return (
@@ -101,8 +104,6 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
       </div>
     );
   }
-
-  const finished = pool.length === 0;
 
   function restart() {
     if (flashTimer.current !== null) historyClock.clearTimeout(flashTimer.current);
@@ -141,15 +142,26 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
       });
       return;
     }
-    if (item.groupId === groupId) {
-      playSfx(sfx.drop, 0.7);
-      historyClock.setTimeout(() => playSfx(sfx.correct), 120);
-      setPool((prev) => prev.filter((it) => it.id !== selectedId));
+    const correct = item.groupId === groupId;
+    if (classroomBoard && isGameSoundOn()) {
+      // The supplied ding already includes the 150 ms flight.
+      const cue = new Audio('/sounds/sfx/groupsort-' + (correct ? 'correct-ding' : 'wrong-tap') + '.wav');
+      void cue.play().catch(() => {});
+    }
+    if (correct) {
+      if (!classroomBoard) {
+        playSfx(sfx.drop, 0.7);
+        historyClock.setTimeout(() => playSfx(sfx.correct), 120);
+      } else if (pool.length === 1) {
+        setLocked(true);
+        flashTimer.current = historyClock.setTimeout(() => setLocked(false), 160);
+      }
+      setPool((prev) => prev.filter((it) => it.id !== item.id));
       setPlaced((prev) => ({ ...prev, [groupId]: [...prev[groupId], item] }));
       setSelectedId(null);
       return;
     }
-    playSfx(sfx.wrong);
+    if (!classroomBoard) playSfx(sfx.wrong);
     setWrongCount((c) => c + 1);
     setWrongGroupId(groupId);
     setLocked(true);
@@ -159,7 +171,7 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
       setSelectedId(null);
       setLocked(false);
       flashTimer.current = null;
-    }, 500);
+    }, classroomBoard ? 370 : 500);
   }
 
   if (finished && onHomeworkFinish) return <HomeworkAdvance advance={()=>onHomeworkFinish(Math.max(0,allItems.length-wrongCount))}/>;
@@ -193,6 +205,14 @@ export default function GroupSort({ onHomeworkFinish, groups, boardStyle = 'crat
         </button>
       </div>
     );
+  }
+
+  if (classroomBoard) {
+    return <GroupSortBoard groups={groups} pool={pool} placed={placed}
+      selectedId={selectedId} wrongGroupId={wrongGroupId} locked={locked}
+      wrongCountLabel={t('gameGroupSort.wrongCountLabel', { count: wrongCount })}
+      select={selectItem} drop={(group, item, bucket) =>
+        pictureTurn(() => placeItem(group, item, bucket), item.text)} />;
   }
 
   function placedChips(groupId: string) {

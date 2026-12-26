@@ -1,3 +1,4 @@
+import './flashcard-front.css';
 import {useGameHistorySnapshot, useGameHistoryEffect, captureGameRef, restoreGameRef,useGameHistoryState,useGameHistoryRef} from '../context/GameHistoryContext';
 import { usePictureWordDeck } from './PictureWordTurn';
 import {useMemo} from 'react';
@@ -169,7 +170,7 @@ export default function Flashcards({ cards: sourceCards, boardStyle = 'wood', sh
   }
 
   return (
-    <div className="flex flex-col items-center pt-1.5 pb-2">
+    <div className="fc-study flex flex-col items-center pt-1.5 pb-2">
       <div className="mb-4 rounded-full bg-secondary px-4 py-1 font-title-md text-[14px] font-bold tabular-nums text-on-secondary">
         {pos + 1} / {order.length}
       </div>

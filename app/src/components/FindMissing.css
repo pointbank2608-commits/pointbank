@@ -64,3 +64,43 @@
 @media (prefers-reduced-motion: reduce) {
   .find-missing-back { animation: none; }
 }
+
+[data-game="findmissing"]:has([data-buttercream]) > [data-game-backdrop] + div {
+  background: radial-gradient(ellipse at center,#d2f5ff,#a7e5ff) !important;
+  overflow: hidden;
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: min(14%,24vh);
+    height: 29%;
+    background-size: 100% 100%;
+    mask-image: linear-gradient(to right, black 87%, transparent), linear-gradient(transparent, black 12%);
+    mask-composite: intersect;
+  }
+  &::before { left: 0; background-image: url('/skins/findmissing-left.webp'); }
+  &::after {
+    right: 0;
+    background-image: url('/skins/findmissing-right.webp');
+    mask-image: linear-gradient(to left, black 87%, transparent), linear-gradient(transparent, black 12%);
+  }
+}
+
+.find-missing-round[data-buttercream] {
+  color: #0c2144;
+  & .find-missing-prompt, & .missing-footer button { background: #0558ee; color: white; }
+  & [data-skin-stage="board"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  & .miss-card-fly {
+    background: white;
+    border-radius: 10px;
+    box-shadow: 0 0 0 2px #0658ef, 0 4px 7px #105fba38;
+    filter: none !important;
+  }
+  & .miss-card-fly > img { visibility: hidden; }
+  & .miss-card-fly[data-missing] { background: #fff1c6; box-shadow: 0 0 0 2px #e1b74e, 0 4px 7px #81560021; }
+  & .missing-question { color: #0358ee; font-size: 56cqw; font-weight: 900; line-height: 1; }
+  & .missing-footer { height: 54px; display: grid; place-items: center; text-align: center; font-weight: 700; font-size: 13px; }
+  & .missing-footer button { padding: 5px 20px; font-size: 16px; }
+  & .find-missing-panel { background: #fff1c6; border-color: #e3bf60; color: #0558ee; }
+  & .find-missing-panel strong { color: #0558ee; text-shadow: none; }
+}

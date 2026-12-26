@@ -451,8 +451,8 @@ export default function FindMissing({
       </button>
     </div>
   ) : (
-    <div className="find-missing-round flex w-full max-w-[520px] flex-col items-center pt-1.5 pb-2" data-shuffle={shuffleCards ? 'on' : 'off'}>
-      {(phase === 'showing' || (countdownTransition && (phase === 'countdown' || phase === 'hidden'))) && (
+    <div className="find-missing-round flex w-full max-w-[520px] flex-col items-center pt-1.5 pb-2" data-game-contained={countdownTransition || undefined} data-buttercream={countdownTransition || undefined} data-shuffle={shuffleCards ? 'on' : 'off'}>
+      {(phase === 'showing' || (countdownTransition && (phase === 'countdown' || phase === 'hidden' || phase === 'done'))) && (
         <div className="relative mb-4 grid justify-items-center">
           <div className={`flex flex-col items-center gap-3 ${phase !== 'showing' ? 'invisible' : ''}`} inert={phase !== 'showing'}>
             <div className="find-missing-prompt flex items-center gap-3 rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
@@ -465,8 +465,8 @@ export default function FindMissing({
               </button>
             )}
           </div>
-          {phase === 'hidden' && <div className="find-missing-prompt absolute top-0 whitespace-nowrap rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
-            {t('gameFindMissing.missingPrompt')}
+          {(phase === 'hidden' || phase === 'done') && <div className="find-missing-prompt absolute top-0 whitespace-nowrap rounded-full bg-secondary px-6 py-2 font-label-md text-on-secondary shadow-sm">
+            {t(phase === 'done' ? 'gameFindMissing.allFoundMessage' : 'gameFindMissing.missingPrompt')}
           </div>}
         </div>
       )}
@@ -480,7 +480,7 @@ export default function FindMissing({
           {t('gameFindMissing.missingPrompt')}
         </div>
       )}
-      {phase === 'done' && (
+      {phase === 'done' && !countdownTransition && (
         <div
           className="result-pop mb-4 rounded-2xl px-9 py-4 text-center"
           style={{
@@ -512,14 +512,15 @@ export default function FindMissing({
               key={item.id}
               type="button"
               disabled={!clickable}
-              onClick={() => pictureTurn(() => openBig(item.id), item.label)}
+              onClick={() => pictureTurn(() => countdownTransition ? reveal(item.id) : openBig(item.id), item.label)}
+              data-missing={countdownTransition && (showQuestion || isFound) || undefined}
               data-skin-object="card"
               ref={(el) => {
                 if (el) cardEls.current.set(item.id, el);
                 else cardEls.current.delete(item.id);
               }}
               className={`miss-card-fly relative bg-transparent p-0 ${instant ? 'is-instant' : ''} ${
-                clickable ? 'cursor-pointer hover:scale-[1.03]' : 'cursor-default'
+                clickable ? (countdownTransition ? 'cursor-pointer' : 'cursor-pointer hover:scale-[1.03]') : 'cursor-default'
               }`}
               aria-hidden={covered || undefined}
               aria-label={covered ? undefined : showQuestion ? '?' : item.label}
@@ -534,7 +535,7 @@ export default function FindMissing({
                 style={{ left: '10%', top: '13%', width: '81%', height: '75%' }}
               >
                 {covered ? null : showQuestion ? (
-                  <img src={Q_SRC} alt="" draggable={false} className="pointer-events-none h-[78%] w-auto select-none object-contain" />
+                  countdownTransition ? <span className="missing-question">?</span> : <img src={Q_SRC} alt="" draggable={false} className="pointer-events-none h-[78%] w-auto select-none object-contain" />
                 ) : (
                   <span className="block h-full w-full min-h-0">
                     {cardImages?.[item.id] ? <span className="flex h-full flex-col items-center justify-center"><img src={cardImages[item.id]} alt="" className="min-h-0 flex-1 object-contain"/><span className="text-center text-sm font-bold">{item.label}</span></span> :
@@ -554,13 +555,18 @@ export default function FindMissing({
         </div>}
       </div>
 
-      {(phase === 'hidden' || (countdownTransition && (phase === 'showing' || phase === 'countdown'))) && (
+      {countdownTransition ? (
+        <div className="missing-footer">
+          {phase === 'done' ? <button onClick={start} className={pill}>{t('gameFindMissing.playAgainButton')}</button>
+            : phase === 'hidden' && t('gameFindMissing.tapToRevealHint')}
+        </div>
+      ) : phase === 'hidden' && (
         <div className={`mt-4 font-caption text-caption text-on-surface-variant ${phase !== 'hidden' ? 'invisible' : ''}`}>{t('gameFindMissing.tapToRevealHint')}</div>
       )}
 
       {bigCard && <BigFlipCard label={bigCard.label} onClose={closeBig} />}
 
-      {phase === 'done' && (
+      {phase === 'done' && !countdownTransition && (
         <button onClick={start} className={`${pill} mt-6`}>
           {t('gameFindMissing.playAgainButton')}
         </button>

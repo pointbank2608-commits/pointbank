@@ -59,3 +59,14 @@
 }
 @keyframes sundae-away { to { opacity: 0; transform: translateY(-4%); } }
 @keyframes sundae-slide { to { transform: translateX(var(--shift)); } }
+
+/* Only the original scoop, following the scalloped edge above each striped cup. */
+.sundae-pair[data-tone="0"] .sundae-cup img {
+  clip-path: polygon(0 0,100% 0,100% 44%,93% 44%,92% 49%,89% 53%,11% 53%,8% 49%,7% 44%,0 44%);
+}
+.sundae-pair[data-tone="1"] .sundae-cup img {
+  clip-path: polygon(0 0,100% 0,100% 43%,94% 43%,92% 46%,89% 48%,85% 48%,82% 47%,80% 49%,76% 51%,71% 51%,68% 50%,63% 46%,60% 50%,55% 52%,48% 53%,43% 52%,39% 49%,37% 47%,33% 50%,28% 51%,23% 50%,18% 47%,13% 48%,10% 47%,7% 44%,6% 43%,0 43%);
+}
+.sundae-pair[data-tone="2"] .sundae-cup img {
+  clip-path: polygon(0 0,100% 0,100% 43%,94% 43%,92% 46%,89% 48%,85% 48%,84% 47%,80% 50%,76% 51%,71% 51%,65% 48%,60% 53%,43% 53%,39% 49%,34% 52%,25% 52%,20% 49%,18% 48%,13% 48%,10% 46%,8% 43%,0 43%);
+}
