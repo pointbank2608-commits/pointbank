@@ -55,13 +55,15 @@ try{
  const estimateText=await page.locator('[data-contest-duration]').innerText();
  assert(estimateText.includes('예상 진행시간'));
  await page.getByRole('button',{name:'적용',exact:true}).click();
- await open.click();await page.getByRole('img',{name:'QR',exact:true}).waitFor();
+ await page.getByRole('button',{name:'3D 레이싱 빼기'}).click();
+ await page.getByRole('combobox',{name:'문제 수',exact:true}).selectOption({label:'전체'});
+ await open.click();await page.getByRole('img',{name:'학생 입장 QR 코드',exact:true}).waitFor();
  await page.getByText('123456',{exact:true}).waitFor();
  const call=await page.evaluate(()=>window.__quizCalls.find(x=>x.name==='live_host_create'));
  assert.equal(call.args.p_template_id,null);assert(call.args.p_questions.length>0);
  const choices=call.args.p_questions.filter(q=>q.round?.includes('뜻 고르기'));
  assert.equal(choices.length,2);assert(choices.every(q=>q.seconds===35&&q.points===500));
- const expectedSeconds=call.args.p_questions.reduce((sum,q)=>sum+10+(q.kind==='buzzer'?30:q.seconds??20),0)+new Set(call.args.p_questions.map(q=>q.round)).size*10;
+ const expectedSeconds=call.args.p_questions.reduce((sum,q)=>sum+10+(q.kind==='buzzer'?30:q.seconds??20),0)+new Set(call.args.p_questions.map(q=>q.round.split(' · ').slice(2).join(' · '))).size*10;
  assert(estimateText.includes('약 '+Math.ceil(expectedSeconds/60)+'분'));
  assert(estimateText.includes('출제 가능 '+call.args.p_questions.length+'문제'));
  console.log('PASS duration estimate matches actual generated count and timers');
@@ -77,9 +79,9 @@ try{
  assert.deepEqual(durationCases,[{count:0,seconds:0},{count:2,seconds:90}]);
  console.log('PASS duration: empty, timer allowance, buzzer without countdown');
  await page.goto('http://127.0.0.1:5595/quiz-preview');
- await page.getByRole('button',{name:/미리보기 시작/}).click();
- await page.getByText('선생님 칠판 미리보기예요. 실제 학생 입장과 응답은 받지 않아요.',{exact:true}).waitFor();
- assert.equal(await page.getByRole('img',{name:'QR',exact:true}).count(),0);
+ await page.getByRole('button',{name:/대기실 미리보기/}).click();
+ await page.getByText('실제 입장과 점수 저장 없이 진행해요.',{exact:true}).waitFor();
+ assert.equal(await page.getByRole('img',{name:'학생 입장 QR 코드',exact:true}).count(),0);
  assert.equal(await page.getByText('학생 휴대폰 화면(미리보기)',{exact:true}).count(),0);
  assert.equal(await page.evaluate(()=>window.__quizCalls?.filter(x=>x.name.startsWith('live_')).length||0),0);
  console.log('PASS lesson activity preview: board only, no contest RPC');
@@ -103,8 +105,9 @@ try{
  await nativeRound.getByRole('spinbutton',{name:'점수',exact:true}).fill('600');
  assert((await native.locator('[data-contest-duration]').innerText()).includes('출제 가능 1문제'));
  await native.getByRole('button',{name:'적용',exact:true}).click();
+ await native.getByRole('button',{name:'3D 레이싱 빼기'}).click();
  await native.getByRole('button',{name:/대회 열기/}).click();
- await native.getByRole('img',{name:'QR',exact:true}).waitFor();
+ await native.getByRole('img',{name:'학생 입장 QR 코드',exact:true}).waitFor();
  const nativeQuestions=await native.evaluate(()=>window.__quizSession.questions);
  assert.equal(nativeQuestions.length,1);assert.equal(nativeQuestions[0].seconds,40);assert.equal(nativeQuestions[0].points,600);
  const bank=await native.evaluate(async()=>{

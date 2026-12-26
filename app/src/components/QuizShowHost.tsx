@@ -1,3 +1,6 @@
+import {PartySetup,PartyLobby,type PartyLibrary} from './PartyLobby'
+import PartyRace from './PartyRace'
+import {gameOf,gameNames,nextPartyStep} from '../lib/liveParty'
 import './quiz-show.css';
 import {useGameHistory,useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock} from '../context/GameHistoryContext';
 import {useCallback, useMemo, useRef, useState} from 'react';
@@ -39,6 +42,7 @@ import { useGameWorkspace } from '../context/GameWorkspaceContext';
 const norm = (s: string) => s.normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
 
 interface Props {
+  library?: PartyLibrary;
   title: string;
   questions: LiveQuestion[];
   classId: string | null;
@@ -57,7 +61,7 @@ const liveClock = {
   clearInterval: (id: number) => window.clearInterval(id),
 };
 
-export default function QuizShowHost({ title, questions, classId, templateId, speedBonus, preview = false }: Props) {
+export default function QuizShowHost({ library, title, questions, classId, templateId, speedBonus, preview = false }: Props) {
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
  const history=useGameHistory();
@@ -100,8 +104,6 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
   // 라운드 소개 화면(서버 단계와 별개로 칠판에만 잠깐 보인다)
   const [roundIntro, setRoundIntro] = useState<number | null>(null);
   const [peek, setPeek] = useState(false);
-  // 온라인(줌) 수업: 채팅에 붙일 입장 링크 복사
-  const [linkCopied, setLinkCopied] = useState(false);
   const [startLocal, setStartLocal] = useState<number | null>(null);
   const [now, setNow] = useState(() => preview ? historyClock.dateNow() : Date.now());
   const clock = preview ? historyClock : liveClock;
@@ -185,8 +187,10 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
   }, [session?.id], false, "app/src/components/QuizShowHost.tsx:effect4");
 
   useGameHistoryEffect(() => {
-    if (!session || preview) return;
-    void QRCode.toDataURL(liveJoinUrl(session.code), { margin: 1, width: 480, errorCorrectionLevel: 'M' }).then(setQr);
+    if (!session || preview || session.phase!=='lobby') return;
+    let active=true;
+    void QRCode.toDataURL(liveJoinUrl(session.code), { margin: 2, width: 480, errorCorrectionLevel: 'M' }).then(result=>{if(active)setQr(result)});
+    return ()=>{active=false};
   }, [session?.code, session], false, "app/src/components/QuizShowHost.tsx:effect5");
 
   // 문제 타이머
@@ -226,6 +230,7 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
     try {
       const row = await liveHostSet(session.id, nextPhase, nextIndex);
       if (nextPhase === 'ended') {
+        ping();
         setSession(null);
         setPlayers([]);
         setAnswers([]);
@@ -238,6 +243,7 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
         setNow(started);
       }
       setSession(row);
+      if(nextPhase!=='question') void refresh(row.id);
       setPeek(false);
       ping();
     } catch (e) {
@@ -247,7 +253,8 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
     }
   }
 
-  async function start() {
+  async function start(questions: LiveQuestion[]) {
+    setQr(null);
     if (preview) {
       const now = new Date(historyClock.dateNow()).toISOString();
       setSession({ id: 'preview', code: '------', title, questions, speed_bonus: speedBonus, phase: 'lobby', q_index: -1, q_started_at: null, created_at: now, ended_at: null });
@@ -273,6 +280,10 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
   /** "다음" 한 버튼으로 흐름을 넘긴다 — 라운드가 바뀌면 라운드 소개를 먼저. */
   function next() {
     if (!session) return;
+    if (gameOf(qs[0])) {
+      const step=nextPartyStep(qs,qIndex,session.phase)
+      return void go(step.phase,step.index)
+    }
     if (roundIntro != null) {
       const i = roundIntro;
       setRoundIntro(null);
@@ -379,27 +390,10 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
   const bigBtn =
     'flex items-center gap-2 rounded-full bg-warm-yellow px-7 py-3 text-[clamp(16px,1.6cqw,26px)] font-bold text-deep-navy shadow-lg transition-transform hover:scale-[1.03] disabled:opacity-50';
 
-  if (!session) {
-    const rounds = [...new Set(questions.map((q) => q.round?.trim()).filter(Boolean))];
-    return (
-      <div className={stage}>
-        <div className="flex flex-1 flex-col items-center justify-center gap-5 p-8 text-center">
-          <span className="material-symbols-outlined text-warm-yellow" style={{ fontSize: 'clamp(48px,7cqw,110px)' }}>emoji_events</span>
-          <h2 className="text-[clamp(26px,4cqw,64px)] font-bold leading-tight">{title}</h2>
-          <p className="text-[clamp(14px,1.6cqw,24px)] text-white/75">
-            {t('liveQuiz.summary', { count: questions.length })}
-            {rounds.length > 0 && ` · ${rounds.join(' → ')}`}
-          </p>
-          <button type="button" className={bigBtn} disabled={busy || questions.length === 0} onClick={() => void start()}>
-            <span className="material-symbols-outlined">qr_code_2</span>
-            {busy ? t('common.loading') : preview ? t('liveQuiz.previewStart') : t('liveQuiz.open')}
-          </button>
-          <p className="max-w-xl text-[clamp(12px,1.2cqw,18px)] text-white/60">{preview ? t('liveQuiz.previewHint') : t('liveQuiz.openHint')}</p>
-          {error && <p className="rounded-lg bg-error px-4 py-2 text-on-error">{error}</p>}
-        </div>
-      </div>
-    );
-  }
+  if (!session) return <PartySetup library={library} questions={questions} title={title} busy={busy} preview={preview} speedBonus={speedBonus} error={error} start={start}/>
+  const party=gameOf(qs[0])
+  const upcoming=gameOf(qs[qIndex+1])
+  const afterReveal=party?(!upcoming?'종합 순위 보기':upcoming===gameOf(current)?'다음 문제':'중간 순위 보기'):t('liveQuiz.showRanking')
 
   const header = (
     <div className="flex flex-wrap items-center gap-3 px-5 pt-4 text-[clamp(12px,1.2cqw,18px)] text-white/80">
@@ -433,63 +427,8 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
     </div>
   );
 
-  // 대기실
   if (phase === 'lobby' && roundIntro == null) {
-    return (
-      <div className={stage}>
-        {header}
-        <div className="grid flex-1 items-center gap-6 p-6 md:grid-cols-[auto_1fr]">
-          {preview ? (
-            <div className="flex max-w-xs flex-col items-center gap-3 rounded-2xl border border-dashed border-white/30 p-6 text-center">
-              <span className="material-symbols-outlined text-warm-yellow" style={{ fontSize: 'clamp(40px,5cqw,80px)' }}>preview</span>
-              <p className="text-[clamp(13px,1.4cqw,20px)] text-white/80">{t('liveQuiz.previewLobby')}</p>
-            </div>
-          ) : (
-          <div className="flex flex-col items-center gap-3">
-            {qr && <img src={qr} alt="QR" className="w-[clamp(180px,26cqw,420px)] rounded-2xl bg-white p-3" />}
-            <div className="text-center">
-              <div className="text-[clamp(13px,1.3cqw,20px)] text-white/70">{liveJoinUrl('').replace(/\/$/, '')}</div>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(liveJoinUrl(session.code)).then(() => {
-                    setLinkCopied(true);
-                    historyClock.setTimeout(() => setLinkCopied(false), 2000);
-                  });
-                }}
-                className="mt-1 rounded-full border border-white/30 px-3 py-1 text-[clamp(11px,1.1cqw,16px)] text-white/80 hover:bg-white/10"
-              >
-                {linkCopied ? t('liveQuiz.linkCopied') : t('liveQuiz.copyLink')}
-              </button>
-              <div className="text-[clamp(40px,7cqw,110px)] font-bold leading-none tracking-[0.15em] text-warm-yellow">{session.code}</div>
-            </div>
-          </div>
-          )}
-          <div className="flex h-full min-h-0 flex-col">
-            <h3 className="mb-3 text-[clamp(20px,2.6cqw,40px)] font-bold">{t('liveQuiz.lobbyTitle')}</h3>
-            <p className="mb-4 text-[clamp(13px,1.3cqw,20px)] text-white/70">{t('liveQuiz.lobbyHint')}</p>
-            <div className="flex flex-wrap content-start gap-2">
-              {players.length === 0 && <span className="text-white/50">{t('liveQuiz.waiting')}</span>}
-              {players.map((p) => (
-                <span key={p.id} className="group flex items-center gap-1 rounded-full bg-white/15 py-1.5 pl-4 pr-2 text-[clamp(14px,1.6cqw,26px)] font-bold">
-                  {p.nickname}
-                  <button
-                    type="button"
-                    onClick={() => void kick(p)}
-                    title={t('liveQuiz.kick')}
-                    aria-label={t('liveQuiz.kick')}
-                    className="flex h-6 w-6 items-center justify-center rounded-full text-white/40 hover:bg-white/20 hover:text-white"
-                  >
-                    <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
-                  </button>
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-        {footer(t('liveQuiz.startFirst'), 'play_arrow')}
-      </div>
-    );
+    return <PartyLobby session={session} players={players} preview={preview} error={error} qr={qr} busy={busy} next={next} end={endContest} kick={kick}/>
   }
 
   // 라운드 소개
@@ -510,6 +449,28 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
 
   // 순위
   if (phase === 'leaderboard' || phase === 'final') {
+    if(party){
+      const games=[...new Set(qs.map(gameOf))].filter(g=>g!=null)
+      const subtotals=games.map(g=>new Map(liveRanking(players,answers.filter(a=>gameOf(qs[a.q_index])===g)).map(row=>[row.player.id,row.score])))
+      return <div className="party">
+        <h2>{phase==='final'?'종합 순위':'중간 순위'}</h2>
+        <section className="party-panel">
+          <div style={{maxHeight:'44vh',overflow:'auto'}}>
+            <table className="party-results">
+              <thead><tr><th>순위</th><th>참가자</th>{games.map(g=><th key={g}>{gameNames[g]}</th>)}<th>합계</th></tr></thead>
+              <tbody>{ranking.map(r=><tr key={r.player.id}>
+                <td>{ranking.findIndex(x=>x.score===r.score)+1}위</td><td>{r.player.nickname}</td>
+                {subtotals.map((scores,i)=><td key={i}>{scores.get(r.player.id)}</td>)}<td><b>{r.score}점</b></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          {preview&&<p>실제 경기에서는 참가자별 점수를 합산해요.</p>}
+          {error&&<p role="alert">{error}</p>}
+          {phase==='final'?<button className="party-start" disabled={busy} onClick={endContest}>{t('liveQuiz.end')}</button>:
+            <button className="party-start" disabled={busy} onClick={next}>{upcoming&&gameNames[upcoming]} 시작 →</button>}
+        </section>
+      </div>
+    }
     const top = ranking.slice(0, phase === 'final' ? 3 : 8);
     const max = Math.max(1, ...ranking.map((r) => r.score));
     return (
@@ -584,6 +545,11 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
 
   if (!current) return null;
   const revealed = phase === 'reveal';
+  if(gameOf(current)==='race')return <div className={stage}>
+    {header}
+    <PartyRace session={session} players={players} answers={answers} remaining={remaining??0} preview={preview}/>
+    {revealed?footer(afterReveal):footer(t('liveQuiz.reveal'),'visibility')}
+  </div>
   const counts = (current.choices ?? ['O', 'X']).map((_, i) => currentAnswers.filter((a) => a.choice === i).length);
 
   return (
@@ -615,7 +581,7 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
                 ))}
               </div>
             ) : (
-              <div className="break-words text-[clamp(26px,4.6cqw,78px)] font-bold leading-tight">{current.prompt}</div>
+              <div className="whitespace-pre-line break-words text-[clamp(26px,4.6cqw,78px)] font-bold leading-tight">{current.prompt}</div>
             )}
             {current.style === 'listen' && (
               <div className="mt-3 flex flex-col items-center gap-2">
@@ -705,7 +671,7 @@ export default function QuizShowHost({ title, questions, classId, templateId, sp
       </div>
       {phase === 'question'
         ? footer(t('liveQuiz.reveal'), 'visibility')
-        : footer(t('liveQuiz.showRanking'), 'leaderboard')}
+        : footer(afterReveal, 'leaderboard')}
     </div>
   );
 }

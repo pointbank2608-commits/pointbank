@@ -1,3 +1,4 @@
+import {gameOf} from '../lib/liveParty';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { flushSync } from 'react-dom';
@@ -164,7 +165,7 @@ export default function LiveJoinPage() {
   }
 
   const shell = 'flex min-h-[100dvh] flex-col bg-[#16213e] text-white';
-  const topBar = state && (
+  const topBar = state && state.phase!=='ended' && (
     <>
     {rejoined && (
       <div className="bg-[#2e9e5b] px-4 py-2 text-center text-sm font-bold">{t('liveQuiz.rejoined')}</div>
@@ -182,7 +183,7 @@ export default function LiveJoinPage() {
   if (!token || !state) {
     const ready = code.replace(/\D/g, '').length === 6 && nickname.trim().length > 0;
     return (
-      <div className={`${shell} items-center justify-center p-6`}>
+      <div className={`${shell} items-center justify-center p-6`} style={{backgroundImage:"url(/live-party/party-plaza.webp)",backgroundSize:"cover",backgroundPosition:"center"}}>
         <form
           className="w-full max-w-sm space-y-4 rounded-3xl bg-white p-6 text-deep-navy shadow-xl"
           onSubmit={(e) => {
@@ -273,6 +274,7 @@ export default function LiveJoinPage() {
           <div className="text-lg text-white/80">{state.phase === 'final' ? t('liveQuiz.finalRank') : t('liveQuiz.nowRank')}</div>
           <div className="text-6xl font-black text-warm-yellow">{t('liveQuiz.rankN', { n: state.rank })}</div>
           <div className="text-white/70">{t('liveQuiz.ofPlayers', { count: state.players })}</div>
+          {state.phase==='leaderboard'&&gameOf(q)&&<p>이 화면에서 다음 게임이 시작돼요.</p>}
         </div>
       </div>
     );
@@ -290,6 +292,7 @@ export default function LiveJoinPage() {
           <h2 className="text-4xl font-black">
             {!mine ? t('liveQuiz.noAnswerMine') : ok ? t('liveQuiz.correct') : judged ? t('liveQuiz.wrong') : t('liveQuiz.notJudged')}
           </h2>
+          {q.kind==='choice' && q.correctIndex!=null && q.choices?.[q.correctIndex] && <p className="text-xl">{t('liveQuiz.answerIs')} <b>{q.choices[q.correctIndex]}</b></p>}
           {ok && mine?.points != null && <div className="text-2xl font-bold">+{mine.points.toLocaleString()}</div>}
           {(q.kind === 'text' || q.kind === 'buzzer') && q.answer && (
             <div className="text-white/85">
@@ -318,7 +321,7 @@ export default function LiveJoinPage() {
           ) : (
             <>
               <span className="material-symbols-outlined animate-pulse text-warm-yellow" style={{ fontSize: '72px' }}>schedule</span>
-              <h2 className="text-2xl font-bold">{t('liveQuiz.submitted')}</h2>
+              {gameOf(q)==='race' && <b>🏁 {q.round}</b>}<h2 className="text-2xl font-bold">{t('liveQuiz.submitted')}</h2>
               {mine.text && <div className="rounded-xl bg-white/10 px-4 py-2 text-xl font-bold">{mine.text}</div>}
               <p className="text-white/70">{t('liveQuiz.waitReveal')}</p>
             </>
@@ -339,14 +342,15 @@ export default function LiveJoinPage() {
     <div className={shell}>
       {topBar}
       <div className="flex items-center gap-3 px-4">
-        <span className="text-sm text-white/70">{t('liveQuiz.questionOf', { n: state.q_index + 1, total: state.q_count })}</span>
+        <span className="text-sm text-white/70">{gameOf(q) ? q.round : t('liveQuiz.questionOf', { n: state.q_index + 1, total: state.q_count })}</span>
         {remaining != null && (
           <span className={`ml-auto rounded-full px-3 py-1 text-lg font-bold tabular-nums ${remaining <= 5 ? 'bg-error' : 'bg-white/15'}`}>
             {remaining}{t('liveQuiz.timeUnit')}
           </span>
         )}
       </div>
-      <div className="px-4 py-3 text-center text-2xl font-bold leading-snug">{q.prompt}</div>
+      {gameOf(q)==='race'&&<div aria-hidden className="mx-4 mt-2 rounded-2xl" style={{height:'clamp(64px,16dvh,160px)',background:'url(/live-party/party-games.webp) right 30% / 200% auto'}}/>}
+      <div className="whitespace-pre-line px-4 py-3 text-center text-2xl font-bold leading-snug">{q.prompt}</div>
       {error && <p className="mx-4 rounded-lg bg-error px-3 py-2 text-center text-sm">{error}</p>}
 
       {q.kind === 'choice' && (
@@ -361,6 +365,7 @@ export default function LiveJoinPage() {
                 className={`flex min-h-[84px] items-center gap-3 rounded-2xl px-4 text-left text-xl font-bold shadow-lg active:scale-95 disabled:opacity-60 ${pending === i ? 'ring-4 ring-white' : ''}`}
                 style={{ background: 'white', color: '#102952' }}
               >
+                {gameOf(q)==='race'&&<b className="rounded-full bg-indigo-700 px-3 py-1 text-white">{i+1}</b>}
                 {q.style === 'picture' && <small className="text-blue-700">{liveChoiceLabel(i)}</small>}
                 <span className="min-w-0 flex-1 break-words">{c}</span>
               </button>

@@ -550,7 +550,7 @@ export const GAME_CATALOG: GameCatalogEntry[] = [
     minItems: 999,
     icon: 'emoji_events',
     path: '/games/quizshow',
-    cover: '/covers/game-quizshow.jpg',
+    cover: '/live-party/party-plaza.webp',
     nameKey: 'gamesList.quizshowName',
     descKey: 'gamesList.quizshowDesc',
   },

@@ -1,3 +1,4 @@
+import {useLessonRunner} from '../context/LessonRunnerContext';
 import { isActivityDraft } from '../lib/quickActivity';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -57,7 +58,7 @@ const input =
 
 export default function QuizShowPage() {
   const { t } = useTranslation();
-  const { profile } = useAuth();
+  const { profile, hasFullAccess } = useAuth();
   const workspace = useGameWorkspace();
   const lessonPreview = useGameEmbed()?.preview;
   const directEntry = isDirectGameEntry(useLocation().state);
@@ -86,6 +87,9 @@ export default function QuizShowPage() {
     academy,
   } = g;
 
+  const lessonRunner=useLessonRunner();
+  const library = isStaff && hasFullAccess && profile && academy && !lessonRunner.runner?.view
+    ? {owner: profile.id, academy: academy.id, lists: wordLists} : undefined;
   const [draft, setDraft] = useState<LiveQuestion[]>(selected?.config.liveQuestions ?? []);
   const [mode, setMode] = useState<'edit' | 'play'>('play');
   const [listId, setListId] = useState('');
@@ -294,7 +298,7 @@ export default function QuizShowPage() {
         <div className="space-y-6">
           <EditOnly>{classPicker}</EditOnly>
           <GameThemeFrame gameType="quizshow" className="rounded-[28px]">
-            <QuizShowHost title={t('liveQuiz.demoTitle')} questions={demo} classId={hostClassId} templateId={null} speedBonus />
+            <QuizShowHost library={library} title={t('liveQuiz.demoTitle')} questions={demo} classId={hostClassId} templateId={null} speedBonus />
           </GameThemeFrame>
           <div className="text-center font-body-md text-body-md text-on-surface-variant">{t('liveQuiz.emptyStaff')}</div>
           <EditOnly>{!showCreateForm && templateRow}</EditOnly>
@@ -314,6 +318,7 @@ export default function QuizShowPage() {
             <GameThemeFrame gameType="quizshow" className="rounded-[28px]">
               <QuizShowHost
                 key={selected.id}
+                library={library}
                 title={selected.name}
                 questions={playable}
                 classId={hostClassId}
