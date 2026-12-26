@@ -138,7 +138,11 @@ const soloBlocks: BlockDef[] = STEP_KINDS.filter((k) => k.t !== 'intro').map((k)
   concept: SOLO_CONCEPT[k.t],
 }));
 
-export const BLOCKS: BlockDef[] = [...gameBlocks, ...phonicsGameBlocks, ...printBlocks, ...learnBlocks, ...mediaBlocks, ...freeBlocks, ...helperBlocks, ...soloBlocks];
+const arcadeBlocks:BlockDef[]=[
+  {id:'arcade.memory',role:'main',category:'game',icon:'psychology',uses:['group'],status:'ready',name:{ko:'바닷속 메모리',en:'Reef Memory'},slide:{kind:'arcade',mode:'memory'}},
+  {id:'arcade.snakes',role:'main',category:'game',icon:'casino',uses:['group'],status:'ready',name:{ko:'뱀과 사다리',en:'Snakes and Ladders'},slide:{kind:'arcade',mode:'snakes'}},
+]
+export const BLOCKS: BlockDef[] = [...arcadeBlocks, ...gameBlocks, ...phonicsGameBlocks, ...printBlocks, ...learnBlocks, ...mediaBlocks, ...freeBlocks, ...helperBlocks, ...soloBlocks];
 
 const byId = new Map(BLOCKS.map((b) => [b.id, b]));
 export const findBlock = (id: string): BlockDef | null => byId.get(id) ?? null;
@@ -149,6 +153,7 @@ export const isGradedSolo = (b: BlockDef): boolean => !!b.soloStep && SOLO_GRADE
 /** 단체수업 슬라이드가 어떤 블록인지 — 기존 수업을 그대로 읽는다(저장 형식 변경 없음). 몰라보면 null. */
 export function blockOfSlide(slide: LessonSlide): BlockDef | null {
   switch (slide.kind) {
+    case 'arcade': return findBlock('arcade.'+slide.arcade.game);
     case 'stem':
       return findBlock('learn.stem');
     case 'game':

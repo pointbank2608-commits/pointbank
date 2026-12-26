@@ -1202,6 +1202,7 @@ export type SlideHelper =
 export type LessonSlide = LessonSlideBase & { helpers?: SlideHelper[]; ownWordListId?: string; animationGuide?: {clipId:string;minutes:number;question:string;expected:string;hint:string;next:string} };
 
 export type LessonSlideBase =
+  | import('./lessonArcade').ArcadeSlide
   | import('./stemTypes').StemSlide
   | ImageSlide
   | PdfSlide

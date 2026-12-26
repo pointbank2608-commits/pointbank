@@ -1,3 +1,5 @@
+import {ArcadeEditor,ArcadeThumbnail} from './arcade/ArcadeSetup';
+import {arcadeLabel} from '../lib/lessonArcade';
 import { useLayoutEffect } from 'react';
 import type { LessonPreparation } from '../lib/lessonPreparation';
 import AnimationSessionQuestionButton from './AnimationSessionQuestionButton';
@@ -535,6 +537,7 @@ export default function LessonSlideSorter({
     const id = uid();
     let slide: LessonSlide;
     switch (ref.kind) {
+      case 'arcade': return; // Dedicated material picker builds the complete slide.
       case 'stem': return;
       case 'game':
         if (!ref.gameType) return;
@@ -606,6 +609,11 @@ export default function LessonSlideSorter({
       }}
       onPdf={asset=>{if(!inputSession.active)return;pendingActivity.current='media.pdf';addSlide({id:uid(),kind:'pdf',...asset});setPickerOpen(false);setAddMode(null);}}
       onVideo={(block,source)=>{pendingActivity.current=block.id;setPickerOpen(false);setVideoActivity({block,source});}}
+      wordLists={wordLists} onArcadePick={arcade=>{
+        if(!inputSession.active)return;
+        pendingActivity.current='arcade.'+arcade.game;
+        if(placeSlides([{id:uid(),kind:'arcade',arcade}])){setPickerOpen(false);setAddMode(null);}
+      }}
       onPracticePick={plan=>{
         if(!inputSession.active)return;
         pendingActivity.current='learn.grammar';
@@ -891,6 +899,7 @@ function slideThumbLabel(slide: LessonSlide, t: TFunction): { icon: string; labe
   if (slide.kind === 'shadow') return { icon: 'record_voice_over', label: t(slide.roleTeams ? 'mediaV2.rolesLabel' : 'curriculum.slides.kindVideo') };
   if (slide.kind === 'reading')
     return { icon: slide.mode === 'cloze' ? 'hearing' : 'lyrics', label: t(slide.mode === 'cloze' ? 'curriculum.reading.mode_cloze' : 'curriculum.reading.defaultTitle') };
+  if (slide.kind === 'arcade') return {icon:'sports_esports',label:arcadeLabel(slide.arcade)};
   if (slide.kind === 'grammar') return { icon: 'rule', label: slide.practice ? practiceLabel(slide.practice) : resolveFocus(slide)?.title ?? t('curriculum.slides.kindGrammar') };
   if (slide.kind === 'canvas') {
     const firstText = slide.elements.find((el) => el.type === 'text' && el.text.trim());
@@ -1006,6 +1015,8 @@ function SlideThumb({
           : word ? <LessonWordThumbnail card={word} study={slide.kind === 'study'} />
           : slide.kind === 'stem' ? <StemFrameView frame={slide.frame} meta={slide.stemMeta} interactive={false}/> : slide.kind === 'canvas' ? (
           <CanvasSlideView slide={slide} className="pointer-events-none" />
+        ) : slide.kind === 'arcade' ? (
+          <ArcadeThumbnail game={slide.arcade.game}/>
         ) : slide.kind === 'grammar' && slide.practice ? (
           <div className="grid h-full place-content-center bg-emerald-50 font-bold text-emerald-900">{practiceLabel(slide.practice)}</div>
         ) : slide.kind === 'grammar' ? (
@@ -1182,6 +1193,7 @@ function SlideDetail({
     );
   }
 
+  if (slide.kind === 'arcade') return <ArcadeEditor key={slide.id} plan={slide.arcade} game={slide.arcade.game} lists={wordLists} initialList={wordListId} apply={arcade=>onUpdate({arcade})}/>;
   if (slide.kind === 'grammar') {
     if (slide.practice?.island) return <IslandSlide key={slide.id} plan={slide.practice} onSave={practice=>onUpdate({practice})}/>;
     if (slide.practice) return <><IslandButton pinned={slide.practice.questions} onPick={plan=>onInsertAfter(practiceSlide(uid(),plan))}>이 문제로 보물섬 추가</IslandButton>

@@ -1,3 +1,4 @@
+import {ArcadePlayer} from './arcade/ArcadePlayer';
 import { useOptionalLessonRunner } from '../context/LessonRunnerContext';
 import TimedVideoLesson from './TimedVideoLesson';
 import AnimationRecordingHomework from './AnimationRecordingHomework';
@@ -201,6 +202,7 @@ export default function LessonSlideContent({
     );
   }
 
+  if(slide.kind==='arcade')return <div className={boardBox} inert={assemblyPreview}><ArcadePlayer key={slide.id} plan={slide.arcade} cue={student||preview||assemblyPreview?undefined:onGrammarCue}/></div>;
   if (slide.kind === 'grammar') {
     if(slide.practice?.island && !student) return <div className={boardBox} inert={assemblyPreview}><IslandSlide key={slide.id} plan={slide.practice} onCue={preview||assemblyPreview?undefined:onGrammarCue}/></div>;
     if(slide.practice) return <div className={boardBox}><Practice key={slide.id} plan={slide.practice} present student={student} onCue={student||preview?undefined:onGrammarCue}/></div>;

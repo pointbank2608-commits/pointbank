@@ -1,3 +1,4 @@
+import {ArcadeButton} from './arcade/ArcadeSetup';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QuestionBank } from './grammar/practice/Practice';
@@ -36,6 +37,7 @@ const CATEGORIES:PickerCategory[]=['recent','attendance','learn','grammar','bank
 const ICONS=['history','how_to_reg','menu_book','rule','quiz','sports_esports','perm_media','description','edit_square'];
 const INFO:Record<string,string>={'helper.textbox':'infoTextbox','helper.picture':'infoPicture','helper.annotation':'infoAnnotation','helper.points':'infoPoints'};
 const ALIASES:Record<string,string>={
+ 'arcade.memory':'기억력 메모리 게임 단어 문법 memory game', 'arcade.snakes':'뱀 사다리 뱀과사다리 주사위 보드 게임 단어 문법 snake ladder',
  'learn.attendance':'출석 체크 출석체크 출결 roll call register',
  'learn.shadow':'따라 말하기 쉐도잉 shadowing speak repeat', 'media.video':'유튜브 링크 youtube video 영상',
  'media.image':'이미지 업로드 그림 사진 image upload', 'media.web':'웹페이지 캔바 이북 e-book ebook canva web',
@@ -52,7 +54,7 @@ const pptCard:BlockDef={id:'media.ppt',role:'main',category:'media',icon:'upload
 const activities = [...GROUP_ACTIVITIES, ...worksheetCards, pptCard];
 const gameGroups = new Map(GAME_CATALOG.map(game => [game.type, gameBrowseGroups(game)]));
 const gameCards = activities.filter(block => activityCategory(block) === 'games');
-const belongsToGameGroup = (block: BlockDef, group: GameBrowseGroup) => block.slide?.kind === 'phonicsGame'
+const belongsToGameGroup = (block: BlockDef, group: GameBrowseGroup) => block.slide?.kind==='arcade' ? group==='word'||group==='grammar' : block.slide?.kind === 'phonicsGame'
   ? group === 'phonics' : !!block.slide?.gameType && !!gameGroups.get(block.slide.gameType)?.includes(group);
 export const printSections = materialSections().map(section => ({
   ...section,
@@ -76,7 +78,8 @@ function isWorkbook(block: BlockDef) {
   return !!materialId && !!(workbookOfMaterial(materialId) || workbookStep(materialId));
 }
 
-export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,onPracticePick,onVideo,onPdf,onSightWord,onPowerPoint,onStem,onBundle,onClose,canAttachHelper,storageKey,cards,gameSources,slides,replaceTargetId,insertAfterId,selected,sourceName,entries,lessonName,academyId}:{
+export default function LessonActivityPicker({onArcadePick,wordLists,onPick,onGrammarPick,onFocusPick,onPracticePick,onVideo,onPdf,onSightWord,onPowerPoint,onStem,onBundle,onClose,canAttachHelper,storageKey,cards,gameSources,slides,replaceTargetId,insertAfterId,selected,sourceName,entries,lessonName,academyId}:{
+ wordLists:import('../lib/types').WordList[];onArcadePick:(plan:import('../lib/lessonArcade').ArcadePlan)=>void;
  onPracticePick:(plan:PracticePlan)=>void;
  onFocusPick:(plans:FocusPlan[])=>void;
  onGrammarPick:(grammarId:string, preset?: GrammarPreset)=>void;
@@ -180,6 +183,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
    return matches;
  }, [slides, replaceTargetId, insertionIndex, gameSources]);
  const gamePriority = (block: BlockDef) => {
+   if(block.slide?.kind==='arcade')return -1;
    const match = block.slide?.gameType ? gameExamples.get(block.slide.gameType) : null;
    return !match?.content ? 2 : match.kind === 'builtin' ? 1 : 0;
  };
@@ -252,6 +256,7 @@ export default function LessonActivityPicker({onPick,onGrammarPick,onFocusPick,o
      {(!q && cat==='print' ? printTabSections : [{key:'all', blocks:shown}]).map(section => <section key={section.key}>
      {section.key!=='all' && <h4 className="my-3 font-bold">{t(`materials.group_${section.key}`)}</h4>}
      <div className="activity-grid">{section.blocks.flatMap(block => (block.id === 'free.canvas' ? canvasLayouts : [undefined]).map(layout => {
+       if(block.slide?.kind==='arcade')return <article className="activity-card" key={block.id}><ArcadeButton game={block.slide.mode==='memory'?'memory':'snakes'} lists={wordLists} initialList={gameSources.wordList?.id} apply={onArcadePick}/></article>;
        const videoActivity=['learn.shadow','learn.reading.cloze'].includes(block.id);
        if(videoActivity){const shadow=block.id==='learn.shadow';const label=shadow?(ko?'따라 말하기(쉐도잉)':'Shadowing'):(ko?'빈칸 듣기':'Listening cloze');return <article className="activity-card activity-video-card" key={block.id} data-activity-id={block.id}>
          <div className="activity-card-main"><span className="activity-card-label"><strong>{label}</strong></span><div className="video-activity-scene" aria-label={label+' 예시'}><span className="video-example-line">{shadow?'I like it.':'I ____ it.'}</span><span className="video-example-controls">▶ {ko?'재생':'Play'}　{shadow?'↻ '+(ko?'다시 듣기':'Replay'):'✓ '+(ko?'정답 보기':'Answer')}</span></div><small className="activity-description">{shadow?(ko?'영상 속 대사를 한 문장씩 듣고 따라 말해요.':'Listen and repeat each line from a video.'):(ko?'영상 속 문장을 듣고 빠진 단어를 맞혀요.':'Listen to a video and find the missing word.')}</small></div>

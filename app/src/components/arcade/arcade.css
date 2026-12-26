@@ -1,0 +1,8 @@
+.arcade-scene{display:block;width:100%;height:96px;overflow:hidden;border-radius:14px;background:linear-gradient(#78edeb,#2482d7)}
+.arcade-scene.arcade-snakes{background:linear-gradient(#80d7fa 40%,#caee85 41%,#71c057)}
+.arcade-card>strong{font-size:14px;color:#006f65}
+.arcade-setup .island-list{height:min(32vh,350px);overflow-wrap:anywhere}
+.arcade-setup .island-list small{white-space:pre-line}
+.arcade-setup .island-search select{max-width:100%;min-width:0;flex:1 1 180px}
+.arcade-setup .island-search select:last-child{flex-grow:2}
+.arcade-setup .island-head,.arcade-setup .island-bar,.arcade-setup .island-tags{flex-shrink:0}

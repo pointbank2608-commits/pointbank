@@ -1,3 +1,4 @@
+import {arcadeLabel} from '../lib/lessonArcade';
 import { practiceLabel } from '../lib/grammarPractice';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
@@ -20,7 +21,7 @@ import { GRAMMAR_WORD_SHEET } from '../lib/grammarCoreWords';
 import type { CurriculumLesson, GameType, SlideHelper, WordList } from '../lib/types';
 
 export interface RunnerStep {
-  kind: 'stem' | 'image' | 'pdf' | 'phonicsGame' | 'canvas' | 'study' | 'grammar' | 'reading' | 'shadow' | 'qna' | 'drill' | 'rainbow' | 'wordshow' | 'attendance' | 'video' | 'web' | 'game' | 'material' | 'print';
+  kind: 'arcade' | 'stem' | 'image' | 'pdf' | 'phonicsGame' | 'canvas' | 'study' | 'grammar' | 'reading' | 'shadow' | 'qna' | 'drill' | 'rainbow' | 'wordshow' | 'attendance' | 'video' | 'web' | 'game' | 'material' | 'print';
   path: string;
   label: string;
   activityTitle?: string;
@@ -237,6 +238,8 @@ export function LessonRunnerProvider({ children }: { children: ReactNode }) {
             label: slide.title?.trim() || t('curriculum.reading.defaultTitle'),
             icon: slide.mode === 'cloze' ? 'hearing' : 'lyrics',
           });
+        } else if (slide.kind === 'arcade') {
+          push({kind:'arcade', path:`/curriculum/${lesson.id}/slide/${slide.id}`, label:arcadeLabel(slide.arcade), icon:'sports_esports'});
         } else if (slide.kind === 'grammar') {
           const point = resolveFocus(slide);
           push({
