@@ -3,7 +3,7 @@
   background-blend-mode: soft-light;
   filter: brightness(1.1) saturate(1.18);
 }
-.sky-hangman { width: min(100%,640px); }
+.sky-hangman { width: min(100%,640px); container-type: inline-size; }
 .sky-hangman > div:first-child { background: #2189ef; color: white; font-size: 19px; }
 .sky-hangman .hm-heart { width: 40px; height: 40px; }
 .classroom-play .sky-hangman :is(.hm-kb,.hm-rack) {
@@ -16,21 +16,55 @@
 }
 .sky-hangman .hm-kb { padding: 16px; }
 .sky-hangman .hm-key { font-size: clamp(16px, 3vw, 29px); }
-.sky-hangman .hm-rack { padding: 18px; }
-.sky-hangman .hm-slot { width: clamp(46px, 7vw, 86px); height: clamp(62px, 8vw, 100px); }
+.sky-hangman .hm-rack {
+  --hm-width: 86;
+  --hm-height: 100;
+  --hm-font: 56;
+  --hm-space: 20;
+  --hm-padding: 18px;
+  /* Share the inner width between all letters, spaces and gaps, even before any guesses. */
+  --hm-units: calc((var(--hm-count) - var(--hm-spaces)) * var(--hm-width) + var(--hm-spaces) * var(--hm-space) + (var(--hm-count) - 1) * 8);
+  --hm-unit: min(1px, (100cqw - 2 * var(--hm-padding) - 2px) / max(1, var(--hm-units)));
+  padding: var(--hm-padding);
+  max-width: 100%;
+  flex-wrap: nowrap;
+  gap: calc(8 * var(--hm-unit));
+}
+/* At the original 46px slot minimum, scale from the compact dimensions. */
+@media (max-width: 657px) {
+  .sky-hangman .hm-rack {
+    --hm-width: 46;
+    --hm-height: 62;
+    --hm-font: 30;
+    --hm-space: 14;
+  }
+}
+.sky-hangman .hm-slot {
+  min-width: 0;
+  width: min(clamp(46px, 7vw, 86px), var(--hm-width) * var(--hm-unit));
+  height: min(clamp(62px, 8vw, 100px), var(--hm-height) * var(--hm-unit));
+}
+.sky-hangman .hm-space {
+  width: min(clamp(14px, 2vw, 20px), var(--hm-space) * var(--hm-unit));
+  height: auto;
+}
 .classroom-play .sky-hangman .hm-rack .hm-tile {
   background: #fffaf0; border: 2px solid #99d4fa; box-shadow: 0 3px 3px #708d9e24;
-  color: #092e56; font-size: clamp(30px, 4vw, 56px); font-weight: 850;
+  color: #092e56; font-size: min(clamp(30px, 4vw, 56px), var(--hm-font) * var(--hm-unit)); font-weight: 850;
 }
-.sky-hangman .hm-rack + .mb-2 { border-radius: 40px; background: #fffaf0; }
-.sky-hangman .hm-rack + .mb-2 button { border-radius: 40px; font-size: 17px; color: #13375b; }
-.sky-hangman .hm-rack + .mb-2 button.bg-primary { background: #198cf7; color: white; }
+.sky-hangman .hm-controls { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
+.sky-hangman .hm-controls > * { grid-area: 1 / 1; align-self: start; }
+.sky-hangman .hm-inputs { display: flex; flex-direction: column; align-items: center; }
+.sky-hangman .hm-inputs[inert] { visibility: hidden; }
+.sky-hangman .hm-inputs > .mb-2 { border-radius: 40px; background: #fffaf0; }
+.sky-hangman .hm-inputs > .mb-2 button { border-radius: 40px; font-size: 17px; color: #13375b; }
+.sky-hangman .hm-inputs > .mb-2 button.bg-primary { background: #198cf7; color: white; }
 .sky-hangman .result-pop > div {
   background: #c5faeb !important; box-shadow: 0 3px 5px #236c8544 !important;
   color: #115051; font-size: clamp(20px,3vw,32px); line-height: 1.35;
   padding: .5em 1.5em; overflow-wrap: anywhere;
 }
-.sky-hangman .is-lost + .result-pop > div { background: #ffe0cb !important; color: #482134; }
+.sky-hangman .is-lost + .hm-controls .result-pop > div { background: #ffe0cb !important; color: #482134; }
 .classroom-play .sky-hangman .result-pop button {
   background: #1286f5; border-color: #379bff; box-shadow: 0 4px 0 #1876bc;
   border-radius: 24px; font-size: 24px; line-height: 1.3;

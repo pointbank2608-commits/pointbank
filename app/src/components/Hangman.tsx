@@ -3,7 +3,7 @@ import {useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock,captureG
 import { usePictureWordTurn } from './PictureWordTurn';
 import { gameKeyboardAllowed } from '../lib/gameKeyboard';
 
-import {forwardRef, useImperativeHandle} from 'react';
+import {forwardRef, useImperativeHandle, type CSSProperties} from 'react';
 import { useTranslation } from 'react-i18next';
 import { colorFor } from '../lib/wheel';
 import { useGamePlay } from './GameThemeFrame';
@@ -356,7 +356,8 @@ const Hangman = forwardRef<UndoHandle, Props>(function Hangman(
 
   const revealAll = status !== 'playing';
   const livesLeft = Math.max(0, maxAttempts - wrongCount);
-  const needsOtherInput = [...word].some((c) => c !== ' ' && !isLatinLetter(c));
+  const letters = [...word];
+  const needsOtherInput = letters.some((c) => c !== ' ' && !isLatinLetter(c));
   const wordLower = word.toLowerCase();
 
   function submitTyped() {
@@ -382,9 +383,13 @@ const Hangman = forwardRef<UndoHandle, Props>(function Hangman(
 
       <div
         data-skin-stage="board"
+        style={onComplete ? undefined : {
+          '--hm-count': letters.length,
+          '--hm-spaces': letters.filter(ch => ch === ' ').length,
+        } as CSSProperties}
         className={`hm-rack mb-5 ${status === 'won' ? 'is-won' : ''} ${status === 'lost' ? 'is-lost' : ''}`}
       >
-        {[...word].map((ch, i) => {
+        {letters.map((ch, i) => {
           if (ch === ' ') return <div key={i} className="hm-space" />;
           const isGuessedChar = guessed.has(ch.toLowerCase());
           const shown = revealAll || isGuessedChar;
@@ -401,8 +406,9 @@ const Hangman = forwardRef<UndoHandle, Props>(function Hangman(
         })}
       </div>
 
-      {status === 'playing' ? (
-        <>
+      {/* Keep the same fitted rack position when feedback replaces the controls. */}
+      <div className={onComplete ? 'contents' : 'hm-controls'} data-game-contained={!onComplete || undefined}>
+        {(!revealAll || !onComplete) && <div className={onComplete ? 'contents' : 'hm-inputs'} inert={revealAll}>
           <div className="mb-2 flex bg-surface-container-lowest rounded-lg p-1 w-fit">
             <button
               type="button"
@@ -470,9 +476,8 @@ const Hangman = forwardRef<UndoHandle, Props>(function Hangman(
               </button>
             </div>
           )}
-        </>
-      ) : (
-        <div className="result-pop flex flex-col items-center gap-4">
+        </div>}
+        {revealAll && <div className="result-pop flex flex-col items-center gap-4">
           <div
             className="rounded-full px-6 py-2.5 font-title-md text-title-md font-bold text-white shadow-sm"
             style={{ backgroundColor: status === 'won' ? '#3dbea8' : '#f28b73', boxShadow: woodShadow }}
@@ -482,8 +487,8 @@ const Hangman = forwardRef<UndoHandle, Props>(function Hangman(
           <button onClick={() => pictureTurn(next)} className={pill}>
             {t('gameHangman.nextButton')}
           </button>
-        </div>
-      )}
+        </div>}
+      </div>
     </div>
   );
 
