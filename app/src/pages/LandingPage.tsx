@@ -4,18 +4,12 @@ import { Link } from 'react-router-dom';
 import BrandLogo from '../components/BrandLogo';
 import PortalLinks from '../components/PortalLinks';
 import LanguageToggle from '../components/LanguageToggle';
-import GamesDiagram from '../components/landing/GamesDiagram';
+import GameTrial, { TrialCallout } from '../components/landing/GameTrial';
 import LandingDemo from '../components/landing/LandingDemo';
 import WorksheetCollage from '../components/landing/WorksheetCollage';
 import { GAME_CATALOG } from '../lib/gameCatalog';
 import { useTrafficVisit, type LandingEntry } from '../lib/traffic';
 import FreeMaterialsDialog from '../components/landing/FreeMaterialsDialog';
-
-/**
- * 공개 랜딩(2026-10-17) — 외부 디자인 시안(docs/landing-pack)을 따라 다시 만들었다.
- * 제목·설명·버튼·탭·표는 전부 실제 HTML 이고, 이미지는 클레이 일러스트(public/landing2)만 쓴다.
- * 문구는 i18n `landing2.*`(요금·약관·사업자 정보는 기존 `landing.*` 그대로).
- */
 
 /** `**강조**` 표기를 진한 블루 글자로 */
 function rich(text: string): ReactNode {
@@ -56,49 +50,20 @@ function CheckCircle({ size = 'md', solid = false }: { size?: 'sm' | 'md'; solid
   );
 }
 
-function Arrow() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M9 5l7 7-7 7" />
-    </svg>
-  );
-}
-
 const iconTones = ['bg-[#e3eeff]', 'bg-[#fff1bd]', 'bg-[#ebe6ff]', 'bg-[#ffe6d6]', 'bg-[#ebe6ff]', 'bg-[#e3eeff]', 'bg-[#fff1bd]', 'bg-[#ffe6d6]'];
 const featureIcons = ['i-lesson', 'i-game', 'i-contest', 'i-print', 'i-book', 'i-video', 'i-online', 'i-class'];
-const typeIcons = [
-  // 뜻 고르기
-  <svg key="a" viewBox="0 0 32 32" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="6" y="4" width="20" height="24" rx="4" /><path d="M11 11h10M11 16h10M11 21h6" /></svg>,
-  // OX
-  <svg key="b" viewBox="0 0 48 32" className="h-9 w-[52px]" fill="none" strokeLinecap="round" aria-hidden="true"><circle cx="13" cy="16" r="11" fill="currentColor" /><circle cx="13" cy="16" r="5" fill="#eaf2ff" /><circle cx="35" cy="16" r="11" fill="currentColor" /><path d="M30.5 11.5l9 9M39.5 11.5l-9 9" stroke="#eaf2ff" strokeWidth="3" /></svg>,
-  // 철자 쓰기
-  <svg key="c" viewBox="0 0 32 32" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 26l1.5-6L21 6.5a3 3 0 014.5 4L12 24z M18.5 9l4.5 4.5" /></svg>,
-  // 스피드 부저
-  <svg key="d" viewBox="0 0 32 32" className="h-9 w-9" fill="currentColor" aria-hidden="true"><path d="M18 2L6 18h8l-2 12 14-18h-8z" /></svg>,
-];
-
 export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntry; game?:'wheel'|'matchup'|'quiz'; freeSlug?:string} = {}) {
   // 무료 수업자료 팝업 — /free/:slug 로 들어오면 그 자료가 바로 열린다(인스타 DM·고정 댓글 링크)
   const [freeOpen, setFreeOpen] = useState(freeSlug !== undefined);
   const closeFree = useCallback(() => { setFreeOpen(false); if (location.pathname.startsWith('/free')) history.replaceState(null, '', '/'); }, []);
   useTrafficVisit('landing',undefined,undefined,entry);
-  useEffect(()=>{ if(game) document.getElementById('try')?.scrollIntoView(); },[game]);
+  useEffect(()=>{ if(game) document.getElementById('post-demo')?.scrollIntoView(); },[game]);
   const { t } = useTranslation();
   const gameCount = GAME_CATALOG.length;
   const list = <T,>(key: string): T => t(key, { returnObjects: true }) as T;
 
-  const heroDesc = list<string[]>('landing2.hero.desc');
-  const heroBenefits = list<string[]>('landing2.hero.benefits');
-  const painCards = list<{ title: string[]; desc: string; alt: string }[]>('landing2.pain.cards');
-  const stepItems = list<{ title: string; desc: string[]; alt: string }[]>('landing2.steps.items');
   const featureCards = list<{ title: string; desc: string[] }[]>('landing2.features.cards');
   const compareRows = list<{ label: string; us: string; old: string }[]>('landing2.compare.rows');
-  const contestTypes = list<string[]>('landing2.contest.types');
-
-  const painImages = ['pain1', 'pain2', 'pain3'];
-  const painBadge = ['bg-[#dce9ff] text-[#1d63f0]', 'bg-[#ffeeb0] text-[#a5700a]', 'bg-[#e6e0ff] text-[#5b44c9]'];
-  const stepImages = ['step1', 'step2', 'step3'];
-
   const plans = [
     {
       name: t('landing.pricingFreeName'),
@@ -117,7 +82,6 @@ export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntr
   ];
 
   const focus = 'focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--lp-navy)]';
-  const primaryBtn = `inline-flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-[var(--lp-blue)] px-9 text-[clamp(19px,2.2vw,24px)] font-extrabold text-white shadow-[0_18px_36px_-14px_rgba(29,99,240,.75)] transition hover:bg-[var(--lp-blue-dark)] ${focus}`;
   const section = 'mx-auto w-full max-w-[1240px] px-5 sm:px-8';
 
   return (
@@ -126,179 +90,33 @@ export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntr
         {t('landing2.skip')}
       </a>
 
-      <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-[1920px] flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 sm:px-8 lg:min-h-[84px] lg:gap-x-5 lg:px-[4.2%]">
-          <Link to="/" className={`mr-auto flex min-w-0 items-center rounded-lg ${focus}`}>
-            <BrandLogo className="h-8 w-auto max-w-[35vw] object-contain max-[359px]:h-6 max-[359px]:[&>span]:text-base md:h-12 lg:h-[3.6rem] lg:max-w-[24vw]" />
+      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1240px] items-center gap-4 px-[4vw] py-2 md:px-8">
+          <Link to="/" className={`mr-auto flex items-center ${focus}`}>
+            <BrandLogo className="h-9 w-auto max-w-[44vw] object-contain sm:h-12" />
           </Link>
-          <PortalLinks header />
-          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <LanguageToggle className="hidden bg-white/70 md:inline-flex" />
-            <button
-              type="button"
-              onClick={() => setFreeOpen(true)}
-              className={`hidden min-h-11 items-center gap-1 rounded-xl bg-[#ffd23f] px-5 text-[18px] font-extrabold text-[var(--lp-navy)] shadow-[0_8px_18px_-10px_rgba(180,130,0,.9)] transition hover:bg-[#ffc61a] sm:inline-flex ${focus}`}
-            >
-              <span aria-hidden="true">🎁</span>
-              <span>{t('freeMaterials.button')}</span>
-            </button>
-            <Link to="/login" className={`rounded-lg py-2 text-[15px] font-semibold text-[var(--lp-navy)] hover:text-[var(--lp-blue)] sm:px-3 sm:text-[18px] ${focus}`}>
-              {t('landing.teacherLogin')}
-            </Link>
-            <Link
-              to="/login"
-              className={`inline-flex min-h-11 items-center rounded-xl border-2 border-[var(--lp-blue)] bg-white px-2 text-[15px] font-bold text-[var(--lp-blue)] transition hover:bg-[var(--lp-sky)] sm:px-6 sm:text-[18px] ${focus}`}
-            >
-              {t('landing.startShort')}
-            </Link>
+          <div className="hidden items-center gap-4 lg:flex">
+            <PortalLinks header />
+            <button type="button" onClick={() => setFreeOpen(true)} className="font-bold">{t('freeMaterials.button')}</button>
+            <LanguageToggle className="bg-[#f0f2f6]" />
           </div>
+          <Link to="/login" className={`py-2 font-bold text-[var(--lp-navy)] ${focus}`}>{t('landing.teacherLogin')}</Link>
         </div>
       </header>
 
       <main id="main">
-        {/* 좁은 화면은 머리글이 두 줄이라 무료 수업자료 입구를 본문 맨 위 띠로 둔다(스크롤하면 사라짐) */}
-        <button type="button" onClick={() => setFreeOpen(true)} className={`flex min-h-12 w-full items-center justify-center gap-2 bg-[#ffd23f] px-4 text-[16px] font-extrabold text-[var(--lp-navy)] sm:hidden ${focus}`}>
-          <span aria-hidden="true">🎁</span>{t('freeMaterials.button')} <span aria-hidden="true">→</span>
-        </button>
-        {/* A. 첫 화면 — 시안(01_hero)의 그림판 위에 글자를 실제 HTML 로 얹는다. 데스크톱은 시안과 같은 비율(cqw)로 배치하고, 좁은 화면은 세로로 쌓는다 */}
-        <section className="relative bg-white">
-          <div className="relative mx-auto w-full max-w-[1920px] [container-type:inline-size]">
-            <div className="relative z-10 px-6 pb-8 pt-8 sm:px-10 lg:absolute lg:inset-0 lg:p-0">
-              <span className="inline-flex items-center rounded-full bg-[#e5eeff] px-5 py-2.5 text-[clamp(16px,2.4vw,20px)] font-bold text-[var(--lp-navy)] lg:absolute lg:left-[4.2cqw] lg:top-[5.5cqw] lg:h-[3.6cqw] lg:px-[2.2cqw] lg:py-0 lg:text-[1.5cqw]">
-                {t('landing2.hero.tag')}
-              </span>
-              <h1 className="lp-h mt-5 text-[clamp(46px,11.5vw,84px)] !leading-[1.1] lg:absolute lg:left-[3.9cqw] lg:top-[10.8cqw] lg:mt-0 lg:text-[6.1cqw] lg:!leading-[7.4cqw]">
-                <span className="block whitespace-nowrap">{t('landing2.hero.title1')}</span>
-                <span className="block whitespace-nowrap">
-                  <span className="text-[var(--lp-blue)]">{t('landing2.hero.title2a')}</span>
-                  {t('landing2.hero.title2b')}
-                </span>
-              </h1>
-              <p className="lp-p mt-6 max-w-[560px] text-[clamp(19px,3.6vw,25px)] font-medium text-[var(--lp-muted)] lg:absolute lg:left-[4.2cqw] lg:top-[28.7cqw] lg:mt-0 lg:max-w-none lg:text-[1.95cqw] lg:leading-[3.05cqw]">
-                <Lines lines={heroDesc} />
-              </p>
-              <div className="mt-8 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8 lg:static lg:mt-0">
-                <Link
-                  to="/login"
-                  className={`${primaryBtn} lg:absolute lg:left-[4.2cqw] lg:top-[38.6cqw] lg:h-[6.1cqw] lg:min-h-0 lg:w-[27.2cqw] lg:gap-[1.2cqw] lg:rounded-[0.9cqw] lg:px-0 lg:text-[2cqw]`}
-                >
-                  {t('landing2.hero.primary')}
-                  <Arrow />
-                </Link>
-                <a
-                  href="#try"
-                  className={`inline-flex min-h-12 items-center gap-1 rounded-lg text-[clamp(18px,3vw,21px)] font-bold text-[var(--lp-blue)] underline decoration-2 underline-offset-[10px] hover:text-[var(--lp-blue-dark)] lg:absolute lg:left-[34.3cqw] lg:top-[39.6cqw] lg:min-h-0 lg:text-[1.55cqw] ${focus}`}
-                >
-                  {t('landing2.hero.secondary')}
-                  <Arrow />
-                </a>
-              </div>
-            </div>
-            {/* 그림판: 노트북·소품·마스코트·활동지. 좁은 화면에서는 오른쪽 그림 부분만 잘라 보여 준다 */}
-            <img
-              src="/landing2/hero-plate.webp"
-              alt=""
-              width={1536}
-              height={797}
-              fetchPriority="high"
-              className="block aspect-[4/3] w-full object-cover object-[74%_50%] sm:aspect-[16/9] lg:aspect-auto lg:h-auto lg:object-fill"
-            />
-            <p className="absolute bottom-[1%] right-3 text-[12px] text-[var(--lp-muted)] lg:right-[2.6cqw] lg:text-[0.85cqw]">{t('landing2.hero.mockNote')}</p>
-          </div>
-          <div className={`${section} pb-12 pt-4 lg:pb-14`}>
-            <ul className="mx-auto grid max-w-[960px] gap-4 sm:grid-cols-3">
-              {heroBenefits.map((b) => (
-                <li key={b} className="flex items-center justify-center gap-4 text-[clamp(18px,2vw,22px)] font-bold text-[var(--lp-navy)] sm:justify-start">
-                  <CheckCircle />
-                  {b}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* B. 선생님의 어려움 */}
-        <section className="bg-[var(--lp-ivory)]">
-          <div className={`${section} py-20 md:py-28`}>
-            <div className="mx-auto max-w-[900px] text-center">
-              <p className="text-[clamp(18px,2vw,24px)] font-extrabold text-[var(--lp-blue)]">{t('landing2.pain.eyebrow')}</p>
-              <h2 className="lp-h mt-4 text-[clamp(36px,5.2vw,68px)]">
-                <Lines lines={list<string[]>('landing2.pain.title')} />
-              </h2>
-              <p className="lp-p mt-7 text-[clamp(17px,1.8vw,22px)] text-[var(--lp-muted)]">
-                <Lines lines={list<string[]>('landing2.pain.desc')} />
-              </p>
-            </div>
-            <div className="mt-14 grid gap-6 md:grid-cols-3">
-              {painCards.map((c, i) => (
-                <article key={i} className="lp-card relative flex flex-col overflow-hidden">
-                  <span className={`absolute left-6 top-6 z-10 flex h-14 w-14 items-center justify-center rounded-full text-[22px] font-black ${painBadge[i]}`}>0{i + 1}</span>
-                  <div className="bg-white px-4 pt-6">
-                    <img src={`/landing2/${painImages[i]}.webp`} alt={c.alt} loading="lazy" width={960} height={720} className="mx-auto aspect-[4/3] w-full object-contain mix-blend-multiply" />
-                  </div>
-                  <div className="flex-1 px-7 pb-9 pt-3">
-                    <h3 className="lp-h text-[clamp(25px,2.4vw,32px)] !leading-[1.3]">
-                      <Lines lines={c.title} />
-                    </h3>
-                    <p className="lp-p mt-4 text-[clamp(17px,1.5vw,19px)] text-[var(--lp-muted)]">{c.desc}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* C. 3단계 */}
-        <section className="bg-[var(--lp-soft)]">
-          <div className={`${section} py-20 md:py-28`}>
-            <h2 className="lp-h text-center text-[clamp(36px,5.2vw,68px)]">{t('landing2.steps.title')}</h2>
-            <ol className="mt-14 grid gap-8 lg:grid-cols-3 lg:gap-10">
-              {stepItems.map((s, i) => (
-                <li key={i} className="lp-card relative px-6 pb-10 pt-8 text-center">
-                  <img src={`/landing2/${stepImages[i]}.webp`} alt={s.alt} loading="lazy" width={960} height={720} className="mx-auto aspect-[4/3] w-full max-w-[420px] object-contain mix-blend-multiply" />
-                  <span className="mx-auto mt-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#3f7dff] text-[28px] font-black text-white shadow-[0_12px_24px_-10px_rgba(63,125,255,.8)]">{i + 1}</span>
-                  <h3 className="lp-h mt-5 text-[clamp(28px,2.8vw,36px)]">{s.title}</h3>
-                  <p className="lp-p mx-auto mt-4 max-w-[360px] text-[clamp(17px,1.45vw,19px)] text-[var(--lp-muted)]">
-                    <Lines lines={s.desc} />
-                  </p>
-                  {i < 2 && (
-                    <span className="absolute -right-[26px] top-[28%] z-10 hidden h-12 w-12 items-center justify-center rounded-full bg-white text-[var(--lp-blue)] shadow-md lg:flex" aria-hidden="true">
-                      <Arrow />
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* D. 실시간 보카 대회 */}
-        <section className="bg-white">
-          <div className="grid lg:grid-cols-[1.08fr_1fr]">
-            <div className="relative min-h-[380px] lg:min-h-[680px]">
-              <img src="/landing2/contest.webp" alt={t('landing2.contest.alt')} loading="lazy" width={896} height={1200} className="absolute inset-0 h-full w-full object-cover object-[50%_35%]" />
-            </div>
-            <div className="flex flex-col justify-center px-6 py-14 sm:px-12 lg:py-20 lg:pl-14 lg:pr-[max(2rem,calc((100vw-1240px)/2))]">
-              <p className="text-[clamp(18px,1.9vw,22px)] font-extrabold text-[var(--lp-blue)]">{t('landing2.contest.eyebrow')}</p>
-              <h2 className="lp-h mt-4 text-[clamp(38px,4.6vw,64px)]">
-                <Lines lines={list<string[]>('landing2.contest.title')} />
-              </h2>
-              <p className="lp-p mt-7 text-[clamp(18px,1.8vw,22px)] font-medium text-[var(--lp-ink)]">
-                <Lines lines={list<string[]>('landing2.contest.p1')} />
-              </p>
-              <hr className="my-6 border-[var(--lp-sky2)]" />
-              <p className="lp-p text-[clamp(18px,1.8vw,22px)] font-medium text-[var(--lp-ink)]">{rich(t('landing2.contest.p2'))}</p>
-              <ul className="mt-8 grid gap-3 sm:grid-cols-2">
-                {contestTypes.map((ty, i) => (
-                  <li key={ty} className="flex min-h-[72px] items-center gap-4 rounded-2xl bg-[#e8f0ff] px-5 text-[clamp(18px,1.8vw,22px)] font-extrabold text-[var(--lp-navy)]">
-                    <span className="flex w-12 shrink-0 justify-center text-[var(--lp-blue)]">{typeIcons[i]}</span>
-                    {ty}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
+        <GameTrial />
+        <div className="bg-[#f6faff] px-[4vw] pb-6"><TrialCallout /></div>
+        {game && (
+          <section id="post-demo" className={`${section} scroll-mt-24 py-12`}>
+            <LandingDemo initialTab={game} />
+            <div className="mt-6 text-center"><Link to="/login?from=landing-signup" className="font-bold text-primary">{t('landing2.demo.createOwn')}</Link></div>
+          </section>
+        )}
+        <div className="mx-auto max-w-xl px-5 text-center lg:hidden">
+          <PortalLinks />
+          <button type="button" onClick={() => setFreeOpen(true)} className="min-h-12 font-bold text-primary">{t('freeMaterials.button')}</button>
+        </div>
 
         {/* E. 활동지·워크북 */}
         <section className="overflow-hidden bg-white">
@@ -322,36 +140,6 @@ export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntr
               </span>
             </div>
             <WorksheetCollage />
-          </div>
-        </section>
-
-        {/* F. 단어장 재활용과 게임 */}
-        <section className="bg-[var(--lp-soft)]">
-          <div className={`${section} py-20 md:py-28`}>
-            <div className="mx-auto mb-14 max-w-[1000px] text-center">
-              <h2 className="lp-h text-[clamp(36px,5vw,66px)]">
-                <Lines lines={list<string[]>('landing2.games.title')} />
-              </h2>
-              <p className="lp-p mt-6 text-[clamp(17px,1.8vw,22px)] text-[var(--lp-muted)]">
-                <Lines lines={list<string[]>('landing2.games.desc')} />
-              </p>
-            </div>
-            <GamesDiagram />
-          </div>
-        </section>
-
-        {/* G. 직접 체험 */}
-        <section id="try" className="scroll-mt-24 bg-white">
-          <div className={`${section} py-20 md:py-28`}>
-            <div className="mx-auto mb-10 max-w-[860px] text-center">
-              <p className="text-[clamp(18px,1.9vw,22px)] font-extrabold text-[var(--lp-blue)]">{t('landing2.demo.eyebrow')}</p>
-              <h2 className="lp-h mt-3 text-[clamp(36px,4.6vw,62px)]">{t('landing2.demo.title')}</h2>
-              <p className="lp-p mt-5 text-[clamp(17px,1.8vw,22px)] text-[var(--lp-muted)]">
-                <Lines lines={list<string[]>('landing2.demo.desc')} />
-              </p>
-            </div>
-            <LandingDemo initialTab={game} />
-            {game && <div className="mt-6 text-center"><Link to="/login" className={primaryBtn}>{t('landing2.demo.createOwn')}</Link></div>}
           </div>
         </section>
 
@@ -494,21 +282,7 @@ export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntr
           </div>
         </section>
 
-        {/* 마무리 체험 버튼 */}
-        <section className="bg-[var(--lp-soft)] pb-20 md:pb-28">
-          <div className={section}>
-            <div className="relative overflow-hidden rounded-[40px] bg-gradient-to-br from-[#e3eeff] via-[#f3f7ff] to-[#eef4ff] px-7 py-14 text-center md:px-16 md:py-20">
-              <img src="/landing2/m-trophy.webp" alt="" loading="lazy" className="pointer-events-none absolute bottom-0 left-[3%] hidden w-[150px] drop-shadow-xl lg:block" />
-              <img src="/landing2/m-cheer.webp" alt="" loading="lazy" className="pointer-events-none absolute bottom-0 right-[3%] hidden w-[150px] drop-shadow-xl lg:block" />
-              <h2 className="lp-h text-[clamp(32px,4.4vw,56px)]">{t('landing.ctaTitle')}</h2>
-              <p className="lp-p mx-auto mt-4 max-w-[640px] text-[clamp(17px,1.8vw,21px)] text-[var(--lp-muted)]">{t('landing.ctaDesc')}</p>
-              <Link to="/login" className={`${primaryBtn} mt-9`}>
-                {t('landing2.hero.primary')}
-                <Arrow />
-              </Link>
-            </div>
-          </div>
-        </section>
+        <div className="bg-[var(--lp-soft)] px-[4vw] pb-10"><TrialCallout /></div>
       </main>
 
       <footer className="border-t border-[#e8ecf4] bg-white py-12 text-center text-[15px] leading-6 text-[#6a7590]">

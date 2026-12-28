@@ -50,7 +50,7 @@ export default function AuthPage() {
     return () => { active=false; window.clearTimeout(timer); };
   },[code,linkCode,visitor]);
   const { sessionReplaced } = useAuth();
-  const [mode, setMode] = useState<Mode>(linkCode ? 'signup' : 'login');
+  const [mode, setMode] = useState<Mode>(() => linkCode || new URLSearchParams(window.location.search).get('from') === 'landing-signup' ? 'signup' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
