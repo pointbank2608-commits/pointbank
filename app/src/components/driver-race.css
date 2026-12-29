@@ -1,5 +1,6 @@
 .driver-race {
   min-height:100dvh; display:grid; grid-template-rows:auto minmax(36dvh,1fr) auto;
+  container-type:inline-size;grid-template-columns:minmax(0,1fr);
   background:#101e42; color:white; font-weight:800; isolation:isolate;
 }
 .driver-race header {
@@ -15,7 +16,7 @@
   position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;pointer-events:none;
   font-size:clamp(16px,4.5vw,23px);font-variant-numeric:tabular-nums;
 }
-.driver-hud b { padding:.28em .8em;background:#0e2154ed;border:2px solid white;border-radius:24px;box-shadow:0 3px 0 #10295c44 }
+.driver-hud b { white-space:nowrap;padding:.28em .8em;background:#0e2154ed;border:2px solid white;border-radius:24px;box-shadow:0 3px 0 #10295c44 }
 .driver-hud b[data-urgent=true] { background:#c82245 }
 .driver-clock { position:absolute;inset:auto 0 0;height:6px;background:#0005 }
 .driver-clock div { height:100%;background:#ffde41;transition:width .25s linear }
@@ -25,7 +26,8 @@
 }
 .driver-status { color:#bddeff;font-size:clamp(14px,3.8vw,18px);line-height:1.35 }
 .driver-status[data-result=win] { color:#76ffcb }
-.driver-status[data-result=miss] { color:#ffcf95 }
+.driver-hud .driver-boost { color:#15255d;background:#ffeb55;box-shadow:0 0 18px #ffe951 }
+.driver-road[data-boost=true]::before { animation-duration:.24s }
 .driver-panel h1 { margin:0;white-space:pre-line;overflow-wrap:anywhere;font-size:clamp(20px,5.7vw,31px);line-height:1.32;font-weight:900 }
 .driver-options { display:flex;gap:9px;align-items:stretch }
 .driver-options button {
@@ -38,12 +40,18 @@
 .driver-options button b { flex:none;background:#155cce;color:#fff;border-radius:50%;width:1.55em;line-height:1.55;text-align:center;font-size:.86em }
 .driver-options button:active:not(:disabled),.driver-options button[aria-pressed=true] { background:#ffe470;box-shadow:0 4px #db8919 }
 .driver-options button[aria-pressed=true] b { background:#874006 }
-.driver-options button[data-wrong=true] { background:#ffcecf;box-shadow:0 4px #d34e66 }
-.driver-options button[data-correct=true] { background:#81ffce;box-shadow:0 4px #12a67c }
 .driver-options[data-long=true] { flex-direction:column }
 .driver-options[data-long=true] button { min-height:54px;padding:7px 10px;justify-content:flex-start;text-align:left }
-@media(max-width:540px) {
+@container (max-width:540px) {
   .driver-options[data-long=false] button { flex-direction:column }
+}
+@container (max-width:360px) {
+  .driver-race header { font-size:clamp(12px,4cqw,14px);gap:5px;padding-inline:8px }
+  .driver-hud { font-size:clamp(12px,4.25cqw,15px);inset-inline:6px }
+  .driver-hud b { padding-inline:.5em }
+  .driver-options button { font-size:clamp(16px,5cqw,18px);padding-inline:2px }
+  .driver-panel h1 { font-size:22px }
+  .driver-status { font-size:14px }
 }
 @media(orientation:landscape) and (max-height:600px) {
   .driver-race { grid-template-columns:55% 45%;grid-template-rows:auto 1fr }

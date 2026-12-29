@@ -6,9 +6,19 @@ import ts from 'typescript'
 import {convert} from '../../src/lib/partyMaterials.js'
 const source=readFileSync('src/lib/liveParty.ts','utf8')
 const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}})
-const {initialPlan,prepareSeries,gameOf,nextPartyStep,boostMs,raceRows,materialQuestions}=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputText).toString('base64'))
+const {initialPlan,prepareSeries,gameOf,nextPartyStep,gateComplete,boostMs,raceRows,materialQuestions}=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputText).toString('base64'))
 // All classic scripts share one scope. Catch duplicate global declarations.
 new Script(['world','kart','view','track'].map(name=>readFileSync('public/live-party/'+name+'.js','utf8')).join('\n;\n'))
+// A late update and a new gate must not restart or cut short an earned boost.
+const view=readFileSync('public/live-party/view.js','utf8')
+const kartBoost=new Script('let lastRace=1; ('+view.slice(view.indexOf('function kartBoost('),view.indexOf('function exhaust('))+')').runInNewContext()
+const kart={},gate={id:1,q:1,elapsed:1000,receivedAt:1000}
+const hit={boost:4000,streak:1,pickedAt:1000}
+assert.equal(kartBoost(kart,hit,gate,1000),1)
+assert.equal(kartBoost(kart,hit,gate,1700),1)
+assert.equal(kartBoost(kart,{boost:0},{...gate,q:2},3500),1)
+assert.equal(kartBoost(kart,{boost:0},{...gate,q:2},5000),0)
+assert.equal(kartBoost(kart,hit,gate,5500),0)
 const items=Array.from({length:12},(_,i)=>({word:'word'+i,meaning:'뜻'+i}))
 for(const kind of ['word','sentence']){
   const qs=materialQuestions(convert({id:'m',items,kind}))
@@ -37,11 +47,18 @@ for(const plan of [initialPlan,initialPlan.slice().reverse(),initialPlan.slice(0
   }
   assert.equal(step.phase,'final')
   assert.equal(progress.filter(x=>x==='leaderboard').length,plan.length-1)
-  for(const phase of ['question','reveal'])assert.equal(progress.filter(x=>x===phase).length,series.length)
+  assert.equal(progress.filter(x=>x==='question').length,series.length)
+  assert.equal(progress.filter(x=>x==='reveal').length,series.filter(q=>gameOf(q)==='quiz').length)
+  series.forEach((q,i)=>assert.equal(nextPartyStep(series,i,'question').phase==='reveal',gameOf(q)==='quiz'))
 }
 assert.equal(JSON.stringify(pool),original)
 assert.deepEqual([1,2001,4001,6001].map(n=>boostMs(n,1)),[4000,3000,2000,1000])
 const players=Array.from({length:10},(_,i)=>({id:'p'+i,nickname:'학생'+i}))
+const picks=players.map(p=>({player_id:p.id}))
+assert.equal(gateComplete([],[],10),false)
+assert.equal(gateComplete(players,picks.slice(1),2),false)
+assert.equal(gateComplete(players,picks.slice(1),0),true)
+assert.equal(gateComplete(players,picks,7),true)
 const answers=players.flatMap(({id},i)=>[0,1,2,3,4].map(j=>({player_id:id,q_index:j,points:i<2?200:0,correct:i<2,answered_at:new Date(1000).toISOString()})))
 const rows=raceRows(players,answers,0,4,0)
 assert.equal(rows.length,10)

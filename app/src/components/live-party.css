@@ -21,7 +21,17 @@
 .party-art.race{background-position:right 30%}
 .party-art b{color:white;background:#303384ed;padding:.25em .65em;border-radius:24px;font-size:1.12em;font-weight:400}
 .party-art.race b{background:#a82c5c}
-.party-art button{padding:0;line-height:1.1;font-size:1.45em;background:white;width:1.35em;height:1.35em;border-radius:50%}
+.party-modes{display:grid;grid-template-columns:1fr 1fr .75fr;gap:.4em}
+.party-modes button{min-height:46px;padding:.4em .15em;word-break:keep-all}
+.party-modes button[aria-pressed=true]{color:white;border-color:#4531ce;background:#5742de;box-shadow:0 3px #332497}
+@container (min-width:640px){
+  .party-panel article:only-child{display:grid;grid-template-columns:40% minmax(0,1fr);column-gap:1em;align-items:center}
+  .party-panel article:only-child .party-art{grid-row:1/4;align-self:stretch}
+}
+@container (max-width:400px){
+  .party-modes{grid-template-columns:1fr 1fr}
+  .party-modes button:last-child{grid-column:1/-1}
+}
 .party button.party-start{background:#ffdb36;font-size:1.32em;border:3px solid #fff3ac;color:#492470;box-shadow:0 5px #e98028;align-self:stretch}
 .party button.party-start:hover{background:#ffe35f}
 .party-qr{width:min(100%,32vh,340px);margin:auto;border:10px solid white;box-shadow:0 3px 20px #2425741f}

@@ -1,6 +1,6 @@
 import {PartyLobby,type PartyLibrary} from './PartyLobby'
 import PartyRace from './PartyRace'
-import {gameOf,gameNames,nextPartyStep} from '../lib/liveParty'
+import {gameOf,gameNames,gateComplete,nextPartyStep} from '../lib/liveParty'
 import './quiz-show.css';
 import {useGameHistory,useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock} from '../context/GameHistoryContext';
 import {useCallback, useMemo, useRef, useState} from 'react';
@@ -124,7 +124,7 @@ export default function QuizShowHost({ library, title, questions, classId, templ
 
   // 발표 중 슬라이드를 오가거나 새로고침해도 열려 있던 대회(같은 템플릿, 3시간 안)를 그대로 이어서 진행한다.
   useGameHistoryEffect(() => {
-    if (!templateId) return;
+    if (!templateId || preview) return;
     let cancelled = false;
     void supabase
       .from('live_sessions')
@@ -144,7 +144,7 @@ export default function QuizShowHost({ library, title, questions, classId, templ
     return () => {
       cancelled = true;
     };
-  }, [templateId], false, "app/src/components/QuizShowHost.tsx:effect3");
+  }, [templateId,preview], false, "app/src/components/QuizShowHost.tsx:effect3");
 
   /* ---------- 불러오기·실시간 ---------- */
   const refresh = useCallback(async (sid: string) => {
@@ -326,6 +326,17 @@ export default function QuizShowHost({ library, title, questions, classId, templ
     phase === 'question' && startLocal != null && current?.kind !== 'buzzer'
       ? Math.min(secs, Math.max(0, Math.ceil(secs - (now - startLocal) / 1000)))
       : null;
+  const racing = gameOf(current)==='race'
+  const passed = racing && (phase==='reveal' ||
+    (phase==='question' && gateComplete(players,currentAnswers,remaining)))
+  const finishGate = racing && gameOf(qs[qIndex+1])!=='race'
+  useGameHistoryEffect(()=>{
+    if(!passed || busy || error || !session) return
+    // Give the last kart time to cross. Stable dependencies keep polling
+    // and clock ticks from repeatedly postponing the same transition.
+    const timer=clock.setTimeout(next,finishGate?1250:650)
+    return ()=>clock.clearTimeout(timer)
+  },[passed,busy,error,session?.id,qIndex,phase,finishGate,clock],false,'quizshow-race-gate')
   // 듣기 라운드: 문제가 열릴 때 한 번 읽어 준다(다시 듣기 버튼도 있음)
   useGameHistoryEffect(() => {
     if (phase === 'question' && current?.style === 'listen' && current.speak) {
@@ -354,11 +365,11 @@ export default function QuizShowHost({ library, title, questions, classId, templ
   }, [answerCount, phase, current?.kind, sfx.buzz], false, "app/src/components/QuizShowHost.tsx:effect10");
   const timeUpFor = useRef(-1);
   useGameHistoryEffect(() => {
-    if (remaining === 0 && timeUpFor.current !== qIndex) {
+    if (!racing && remaining === 0 && timeUpFor.current !== qIndex) {
       timeUpFor.current = qIndex;
       playSfx(sfx.timeUp);
     }
-  }, [remaining, qIndex, sfx.timeUp], false, "app/src/components/QuizShowHost.tsx:effect11");
+  }, [remaining, qIndex, sfx.timeUp,racing], false, "app/src/components/QuizShowHost.tsx:effect11");
   const prevPhase = useRef(phase);
   useGameHistoryEffect(() => {
     if (phase !== prevPhase.current) {
@@ -433,7 +444,7 @@ export default function QuizShowHost({ library, title, questions, classId, templ
         <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>group</span>
         {t('liveQuiz.participating', { count: players.length })}
       </span>
-      <button type="button" onClick={endContest} className="rounded-full px-3 py-1 text-white/60 hover:bg-white/10 hover:text-white">
+      <button type="button" disabled={busy} onClick={endContest} className="rounded-full px-3 py-1 text-white/60 hover:bg-white/10 hover:text-white">
         {t('liveQuiz.end')}
       </button>
     </div>
@@ -563,10 +574,10 @@ export default function QuizShowHost({ library, title, questions, classId, templ
 
   if (!current) return null;
   const revealed = phase === 'reveal';
-  if(gameOf(current)==='race')return <div className={stage}>
+  if(racing)return <div className={stage}>
     {header}
-    <PartyRace session={session} players={players} answers={answers} remaining={remaining??0} preview={preview}/>
-    {revealed?footer(afterReveal):footer(t('liveQuiz.reveal'),'visibility')}
+    <PartyRace session={session} players={players} answers={answers} remaining={remaining??0} preview={preview} passed={passed}/>
+    {error&&footer('다시 연결','refresh')}
   </div>
   const counts = (current.choices ?? ['O', 'X']).map((_, i) => currentAnswers.filter((a) => a.choice === i).length);
 

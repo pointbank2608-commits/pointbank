@@ -43,7 +43,7 @@ export default function PartyPlaza({session,qr,players,busy,preview,ready,error,
   const board=<div className={'cb-plaza'+(standalone?' live':'')}>
     <div className="pl-surface">
       <header>
-        <div className="brand"><svg viewBox="0 0 40 28" aria-hidden="true"><path fill="#fff" stroke="#fff" d="M11 3Q5 3 3 12L1 21Q2 29 9 24L14 19H26L31 24Q38 29 39 21L37 12Q35 3 29 3Z"/><path stroke="#3945ae" strokeWidth="3.5" d="M8 12h8m-4-4v8"/><circle cx="26" cy="13" r="2.4" fill="#fd436f" stroke="none"/><circle cx="31" cy="9" r="2.4" fill="#04c7ae" stroke="none"/></svg> CLASSBANK <em>LIVE</em></div>
+        <div className="brand"><svg viewBox="0 0 40 28" aria-hidden="true"><path fill="#fff" stroke="#fff" d="M11 3Q5 3 3 12L1 21Q2 29 9 24L14 19H26L31 24Q38 29 39 21L37 12Q35 3 29 3Z"/><path stroke="#3945ae" strokeWidth="3.5" d="M8 12h8m-4-4v8"/><circle cx="26" cy="13" r="2.4" fill="#fd436f" stroke="none"/><circle cx="31" cy="9" r="2.4" fill="#04c7ae" stroke="none"/></svg> 수업뚝딱 <em>LIVE</em></div>
         <div className="tools">
           <button className="icon" aria-label={sound?'소리 끄기':'소리 켜기'} onClick={()=>setGameSoundOn(!sound)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path d={sound?'M16 9q3 3 0 6M19 6q6 6 0 12':'M16 9l6 6m0-6-6 6'}/></svg>

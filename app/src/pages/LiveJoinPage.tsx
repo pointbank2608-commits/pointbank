@@ -39,12 +39,18 @@ export default function LiveJoinPage() {
   const [text, setText] = useState('');
   const [pending, setPending] = useState<number | 'text' | 'buzz' | null>(null);
   const offsetRef = useRef(0);
+  const lastResponse = useRef(0);
+  const request = useRef(0);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     if (!token) return;
+    const id=++request.current;
     try {
       const s = await liveState(token);
+      // A slower poll must not undo a committed pick or rewind the next gate.
+      if(id<lastResponse.current)return;
+      lastResponse.current=id;
       if (s.error === 'no_player') {
         // 선생님이 내보냈거나 대회가 새로 열림
         forgetLiveToken(code);
@@ -87,6 +93,7 @@ export default function LiveJoinPage() {
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onVisible);
     return () => {
+      lastResponse.current=++request.current;
       window.clearInterval(poll);
       void supabase.removeChannel(ch);
       document.removeEventListener('visibilitychange', onVisible);
@@ -102,7 +109,9 @@ export default function LiveJoinPage() {
 
   // 문제가 바뀌면 입력칸 비우기
   const qKey = `${state?.phase}:${state?.q_index}`;
+  const activeQuestion=useRef(qKey);
   useEffect(() => {
+    activeQuestion.current=qKey;
     setText('');
     setPending(null);
     setError(null);
@@ -147,14 +156,16 @@ export default function LiveJoinPage() {
   }
 
   async function submit(choice: number | null, answerText: string | null, kind: 'choice' | 'text' | 'buzz') {
-    if (!token || !state) return;
+    if (!token || !state || pending!=null) return;
     setPending(kind === 'choice' ? choice : kind);
     setError(null);
     try {
       await liveSubmit(token, state.q_index, choice, answerText);
+      if (activeQuestion.current!==qKey) return;
       if ('vibrate' in navigator) navigator.vibrate?.(60);
       await load();
     } catch (e) {
+      if (activeQuestion.current!==qKey) return;
       setError(t(liveErrorKey(e)));
       setPending(null);
       void load();
@@ -283,10 +294,10 @@ export default function LiveJoinPage() {
     );
   }
 
-  // Keep the same 3D scene mounted through submission, reveal and the next lap.
+  // Keep the track mounted across gates.
   if (gameOf(q)==='race' && q.kind==='choice' && q.choices?.length) {
     return <DriverRace state={state} now={now + offsetRef.current} error={error}
-      pending={typeof pending==='number'?pending:null}
+      pending={qKey===activeQuestion.current&&typeof pending==='number'?pending:null}
       onPick={i=>void submit(i,null,'choice')}/>
   }
 

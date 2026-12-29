@@ -15,6 +15,19 @@ for(let i=0;i<3;i++){
 }
 function setLine(obj,s){obj.position.set(path(s),0,-s);obj.rotation.y=yaw(s)}
 let prevDraw=0,lastRace=-1
+let roadDistance=0,gateNumber=-1,gateCrossedAt=null
+// A new question changes the signs, never the road position. Carry earned
+// acceleration across the boundary without restarting it on a state refresh.
+function kartBoost(k,racer,data,now){
+ if(lastRace!==data.id||k.boostUntil===undefined){k.boostGate=-1;k.boostUntil=0}
+ if(racer.boost>0&&k.boostGate!==data.q){
+  k.boostGate=data.q
+  const age=Math.max(0,data.elapsed+now-data.receivedAt-racer.pickedAt)
+  k.boostUntil=Math.max(k.boostUntil,now+racer.boost-age)
+  k.tier=racer.streak>=5?3:racer.streak>=3?2:1
+ }
+ return now<k.boostUntil?k.tier:0
+}
 function exhaust(k,t,tier){
  k.flames.visible=tier>0
  if(!tier)return
@@ -29,7 +42,7 @@ function exhaust(k,t,tier){
   jet.material=mat(core?0xfff9bd:tier===1?0x00dbff:0xff7619)
  }
 }
-function drawWorld(data,host,t,progress,localPick){
+function drawWorld(data,host,t,localPick){
  const dt=Math.min(.12,t-prevDraw);prevDraw=t
  const idle=!data||data.game==='quiz'||['lobby','end'].includes(data.phase),portrait=cam.aspect<1
  startLine.visible=idle;liveGate.visible=!idle&&data.phase==='ask';endLine.visible=!idle
@@ -48,19 +61,25 @@ function drawWorld(data,host,t,progress,localPick){
   cam.position.set(.12,portrait?2.75:2.2,portrait?7.9:7.64)
   cam.lookAt(portrait?0:.78,portrait?-.87:-.19,-5.5)
  }else{
-  const ask=data.phase==='ask',reveal=data.phase==='reveal',pre=data.phase==='count'
-  const p=pre?0:progress
-  const base=data.q*140%circuit
-  const from=host?84:data.revealFrom
-  dist=base+(pre?0:ask?p*84:from+p*(140-from))
-  const elapsed=ask?p*data.ms:(host?data.questionMs:0)+p*data.ms
-  // The camera follows the pack. Bank each kart's earned acceleration continuously.
-  const travel=data.players.reduce((sum,r)=>sum+r.total-Math.max(0,r.boost+(r.pickedAt??0)-elapsed),0)
-  dist+=travel/data.players.length*.0015
-  const offset=data.players.reduce((sum,r)=>sum+r.total-r.boost,0)/data.players.length*.0015
-  endLine.visible=data.q===data.size-1
-  setLine(endLine,base+140-24+(reveal?travel/data.players.length*.0015:offset));setLine(liveGate,base+84+offset)
-  liveGate.position.x+=data.lanes===2?2:0
+  const now=t*1000
+  if(lastRace!==data.id)roadDistance=0
+  if(lastRace!==data.id||gateNumber!==data.q){gateNumber=data.q;gateCrossedAt=null}
+  if(data.passed&&gateCrossedAt===null)gateCrossedAt=t
+  const crossing=gateCrossedAt===null?0:t-gateCrossedAt
+  let boosted=0
+  for(const r of data.players){
+   const k=cars[r.i]
+   k.activeTier=kartBoost(k,r,data,now)
+   if(k.activeTier)boosted++
+  }
+  const accelerating=host?boosted/data.players.length:Number(!!cars[data.me].activeTier)
+  roadDistance=(roadDistance+dt*(14+accelerating*11))%circuit
+  dist=roadDistance
+  const approach=Math.min(1,(data.elapsed+now-data.receivedAt)/data.ms)
+  const ahead=(host?24:16)-approach*6
+  liveGate.visible=crossing<.65
+  endLine.visible=data.q===data.size-1&&crossing>0&&crossing<1.25
+  setLine(endLine,dist+35-crossing*38)
   posts[3].visible=data.lanes!==2
   arches.forEach(({beam,pad},i)=>{
    beam.material=pad.material=mat(i===localPick?0xffaa00:B)
@@ -72,20 +91,15 @@ function drawWorld(data,host,t,progress,localPick){
   let myBoost=false
   for(const [index,racer] of order.entries()){
    const {i}=racer,k=cars[i]
-   const age=racer.ready?Math.max(0,elapsed-racer.pickedAt):Infinity
-   const activeBoost=age<racer.boost
-   if(i===data.me)myBoost=activeBoost
-   const tier=activeBoost?(racer.streak>=5?3:racer.streak>=3?2:1):0
+   const tier=k.activeTier
+   if(i===data.me)myBoost=tier>0
    const chosen=i===data.me?localPick:(racer.ready?racer.lane:null)
    const grid=data.players.length===1?0:((i%3)-1)*3.85
-   let target=pre||chosen==null?grid:(chosen-(data.lanes-1)/2)*3.85
-   if(reveal)target+=(grid-target)*Math.min(1,progress*3)
-   const surge=activeBoost?Math.min(1,age/360,(racer.boost-age)/510):0
-   const slow=racer.good===false&&age<1250?sin(PI*age/1250):0
+   const target=chosen==null||crossing>.65?grid:(chosen-(data.lanes-1)/2)*3.85
    // A tied start is a grid, not a single file. Keep the adjacent karts in view.
    const leadIndex=order.findIndex(r=>r.rank===racer.rank)
-   const position=!host&&ask?leadIndex+Math.floor((index-leadIndex)/3):index
-   const behind=position*2.46-surge*(1.35+.25*tier)+slow*.95
+   const position=!host?leadIndex+Math.floor((index-leadIndex)/3):index
+   const behind=position*2.46-(tier?1.35+.25*tier:0)
    if(lastRace!==data.id||k.behind===undefined)k.behind=behind
    k.behind+=(behind-k.behind)*(1-Math.exp(-dt*6))
    const z=dist-k.behind
@@ -98,6 +112,9 @@ function drawWorld(data,host,t,progress,localPick){
    k.wheels.forEach(w=>w.rotation.x=z*2.75)
   }
   lastRace=data.id
+  const focus=host?dist:-cars[data.me].u.position.z
+  setLine(liveGate,focus+ahead-crossing*(host?52:38))
+  liveGate.position.x+=data.lanes===2?2:0
   if(host){
    const depth=(data.players.length-1)*2.46
    const back=9+depth*1.1

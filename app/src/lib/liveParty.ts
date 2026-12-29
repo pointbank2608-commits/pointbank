@@ -62,10 +62,15 @@ export function prepareSeries(plan:Plan[], sources:Map<string,LiveQuestion[]>):L
 }
 
 export function nextPartyStep(qs:LiveQuestion[],index:number,phase:string) {
-  if(phase==='question') return {phase:'reveal',index} as const
+  if(phase==='question' && gameOf(qs[index])!=='race') return {phase:'reveal',index} as const
   if(index+1>=qs.length) return {phase:'final',index} as const
-  if(phase==='reveal' && gameOf(qs[index])!==gameOf(qs[index+1])) return {phase:'leaderboard',index} as const
+  if((phase==='question'||phase==='reveal') && gameOf(qs[index])!==gameOf(qs[index+1])) return {phase:'leaderboard',index} as const
   return {phase:'question',index:index+1} as const
+}
+
+// The host advances the whole field together. No input is needed from the teacher.
+export function gateComplete(players:LivePlayer[],answers:LiveAnswer[],remaining:number|null) {
+  return remaining===0 || (players.length>0 && players.every(p=>answers.some(a=>a.player_id===p.id)))
 }
 
 export function boostMs(ms:number,streak:number) {
@@ -78,13 +83,12 @@ export function boostMs(ms:number,streak:number) {
 export function driverGrid(state:LiveStudentState) {
   const race=state.race
   const grid=race?.grid?.some(r=>r.me)?race.grid:[{slot:0,me:true,rank:1,score:0}]
-  const reveal=state.phase==='reveal'
-  const streak=reveal && state.my_answer?.correct ? race?.streak ?? 0 : 0
+  const streak=state.my_answer?.correct ? race?.streak ?? 0 : 0
   const boost=race?.pickedMs!=null?boostMs(race.pickedMs,streak):0
   const players=grid.map(({slot,me,rank,score},index)=>({
     i:state.players>10?index:slot, rank, name:String(slot+1), total:score*4,
     ready:me && !!state.my_answer, boost:me?boost:0, streak:me?streak:0,
-    pickedAt:0, lane:null
+    pickedAt:me?race?.pickedMs??0:0, lane:null
   }))
   const own=players[grid.findIndex(r=>r.me)]
   const [number,size]=state.question?.round?.match(/(\d+)\/(\d+)/)?.slice(1).map(Number)??[]
@@ -103,7 +107,7 @@ export function raceRows(players:LivePlayer[],answers:LiveAnswer[],first:number,
     const answer=byPlayer.get(p.id+':'+index)
     const pickedAt=answer?Math.max(0, Date.parse(answer.answered_at)-started):0
     const boost=boostMs(pickedAt,streak)
-    // Keep the selected lane private until answers are revealed.
+    // The board never shows which lane another student chose.
     return {i,name:p.nickname,score,ready:!!answer,pickedAt,boost,streak,total:score*4,rank:0,lane:null}
   }).sort((a,b)=>b.score-a.score).map((row,_,all)=>({...row,rank:all.findIndex(r=>r.score===row.score)+1}))
 }

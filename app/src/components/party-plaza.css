@@ -15,7 +15,7 @@
   user-select:none;
   header,.tools,.brand,.line,.scan,.code,button,.slot{display:flex;align-items:center;gap:.55em}
   header{position:absolute;inset:0;height:10%;padding:0 2.55cqw;justify-content:space-between;z-index:4;pointer-events:none}
-  .brand{font:italic 1000 1.12em Arial;letter-spacing:-.045em;text-shadow:0 .09em .2em #15377177}
+  .brand{font:italic 700 1.12em PartyJua,sans-serif;white-space:nowrap;letter-spacing:-.045em;text-shadow:0 .09em .2em #15377177}
   em{background:#fe375b;font:bold .68em Arial,sans-serif;letter-spacing:.07em;border-radius:.4em;padding:.31em .58em}
   button,a,input{font:inherit;pointer-events:auto;touch-action:manipulation}
   button{border:none;border-radius:.65em;padding:.6em .86em;color:var(--ink);background:white;justify-content:center;box-shadow:0 .17em #081e4a44;cursor:pointer}
