@@ -1,0 +1,2 @@
+import {createRoot} from 'react-dom/client';import {BrowserRouter} from 'react-router-dom';import DictionaryPage from '../../src/pages/DictionaryPage';import i18n from '../../src/i18n';import '../../src/tailwind.css';
+void i18n.changeLanguage(new URLSearchParams(location.search).get('lang')||'ko');createRoot(document.getElementById('root')!).render(<BrowserRouter><main style={{maxWidth:1250,margin:'auto',padding:20}}><DictionaryPage/></main></BrowserRouter>);

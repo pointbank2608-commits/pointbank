@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import CardSelectToggle from '../components/CardSelectToggle';
 import FlashcardStudy from '../components/FlashcardStudy';
+import DictionarySceneLauncher from '../components/dictionary/DictionarySceneLauncher';
 import WordSelectionBar from '../components/WordSelectionBar';
 import DictionaryProjectPicker from '../components/wordMemory/DictionaryProjectPicker';
 import { useAuth } from '../context/AuthContext';
@@ -550,6 +551,8 @@ export default function DictionaryPage() {
           )}
         </div>
       )}
+
+      {entries && tab === 'word' && !useCurr && <DictionarySceneLauncher key={category} category={category} entries={filtered} />}
 
       {error && <div className="font-body-md text-body-md text-error">{error}</div>}
 
