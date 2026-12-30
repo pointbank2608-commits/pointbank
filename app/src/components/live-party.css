@@ -51,3 +51,5 @@
 .party-results{width:100%;font-size:clamp(15px,1.6cqw,30px);border-collapse:collapse}
 .party-results td,.party-results th{padding:.32em;border-bottom:1px solid #d9d7f7}
 .party-results tbody tr:first-child{background:#ffea8e}
+
+.party-duration{position:sticky;top:0;z-index:3;background:#302886;color:white;border-radius:16px;padding:.55em;box-shadow:0 4px 12px #26223b33}.party-duration small{display:block;font-size:.74em;color:#e2e6ff}

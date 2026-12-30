@@ -262,3 +262,6 @@ dialog:has(.roster){width:min(94vw,48em,122dvh);padding:.9em 1.25em 1em;max-heig
 .aimCard .shieldBtn+.shieldBtn{margin-top:.5em;background:#99f5ff}
 
 @media(min-aspect-ratio:117/100){body[data-phase=hold] #board #moveText.doubleRoll{top:46.5%;left:50%;transform:translate(-50%,-50%);font-size:clamp(18px,3.9vh,56px)}}
+
+#scores:has(.score:nth-child(5)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-size:.84em}
+#scores:has(.score:nth-child(5)) .add{bottom:45%;right:2.7em}

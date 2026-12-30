@@ -4,6 +4,7 @@ import type {LivePlayer,LiveSession} from '../lib/liveQuiz'
 import {convert} from '../lib/partyMaterials'
 import {listMyGrammar,type SavedGrammar} from '../lib/myGrammar'
 import {gameNames,gameOf,initialPlan,materialQuestions,prepareSeries,type Game,type Plan} from '../lib/liveParty'
+import {attachVillage,makeVillage,timeText,type HostQuestion} from '../lib/partyVillage'
 import './live-party.css'
 import PartyPlaza from './PartyPlaza'
 
@@ -11,12 +12,12 @@ export type PartyLibrary={owner:string;academy:string;lists:WordList[]}
 type SetupProps={library?:PartyLibrary;questions:LiveQuestion[];title:string;busy:boolean;preview:boolean;error:string|null;start:(questions:LiveQuestion[],replace?:boolean)=>Promise<boolean>;speedBonus:boolean}
 type LobbyProps=SetupProps & {session:LiveSession|null;qr:string|null;players:LivePlayer[];next:()=>void;end:()=>void;kick:(p:LivePlayer)=>void}
 type SavedSet={name:string;plan:Plan[]}
-const modes = {quiz:'보카 대회만',race:'3D 레이싱만',both:'둘 다'} as const
+const modes = {quiz:'보카 대회',race:'3D 레이싱',both:'보카 + 레이싱'} as const
 type Draft={mode:keyof typeof modes;options:Plan[]}
 function draftFor(plan:Plan[]):Draft{
   return {
     mode:plan.length===1?plan[0].game:'both',
-    options:[...plan,...initialPlan.filter(p=>!plan.some(item=>item.game===p.game))]
+    options:[...plan,...initialPlan.filter(p=>!plan.some(item=>item.game===p.game)).map(p=>({...p,source:plan[0].source,village:plan[0].village,villageCount:plan[0].villageCount}))]
   }
 }
 function readSets(key:string):SavedSet[]{
@@ -56,14 +57,21 @@ export function PartyLobby(props:LobbyProps){
     for(const pack of packs) if(plan.some(p=>p.source===pack.id))sources.set(pack.id,materialQuestions(pack))
     // The first question carries the teacher configuration for a restored lobby.
     // The student RPC returns only its allowlisted public fields.
-    return prepareSeries(plan,sources).map((q,i)=>i===0?{...q,partyPlan:plan}:q)
-  },[questions,packs])
+    const first=plan[0]
+    const village=first.village?makeVillage(first,packs.find(p=>p.id===first.source),questions,title):undefined
+    return attachVillage(prepareSeries(plan,sources),plan,village)
+  },[questions,packs,title])
   const active=useMemo(()=>session?.questions??buildSeries(applied),[session?.questions,buildSeries,applied])
   const series=useMemo(()=>plan===applied?active:buildSeries(plan),[active,applied,buildSeries,plan])
-  const ready=plan.every(p=>series.some(q=>gameOf(q)===p.game))
+  const village=(series[0] as HostQuestion|undefined)?.villagePlan
+  const common=plan.every(p=>p.source===plan[0].source)?plan[0].source:''
+  const ready=(!draft||!!common)&&(!plan[0].village||!!village)&&plan.every(p=>series.some(q=>gameOf(q)===p.game))
   function edit(patch:Partial<Draft>){
     setDraft(current=>current?{...current,...patch}:current)
     setSelectedSet('')
+  }
+  function shared(patch:Partial<Plan>){
+    if(draft)edit({options:draft.options.map(p=>({...p,...patch}))})
   }
   function update(game:Game,patch:Partial<Plan>){
     if(draft)edit({options:draft.options.map(p=>p.game===game?{...p,...patch}:p)})
@@ -83,7 +91,7 @@ export function PartyLobby(props:LobbyProps){
     return source==='current'?title:packs.find(p=>p.id===source)?.label??'자료를 다시 선택하세요'
   }
   async function apply(){
-    if(session&&!await start(series))return
+    if(busy||!ready||session&&!await start(series))return
     setApplied(plan)
     settings.current?.close()
   }
@@ -95,11 +103,22 @@ export function PartyLobby(props:LobbyProps){
     return {game:g??'quiz' as const,label:label(applied.find(p=>p.game===g)?.source??'current'),count:rows.length,time}
   })
   return <>
-    <PartyPlaza {...props} cards={cards} ready={ready} settings={showSettings}
+    <PartyPlaza {...props} cards={cards} village={(active[0] as HostQuestion|undefined)?.villagePlan} ready={ready} settings={showSettings}
       openRoom={()=>void start(active,!!session)}/>
     <dialog className="cb-party-dialog" aria-label="게임 설정" ref={settings} onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>setDraft(null)}>
     <div className="party">
     <section className="party-panel">
+      <div className="party-duration" aria-live="polite">예상 소요 시간 {timeText(series,village,props.players.length)}
+        <small>입장·복습 제외 · 응답 속도에 따라 달라요. 마을은 {props.players.length||4}명 개인전 기준이에요.</small></div>
+      <label>공통 출제 범위 · 선택한 게임 모두에 적용<select value={common} onChange={e=>shared({source:e.target.value,villageCount:undefined})}>
+            {!common&&<option value="" disabled>기존 자료가 달라요. 공통 자료를 골라 주세요.</option>}
+            <option value="current">현재 자료 · {title}</option>
+            {common&&common!=='current'&&!packs.some(p=>p.id===common)&&<option value={common}>자료를 다시 선택하세요</option>}
+            {(['word','sentence','grammar'] as const).map(kind=><optgroup key={kind} label={{word:'내 단어장',sentence:'문장 모음',grammar:'내 문법'}[kind]}>
+              {packs.filter(p=>p.category===kind).map(p=><option key={p.id} value={p.id}>{p.label} ({p.count})</option>)}
+            </optgroup>)}
+          </select></label>
+
       <div className="party-row"><b>오늘의 게임</b>
         {plan.length===2&&<button disabled={busy} onClick={()=>edit({options:[...plan].reverse()})}>⇄ 순서 바꾸기</button>}
       </div>
@@ -110,18 +129,19 @@ export function PartyLobby(props:LobbyProps){
             {draft?.mode===mode&&<span aria-hidden="true">✓ </span>}{modes[mode]}
           </button>)}
       </div>
-      <div className="party-grid">{plan.map(({game,source,count,seconds},i)=>{
+      {!props.preview&&<div className="party-row">
+        <label><input type="checkbox" checked={!!plan[0].village} onChange={e=>shared({village:e.target.checked})}/> 영어 마을 대작전 이어서 하기 · 최대 6명</label>
+        {plan[0].village&&<label>마을 문제 수<select value={plan[0].villageCount??0} onChange={e=>shared({villageCount:Number(e.target.value)})}>
+          <option value={0}>{village?.mode===0?'단어 전체':'기본 10문제'}</option>
+          {[5,10,15,20,30].filter(n=>!village?.word.length||n<=village.word[0].rows.length).map(n=><option key={n} value={n}>{n}문제</option>)}
+        </select></label>}
+      </div>}
+      {plan[0].village&&(village?<p>마을 {village.questionCount??village.rounds*5}문제 · 순위는 별도 집계해요. 마을 시작 전에 팀과 진행 방식을 정해요.</p>:<p role="alert">마을에 쓸 수 있는 단어 2개 이상 또는 객관식·OX 자료를 골라 주세요.</p>)}
+      <div className="party-grid">{plan.map(({game,count,seconds},i)=>{
         const total=series.filter(q=>gameOf(q)===game).length
         return <article key={game}>
           <div className={'party-art '+game}><b>{plan.length>1&&`${i+1} · `}{gameNames[game]}</b>
           </div>
-          <label>출제 자료<select value={source} onChange={e=>update(game,{source:e.target.value})}>
-            <option value="current">현재 자료 · {title}</option>
-            {source!=='current'&&!packs.some(p=>p.id===source)&&<option value={source}>자료를 다시 선택하세요</option>}
-            {(['word','sentence','grammar'] as const).map(kind=><optgroup key={kind} label={{word:'내 단어장',sentence:'문장 모음',grammar:'내 문법'}[kind]}>
-              {packs.filter(p=>p.category===kind).map(p=><option key={p.id} value={p.id}>{p.label} ({p.count})</option>)}
-            </optgroup>)}
-          </select></label>
           <div className="party-grid">
             <label>문제 수<select value={count} onChange={e=>update(game,{count:+e.target.value})}>
               {[1,2,3,4,5,6,8,10,12,20,0].map(n=><option key={n} value={n}>{n?n+'문제':'전체'}</option>)}

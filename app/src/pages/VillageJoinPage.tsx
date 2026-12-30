@@ -3,8 +3,8 @@ import {randomTicket,seatChannel,type RemoteView} from '../lib/villageRemote'
 import '../components/arcade/village.css'
 
 const heroes=['🐰 토끼','🐻 곰돌이','🐱 냥이','🐼 판다','🐶 멍이','🐲 아기용','🐥 삐약이','🦄 유니콘']
-export default function VillageJoinPage(){
- const ticket=location.hash.slice(1)
+export default function VillageJoinPage({ticket=location.hash.slice(1),waiting}:{ticket?:string;waiting?:React.ReactNode}){
+ const linked=!!waiting
  const [view,show]=useState<RemoteView>()
  const [notice,note]=useState('입장하고 있어요…')
  const [send,bind]=useState<(i:number,step:number)=>void>()
@@ -18,9 +18,10 @@ export default function VillageJoinPage(){
   const channel=seatChannel(ticket,p=>{
    if(stopped||p.type!=='view'||p.device!==device)return
    last=Date.now()
+   if(p.closed&&linked){show(undefined);return}
    if(p.closed||p.busy){
     stopped=true;show(undefined)
-    note(p.closed?'이 게임방이 닫혔어요.':'이미 다른 팀이 입장했어요. 다른 번호를 골라 주세요.')
+    note(p.closed?'이 게임방이 닫혔어요.':'이미 다른 학생이 입장했어요. 다른 번호를 골라 주세요.')
     return
    }
    show(p.view)
@@ -34,16 +35,18 @@ export default function VillageJoinPage(){
   },3500)
   document.addEventListener('visibilitychange',ping)
   return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',ping);channel.close()}
- },[ticket])
+ },[ticket,linked])
+ if(!view&&waiting)return <>{waiting}</>
  return <main className="village-phone">
   <header>수업뚝딱 · 영어 마을 대작전</header>
   {view?<section>
-   <div><b>{view.seat}P {view.hero!=null&&heroes[view.hero]}</b><b>{view.phase==='ready'?'준비 중':view.coinGoal?view.points+' / '+view.coinGoal+'코인':view.turn+' / '+view.total+'문제 · '+view.points+'점'}</b></div>
+   <div><b>{view.seat}P {view.team&&'· '+view.team+'팀 '} {view.hero!=null&&heroes[view.hero]}</b><b>{['ready','lobby'].includes(view.phase)?'준비 중':view.coinGoal?view.points+' / '+view.coinGoal+'코인':view.turn+' / '+view.total+'문제 · '+view.points+'점'}</b></div>
+   {view.controller&&<p>이번 조작 · {view.controller}P</p>}
    <h1>{view.prompt}</h1>
    <article>{view.buttons.map((label,i)=><button key={view.step+'-'+i} disabled={!label} onClick={()=>send?.(i,view.step)}>
     {view.phase==='ready'?heroes[i]+(!label?' ✓':''):label}
    </button>)}</article>
-   {view.phase==='ready'&&view.hero!=null&&<p>선택 완료! 시작 전까지 바꿀 수 있어요.</p>}
+   {view.phase==='ready'&&view.hero!=null&&view.buttons.length>0&&<p>선택 완료! 시작 전까지 바꿀 수 있어요.</p>}
   </section>:<h1 role="status">{notice}</h1>}
  </main>
 }

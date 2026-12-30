@@ -167,3 +167,10 @@
 .cb-plaza .pl-surface .pl-roster .slot button{z-index:1}
 @keyframes partyJoinBounce{0%{transform:scale(.4)}65%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes partyTwinkle{to{translate:0 -.09em;scale:1.06}}
+
+.cb-plaza .routeItem.village{--shade:#7e38bf}
+.cb-plaza .routeItem.village .gameArt{background:#53dafa url('/village-board.svg') center/cover}
+.cb-plaza .pl-route:has(.routeItem:nth-child(3)) .gameInfo{display:flex;flex-direction:column;gap:.18em;padding:.6em}
+.cb-plaza .pl-route:has(.routeItem:nth-child(3)) .gameInfo b{font-size:1.26em}
+.cb-plaza .pl-route:has(.routeItem:nth-child(3)) .gameInfo span{max-width:100%}
+.cb-plaza .pl-roster:has(.slot:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}

@@ -73,5 +73,43 @@ try {
   }
   await db.exec("insert into live_players(session_id,nickname,joined_at) select id,'extra',now()-interval '1 hour' from live_sessions")
   assert(driverGrid(await read()).players.every(p=>p.i>=0&&p.i<10))
+  await db.exec(sql('032_live_quiz_rejoin').slice(sql('032_live_quiz_rejoin').indexOf('create or replace function public.live_join')).split('create or replace function public.live_state')[0])
+  const {createJiti}=await import('jiti')
+  const load=createJiti(import.meta.url,{fsCache:false})
+  const {prepareSeries,materialQuestions}=load('../../src/lib/liveParty.ts')
+  const {attachVillage,makeVillage,timeText,villageMarker}=load('../../src/lib/partyVillage.ts')
+  const {readyArcade}=load('../../src/lib/lessonArcade.ts')
+  const remote=ts.transpileModule(readFileSync('src/lib/villageRemote.ts','utf8').replace("import {supabase} from './supabase'",''),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}})
+  const {linkedSeat}=await import('data:text/javascript;base64,'+Buffer.from(remote.outputText).toString('base64'))
+  const pack={id:'word1',label:'Test',category:'word',rows:Array.from({length:17},(_,i)=>['test'+i,'뜻'+i])}
+  const plan=['quiz','race'].map((game,i)=>({source:pack.id,game,count:i+2,seconds:i?12:10,village:true}))
+  const board=makeVillage(plan[0],pack,[],'')
+  assert.equal(board.questionCount,17)
+  assert.equal(readyArcade({...board,humans:6}),true)
+  assert.equal(readyArcade({...board,humans:7}),false)
+  assert.equal(readyArcade({...board,game:'village',humans:5}),false)
+  const linked=attachVillage(prepareSeries(plan,new Map([[pack.id,materialQuestions(pack)]])),plan,board)
+  assert.equal(linked.length,5)
+  assert.equal(linked.at(-1).seconds,12)
+  assert.notEqual(timeText(linked),timeText(linked,board))
+  assert.notEqual(timeText(linked,board),timeText(linked.map(q=>({...q,seconds:30})),board))
+  assert.equal(makeVillage(plan[0],{id:'grammar',category:'grammar',label:'Test',rows:[{q:'Go?',a:'Yes',b:'No'}]},[],'').grammar[0].rows[0].answer,'Yes')
+  await db.query("insert into live_sessions(academy_id,code,questions,phase,q_index) select id,'223456',$1,'lobby',-1 from academies",[JSON.stringify(linked)])
+  const seats=[]
+  for(let i=0;i<6;i++){
+    const join=await db.query("select live_join('223456',$1) as result",['seat'+i])
+    seats.push(await linkedSeat(join.rows[0].result.token))
+  }
+  assert.equal(new Set(seats).size,6)
+  await db.exec("update live_sessions set phase='final',q_index=4 where code='223456'")
+  const host=await db.query("select token,live_state(token) as state from live_players join live_sessions on session_id=live_sessions.id where code='223456' order by nickname")
+  assert.equal(host.rows.length,6)
+  for(const [i,{state,token}] of host.rows.entries()){
+    assert.equal(state.phase,'final')
+    assert.ok(state.question.round.endsWith(villageMarker))
+    assert.equal(state.question.villagePlan,undefined)
+    assert.equal(await linkedSeat(token),seats[i])
+  }
+  console.log('PASS: shared material, independent settings, duration, six linked village seats using original join credentials')
   console.log('PASS: immediate race boosts, private choices, quiz scores hidden, no retry or wrong boost, missed gates and oversized room')
 }finally{await db.close()}

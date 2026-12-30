@@ -1,7 +1,7 @@
 import {supabase} from './supabase'
 
 export type RemoteView={
- step:number; seat:number; hero?:number|null; points:number; turn:number; total:number; coinGoal?:number;
+ step:number; seat:number; team?:number; controller?:number; hero?:number|null; points:number; turn:number; total:number; coinGoal?:number;
  phase:string; prompt:string; buttons:string[]
 }
 export type Packet=
@@ -30,4 +30,11 @@ export function seatChannel(ticket:string,onMessage:(p:Packet)=>void,status:(onl
   },
   close(){disposed=true;void supabase.removeChannel(channel)}
  }
+}
+
+// Derive a separate, per-seat broadcast address locally on each end.
+// The login-free join credential never appears in a channel name or packet.
+export async function linkedSeat(token:string){
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('village-seat-v1/'+token))
+ return Array.from(new Uint8Array(bytes,0,16),v=>v.toString(16).padStart(2,'0')).join('')
 }

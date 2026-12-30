@@ -5,7 +5,7 @@ const {createReader}=require('../../app/scripts/coast-live/shelf.js')
 const files=(...names)=>names.map(n=>fs.readFileSync(path.join(__dirname,n),'utf8')).join('\n')
 const ui=new Map()
 const document={body:{dataset:{}},addEventListener(){},querySelectorAll:()=>[],getElementById(id){
- if(!ui.has(id))ui.set(id,{classList:{toggle(){},add(){}},addEventListener(){},setAttribute(){},getContext(){},querySelectorAll:()=>[]})
+ if(!ui.has(id))ui.set(id,{style:{},classList:{toggle(){},add(){}},addEventListener(){},setAttribute(){},getContext(){},querySelectorAll:()=>[]})
  return ui.get(id)
 }}
 const fixture={
@@ -19,7 +19,7 @@ const api={from(table){let id;return {
  range(){return {data:fixture[table]}},maybeSingle(){return {data:fixture[table].find(r=>r.id===id)}}
 }}}
 const teacher=createReader(api,{academy_id:'test',id:'teacher'},library)
-const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-voices.js','party.js')+`
+const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-voices.js','party.js','party-lesson.js')+`
 ;(async()=>{
  const greetings=castList.map(hero=>partyGreetings[hero.name])
  assert.ok(greetings.every(g=>g.text.trim()&&g.src.startsWith('data:audio/mpeg;base64,')&&g.src.length>1000))
@@ -236,5 +236,56 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  assert.equal(nextDeck.word.pool.length,2);assert.equal(nextDeck.grammar.pool.length,2)
  assert.ok(!nextDeck.word.pool.some(r=>r[0]==='green'))
  console.log('Passed: 580 topics, multiple personal packs, duplicate removal, mixing, removal and duration estimates',times)
-})()`,{atob,Blob,DecompressionStream,Response,assert,teacher,console,document,makeWorld:()=>({}),requestAnimationFrame(){}})
+
+ const board=window.villageBoard
+ const list=n=>packFrom('word','pack','book',Array.from({length:n},(_,i)=>['w'+i,'뜻'+i]))
+ byCoins=false;mode=0;wordLimit=null;repeatMode=0
+ picked.word=[list(53),list(6)]
+ assert.equal(questionPlan().count,53)
+ const fullTime=estimate()
+ gamePlan=questionPlan()
+ setWordLimit(17)
+ assert.equal(questionPlan().count,17)
+ assert.notEqual(estimate(),fullTime)
+ mode=2;assert.equal(questionPlan().count,34)
+ mode=0;wordLimit=null;picked.word=[list(17)]
+ chooseHeroes=()=>{}
+ for(const map of [[0,1],[0,1,2],[0,1,2,3,4],[0,1,2,3,4,5],[0,1,0,1,0,1],[0,0,1,1,2,2],[0,1,1]]){
+   const n=new Set(map).size
+   board.bind({qr:true,disconnect(){}})
+   humans=map.length;setup()
+   assert.equal(board.state(map.length-1).seat,map.length)
+   assert.ok(!board.cast(map.map(()=>1)))
+   assert.ok(board.cast(map))
+   assert.equal(people.length,n)
+   assert.equal(new Set(people.map(p=>p.pos)).size,n)
+   start()
+   for(let step=0;phase!=='end';step++){
+     assert.ok(step<500,'stalled '+phase)
+     if(phase==='quiz'){
+       const key=q.options.indexOf(q.answer),wrong=(key+1)%q.options.length
+       for(let i=0;i<map.length;i++){
+         const view=board.state(i)
+         assert.equal(view.buttons.length,q.options.length)
+         board.press(i,view.step-1,key)
+         assert.ok(board.state(i).buttons.length)
+         board.press(i,view.step,i===0?wrong:key)
+         board.press(i,view.step,key)
+         assert.equal(board.state(i).buttons.length,0)
+       }
+       assert.equal(phase,'reward')
+       if(lesson.teams){
+         assert.equal(phoneAnswers[0],wrong)
+         assert.equal(submitted[0],membersOf(0).length>=3||controllerOf(0)!==0?key:wrong)
+       }
+     }else next()
+   }
+   assert.equal(historyLog.length,17)
+   assert.equal(new Set(historyLog.map(item=>item.hint)).size,17)
+   assert.ok(historyLog.every(item=>item.submitted.length===n))
+   assert.equal(reviewQueue.size,17)
+   reset();assert.equal(people.length,4);assert.equal(humans,map.length)
+ }
+ console.log('Passed: 53/17/34 counts, play each once, QR 2-6 solo, manual groups, tied votes, rotation, stale and duplicate replies')
+})()`,{window:{},atob,Blob,DecompressionStream,Response,assert,teacher,console,document,makeWorld:()=>({}),requestAnimationFrame(){}})
 run.catch(e=>{console.error(e);process.exitCode=1})

@@ -8,37 +8,53 @@ import {randomTicket,seatChannel,type RemoteView} from '../../lib/villageRemote'
 import type {IslandCue} from '../grammar/practice/island'
 import './village.css'
 
-type Props={game:VillageGame; plan?:VillagePlan; present?:boolean; cue?:IslandCue; lists?:WordList[]; save?:(plan:VillagePlan)=>void}
+export type Guest={ticket:string;nickname:string}
+type Props={guests?:Guest[];game:VillageGame; plan?:VillagePlan; present?:boolean; cue?:IslandCue; lists?:WordList[]; save?:(plan:VillagePlan)=>void}
 type Board={
- bind(options:Props&{qr:boolean;fullscreen:()=>void;connect:(n:number)=>void;disconnect:()=>void;materials?:(k:string)=>Promise<unknown[]>}):void
+ bind(options:Props&{linked:boolean;qr:boolean;fullscreen:()=>void;connect:(n:number)=>void;disconnect:()=>void;materials?:(k:string)=>Promise<unknown[]>}):void
  state(i:number):RemoteView|undefined
  press(i:number,step:number,index:number):void
- cast():void
+ cast(seats:number[]):boolean
+ duration(n:number):string
 }
 type Seat={ticket:string;online:boolean;joined:boolean}
 
-function Invite({seat,i}:{seat:Seat;i:number}){
+function Invite({seat,i,guest,children}:{seat:Seat;i:number;guest?:Guest;children:React.ReactNode}){
  const url=location.origin+'/join/village#'+seat.ticket
  const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname)
  const [qr,setQr]=useState('')
- useEffect(()=>{if(!local)void QRCode.toDataURL(url,{width:420,margin:4}).then(setQr)},[url,local])
+ useEffect(()=>{if(!guest&&!local)void QRCode.toDataURL(url,{width:420,margin:4}).then(setQr)},[url,local,guest])
  return <section>
   <b>{i+1}P</b>
-  {seat.online?<a href={url} target="_blank" rel="noreferrer">
+  {guest?<span>{guest.nickname}</span>:seat.online?<a href={url} target="_blank" rel="noreferrer">
    {qr&&<img src={qr} alt={i+1+'P QR 코드'}/>}
    {local?'이 기기에서 학생 화면 열기':'학생 화면 열기'}
   </a>:<p>실시간 연결 중…</p>}
-  <strong>{seat.joined?'✓ 입장 완료':'입장 대기'}</strong>
+  <strong>{seat.joined?'✓ 입장 완료':'입장 대기'}</strong>{children}
  </section>
 }
 
-function Lobby({size,board,onCancel}:{size:number;board:Board;onCancel:()=>void}){
+function Lobby({size,board,onCancel,guests}:{guests?:Guest[];size:number;board:Board;onCancel:()=>void}){
  const [seats,setSeats]=useState<Seat[]>([])
  const [playing,play]=useState(false)
+ const [mode,setMode]=useState<'solo'|'manual'|'random'>('solo')
+ const [count,setCount]=useState(2)
+ const [teams,setTeams]=useState(()=>Array.from({length:size},(_,i)=>i%2))
+ function distribute(n:number,random:boolean){
+   const result=Array.from({length:size},(_,i)=>i%n)
+   if(random)for(let i=size-1;i>0;i--){
+     const j=Math.floor(Math.random()*(i+1))
+     ;[result[i],result[j]]=[result[j],result[i]]
+   }
+   setTeams(result)
+   setCount(n)
+ }
+ const solo=mode==='solo'
+ const valid=solo||new Set(teams).size===count
  const [slow,setSlow]=useState(false)
  useEffect(()=>{
   const timer=setTimeout(()=>setSlow(true),8000)
-  const tickets=Array.from({length:size},()=>({ticket:randomTicket(),online:false,joined:false}))
+  const tickets=Array.from({length:size},(_,i)=>({ticket:guests?.[i].ticket??randomTicket(),online:false,joined:false}))
   setSeats(tickets)
   const update=(i:number,patch:Partial<Seat>)=>setSeats(old=>old.map((s,j)=>i===j?{...s,...patch}:s))
   const release=tickets.map(({ticket},i)=>{
@@ -71,20 +87,32 @@ function Lobby({size,board,onCancel}:{size:number;board:Board;onCancel:()=>void}
    },180)
    return ()=>{
     clearInterval(loop)
-    if(device)link.send({type:'view',device,closed:true})
+    if(device&&!guests)link.send({type:'view',device,closed:true})
     link.close()
    }
   })
   return ()=>{clearTimeout(timer);release.forEach(close=>close())}
- },[size,board])
+ },[size,board,guests])
  if(playing)return null
- const ready=seats.length===size&&seats.every(s=>s.online&&s.joined)
+ const ready=valid&&seats.length===size&&seats.every(s=>s.online&&s.joined)
  return <div className="village-lobby">
   <h2>영어 마을 대작전</h2>
-  <p>{['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'로컬 테스트 주소예요. 휴대폰용 QR은 휴대폰에서 접속 가능한 주소로 열면 표시돼요.':'한 팀에 한 대씩, 각자 자기 번호의 QR을 찍어 주세요.'}</p>
-  <div>{seats.map((s,i)=><Invite key={s.ticket} seat={s} i={i}/>)}</div>
+  <p>{guests?'입장한 휴대폰에서 자동으로 연결돼요.':'한 사람당 한 대씩, 자기 번호의 QR로 입장해 주세요.'} · 예상 {board.duration(solo?size:count)}</p>
+  {size>=3&&<nav aria-label="경기 방식">
+   <button aria-pressed={solo} onClick={()=>setMode('solo')}>개인전</button>
+   <button aria-pressed={mode==='manual'} onClick={()=>setMode('manual')}>수동 팀전</button>
+   <button aria-pressed={mode==='random'} onClick={()=>{setMode('random');distribute(count,true)}}>{mode==='random'?'랜덤 팀전 ↻ 다시 섞기':'랜덤 팀전'}</button>
+   {!solo&&size>=4&&[2,3].map(n=><button key={n} aria-pressed={count===n} onClick={()=>distribute(n,mode==='random')}>{n}팀</button>)}
+  </nav>}
+  {!solo&&<p>번호순으로 매 라운드 조작을 교대해요. 각자 답하고 최다 득표로 결정해요. 동점이면 조작자 우선!</p>}
+  <div className={size>4?'many':''}>{seats.map((s,i)=><Invite key={i} seat={s} i={i} guest={guests?.[i]}>
+    {!solo&&(mode==='manual'?<select aria-label={i+1+'P 소속 팀'} value={teams[i]} onChange={e=>setTeams(teams.map((t,j)=>j===i?Number(e.target.value):t))}>
+      {Array.from({length:count},(_,t)=><option key={t} value={t}>{t+1}팀</option>)}
+    </select>:<b>{teams[i]+1}팀</b>)}
+  </Invite>)}</div>
+  {!valid&&<p role="alert">빈 팀에 한 명 이상 배정해 주세요.</p>}
   {slow&&seats.some(s=>!s.online)&&<p role="alert">실시간 연결을 확인해 주세요. 설정으로 돌아가 다시 열 수 있어요.</p>}
-  <footer><button onClick={onCancel}>설정으로</button><button disabled={!ready} onClick={()=>{board.cast();play(true)}}>캐릭터 고르기 · {seats.filter(s=>s.joined).length}/{size}</button></footer>
+  <footer><button onClick={onCancel}>설정으로</button><button disabled={!ready} onClick={()=>{if(board.cast(solo?seats.map((_,i)=>i):teams))play(true)}}>캐릭터 고르기 · {seats.filter(s=>s.joined).length}/{size}</button></footer>
  </div>
 }
 
@@ -93,7 +121,7 @@ export default function Village(props:Props){
  const board=useRef<Board|null>(null)
  const [size,setSize]=useState(0)
  const [error,fail]=useState('')
- const {plan,game,present,save,lists}=props
+ const {plan,game,present,save,lists,guests}=props
  if(plan&&!readyArcade(plan))return <p role="alert">게임 설정에서 자료와 문제 수를 다시 선택해 주세요.</p>
  return <div className="village-frame">
   <iframe title={arcadeNames[game]} src="/village-party.html" allowFullScreen onLoad={e=>{
@@ -102,7 +130,7 @@ export default function Village(props:Props){
    board.current=api
    const wrapper=e.currentTarget.parentElement!
    api.bind({
-    ...props,qr:game==='villageQr'&&Boolean(save||present),
+    plan,game,present,save,cue:props.cue,linked:!!guests,qr:game==='villageQr'&&Boolean(save||present),
     fullscreen:()=>{void (document.fullscreenElement?document.exitFullscreen():wrapper.requestFullscreen()).catch(()=>{})},
     connect:setSize,disconnect:()=>setSize(0),
     materials:save?async kind=>{
@@ -113,6 +141,6 @@ export default function Village(props:Props){
    })
   }}/>
   {error&&<div className="village-lobby" role="alert">{error}</div>}
-  {size>0&&board.current&&<Lobby size={size} board={board.current} onCancel={()=>setSize(0)}/>}
+  {size>0&&board.current&&<Lobby size={size} guests={guests} board={board.current} onCancel={()=>setSize(0)}/>}
  </div>
 }

@@ -1,4 +1,8 @@
 import {PartyLobby,type PartyLibrary} from './PartyLobby'
+import {lazy,Suspense} from 'react'
+import type {HostQuestion} from '../lib/partyVillage'
+import {linkedSeat} from '../lib/villageRemote'
+import type {Guest} from './arcade/Village'
 import PartyRace from './PartyRace'
 import {gameOf,gameNames,gateComplete,nextPartyStep} from '../lib/liveParty'
 import './quiz-show.css';
@@ -61,6 +65,8 @@ const liveClock = {
   clearInterval: (id: number) => window.clearInterval(id),
 };
 
+const LinkedVillage=lazy(()=>import('./arcade/Village'))
+
 export default function QuizShowHost({ library, title, questions, classId, templateId, speedBonus, preview = false }: Props) {
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
@@ -95,6 +101,8 @@ export default function QuizShowHost({ library, title, questions, classId, templ
 
   const { t } = useTranslation();
   const setPauseLocked = useGameWorkspace()?.setPauseLocked;
+  const [roster,setRoster]=useState<string[]>([])
+  const [villageRoom,setVillageRoom]=useState<{id:string;guests:Guest[]}|null>(null)
   const [session, setSession] = useState<LiveSession | null>(null);
   const [players, setPlayers] = useState<LivePlayer[]>([]);
   const [answers, setAnswers] = useState<LiveAnswer[]>([]);
@@ -409,6 +417,22 @@ export default function QuizShowHost({ library, title, questions, classId, templ
     }
   }
 
+  const village=(qs[0] as HostQuestion|undefined)?.villagePlan
+  async function openVillage(){
+    if(!session||busy||!village)return
+    const ids=players.map(p=>p.id).filter(id=>players.length<=6||roster.includes(id))
+    if(!ids.length||ids.length>6)return
+    setBusy(true)
+    setError(null)
+    try{
+      const {data,error}=await supabase.from('live_players').select('token,nickname').eq('session_id',session.id).in('id',ids).order('joined_at').order('id')
+      if(error||data?.length!==ids.length||data.some(row=>!row.token))throw Error()
+      const guests=await Promise.all(data.map(async row=>({nickname:row.nickname,ticket:await linkedSeat(row.token)})))
+      setRoster([])
+      setVillageRoom({id:session.id,guests})
+    }catch{setError('마을 입장 정보를 불러오지 못했어요. 참가자 1~6명과 연결 상태를 확인하고 다시 눌러 주세요.')}
+    finally{setBusy(false)}
+  }
   function endContest() {
     if (!preview && !confirm(t('liveQuiz.endConfirm'))) return;
     void go('ended', qIndex);
@@ -424,6 +448,17 @@ export default function QuizShowHost({ library, title, questions, classId, templ
       speedBonus={speedBonus} error={error} start={start} session={session} players={players}
       qr={qr} next={next} end={endContest} kick={kick}/>
   )
+  if(village&&villageRoom?.id===session.id&&phase==='final'){
+    const guests=villageRoom.guests
+    return <div style={{height:'90dvh',display:'flex',flexDirection:'column'}}>
+      <div className="flex items-center justify-between bg-deep-navy px-4 py-2 text-white">
+        <b>영어 마을 대작전 · {village.name} · {guests.length}명</b>
+        {error&&<span role="alert">{error}</span>}
+        <button disabled={busy} onClick={endContest}>대회 끝내기</button>
+      </div>
+      <Suspense fallback={<p>마을 준비 중…</p>}><LinkedVillage plan={{...village,humans:guests.length}} game="villageQr" guests={guests} present/></Suspense>
+    </div>
+  }
   const party=gameOf(qs[0])
   const upcoming=gameOf(qs[qIndex+1])
   const afterReveal=party?(!upcoming?'종합 순위 보기':upcoming===gameOf(current)?'다음 문제':'중간 순위 보기'):t('liveQuiz.showRanking')
@@ -482,7 +517,7 @@ export default function QuizShowHost({ library, title, questions, classId, templ
       const games=[...new Set(qs.map(gameOf))].filter(g=>g!=null)
       const subtotals=games.map(g=>new Map(liveRanking(players,answers.filter(a=>gameOf(qs[a.q_index])===g)).map(row=>[row.player.id,row.score])))
       return <div className="party">
-        <h2>{phase==='final'?'종합 순위':'중간 순위'}</h2>
+        <h2>{phase==='final'&&!village?'종합 순위':'중간 순위'}</h2>
         <section className="party-panel">
           <div style={{maxHeight:'44vh',overflow:'auto'}}>
             <table className="party-results">
@@ -495,7 +530,13 @@ export default function QuizShowHost({ library, title, questions, classId, templ
           </div>
           {preview&&<p>실제 경기에서는 참가자별 점수를 합산해요.</p>}
           {error&&<p role="alert">{error}</p>}
-          {phase==='final'?<button className="party-start" disabled={busy} onClick={endContest}>{t('liveQuiz.end')}</button>:
+          {phase==='final'&&village&&players.length>6&&<fieldset>
+            <legend>뒤늦게 입장한 학생이 있어요. 마을에 참가할 학생을 최대 6명 골라 주세요.</legend>
+            {players.map(p=><label key={p.id}><input type="checkbox" checked={roster.includes(p.id)}
+              onChange={e=>setRoster(e.target.checked?[...roster,p.id]:roster.filter(id=>id!==p.id))}/> {p.nickname}</label>)}
+          </fieldset>}
+          {phase==='final'&&village&&!preview&&<button className="party-start" disabled={busy||!players.length||(players.length>6&&![1,2,3,4,5,6].includes(roster.length))} onClick={openVillage}>같은 참가자로 영어 마을 시작 →</button>}
+          {phase==='final'?<button className={village?'':'party-start'} disabled={busy} onClick={endContest}>{t('liveQuiz.end')}</button>:
             <button className="party-start" disabled={busy} onClick={next}>{upcoming&&gameNames[upcoming]} 시작 →</button>}
         </section>
       </div>

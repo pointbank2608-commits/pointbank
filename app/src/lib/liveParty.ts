@@ -4,7 +4,7 @@ import type {convert} from './partyMaterials'
 
 export const gameNames = {quiz:'보카 대회', race:'3D 레이싱'}
 export type Game = keyof typeof gameNames
-export type Plan = {game: Game; source: string; count: number; seconds: number}
+export type Plan = {village?:boolean; villageCount?:number; game: Game; source: string; count: number; seconds: number}
 export const initialPlan: Plan[] = [
   {game:'quiz', source:'current', count:4, seconds:0},
   {game:'race', source:'current', count:4, seconds:12}

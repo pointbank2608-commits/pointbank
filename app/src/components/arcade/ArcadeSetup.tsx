@@ -28,7 +28,7 @@ export function ArcadeButton(props:Props){
  <button type="button" className={'activity-card-main arcade-card '+props.game} onClick={()=>set(true)} data-activity-id={'arcade.'+props.game}>
   <span className="activity-card-label"><strong>{arcadeNames[props.game]}</strong></span>
   <ArcadeThumbnail game={props.game}/>
-  <span className="activity-description">{village?(props.game==='villageQr'?'휴대폰으로 함께 조작 · 1~4팀':'한 화면에서 함께 모험 · 1~4팀'):memory?'빛나는 순서 기억하기':'영어 퀴즈로 정상까지 · 2~4팀'}</span>
+  <span className="activity-description">{village?(props.game==='villageQr'?'휴대폰 1~6명 · 개인전 또는 팀전':'한 화면에서 함께 모험 · 1~4팀'):memory?'빛나는 순서 기억하기':'영어 퀴즈로 정상까지 · 2~4팀'}</span>
   <strong>내 단어장 · 문법 문제은행</strong>
  </button>}
  {open&&createPortal(village?<VillageDialog {...props} game={props.game as VillageGame} plan={props.plan as VillagePlan|undefined} close={()=>set(false)}/>:<Setup {...props} game={props.game as ClassicPlan['game']} plan={props.plan as ClassicPlan|undefined} close={()=>set(false)}/>,document.body)}
@@ -38,15 +38,15 @@ function VillageDialog({game,lists,plan,apply,close}:Props&{game:VillageGame;pla
  const dialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{const d=dialog.current!;d.showModal();return()=>d.close()},[])
  return <dialog ref={dialog} className="village-dialog" aria-label={arcadeNames[game]} onCancel={close} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
-  <header><b>{arcadeNames[game]}</b><span>{game==='villageQr'?'발표할 때 팀마다 QR이 생겨요.':'한 화면에서 차례로 조작해요.'} 남는 자리는 컴퓨터가 맡아요.</span><button type="button" onClick={close}>취소</button></header>
+  <header><b>{arcadeNames[game]}</b><span>{game==='villageQr'?'각자 QR로 입장한 뒤 개인전이나 팀전을 정해요.':'한 화면에서 차례로 조작해요. 남는 자리는 컴퓨터가 맡아요.'}</span><button type="button" onClick={close}>취소</button></header>
   <Suspense fallback={<p>게임판을 준비하고 있어요.</p>}><Village game={game} lists={lists} plan={plan} save={p=>{apply(p);close()}}/></Suspense>
  </dialog>
 }
 export function ArcadeEditor(props:Props&{plan:ArcadePlan}){
  const {plan}=props
  if('rounds' in plan)return <>
-  <div className="island-editor"><ArcadeButton {...props}/><b>{plan.name} · {plan.coinGoal?'목표 '+plan.coinGoal+'코인':'1인당 '+plan.rounds*5+'문제 · 주사위 '+plan.rounds+'번'}</b>
-   <span>{plan.game==='villageQr'?'발표 시 QR 입장 · 미리보기는 한 화면으로 진행':'한 화면'} · {plan.humans}팀</span></div>
+  <div className="island-editor"><ArcadeButton {...props}/><b>{plan.name} · {plan.coinGoal?'목표 '+plan.coinGoal+'코인':'1인당 '+(plan.questionCount??plan.rounds*5)+'문제'}{plan.estimatedTime&&' · 예상 시간 약 '+plan.estimatedTime}</b>
+   <span>{plan.game==='villageQr'?'발표 시 QR 입장 · 미리보기는 한 화면으로 진행':'한 화면'} · {plan.humans}{plan.game==='villageQr'?'명':'팀'}</span></div>
   <div style={{height:'clamp(530px,65vh,880px)',borderRadius:18,overflow:'hidden'}}><ArcadePlayer key={JSON.stringify(plan)} plan={plan}/></div>
  </>
  return <>

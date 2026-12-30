@@ -4,17 +4,18 @@ import {useGameWorkspace} from '../context/GameWorkspaceContext'
 import {usePresenting} from '../context/LessonRunnerContext'
 import {setGameSoundOn,useGameSoundOn} from '../lib/gameSfx'
 import {liveJoinUrl,type LivePlayer,type LiveSession} from '../lib/liveQuiz'
+import type {VillagePlan} from '../lib/lessonArcade'
 import {gameNames,type Game} from '../lib/liveParty'
 import './party-plaza.css'
 
 const palette=['#ff3039','#1880fe','#ffb400','#7651f4','#00b97a','#ff52ad','#ff7417','#9cd923','#17cfe7','#cbd6e5']
 type Props={
   session:LiveSession|null;qr:string|null;players:LivePlayer[];busy:boolean;preview:boolean
-  ready:boolean;error:string|null;cards:{game:Game;count:number;time:number;label:string}[]
+  village?:VillagePlan;ready:boolean;error:string|null;cards:{game:Game;count:number;time:number;label:string}[]
   next:()=>void;end:()=>void;kick:(player:LivePlayer)=>void;settings:()=>void;openRoom:()=>void
 }
 
-export default function PartyPlaza({session,qr,players,busy,preview,ready,error,cards,next,end,kick,settings,openRoom}:Props){
+export default function PartyPlaza({session,qr,players,busy,preview,village,ready,error,cards,next,end,kick,settings,openRoom}:Props){
   const workspace=useGameWorkspace()
   const presenting=usePresenting()
   const sound=useGameSoundOn()
@@ -39,7 +40,7 @@ export default function PartyPlaza({session,qr,players,busy,preview,ready,error,
     try{await navigator.clipboard.writeText(link);setNotice('입장 주소를 복사했어요.')}
     catch{setNotice(link)}
   }
-  const seats=Math.max(10,players.length)
+  const seats=Math.max(village?6:10,players.length)
   const board=<div className={'cb-plaza'+(standalone?' live':'')}>
     <div className="pl-surface">
       <header>
@@ -80,9 +81,14 @@ export default function PartyPlaza({session,qr,players,busy,preview,ready,error,
                   <i>{i+1}</i>
                   <div className="gameInfo"><b>{gameNames[game]}</b><span title={label}>{label}</span><small>{count}문제 · {time?time+'초':'문제별'}</small></div>
                 </div>)}
+                {village&&<div className="routeItem village">
+                  <div className="gameArt" aria-hidden="true"/>
+                  <i>{cards.length+1}</i>
+                  <div className="gameInfo"><b>영어 마을 대작전</b><span title={village.name}>{village.name}</span><small>{village.questionCount??village.rounds*5}문제</small></div>
+                </div>}
               </div>
               <section className="guestPanel">
-                <div className="line"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8M18 14q4 1 4 7"/></svg>참가자 <span className="pl-joined" aria-live="polite">{players.length} / {seats}</span></h2>
+                <div className="line"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8M18 14q4 1 4 7"/></svg>참가자 <span className="pl-joined" aria-live="polite">{players.length} / {village?6:seats}</span></h2>
                 {session&&<button className="pl-new" disabled={busy} onClick={()=>{if(!live||confirm('현재 방을 종료하고 새 입장 번호를 발급할까요? 참가자는 다시 입장해야 해요.'))openRoom()}}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 3v7h7"/></svg>새 방 만들기</button>}</div>
                 <div className="pl-roster">
@@ -98,7 +104,7 @@ export default function PartyPlaza({session,qr,players,busy,preview,ready,error,
               </section>
               <div className="partyActions">
                 <button className="pl-setup" disabled={busy} onClick={settings}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="6" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg>게임 설정</button>
-                <button className="pl-go" disabled={busy||!session||(!preview&&!players.length)} onClick={next}>{session&&(preview||players.length)?'게임 시작':'입장 대기 중'}</button>
+                <button className="pl-go" disabled={busy||!session||(!preview&&!players.length)||(village&&players.length>6)} onClick={next}>{village&&players.length>6?'6명까지 참여 가능':session&&(preview||players.length)?'게임 시작':'입장 대기 중'}</button>
               </div>
             </section>
           </div>

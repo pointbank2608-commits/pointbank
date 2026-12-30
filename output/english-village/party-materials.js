@@ -18,33 +18,49 @@ function selectionLabel(k){
 }
 const defaultName={word:'마을 기본 단어',grammar:'기초 문법 종합'}
 const kindAt=i=>mode===2?(i%2?'grammar':'word'):mode===1?'grammar':'word'
-// Planning estimate only: assume the leading team earns about four net
-// coins per ordinary question. Shared missions don't award coins.
-function estimatedQuestions(){
- if(!byCoins)return rounds*5
- const paid=Math.ceil(coinGoal/4)
- return paid+Math.floor((paid-1)/4)
+// Count distinct playable pairs using the same filter as the actual deck.
+// Replacing a selection starts with all its words, even in the picker preview.
+let wordLimit=null
+const actorCount=(n=humans)=>lesson?.qr&&n>1?n:4
+function questionPlan(sources=picked,limit=wordLimit,n=actorCount()){
+ const capacity=mode===1||!sources.word.length?0:distinctSets('word',sources.word).flat().length
+ let count=rounds*5
+ if(byCoins){
+   // The leading team earns roughly four net coins per scored question.
+   const paid=Math.ceil(coinGoal/4)
+   count=paid+Math.floor((paid-1)/n)
+ }else if(capacity){
+   count=Math.min(capacity,limit??capacity)*(mode===2?2:1)
+ }
+ const word=mode===0?count:mode===2?Math.ceil(count/2):0
+ return {capacity,count,word,grammar:count-word,scaled:!!capacity&&!byCoins}
 }
-const needed=kind=>Array.from({length:estimatedQuestions()},(_,i)=>kindAt(i)).filter(k=>k===kind).length
+const needed=kind=>questionPlan()[kind]
+const planText=plan=>mode===2?'단어 '+plan.word+' + 문법 '+plan.grammar+' · 총 '+plan.count+'문제':'1인당 '+plan.count+'문제'
 const quizSeconds=()=>area===4?18:14
 const diceSpinMs=1160,diceHoldMs=1200
-function estimate(sources=picked){
+function estimate(sources=picked,plan=questionPlan(sources),n=actorCount(),devices=lesson?.seats?.length??humans){
  // Wall-clock model in seconds. Retries replace regular questions within the chosen count.
  let seconds=0
- const count=estimatedQuestions()
+ const {count}=plan
+ const loads={}
+ for(const k of ['word','grammar']){
+   const pack=sources[k]
+   loads[k]=pack.length?pack.reduce((a,p)=>a+p.load,0)/pack.length:(k==='grammar'?31:8)
+ }
  for(let i=0;i<count;i++){
-   const team=i%5,coop=team===4,kind=kindAt(i),pack=sources[kind]
-   const reading=pack.length?pack.reduce((a,p)=>a+p.load,0)/pack.length:(kind==='grammar'?31:8)
-   const response=Math.min(coop?18:14,(kind==='grammar'?6:4)+Math.min(4,reading/30)+(humans-1)*1.15)
+   const team=i%(n+1),coop=team===n,kind=kindAt(i)
+   const reading=loads[kind]
+   const response=Math.min(coop?18:14,(kind==='grammar'?6:4)+Math.min(4,reading/30)+(devices-1)*1.15)
    const movement=coop?1.85:(team<humans?5.2+3.4:1.1)+(diceSpinMs+diceHoldMs)/1000+4.1*.285+1.72+(.62*(1.57+1.18+(humans*.46+.6)))
    // Six shops on 75 squares. Estimate occasional meetings, not extra quiz turns.
    const events=coop?0:6/75*(team<humans?6:1.5)+(duels?.16*(.68+.5*2.1):0)
    seconds+=movement+response+events+(coop?3.6:3)+.34
  }
  // About one quarter of turns may be familiar on a second attempt.
- if(!repeatMode)seconds-=Math.floor(count/4)*1.6
+ if(!repeatMode)seconds-=Math.floor((plan.scaled?plan.grammar:count)/4)*1.6
  const total=Math.round(seconds/5)*5
- return Math.floor(total/60)+'분'+(total%60?' '+total%60+'초':'')
+ return total<60?total+'초':Math.floor(total/60)+'분'+(total%60?' '+total%60+'초':'')
 }
 function packFrom(kind,id,label,rows){
  const load=rows.reduce((n,r)=>n+(kind==='word'?(r[0].length+r[1].length)/2:r.text.length+r.options.join('').length*.4),0)/rows.length
@@ -55,15 +71,16 @@ function personalPack(raw){
  const rows=kind==='word'?raw.rows:raw.rows.map(v=>({title:'내 문법 · 알맞은 답을 고르세요',text:v.q,answer:v.a,options:[v.a,v.b,v.c].filter(Boolean),hint:v.why||v.a}))
  return packFrom(kind,raw.id,raw.label,rows)
 }
-function sourceControls(){
- const rows=['word','grammar'].filter(needed)
- const many=rows.some(k=>picked[k].length>needed(k))
- const short=rows.some(k=>picked[k].length&&distinctSets(k,picked[k]).flat().length<needed(k))
+function durationBar(plan){return '<div class="estimate" aria-live="polite">'+ico('timer')+' 예상 게임 시간 <strong>약 '+estimate(picked,plan)+'</strong></div>'}
+function sourceControls(plan=questionPlan()){
+ const rows=['word','grammar'].filter(k=>plan[k])
+ const many=rows.some(k=>picked[k].length>plan[k])
+ const short=rows.some(k=>picked[k].length&&distinctSets(k,picked[k]).flat().length<plan[k])
  return '<div class="materials">'+rows.map(k=>{
    const p=picked[k]
    return '<button class="sourcePick" data-source="'+k+'"><span>'+(k==='word'?'내 단어장':'문법 선택')+(p.length?' '+p.length:'')+'</span><strong>'+esc(selectionLabel(k))+'</strong><b>›</b></button>'
- }).join('')+'<div class="estimate" aria-live="polite">'+ico('timer')+' 예상 게임 시간 <strong>약 '+estimate()+'</strong></div>'+
- '<div class="timing">'+(many?'문제 수보다 자료가 많아 일부만 나와요.':short?'자료가 적어 한 바퀴 뒤 다시 출제해요.':byCoins?'정답률과 코인 사용량에 따라 달라요.':'응답 속도에 따라 달라요. 종료 후 복습 제외')+'</div></div>'
+ }).join('')+
+ '<div class="timing">'+(many?'문제 수보다 자료가 많아 일부만 나와요.':short?'자료가 적어 한 바퀴 뒤 다시 출제해요.':plan.scaled?'단어는 한 번씩 출제 · 종료 후 복습 시간 제외':byCoins?'정답률과 코인 사용량에 따라 달라요.':'응답 속도에 따라 달라요. 종료 후 복습 제외')+'</div></div>'
 }
 function newDeck(){
  const result={}
@@ -124,6 +141,8 @@ function releaseMaterials(){
 function chooseMaterial(kind,draft=[...picked[kind]],tab=kind==='word'?'mine':'bank'){
  const id=++pickerId,grammar=kind==='grammar'
  const valid=()=>dialog.open&&id===pickerId
+ const changed=()=>!grammar&&(draft.length!==picked.word.length||draft.some((p,i)=>p!==picked.word[i]))
+ const previewPlan=()=>questionPlan({...picked,[kind]:draft},changed()?null:wordLimit)
  paused=true
  dialog.innerHTML='<section class="shelf"><div class="shelfTop"><h2>'+(grammar?'문법 선택':'내 단어장')+'</h2><button id="closeShelf">취소</button></div>'+
    (grammar?'<div class="choices"><button id="bankTab" aria-pressed="'+(tab==='bank')+'">문법 문제은행</button><button id="myTab" aria-pressed="'+(tab==='mine')+'">내 문법</button></div>':'')+
@@ -138,8 +157,8 @@ function chooseMaterial(kind,draft=[...picked[kind]],tab=kind==='word'?'mine':'b
  function update(){
    if(!valid())return
    const summary=$('selection'),n=draft.length,total=distinctSets(kind,draft).flat().length
-   const time=estimate({...picked,[kind]:draft})
-   summary.innerHTML='<div class="selectionInfo"><span>'+(n?'선택 '+n+'개 · 중복 제외 '+total+(grammar?'문항':'개'):'기본 · '+defaultName[kind])+'</span><strong>약 '+time+'</strong></div>'
+   const plan=previewPlan(),time=estimate({...picked,[kind]:draft},plan)
+   summary.innerHTML='<div class="selectionInfo" aria-live="polite"><span>'+(n?'선택 '+n+'개 · 중복 제외 '+total+(grammar?'문항':'개'):'기본 · '+defaultName[kind])+'</span><strong>예상 시간 약 '+time+'</strong></div><div class="draftCount">'+(byCoins?'목표 '+coinGoal+'코인 · 예상 ':'')+planText(plan)+'</div>'
    const chips=document.createElement('div')
    chips.className='chips'
    for(const p of draft){
@@ -154,7 +173,7 @@ function chooseMaterial(kind,draft=[...picked[kind]],tab=kind==='word'?'mine':'b
  }
  function add(pack){if(valid()&&!chosen(pack.id)){draft.push(pack);update()}}
  $('closeShelf').onclick=close
- $('applyPacks').onclick=()=>{picked[kind]=draft;close();setup();sound()}
+ $('applyPacks').onclick=()=>{if(changed())wordLimit=null;picked[kind]=draft;close();setup();sound()}
  $('basePack').onclick=()=>{draft.length=0;update()}
  update()
  if(grammar){
@@ -181,7 +200,7 @@ function chooseMaterial(kind,draft=[...picked[kind]],tab=kind==='word'?'mine':'b
    function draw(keep=false){
      const keys=search.value.trim().split(/\s+/).map(norm)
      const matched=list.filter(r=>(!filter?.value||filter.value===r.area)&&keys.every(key=>norm([r.area,r.group,r.name].join(' ')).includes(key)))
-     $('matchCount').textContent=matched.length?'자료 '+matched.length+'개 · '+(byCoins?'예상 ':'이번 게임 ')+(grammar?'문법 ':'단어 ')+needed(kind)+'문제':list.length?'검색 결과가 없어요.':'이 계정에 저장된 자료가 없어요.'
+     $('matchCount').textContent=matched.length?'자료 '+matched.length+'개 · '+(byCoins?'예상 ':'이번 게임 ')+(grammar?'문법 ':'단어 ')+previewPlan()[kind]+'문제':list.length?'검색 결과가 없어요.':'이 계정에 저장된 자료가 없어요.'
      const top=keep===true?box.scrollTop:0;box.replaceChildren()
      for(const r of matched){
        const b=document.createElement('button')

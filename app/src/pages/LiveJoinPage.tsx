@@ -1,4 +1,7 @@
 import {gameOf} from '../lib/liveParty';
+import {linkedSeat} from '../lib/villageRemote'
+import {villageMarker} from '../lib/partyVillage'
+import VillageJoinPage from './VillageJoinPage'
 import DriverRace from '../components/DriverRace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -108,6 +111,15 @@ export default function LiveJoinPage() {
   }, [rejoined]);
 
   // 문제가 바뀌면 입력칸 비우기
+  const waitingVillage=state?.phase==='final'&&state.question?.round?.endsWith(villageMarker)
+  const [ticket,setTicket]=useState('')
+  useEffect(()=>{
+    let live=true
+    if(token&&waitingVillage)void linkedSeat(token).then(id=>{if(live)setTicket(id)})
+    else setTicket('')
+    return ()=>{live=false}
+  },[token,waitingVillage])
+
   const qKey = `${state?.phase}:${state?.q_index}`;
   const activeQuestion=useRef(qKey);
   useEffect(() => {
@@ -278,20 +290,22 @@ export default function LiveJoinPage() {
   }
 
   if (state.phase === 'leaderboard' || state.phase === 'final') {
-    return (
+    const ranking = (
       <div className={shell}>
         {topBar}
         <div className={center}>
           <span className="material-symbols-outlined" style={{ fontSize: '72px',  color: state.rank <= 3 ? '#FFD54F' : '#ffffffaa' }}>
             {state.phase === 'final' && state.rank === 1 ? 'trophy' : state.rank <= 3 ? 'workspace_premium' : 'military_tech'}
           </span>
-          <div className="text-lg text-white/80">{state.phase === 'final' ? t('liveQuiz.finalRank') : t('liveQuiz.nowRank')}</div>
+          <div className="text-lg text-white/80">{state.phase === 'final'&&!waitingVillage ? t('liveQuiz.finalRank') : t('liveQuiz.nowRank')}</div>
           <div className="text-6xl font-black text-warm-yellow">{t('liveQuiz.rankN', { n: state.rank })}</div>
           <div className="text-white/70">{t('liveQuiz.ofPlayers', { count: state.players })}</div>
+          {waitingVillage&&<p>곧 영어 마을로 이동해요. 이 화면에서 기다려 주세요.</p>}
           {state.phase==='leaderboard'&&gameOf(q)&&<p>이 화면에서 다음 게임이 시작돼요.</p>}
         </div>
       </div>
     );
+    return waitingVillage&&ticket?<VillageJoinPage ticket={ticket} waiting={ranking}/>:ranking
   }
 
   // Keep the track mounted across gates.

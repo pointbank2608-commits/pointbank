@@ -10,7 +10,7 @@ export type VillageGame='village'|'villageQr'
 export type VillageQuestion={level?:string;title:string;text:string;answer:string;options:string[];hint:string}
 type Pack<T>={id:string;label:string;rows:T[]}
 export type VillagePlan={
- version:1; game:VillageGame; name:string; rounds:number; coinGoal?:number; humans:number; mode:number; repeatMode:number
+ version:1; game:VillageGame; name:string; rounds:number; questionCount?:number; estimatedTime?:string; coinGoal?:number; humans:number; mode:number; repeatMode:number
  word:Pack<[string,string]>[]; grammar:Pack<VillageQuestion>[]; duels?:boolean
 }
 export type ArcadePlan=ClassicPlan|VillagePlan
@@ -39,8 +39,9 @@ export function readyArcade(plan:ArcadePlan){
  if(plan && 'rounds' in plan){
   const filled=(v:unknown)=>typeof v==='string'&&!!v.trim()
   return plan.version===1&&['village','villageQr'].includes(plan.game)&&Number.isInteger(plan.rounds)&&plan.rounds>=1&&plan.rounds<=10&&
+   (plan.questionCount===undefined||Number.isSafeInteger(plan.questionCount)&&plan.questionCount>0)&&
    (plan.coinGoal===undefined||Number.isInteger(plan.coinGoal)&&plan.coinGoal>=10&&plan.coinGoal<=200&&plan.coinGoal%10===0)&&
-   [1,2,3,4].includes(plan.humans)&&[0,1,2].includes(plan.mode)&&[0,1].includes(plan.repeatMode)&&
+   Number.isInteger(plan.humans)&&plan.humans>=1&&plan.humans<=(plan.game==='villageQr'?6:4)&&[0,1,2].includes(plan.mode)&&[0,1].includes(plan.repeatMode)&&
    Array.isArray(plan.word)&&plan.word.every(p=>Array.isArray(p?.rows)&&p.rows.length>=2&&p.rows.every(r=>Array.isArray(r)&&r.length===2&&r.every(filled)))&&
    Array.isArray(plan.grammar)&&plan.grammar.every(p=>Array.isArray(p?.rows)&&p.rows.length&&p.rows.every(q=>filled(q?.text)&&filled(q.hint)&&
     Array.isArray(q.options)&&q.options.length>=2&&q.options.length<=4&&q.options.every(filled)&&q.options.includes(q.answer)))
