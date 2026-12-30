@@ -10,7 +10,7 @@ export type HostQuestion=LiveQuestion & {partyPlan?:Plan[];villagePlan?:VillageP
 // exposes only the round label, never this pack or the host's configuration.
 export function makeVillage(plan:Plan,pack:ReturnType<typeof convert>|undefined,current:LiveQuestion[],title:string):VillagePlan|undefined{
  const name=pack?.label??title,id=plan.source
- const base={version:1,game:'villageQr',name,humans:1,rounds:2,repeatMode:0,duels:true} as const
+ const base={version:1,game:'villageQr',name,humans:1,rounds:2,repeatMode:plan.villageReview===false?1:0,duels:plan.villageDuels!==false} as const
  if(pack&&pack.category!=='grammar'){
    if(pack.rows.length<2)return
    return {...base,mode:0,word:[{id,label:name,rows:pack.rows}],grammar:[],
@@ -61,9 +61,9 @@ export function timeText(series:LiveQuestion[],village?:VillagePlan,size=4){
    const moves=count-missions
    const auto=size===1?moves-Math.ceil(count/5):0
    const movement=8.6+2.36+4.1*.285+1.72+.62*(1.57+1.18+size*.46+.6)
-   const events=6/75*6+.16*(.68+.5*2.1)
+   const events=6/75*6+(village.duels ? .16*(.68+.5*2.1):0)
    const seconds=moves*(movement+events+Math.min(14,per)+3.34)-auto*(7.5+6/75*4.5)+
-     missions*(1.85+Math.min(18,per)+3.94)-(village.mode===0?0:Math.floor(count/4)*1.6)
+     missions*(1.85+Math.min(18,per)+3.94)-(village.mode===0||village.repeatMode?0:Math.floor(count/4)*1.6)
    add('영어 마을',Math.round(seconds/5)*5)
  }
  return sum?'약 '+format(sum)+' · '+parts.join(' / '):'출제 자료를 선택하세요'

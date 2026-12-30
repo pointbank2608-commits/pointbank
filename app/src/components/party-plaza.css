@@ -155,11 +155,6 @@
     .ticketLinks{grid-column:2}
   }
 }
-.cb-party-dialog{margin:auto;width:min(96vw,1050px);border:0;border-radius:24px;max-height:94dvh;overscroll-behavior:contain;padding:0}
-.cb-party-dialog::backdrop{background:#12235e99}
-.cb-party-dialog .party{min-height:0;padding:1rem;background:#ecebff}
-.cb-party-dialog .party-panel{box-shadow:none}
-
 .cb-plaza .pl-surface .pl-end{position:absolute;bottom:.55em;right:1em;opacity:.94}
 .cb-plaza .pl-surface .pl-instructions{overflow-wrap:anywhere;user-select:text}
 .cb-plaza .pl-surface .pl-qr-open{color:white}
@@ -168,9 +163,21 @@
 @keyframes partyJoinBounce{0%{transform:scale(.4)}65%{transform:scale(1.12)}100%{transform:scale(1)}}
 @keyframes partyTwinkle{to{translate:0 -.09em;scale:1.06}}
 
-.cb-plaza .routeItem.village{--shade:#7e38bf}
-.cb-plaza .routeItem.village .gameArt{background:#53dafa url('/village-board.svg') center/cover}
+.cb-plaza .pl-surface .pl-route button.routeItem{
+
+  padding:0;gap:0;align-items:stretch;justify-content:stretch;
+  grid-template-columns:minmax(0,1fr);
+  text-align:center;
+}
+.cb-plaza .pl-route .village{--shade:#7135c6}
+.cb-plaza .pl-route .village[aria-pressed=false] small{background:#7135c6;color:white}
+.cb-plaza .pl-route .village[aria-pressed=true] small{background:#eee7ff;color:#5e2fa0}
+.cb-plaza .pl-route .routeItem:not(:disabled):hover{border-color:#ffdf4a}
+.cb-plaza .routeItem.village .gameArt{background:#53dafa url('/live-party/village-adventure.webp') center/cover}
+.cb-plaza .pl-route .village .gameInfo,
 .cb-plaza .pl-route:has(.routeItem:nth-child(3)) .gameInfo{display:flex;flex-direction:column;gap:.18em;padding:.6em}
+.cb-plaza .pl-route .village .gameInfo b,
 .cb-plaza .pl-route:has(.routeItem:nth-child(3)) .gameInfo b{font-size:1.26em}
+.cb-plaza .pl-route .village .gameInfo span,
 .cb-plaza .pl-route:has(.routeItem:nth-child(3)) .gameInfo span{max-width:100%}
 .cb-plaza .pl-roster:has(.slot:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}

@@ -320,6 +320,7 @@ export default function QuizShowPage() {
                 key={selected.id}
                 library={library}
                 title={selected.name}
+                quizConfig={{...selected.config,liveQuestions:draft}}
                 questions={playable}
                 classId={hostClassId}
                 templateId={isActivityDraft(selected.id) ? null : selected.id}

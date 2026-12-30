@@ -1,10 +1,10 @@
-import type {LiveQuestion} from './types'
+import type {LiveQuestion,ContestRoundSetting} from './types'
 import type {LiveAnswer, LivePlayer, LiveStudentState} from './liveQuiz'
 import type {convert} from './partyMaterials'
 
 export const gameNames = {quiz:'보카 대회', race:'3D 레이싱'}
 export type Game = keyof typeof gameNames
-export type Plan = {village?:boolean; villageCount?:number; game: Game; source: string; count: number; seconds: number}
+export type Plan = {rounds?:ContestRoundSetting[]; bonus?:boolean; edits?:LiveQuestion[]; village?:boolean; villageCount?:number; villageReview?:boolean; villageDuels?:boolean; game: Game; source: string; count: number; seconds: number}
 export const initialPlan: Plan[] = [
   {game:'quiz', source:'current', count:4, seconds:0},
   {game:'race', source:'current', count:4, seconds:12}
@@ -36,20 +36,30 @@ export function materialQuestions(pack: ReturnType<typeof convert>): LiveQuestio
 
 // One immutable question array, one live session. Keep the existing RPC's safe
 // round label available on phones without sending answers or teacher metadata.
-export function prepareSeries(plan:Plan[], sources:Map<string,LiveQuestion[]>):LiveQuestion[] {
+export function prepareSeries(plan:Plan[], sources:Map<string,LiveQuestion[]>, quizBank?:LiveQuestion[]):LiveQuestion[] {
   const used = new Set<string>()
   return plan.flatMap(({game,source,count,seconds})=>{
-    let pool=sources.get(source)??[]
+    let pool=game==='quiz'&&quizBank?quizBank:sources.get(source)??[]
     if(game==='race'){
       pool=pool.filter(q=>(q.kind==='ox'&&q.correctIndex!=null)||(q.kind==='choice'&&(!q.style||q.style==='blank') && !!q.prompt && q.correctIndex!=null && !!q.choices?.[q.correctIndex]))
     }
-    if(source!=='current'||game==='race') pool=shuffled(pool)
-    if(used.size) pool=[...pool].sort((a,b)=>Number(used.has(a.id))-Number(used.has(b.id)))
+    if(game==='race'||(!quizBank&&source!=='current')) pool=shuffled(pool)
+    if(used.size&&!(game==='quiz'&&quizBank)) pool=[...pool].sort((a,b)=>Number(used.has(a.id))-Number(used.has(b.id)))
     const picked=pool.slice(0,count||pool.length)
+    // Keep round point ratios while normalizing a combined party to 1,000 per game.
+    const weighted=game==='quiz'&&quizBank
+    const sum=weighted?picked.reduce((n,q)=>n+(q.points??1000),0):0
+    let cumulative=0
     return picked.map((q,i)=>{
       used.add(q.id)
       // Each game has the same maximum score even with different lengths.
-      const points=plan.length===1&&game==='quiz'&&source==='current' ? q.points??1000 : Math.floor(1000/picked.length)+(i<1000%picked.length?1:0)
+      let points=Math.floor(1000/picked.length)+(i<1000%picked.length?1:0)
+      if(plan.length===1&&game==='quiz'&&(source==='current'||weighted))points=q.points??1000
+      else if(weighted){
+        const before=cumulative
+        cumulative+=q.points??1000
+        points=sum?Math.round(1000*cumulative/sum)-Math.round(1000*before/sum):0
+      }
       const round=gameNames[game]+' · '+(i+1)+'/'+picked.length+(game==='quiz'&&q.round?' · '+q.round:'')
       const base={...q, id:game+'-'+q.id, round, seconds:seconds||q.seconds||20, points}
       if(game==='quiz') return base

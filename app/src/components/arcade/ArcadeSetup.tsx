@@ -16,7 +16,7 @@ type Props={
 }
 const Village=lazy(()=>import('./Village'))
 export function ArcadeThumbnail({game}:{game:ArcadeKind}){
- if(game==='village'||game==='villageQr')return <span className="arcade-scene" style={{background:'url(/village-board.svg) center / cover',position:'relative'}}><b style={{position:'absolute',bottom:5,right:6,color:'white',background:'#15347e',borderRadius:14,padding:'3px 10px'}}>{game==='villageQr'?'QR 참여':'한 화면'}</b></span>
+ if(game==='village'||game==='villageQr')return <span className="arcade-scene" style={{background:'url(/live-party/village-adventure.webp) center / cover',position:'relative'}}><b style={{position:'absolute',bottom:5,right:6,color:'white',background:'#15347e',borderRadius:14,padding:'3px 10px'}}>{game==='villageQr'?'QR 참여':'한 화면'}</b></span>
  return <span className={'arcade-scene arcade-'+game} aria-hidden="true"><Thumb memory={game==='memory'}/></span>
 }
 export function ArcadeButton(props:Props){

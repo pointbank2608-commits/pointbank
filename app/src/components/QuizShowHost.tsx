@@ -47,6 +47,7 @@ const norm = (s: string) => s.normalize('NFKC').trim().toLocaleLowerCase().repla
 
 interface Props {
   library?: PartyLibrary;
+  quizConfig?: import('../lib/types').GameTemplateConfig;
   title: string;
   questions: LiveQuestion[];
   classId: string | null;
@@ -67,7 +68,7 @@ const liveClock = {
 
 const LinkedVillage=lazy(()=>import('./arcade/Village'))
 
-export default function QuizShowHost({ library, title, questions, classId, templateId, speedBonus, preview = false }: Props) {
+export default function QuizShowHost({ library, quizConfig, title, questions, classId, templateId, speedBonus, preview = false }: Props) {
  /* game-history-adapter */
  const historyClock=useGameHistoryClock();
  const history=useGameHistory();
@@ -262,9 +263,11 @@ export default function QuizShowHost({ library, title, questions, classId, templ
   }
 
   async function start(questions: LiveQuestion[], replace=false) {
+    const quiz=(questions[0] as HostQuestion)?.partyPlan?.find(p=>p.game==='quiz')
+    const bonus=quiz?(quiz.bonus??speedBonus):true
     if (preview) {
       const now = new Date(historyClock.dateNow()).toISOString();
-      setSession({ id: 'preview', code: '------', title, questions, speed_bonus: speedBonus, phase: 'lobby', q_index: -1, q_started_at: null, created_at: now, ended_at: null });
+      setSession({ id: 'preview', code: '------', title, questions, speed_bonus: bonus, phase: 'lobby', q_index: -1, q_started_at: null, created_at: now, ended_at: null });
       setPlayers([]);
       setAnswers([]);
       return true;
@@ -274,7 +277,7 @@ export default function QuizShowHost({ library, title, questions, classId, templ
     try {
       if(session&&!replace){
         // Change only the unstarted room. Joined students retain the same code and token.
-        const {data,error}=await supabase.from('live_sessions').update({questions})
+        const {data,error}=await supabase.from('live_sessions').update({questions,speed_bonus:bonus})
           .eq('id',session.id).eq('phase','lobby').is('ended_at',null).select().single()
         if(error)throw error
         setSession(data as LiveSession)
@@ -290,7 +293,7 @@ export default function QuizShowHost({ library, title, questions, classId, templ
         setAnswers([])
       }
       setQr(null)
-      const row = await liveHostCreate({ title, questions, classId, templateId, speedBonus });
+      const row = await liveHostCreate({ title, questions, classId, templateId, speedBonus:bonus });
       setSession(row);
       setRoundIntro(null);
       history?.clear();
@@ -444,7 +447,7 @@ export default function QuizShowHost({ library, title, questions, classId, templ
     'flex items-center gap-2 rounded-full bg-warm-yellow px-7 py-3 text-[clamp(16px,1.6cqw,26px)] font-bold text-deep-navy shadow-lg transition-transform hover:scale-[1.03] disabled:opacity-50';
 
   if (!session || (phase==='lobby' && roundIntro==null)) return (
-    <PartyLobby library={library} questions={questions} title={title} busy={busy} preview={preview}
+    <PartyLobby library={library} quizConfig={quizConfig} questions={questions} title={title} busy={busy} preview={preview}
       speedBonus={speedBonus} error={error} start={start} session={session} players={players}
       qr={qr} next={next} end={endContest} kick={kick}/>
   )

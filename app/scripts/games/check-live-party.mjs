@@ -32,6 +32,11 @@ assert.equal(grammar[0].choices[grammar[0].correctIndex],'am')
 const pool=materialQuestions(convert({id:'m',items}))
 const original=JSON.stringify(pool)
 const sources=new Map([['current',pool]])
+const rounds=[{...pool[0],points:1500,seconds:35},{...pool[1],points:500,seconds:10}]
+const mixed=prepareSeries([...initialPlan].reverse(),sources,rounds)
+assert.deepEqual(mixed.filter(q=>gameOf(q)==='quiz').map(q=>[q.prompt,q.points,q.seconds]),[[pool[0].prompt,750,35],[pool[1].prompt,250,10]])
+assert.deepEqual(prepareSeries([initialPlan[0]],sources,rounds).map(q=>q.points),[1500,500])
+assert.equal(mixed.filter(q=>gameOf(q)==='race').length,4)
 for(const plan of [initialPlan,initialPlan.slice().reverse(),initialPlan.slice(0,1),initialPlan.slice(1)]){
   const series=prepareSeries(plan.map((p,i)=>({...p,count:i?6:3})),sources)
   assert.equal(new Set(series.map(q=>q.prompt)).size,series.length)
