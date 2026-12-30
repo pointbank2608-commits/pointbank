@@ -29,3 +29,15 @@
 .village-lobby section{grid-template-columns:minmax(0,1fr)}
 .village-lobby section b{font-size:1.2em}
 .village-lobby section span{font-size:1.25em;color:#1759d6}
+
+.village-phone .village-signal{margin:18px auto 0;padding:16px 10px;color:#12356d;background:#c7eaff;border:3px solid white;border-radius:20px;font-size:clamp(20px,5vw,28px);font-weight:900;line-height:1.3}
+.village-signal strong{display:block;font-size:1.35em}
+.village-phone .village-signal.good{background:#a6ffdf;color:#004638}
+.village-phone .village-signal.hit{background:#ffd2db;color:#8e162b}
+.village-phone .village-signal.danger{background:#ffeb89;color:#6e3405}
+@media(prefers-reduced-motion:no-preference){
+ .village-signal{animation:villagePop .36s ease-out}
+ .village-signal.hit{animation:villageBump .32s}
+}
+@keyframes villagePop{from{opacity:.15;transform:scale(.83)}66%{transform:scale(1.04)}}
+@keyframes villageBump{25%,75%{transform:translateX(-7px)}50%{transform:translateX(7px)}}

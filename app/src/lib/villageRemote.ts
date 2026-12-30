@@ -3,6 +3,7 @@ import {supabase} from './supabase'
 export type RemoteView={
  step:number; seat:number; team?:number; controller?:number; hero?:number|null; points:number; turn:number; total:number; coinGoal?:number;
  phase:string; prompt:string; buttons:string[]
+ effect?:{kind:'hit'|'danger'|'good'|'move';icon:string;label:string;coins:number}
 }
 export type Packet=
  | {type:'hello';device:string}

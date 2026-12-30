@@ -102,16 +102,17 @@ const gear={
  guard:['방패','한 번 막기','<path fill="#48e1ba" d="M12 2l9 4q0 12-9 16Q3 18 3 6Z"/><path stroke="white" d="M8 12l3 3 5-6"/>']
 }
 for(const [id,g] of Object.entries(gear))icons[id]=g[2]
-let action=null,traps=new Map(),extraGem=0,remaining=[],slowed=false
+const collected=new Set()
+let action=null,traps=new Map(),extraCoins=0,remaining=[],slowed=false
 const spotNames={shop:'아이템 상점',lucky:'행운의 별',gift:'아이템 선물',trap:'젤리 함정'}
 let specials=new Map(),visit='',lastLayout='',duels=false,duel=null
 function dealBoard(){
- // Spread encounters across the harbour and each island, leaving starts and gems clear.
+ // Spread encounters across the harbour and each island, leaving starts and coinCells clear.
  const kinds=Object.keys(spotNames)
- const gems=new Set(lootSpots)
+ const coinCells=new Set(lootSpots)
  const board=new Map()
  function place(ids,types){
-   const cells=shuffle(ids.filter(n=>!gems.has(n)))
+   const cells=shuffle(ids.filter(n=>!coinCells.has(n)))
    for(const kind of shuffle(types)){
      const id=cells.find(n=>!board.has(n-1)&&!board.has(n+1)&&!board.has(n))??cells.find(n=>!board.has(n))
      board.set(id,kind)
@@ -132,7 +133,7 @@ function dealBoard(){
  specials=new Map([...board].filter(([,kind])=>kind!=='trap'))
 }
 function initRound(){
- loot=new Set(lootSpots);prize=people.map(()=>0);action=null;extraGem=0;remaining=[];slowed=false
+ loot=new Set(lootSpots);prize=people.map(()=>0);action=null;extraCoins=0;remaining=[];slowed=false
  traps=new Map();specials=new Map();visit='';duel=null
  people.forEach(p=>Object.assign(p,{tickets:[],luck:0,streak:0,notice:'',cashout:0,dash:0,guard:false,fog:false,gold:false,bag:new Set()}))
 }
@@ -183,7 +184,7 @@ function useSelf(type){
  banner('<b>황금 주머니</b>　다음 정답 보상 2배!')
 }
 function rollPrompt(){
- visit='';active=turn%cycle();area=tiles[people[active].pos];route=[];peek=[];boost=0;pickups=[];extraGem=0;action=null;slowed=false
+ collected.clear();visit='';active=turn%cycle();area=tiles[people[active].pos];route=[];peek=[];boost=0;pickups=[];extraCoins=0;action=null;slowed=false
  const p=people[active],auto=bot(active)
  if(p.tickets.length)return spinDraw()
  stage('roll',auto?1100:18000,()=>auto?botMove():roll())
@@ -204,8 +205,8 @@ function pickTarget(type){
  if(selfTools.includes(type))return useSelf(type)
  sound()
  stage('target',16000,()=>roll())
- const tip={magnet:'무작위로 5~12코인을 가져와요. 부족하면 잔액만 가져와요.',warp:'상대를 무작위 젤리 함정으로 옮겨요. 그 함정은 사라져요.',swap:'상대와 자리를 바꾸고 그곳에서 출발해요.',thief:'내게 없는 아이템 한 개를 무작위로 가져와요.',splash:'상대를 2칸 밀어요. 성공하면 이번 퀴즈 정답에 +3점!',fog:'다음 주사위를 1~3으로 줄이고 로켓을 잠가요.',trap:'상대 근처 길목에 설치해요. 밟으면 멈추고 이번 이동의 보석을 놓쳐요.'}
- render('<div class="aimCard"><div class="who '+type+'">'+ico(type)+gear[type][0]+' · 누구에게?</div><div class="itemLead">'+tip[type]+'</div>'+bar()+'<div class="targets">'+targets(type).map(p=>'<button data-victim="'+p.id+'" data-tool="'+type+'">'+avatar(p.id)+'<span>'+p.name+' 팀 <small>'+p.points+'점</small></span>'+(p.guard?ico('guard'):'')+(p.bag.has('mirror')?ico('mirror'):'')+'</button>').join('')+'</div><button class="secondary" id="cancelAim">다시 고르기</button></div>')
+ const tip={magnet:'무작위로 5~12코인을 가져와요. 부족하면 잔액만 가져와요.',warp:'상대를 무작위 젤리 함정으로 옮겨요. 그 함정은 사라져요.',swap:'상대와 자리를 바꾸고 그곳에서 출발해요.',thief:'내게 없는 아이템 한 개를 무작위로 가져와요.',splash:'상대를 2칸 밀어요. 성공하면 이번 퀴즈 정답에 +3코인!',fog:'다음 주사위를 1~3으로 줄이고 로켓을 잠가요.',trap:'상대 근처 길목에 설치해요. 밟으면 멈추고 이번 이동의 예정 코인을 놓쳐요.'}
+ render('<div class="aimCard"><div class="who '+type+'">'+ico(type)+gear[type][0]+' · 누구에게?</div><div class="itemLead">'+tip[type]+'</div>'+bar()+'<div class="targets">'+targets(type).map(p=>'<button data-victim="'+p.id+'" data-tool="'+type+'">'+avatar(p.id)+'<span>'+p.name+' 팀 <small>'+p.points+'코인</small></span>'+(p.guard?ico('guard'):'')+(p.bag.has('mirror')?ico('mirror'):'')+'</button>').join('')+'</div><button class="secondary" id="cancelAim">다시 고르기</button></div>')
 }
 function launch(type,id){
  if(!['roll','target'].includes(phase)||!available(type)||!targets(type).some(p=>p.id===id))return
@@ -229,7 +230,7 @@ function defend(){
  const auto=bot(id)
  stage('defend',auto?930:8000,()=>resolveHit(auto&&(type==='trap'||!moreRounds()||Math.random()<.75)?mirror&&(!p.guard||type==='magnet'||type==='thief')?'mirror':true:false))
  banner('<b>'+p.name+' 팀</b>　'+gear[type][0]+' 경보!')
- const risk={magnet:'상대가 내 코인을 최대 12개 가져가요.',warp:'함정 칸으로 순간이동해요.',swap:'상대와 자리를 바꿔요.',thief:'아이템 1개를 빼앗겨요.',splash:'2칸 밀려요. 상대가 정답을 맞히면 +3점!',trap:'여기서 멈추고 이번 이동의 보석을 놓쳐요.',fog:'다음 주사위 1~3 · 로켓 사용 불가'}
+ const risk={magnet:'상대가 내 코인을 최대 12개 가져가요.',warp:'함정 칸으로 순간이동해요.',swap:'상대와 자리를 바꿔요.',thief:'아이템 1개를 빼앗겨요.',splash:'2칸 밀려요. 상대가 정답을 맞히면 +3코인!',trap:'여기서 멈추고 이번 이동의 예정 코인을 놓쳐요.',fog:'다음 주사위 1~3 · 로켓 사용 불가'}
  const shield=p.guard?'<button class="btn shieldBtn" id="blockHit">'+ico('guard')+'방패 쓰기</button>':''
  const reflect=mirror?'<button class="btn shieldBtn" id="reflectHit">'+ico('mirror')+'반사 방패 · '+(type==='swap'||action.from<0?'막기':'되돌리기')+'</button>':''
  render('<div class="aimCard"><div class="who">'+avatar(id)+p.name+' 팀, 막을까요?</div><div class="itemLead">'+risk[type]+'</div>'+bar()+(auto?'컴퓨터가 결정하고 있어요':shield+reflect+'<button class="secondary" id="saveShield">아껴 두기</button><div class="itemLead">시간이 지나면 방패를 아껴요</div>')+'</div>')
@@ -248,22 +249,22 @@ function resolveHit(defense){
  const block=!!defense&&!reflect
  const p=reflect?people[from]:defender,source=reflect?defender:people[from]
  action.id=p.id
- action.block=block
+ Object.assign(action,{block,reflected:reflect,mirror,beneficiary:source?.id??-1})
  let msg='방어 성공!'
  if(!block)switch(type){
   case 'fog':p.fog=true;msg='다음 주사위는 1~3!';break
   case 'splash':
    action.push=makePath(p.pos,2,-1)
-   extraGem=reflect?0:3
-   msg='2칸 뒤로! '+(reflect?'':source.name+' 팀 정답 시 +3점')
+   extraCoins=reflect?0:3
+   msg='2칸 뒤로! '+(reflect?'':source.name+' 팀 정답 시 +3코인')
    break
   case 'trap':
    if(reflect)action.moves={[p.id]:action.cell}
-   msg=reflect?'설치자가 함정 칸으로!':'젤리에 멈췄어요! 이동 보석 0개'
+   msg=reflect?'설치자가 함정 칸으로!':'젤리에 멈췄어요!'+(pickups.length?' 예정 +'+(pickups.length*3)+'코인 취소':'')
    break
   case 'magnet':{
    const n=Math.min(p.points,5+Math.floor(Math.random()*8))
-   p.points-=n;source.points+=n
+   action.amount=n;p.points-=n;source.points+=n
    msg='−'+n+'코인 → '+source.name+' 팀 +'+n+'코인'
    break
   }
@@ -282,24 +283,23 @@ function resolveHit(defense){
   case 'thief':{
    const item=shuffle(stolenOptions(source,p))[0]
    if(item){
-    takeItem(p,item);giveItem(source,item)
+    action.stolen=item;takeItem(p,item);giveItem(source,item)
     msg=gear[item][0]+' → '+source.name+' 팀!'
    }else msg='가져올 아이템이 없어요!'
    break
   }
  }
- stage('impact',action.moves?1800:1350,()=>{
+ stage('impact',action.moves||action.amount||action.stolen?1800:1350,()=>{
    if(action.push)p.pos=action.push.at(-1)
    if(action.moves)for(const [i,to] of Object.entries(action.moves))people[i].pos=to
    action=null
    if(reachedGoal())return finish()
    if(type!=='trap')return roll()
    if(defense&&remaining.length)return runLeg(remaining)
-   if(!defense)pickups=[]
+   if(!defense){pickups=[];collected.clear()}
    land()
  })
  banner((reflect?'반사! ':'')+'<b>'+p.name+' 팀</b>　'+msg)
- sound(defense?510:315,.43,defense?1450:81)
 }
 const order=[[4,3,9],[5,1,8],[0,7,10],[2,6,11],[8,10,11]]
 const sets=['단어','문법','섞어서'],keys=['1234','QWER','ASDF','ZXCV']
@@ -445,25 +445,35 @@ function refresh(){
  $('pause').hidden=!live||phase==='end'
  $('scores').innerHTML=people.map((p,i)=>{
    const question=phase==='quiz',ok=phase==='reward'&&won[i],tag=question&&submitted[i]!=null?'제출 완료':phase==='reward'&&!bot(i)?(submitted[i]===null?'미응답':won[i]?'정답':'오답'):humanName(i)
-   return '<div class="score '+(live&&i===active&&area!==4&&phase!=='end'?'active':'')+'">'+avatar(i)+'<div>'+p.name+'<small class="'+(question&&submitted[i]!=null?'ok':'')+'">'+tag+(live&&!question&&phase!=='end'&&phase!=='reward'?(p.guard?ico('guard'):'')+(p.bag.has('mirror')?ico('mirror'):'')+(p.gold?' ×2':'')+(p.fog?ico('fog'):''):'')+'</small>'+(live&&phase!=='end'&&luckText(p)?'<small class="luckMeter">'+(phase==='reward'&&area!==4&&p.notice?p.notice:luckText(p))+'</small>':'')+'</div><strong title="보유 코인 · 1개당 1점"><small>🪙</small>'+p.points+'</strong>'+(ok?'<span class="add">'+(area===4?'성공':'+'+prize[i])+'</span>':'')+'</div>'
+   return '<div class="score '+(live&&i===active&&area!==4&&phase!=='end'?'active':'')+'">'+avatar(i)+'<div>'+p.name+'<small class="'+(question&&submitted[i]!=null?'ok':'')+'">'+tag+(live&&!question&&phase!=='end'&&phase!=='reward'?(p.guard?ico('guard'):'')+(p.bag.has('mirror')?ico('mirror'):'')+(p.gold?' ×2':'')+(p.fog?ico('fog'):''):'')+'</small>'+(live&&phase!=='end'&&luckText(p)?'<small class="luckMeter">'+(phase==='reward'&&area!==4&&p.notice?p.notice:luckText(p))+'</small>':'')+'</div><strong title="보유 코인 · 1개당 1점"><small>🪙</small>'+p.points+'</strong>'+(ok&&area===4?'<span class="add">성공'+'</span>':'')+'</div>'
  }).join('')
 }
 let lesson=null,stepId=0
 // Music lives on the shared board only. Web Audio is unlocked on the first
 // gesture in the frame, including the teacher's start tap in QR mode.
-let musicTrack=null,blockedMusic=false
+let musicTrack=null,blockedMusic=false,currentSong='',fanfare=null
 function syncMusic(){
+ if(!sfx||paused||document.hidden)feedback.quiet()
  if(!window.Audio)return
- const playing=rewards.music&&sfx&&!paused&&!document.hidden&&!['ready','end'].includes(phase)
- if(!playing){
+ const audible=rewards.music&&sfx&&!paused&&!document.hidden
+ if(phase!=='end'||!audible)fanfare?.pause()
+ if(phase!=='end')fanfare=null
+ if(!audible||phase==='ready'||phase==='end'){
    if(musicTrack){musicTrack.pause();if(phase==='ready'||phase==='end')musicTrack.currentTime=0}
+   if(phase==='end'&&audible&&!fanfare){
+     fanfare=new Audio('/live-party/village-victory.mp3')
+     fanfare.volume=.29
+     fanfare.play().catch(()=>{})
+   }
    return
  }
- if(!musicTrack){
-   musicTrack=new Audio('/live-party/village-breeze.mp3')
+ const song=byCoins&&people.some(p=>p.points>=coinGoal*.8)?'sprint':'breeze'
+ if(song!==currentSong){
+   musicTrack?.pause();currentSong=song
+   musicTrack=new Audio('/live-party/village-'+song+'.mp3')
    musicTrack.loop=true
  }
- musicTrack.volume=phase==='quiz' ? .105 : phase==='reward' ? .14 : .24
+ musicTrack.volume=['cast','impact','danger','defend','flight','spin','quiz'].includes(phase) ? .10:phase==='reward' ? .14:.24
  if(musicTrack.paused&&!blockedMusic)musicTrack.play().catch(()=>{blockedMusic=true})
 }
 function resumeMusic(){
@@ -476,7 +486,7 @@ document.addEventListener('keydown',resumeMusic)
 function stage(name,ms=0,done=null){
  stepId++
  document.body.dataset.phase=name;phase=name;syncMusic();elapsed=0;lengthMs=ms;next=done;lastDraw=-100
- $('moveText').textContent='';banner();refresh()
+ $('moveText').textContent='';banner();refresh();feedback.begin(name)
  $('board').classList.toggle('focus',!['ready','end','team','choose'].includes(phase))
 }
 function choicesUI(title,key,labels,selected){
@@ -523,7 +533,7 @@ function setup(){
 }
 function start(){
  gamePlan=questionPlan()
- initRound();dealBoard()
+ feedback.reset();initRound();dealBoard()
  opened.clear();bonus=[];litSteps=0;showTime=0;historyLog=[];reviewQueue.clear();lastReview=-10;played.clear();turn=0;goal=-1;won=[];particles=[]
  bank={decks:newDeck(),word:shuffle(words),spell:shuffle(spelling),grammar:shuffle(grammar),mission:shuffle(missions)}
  people.forEach((p,i)=>{p.pos=startCell(i,people.length);p.points=0})
@@ -593,8 +603,8 @@ function choosePath(){
  stage('choose',10500,()=>walk(0))
  render('<div class="who">'+avatar(active)+(dice+boost)+'칸 · 어느 길로 갈까요?</div><div class="pathKey">노란 고리가 이동 경로예요</div><div class="answers paths">'+choices.map(({path,name,bonus,dir,hazard},i)=>{
   const tile=tiles[path.at(-1)],special=specials.get(path.at(-1))
-  return '<button class="ans" data-path="'+i+'"><i>'+({2:'↗',1:'↑','-1':'↓',0:'↔'})[dir]+'</i><div>'+name+'<div class="dim">'+(hazard<0?(spotNames[special]||areas[tile]):'<strong class="danger">'+(hazard+1)+'칸째 함정!</strong>')+'</div></div><b class="extra">'+(bonus?'♦ +'+(bonus*3):tile===1&&!special?'로켓':'')+'</b></button>'
- }).join('')+'</div>'+bar()+'<div class="hint">'+(choices.some(c=>c.hazard>=0)?'함정은 방패로 통과 · 실패하면 멈추고 보석 0개':'♦ 정답 보너스　·　시간이 지나면 첫 번째 길')+'</div>')
+  return '<button class="ans" data-path="'+i+'"><i>'+({2:'↗',1:'↑','-1':'↓',0:'↔'})[dir]+'</i><div>'+name+'<div class="dim">'+(hazard<0?(spotNames[special]||areas[tile]):'<strong class="danger">'+(hazard+1)+'칸째 함정!</strong>')+'</div></div><b class="extra">'+(bonus?'🪙 +'+(bonus*3):tile===1&&!special?'로켓':'')+'</b></button>'
+ }).join('')+'</div>'+bar()+'<div class="hint">'+(choices.some(c=>c.hazard>=0)?'함정은 방패로 통과 · 실패하면 멈추고 예정 코인 취소':'🪙 정답 보너스　·　시간이 지나면 첫 번째 길')+'</div>')
 }
 function walk(i){runLeg(choices[i].path)}
 function runLeg(path){
@@ -607,7 +617,9 @@ function runLeg(path){
    const p=people[active];p.pos=route.at(-1)
    if(hit<0)return land()
    action={type:'trap',id:active,cell:p.pos,from:traps.get(p.pos)}
-   traps.delete(p.pos);defend()
+   traps.delete(p.pos)
+   stage('danger',550,defend)
+   banner('<b>'+p.name+' 팀</b>　젤리 함정!')
  })
  if(boost)banner('로켓 질주!　<b>+3칸</b>')
 }
@@ -622,17 +634,21 @@ function duelTitle(){
 }
 function judgeDuel(){
  const {a,b}=duel
- if(won[a]===won[b]){
+ // Each accepted submission gets a strictly increasing order on the board.
+ // In team play retain the majority verdict and compare only votes for that answer.
+ const order=i=>lesson?.teams?Math.min(...membersOf(i).filter(s=>phoneAnswers[s]===submitted[i]).map(s=>replyOrder[s]??Infinity)):replyOrder[i]??Infinity
+ const both=won[a]&&won[b]
+ if(!won[a]&&!won[b]||both&&order(a)===order(b)){
    duel.result='무승부! 두 팀 모두 자리를 지켜요.'
    return
  }
- const winner=won[a]?a:b,loser=won[a]?b:a
+ const winner=both?(order(a)<order(b)?a:b):won[a]?a:b,loser=winner===a?b:a
  const loss=Math.min(3,people[loser].points)
  const empty=tiles.map((_,i)=>i).filter(i=>!traps.has(i)&&!specials.has(i)&&!loot.has(i)&&!people.some(p=>p.pos===i))
  const to=shuffle(empty)[0]
  people[winner].points+=5;prize[winner]+=5
  people[loser].points-=loss
- Object.assign(duel,{winner,loser,to,result:people[winner].name+' +5코인 · '+people[loser].name+' −'+loss+'코인'})
+ Object.assign(duel,{winner,loser,to,loss,result:(both?'먼저 정답! ':'')+people[winner].name+' +5코인 · '+people[loser].name+(loss?' −'+loss+'코인':' 이동')})
 }
 function endLanding(){
  if(reachedGoal())return finish()
@@ -665,7 +681,7 @@ function land(){
      notice='가방이 가득 차서 2코인 획득!'
    }
  }
- surprise=visit==='lucky'?'행운의 보석':people.length!==4||(active+round())%2?'모두 도전':'둘씩 짝꿍전'
+ surprise=visit==='lucky'?'행운의 금화':people.length!==4||(active+round())%2?'모두 도전':'둘씩 짝꿍전'
  const other=1+(round()+active)%3
  mates=people.map((_,i)=>i^other)
  if(duel)surprise=duelTitle()+' 대결'
@@ -675,8 +691,8 @@ function land(){
 }
 function eventText(){
  const pair=surprise==='둘씩 짝꿍전'
- const msg=duel?'대결은 혼자 맞히면 +5, 패자는 최대 −3코인과 무작위 이동'+(visit==='lucky'?' · 행운 +3':''):pair?people[0].name+' + '+people[mates[0]].name+' / '+people.filter((_,i)=>i!==0&&i!==mates[0]).map(p=>p.name).join(' + ')+'<br>짝이 함께 맞히면 각자 +2점':surprise==='행운의 보석'?'이번엔 맞힌 팀 모두 +3점 보너스!':rewards.draw?'다른 팀 차례에 맞히면 행운 +1':'다 함께 도전해요!'
- return '<div class="evt">'+msg+(pickups.length||extraGem?'<div>♦ '+people[active].name+' 팀 정답 시 +'+(pickups.length*3+extraGem)+'점 추가</div>':'')+'</div>'
+ const msg=duel?'먼저 맞히면 +5코인! 패자는 최대 −3코인과 무작위 이동'+(visit==='lucky'?' · 행운 +3':''):pair?people[0].name+' + '+people[mates[0]].name+' / '+people.filter((_,i)=>i!==0&&i!==mates[0]).map(p=>p.name).join(' + ')+'<br>짝이 함께 맞히면 각자 +2코인':surprise==='행운의 금화'?'이번엔 맞힌 팀 모두 +3코인 보너스!':rewards.draw?'다른 팀 차례에 맞히면 행운 +1':'다 함께 도전해요!'
+ return '<div class="evt">'+msg+(pickups.length||extraCoins?'<div>🪙 '+people[active].name+' 팀 정답 시 +'+(pickups.length*3+extraCoins)+'코인 추가</div>':'')+'</div>'
 }
 // This local preview keeps first responses and retries in memory only.
 let repeatMode=0,reviewQueue=new Map(),lastReview=-10
@@ -780,13 +796,20 @@ function question(){
  const level=area===2?'심화':!useGrammar&&area===0?'기초':'기본'
  return {title,text,options:shuffle(options),answer,hint,alternate,original,level}
 }
+let replyOrder=[],submissionNo=0
+function duelPads(){
+ return '<div class="duelPads">'+people.slice(0,humans).map((p,i)=>
+   '<div id="key'+i+'"><b>'+p.name+'</b>'+q.options.map((_,j)=>'<button data-player="'+i+'" data-choice="'+j+'" aria-label="'+p.name+' '+(j+1)+'번">'+(j+1)+(i?'<small>['+keys[i][j]+']</small>':'')+'</button>').join('')+'</div>').join('')+'</div>'
+}
 function ask(){
+ replyOrder=[];submissionNo=0
  q=drawQuestion();submitted=people.map(()=>null);phoneAnswers=lesson?.teams?lesson.seats.map(()=>null):[];won=[];goal=-1
  stage('quiz',quizSeconds()*1000,settle)
  lesson?.cue?.('shown',turn)
  banner(duel?'<b>같은 칸 대결</b>　'+duelTitle():area===4?'<b>공동 미션</b>　'+missionText()+' 성공!':'<b>'+areas[area]+'</b>　모두 함께 풀어요!')
- const controls=humans>1&&!lesson?.qr?'<div class="keys">'+people.slice(0,humans).map((p,i)=>'<div id="key'+i+'">'+p.name+' '+keys[i].slice(0,q.options.length).split('').join(' ')+'</div>').join('')+'</div>':''
- render('<div class="nav"><span class="tag">'+quizText()+'　·　'+(area===4?'공동 미션':surprise)+'</span><strong id="clock">'+lengthMs/1000+'초</strong></div>'+bar()+'<div class="eyebrow">'+(area===4?'':rewards.differential?'내 차례 +'+baseReward(q)+' / 다른 팀 +'+correctCoins(q,(active+1)%people.length)+'코인 · ':'정답 +'+baseReward(q)+'코인 · ')+(q.attempt>1?'다시 도전 · ':'')+esc(q.title)+'</div><h2 class="prompt">'+esc(q.text)+'</h2><div class="answers">'+q.options.map((a,i)=>'<button class="ans" data-a="'+i+'"><i>'+(i+1)+'</i>'+esc(a)+'</button>').join('')+'</div>'+controls+(area===4?'':eventText())+'<div class="hint" id="reply">'+(lesson?.qr?'휴대폰에서 답을 선택하세요.':humans===1?'보기를 누르거나 숫자 1~'+q.options.length+'로 답해요':'팀별 키를 누르거나 '+people[0].name+'부터 차례로 터치')+'</div>')
+ const pads=duel&&humans>1&&!lesson?.qr
+ const controls=pads?duelPads():humans>1&&!lesson?.qr?'<div class="keys">'+people.slice(0,humans).map((p,i)=>'<div id="key'+i+'">'+p.name+' '+keys[i].slice(0,q.options.length).split('').join(' ')+'</div>').join('')+'</div>':''
+ render('<div class="nav"><span class="tag">'+quizText()+'　·　'+(area===4?'공동 미션':surprise)+'</span><strong id="clock">'+lengthMs/1000+'초</strong></div>'+bar()+'<div class="eyebrow">'+(area===4?'':rewards.differential?'내 차례 +'+baseReward(q)+' / 다른 팀 +'+correctCoins(q,(active+1)%people.length)+'코인 · ':'정답 +'+baseReward(q)+'코인 · ')+(q.attempt>1?'다시 도전 · ':'')+esc(q.title)+'</div><h2 class="prompt">'+esc(q.text)+'</h2><div class="answers">'+q.options.map((a,i)=>'<button class="ans" '+(pads?'disabled ':'')+'data-a="'+i+'"><i>'+(i+1)+'</i>'+esc(a)+'</button>').join('')+'</div>'+controls+(area===4?'':eventText())+'<div class="hint" id="reply">'+(lesson?.qr?'휴대폰에서 답을 선택하세요.':pads?'자기 팀 번호를 누르세요. 먼저 맞히면 승리!':humans===1?'보기를 누르거나 숫자 1~'+q.options.length+'로 답해요':'팀별 키를 누르거나 '+people[0].name+'부터 차례로 터치')+'</div>')
 }
 let phoneAnswers=[]
 const membersOf=team=>lesson.seats.flatMap((t,i)=>t===team?[i]:[])
@@ -806,6 +829,7 @@ function answerPhone(i,index){
  if(!lesson.teams)return answer(i,index)
  if(phoneAnswers[i]!=null)return
  if(phoneAnswers.every(a=>a==null))lesson.cue?.('submitted',turn)
+ replyOrder[i]=++submissionNo
  phoneAnswers[i]=index
  const team=lesson.seats[i]
  if(membersOf(team).every(m=>phoneAnswers[m]!=null))submitted[team]=vote(team)
@@ -816,13 +840,15 @@ function answerPhone(i,index){
 function answer(i,j){
  if(phase!=='quiz'||overview||paused||submitted[i]!=null||i<0||i>=humans||!Number.isInteger(j)||j<0||j>=q.options.length)return
  if(submitted.slice(0,humans).every(a=>a==null))lesson?.cue?.('submitted',turn)
+ replyOrder[i]=++submissionNo
  submitted[i]=j;sound(448,.068,659);refresh()
  if(humans>1&&!lesson?.qr)$('key'+i).classList.add('locked')
  let pending=submitted.slice(0,humans).findIndex(a=>a===null)
  if(pending<0){settle();return}
- $('reply').textContent=lesson?.qr?'휴대폰에서 답을 선택하세요.':'터치 차례 · '+people[pending].name+' 팀'
+ $('reply').textContent=lesson?.qr?'휴대폰에서 답을 선택하세요.':duel?'자기 팀 번호를 누르세요. 먼저 맞히면 승리!':'터치 차례 · '+people[pending].name+' 팀'
 }
 function aiReply(i){
+ replyOrder[i]=++submissionNo
  const key=q.options.indexOf(q.answer)
  submitted[i]=Math.random()<[0,.76,.61,.72][i]?key:(key+1+Math.floor(Math.random()*(q.options.length-1)))%q.options.length
 }
@@ -839,7 +865,7 @@ function settle(){
   let gain=0
   const streakGain=party?0:awardProgress(p,won[i])
   if(!party&&won[i]){
-    gain=correctCoins(q,i)+(i===active?pickups.length*3+extraGem:0)
+    gain=correctCoins(q,i)+(i===active?pickups.length*3+extraCoins:0)
     if(surprise==='둘씩 짝꿍전'&&won[mates[i]])gain+=2
     if(visit==='lucky')gain+=3
     if(p.gold){gain*=2;p.gold=false}
@@ -850,6 +876,7 @@ function settle(){
  })
  if(duel)judgeDuel()
  if(!party&&won[active])pickups.forEach(k=>loot.delete(k))
+ collected.clear()
  historyLog.push({...q,personal:phoneAnswers.slice(),submitted:submitted.slice(0,humans),won:won.slice(0,humans)})
  goal=-1;bonus=[]
  const litByPlayer=won.slice(0,humans).some(Boolean)
@@ -879,6 +906,7 @@ function settle(){
  const reply=$('reply')
  reply.className='feedback '+(light?'good':'bad')
  panel.querySelector('.evt')?.remove()
+ panel.querySelector('.duelPads')?.remove()
  reply.textContent=(party?(success?'공동 미션 성공! ':litByPlayer?'개인 성공! 팀 목표는 다음에 도전해요. ':'함께 다시 봐요. '):humans===1?(won[0]?'정답! +'+prize[0]+'　':submitted[0]===null?'시간 종료　':'다시 기억해요! '):'정답 '+(key+1)+'번　')+(!won.slice(0,humans).every(Boolean)&&!q.hint.includes(q.answer+' = ')?'정답 '+q.answer+' · ':'')+q.hint
  if(duel)reply.textContent=duel.result+' · '+reply.textContent
  panel.scrollTop=panel.scrollHeight
@@ -942,7 +970,7 @@ function finish(){
  const victors=sorted.filter(p=>p.points===sorted[0].points)
  banner(opened.size===12?'<b>축제 완성!</b> 마을 전체가 깨어났어요!':opened.size?'마을 곳곳에 <b>'+opened.size+'개의 변화!</b>':'다시 도전해 봐요!')
  render('<div class="center"><div class="eyebrow">'+(reachedGoal()?coinGoal+'코인 달성':'항구 축제')+'　·　최종 순위</div><h2>'+(victors.length===1?victors[0].name+' 팀 우승!':'공동 우승!')+'</h2></div>'+
- sorted.map(p=>'<div class="rank '+(victors.includes(p)?'top':'')+'">'+(1+sorted.findIndex(a=>a.points===p.points))+'위 '+avatar(p.id)+p.name+' <span class="dim">'+humanName(p.id)+(p.cashout?' · 남은 추첨권 +'+p.cashout:'')+'</span><b>'+p.points+(byCoins?'코인':'점')+'</b></div>').join('')+
+ sorted.map(p=>'<div class="rank '+(victors.includes(p)?'top':'')+'">'+(1+sorted.findIndex(a=>a.points===p.points))+'위 '+avatar(p.id)+p.name+' <span class="dim">'+humanName(p.id)+(p.cashout?' · 남은 추첨권 +'+p.cashout:'')+'</span><b>'+p.points+'코인'+'</b></div>').join('')+
  (reviewQueue.size&&!(gamePlan.scaled&&mode===0&&repeatMode)?'<button class="secondary drill" id="drill">남은 오답·미응답 '+reviewQueue.size+'개 함께 풀기</button>':'<p class="hint">공동 미션은 팀 점수에 포함되지 않아요.</p>')+'<button class="secondary" id="review">내 답과 정답 보기</button><button class="btn" id="again">다시 준비하기</button>')
 }
 function reset(){
@@ -996,7 +1024,8 @@ panel.addEventListener('click',e=>{
    setup();sound();return
  }
  if(d.path!=null&&phase==='choose')walk(+d.path)
- if(d.a!=null&&!lesson?.qr){answer(submitted.findIndex(a=>a===null),+d.a);b.blur()}
+ if(d.player!=null&&duel&&!lesson?.qr)return answer(+d.player,+d.choice)
+ if(d.a!=null&&!lesson?.qr&&!(duel&&humans>1)){answer(submitted.findIndex(a=>a===null),+d.a);b.blur()}
  if(b.id==='start'){
    if(lesson?.save||lesson?.qr)return lesson.prepare()
    chooseHeroes()
@@ -1137,7 +1166,7 @@ function review(){
  }).join('<br>')+'</p><div class="review">'+report+'</div>')
 }
 $('pause').onclick=()=>showDialog('<h2>잠시 멈췄어요</h2><p class="center">지금까지 밝힌 마을 시설 '+opened.size+' / 12</p><button class="secondary" id="rankNow">현재 순위로 마치기</button><button class="secondary" id="exit">게임을 끝내고 처음으로</button>')
-$('help').onclick=()=>showDialog('<h2>항구에 축제를 열어요!</h2><p>새 판마다 함정, 상점, 행운의 별, 선물 위치가 바뀌어요. 선물에 도착하면 아이템 하나를 받고 상점에서는 퀴즈 후 점수로 아이템을 사요. 1점은 1코인이에요.</p><p>① 주사위 전에 아이템을 하나 쓸 수 있어요. 물풍선은 상대를 2칸 밀고 내 정답에 3점 추가, 먹구름은 다음 주사위를 1~3으로 제한하고 로켓과 더블 주사위를 잠가요. 젤리 함정을 밟으면 멈추고 이번 이동에서 모은 보석을 놓쳐요. 자기 함정은 안전해요.</p><details class="gearGuide"><summary>아이템 12종 · 효과와 가격 보기</summary>'+Object.entries(prices).map(([id,cost])=>'<div>'+ico(id)+'<b>'+gear[id][0]+'</b><span>'+gear[id][1]+'</span>'+cost+'코인</div>').join('')+'<p>자석은 잔액까지만, 도둑 가방은 내게 없는 아이템만 가져와요. 순간이동하면 도착한 함정은 사라져요. 황금 주머니는 다음 일반 퀴즈 정답 보상을 두 배로 줘요. 대결 승리 보너스는 그대로예요. 반사 방패는 공격을 한 번 돌려보내요. 자리 교환과 주인 없는 함정은 취소해요.</p></details><p>방패로 한 번 막을 수 있어요. 공동 미션에서 맞히면 방패를 다시 얻어요. 숫자가 멈추면 가고 싶은 길을 고르세요. 섬으로 가는 다리와 지름길을 골라 보세요. 로켓은 한 번에 3칸 더 가요. 특별한 표시가 없는 기차 칸에 도착하면 충전돼요.</p><p>같은 칸 대결을 켜면 도착한 칸에 있는 상대 한 팀과 대결해요. 한쪽만 맞히면 승자는 5코인을 더 받아요. 패자는 최대 3코인을 잃고 무작위 빈칸으로 이동해요. 둘 다 맞히거나 틀리면 무승부예요.</p><p>② 누가 도착해도 모두 함께 풀어요. 난이도에 따라 3·5·8코인을 받아요. 차등 지급에서는 다른 팀 차례에 1·2·3코인을 받아요. 공동 미션은 코인과 연속 기록에서 제외해요. 지나온 보석은 한 개당 이동 팀에 3점 추가, 짝꿍전은 둘 다 맞히면 각각 2점 추가, 행운 이벤트는 정답 팀마다 3점 추가예요. 직접 참여한 팀이 한 팀이라도 맞히면 마을 시설이 하나씩 깨어나요.</p><details class="gearGuide"><summary>행운 게이지와 연속 정답</summary><p>다른 팀 차례에 맞히면 행운 +1. 게이지를 채우면 다음 내 차례에 자동으로 뽑아요. 연속 보너스를 켜면 3연속 행운 +1, 5연속 3코인, 10연속 특별 추첨 후 10개마다 반복해요. 추첨을 끄면 5연속마다 3코인이에요.</p><p>기본 확률은 3코인 30%, 5코인 20%, 방어 15%, 주사위 15%, 공격 10%, 10코인 7%, 희귀 3%예요. 역전 보너스로 하위권은 3코인이 22%, 10코인이 12%, 희귀가 6%예요. 특별 추첨은 10코인과 희귀가 반반이에요. 문제 수로 끝나면 남은 추첨권은 3코인, 특별권은 10코인이 돼요.</p></details><p>③ 모두 한 번씩 이동하면 공동 미션! 과반수가 맞히면 공동 미션 성공! 직접 참여한 팀의 정답도 마을을 밝혀요. 문제 수 모드는 모두 같은 수의 문제를 풀고 최고 점수가 우승해요. 목표 코인 모드는 현재 잔액이 목표에 도달하면 끝나요. 동시에 달성하면 잔액이 가장 많은 팀이 이겨요. 동점이면 공동 우승이에요.</p><div class="box">내 단어장으로 문제 수를 정하면 단어는 한 번씩 나오고 오답은 게임이 끝난 뒤 복습해요. 그 외에는 오답 복습을 자동으로 두면 참여 팀이 틀리거나 놓친 문제가 두 문제 이상 뒤에 다시 나올 수 있어요. 보기는 다시 섞고 기본 문법 빈칸은 다른 문장으로 바꿔요. 마지막에는 순위와 별개로 남은 문제를 함께 풀 수 있어요.</div><div class="box">QR 참여 팀은 휴대폰에서 조작해요. 기본 게임은 같은 기기에서 팀별로 화면에 나온 보기 번호를 골라요.<br>1P 1234　2P QWER<br>3P ASDF　4P ZXCV<br>터치는 아직 답하지 않은 팀 순서예요. 빈자리는 컴퓨터 팀이 맡아요.</div>')
+$('help').onclick=()=>showDialog('<h2>항구에 축제를 열어요!</h2><p>새 판마다 함정, 상점, 행운의 별, 선물 위치가 바뀌어요. 선물에 도착하면 아이템 하나를 받고 상점에서는 퀴즈 후 점수로 아이템을 사요. 1점은 1코인이에요.</p><p>① 주사위 전에 아이템을 하나 쓸 수 있어요. 물풍선은 상대를 2칸 밀고 내 정답에 3점 추가, 먹구름은 다음 주사위를 1~3으로 제한하고 로켓과 더블 주사위를 잠가요. 젤리 함정을 밟으면 멈추고 이번 이동의 예정 코인을 놓쳐요. 자기 함정은 안전해요.</p><details class="gearGuide"><summary>아이템 12종 · 효과와 가격 보기</summary>'+Object.entries(prices).map(([id,cost])=>'<div>'+ico(id)+'<b>'+gear[id][0]+'</b><span>'+gear[id][1]+'</span>'+cost+'코인</div>').join('')+'<p>자석은 잔액까지만, 도둑 가방은 내게 없는 아이템만 가져와요. 순간이동하면 도착한 함정은 사라져요. 황금 주머니는 다음 일반 퀴즈 정답 보상을 두 배로 줘요. 대결 승리 보너스는 그대로예요. 반사 방패는 공격을 한 번 돌려보내요. 자리 교환과 주인 없는 함정은 취소해요.</p></details><p>방패로 한 번 막을 수 있어요. 공동 미션에서 맞히면 방패를 다시 얻어요. 숫자가 멈추면 가고 싶은 길을 고르세요. 섬으로 가는 다리와 지름길을 골라 보세요. 로켓은 한 번에 3칸 더 가요. 특별한 표시가 없는 기차 칸에 도착하면 충전돼요.</p><p>같은 칸 대결을 켜면 도착한 칸에 있는 상대 한 팀과 대결해요. 먼저 정답을 맞히면 5코인을 더 받아요. QR 팀전은 팀 답이 맞아야 하고, 팀에서 처음 맞힌 순서로 겨뤄요. 패자는 최대 3코인을 잃고 무작위 빈칸으로 이동해요. 둘 다 틀리거나 답을 못 내면 무승부예요.</p><p>② 누가 도착해도 모두 함께 풀어요. 난이도에 따라 3·5·8코인을 받아요. 차등 지급에서는 다른 팀 차례에 1·2·3코인을 받아요. 공동 미션은 코인과 연속 기록에서 제외해요. 길 위 금화는 이동 팀이 정답을 맞히면 한 개당 3코인 적립, 짝꿍전은 둘 다 맞히면 각각 2점 추가, 행운 이벤트는 정답 팀마다 3점 추가예요. 직접 참여한 팀이 한 팀이라도 맞히면 마을 시설이 하나씩 깨어나요.</p><details class="gearGuide"><summary>행운 게이지와 연속 정답</summary><p>다른 팀 차례에 맞히면 행운 +1. 게이지를 채우면 다음 내 차례에 자동으로 뽑아요. 연속 보너스를 켜면 3연속 행운 +1, 5연속 3코인, 10연속 특별 추첨 후 10개마다 반복해요. 추첨을 끄면 5연속마다 3코인이에요.</p><p>기본 확률은 3코인 30%, 5코인 20%, 방어 15%, 주사위 15%, 공격 10%, 10코인 7%, 희귀 3%예요. 역전 보너스로 하위권은 3코인이 22%, 10코인이 12%, 희귀가 6%예요. 특별 추첨은 10코인과 희귀가 반반이에요. 문제 수로 끝나면 남은 추첨권은 3코인, 특별권은 10코인이 돼요.</p></details><p>③ 모두 한 번씩 이동하면 공동 미션! 과반수가 맞히면 공동 미션 성공! 직접 참여한 팀의 정답도 마을을 밝혀요. 문제 수 모드는 모두 같은 수의 문제를 풀고 최고 점수가 우승해요. 목표 코인 모드는 현재 잔액이 목표에 도달하면 끝나요. 동시에 달성하면 잔액이 가장 많은 팀이 이겨요. 동점이면 공동 우승이에요.</p><div class="box">내 단어장으로 문제 수를 정하면 단어는 한 번씩 나오고 오답은 게임이 끝난 뒤 복습해요. 그 외에는 오답 복습을 자동으로 두면 참여 팀이 틀리거나 놓친 문제가 두 문제 이상 뒤에 다시 나올 수 있어요. 보기는 다시 섞고 기본 문법 빈칸은 다른 문장으로 바꿔요. 마지막에는 순위와 별개로 남은 문제를 함께 풀 수 있어요.</div><div class="box">QR 참여 팀은 휴대폰에서 조작해요. 기본 게임은 같은 기기에서 팀별로 화면에 나온 보기 번호를 골라요.<br>1P 1234　2P QWER<br>3P ASDF　4P ZXCV<br>터치는 아직 답하지 않은 팀 순서예요. 빈자리는 컴퓨터 팀이 맡아요.</div>')
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{banner('브라우저의 전체 화면을 이용해 주세요.')}}
 function toggleSound(){
  sfx=!sfx;blockedMusic=false;syncMusic()
@@ -1167,7 +1196,11 @@ function confetti(dt){
 }
 function advance(dt){
  elapsed+=dt
- if(phase==='walk'&&Math.floor(elapsed/285)>Math.floor((elapsed-dt)/285))sound(320+elapsed*.2,.05,680)
+ if(phase==='walk'&&Math.floor(elapsed/285)>Math.floor((elapsed-dt)/285)){
+   const cell=route[Math.floor(elapsed/285)-1]
+   if(loot.has(cell)){collected.add(cell);feedback.pickup()}
+   else sound(320+elapsed*.2,.05,680)
+ }
  if(phase==='quiz'){
    $('clock').textContent=Math.ceil(Math.max(0,lengthMs-elapsed)/1000)+'초'
    for(let i=humans;i<people.length;i++)if(elapsed>1340+i*810&&submitted[i]==null){aiReply(i);refresh()}
@@ -1190,7 +1223,8 @@ function frame(t){
  if(t-lastDraw<(phase==='ready'?40:21))return
  const gap=(t-lastDraw)/1000
  lastDraw=t
- world.frame(now,{phase,specials,duel,opened,active,k:lengthMs?elapsed/lengthMs:0,route,peek,won,goal,bonus,overview,loot,action,traps,boost,preview:phase==='ready'})
+ world.frame(now,{phase,specials,duel,opened,active,k:lengthMs?elapsed/lengthMs:0,route,peek,won,goal,bonus,overview,loot,collected,action,traps,boost,preview:phase==='ready'})
  confetti(Math.min(gap,dt/1000+.018))
+ if(!overview)feedback.paint(fctx,fx.width,fx.height)
 }
 setup();requestAnimationFrame(frame)

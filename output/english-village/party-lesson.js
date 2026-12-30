@@ -71,14 +71,17 @@ window.villageBoard={
      return state
    }
    if(paused||overview)return {...state,prompt:'잠시 쉬어 가요.'}
+   state.effect=feedback.mobile(i)
+   if(phase==='planted')state.prompt=people[action.id].name+' 팀 길목에 젤리 함정 설치!'
+   if(phase==='danger'||phase==='impact'||phase==='cast')state.prompt=people[action.id].name+' 팀 · '+gear[action.type][0]+(phase==='impact'?(action.block?' 방어!':' 적중!'):'')
    if(phase==='spin'||phase==='drawResult')return {...state,prompt:drawMessage}
    if(phase==='quiz'){
      if((lesson.teams?phoneAnswers[slot]:submitted[i])!=null)return {...state,prompt:'답을 보냈어요!'}
-     return {...state,prompt:(duel?'대결 · '+duelTitle()+'\n':'')+(area!==4?'정답 +'+correctCoins(q,i)+'코인 · '+luckText(p)+'\n':'')+q.title+'\n'+q.text,buttons:q.options}
+     return {...state,prompt:(duel?'먼저 맞히면 승리! '+duelTitle()+'\n':'')+(area!==4?'정답 +'+correctCoins(q,i)+'코인 · '+luckText(p)+'\n':'')+q.title+'\n'+q.text,buttons:q.options}
    }
    if(phase==='reward')return {...state,prompt:(lesson.teams?'내 답 · '+(q.options[phoneAnswers[slot]]??'미응답')+' / 팀 답 · '+(q.options[submitted[i]]??'미응답')+'\n':'')+(duel?duel.result+'\n':'')+(area!==4&&won[i]?'+'+prize[i]+'코인 · '+(p.notice||luckText(p))+'\n':'')+(won[i]?'정답! ':submitted[i]==null?'시간 종료 · ':'다시 기억해요 · ')+q.answer+'\n'+q.hint}
    if(phase==='flight')return {...state,prompt:duel.result+'\n'+people[duel.loser].name+' 팀 이동!'}
-   if(phase==='end')return {...state,prompt:'최종 '+(1+people.filter(other=>other.points>p.points).length)+'위 · '+p.points+(byCoins?'코인':'점')}
+   if(phase==='end')return {...state,prompt:'최종 '+(1+people.filter(other=>other.points>p.points).length)+'위 · '+p.points+'코인'}
    if(['roll','target','defend','choose','shop'].includes(phase)){
      if(actor!==i)return {...state,prompt:people[actor].name+' 팀 차례'}
      if(watch)return {...state,prompt:(controller+1)+'P가 조작할 차례예요.'}

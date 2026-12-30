@@ -19,7 +19,7 @@ const api={from(table){let id;return {
  range(){return {data:fixture[table]}},maybeSingle(){return {data:fixture[table].find(r=>r.id===id)}}
 }}}
 const teacher=createReader(api,{academy_id:'test',id:'teacher'},library)
-const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-voices.js','party.js','party-lesson.js')+`
+const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-voices.js','party-feedback.js','party.js','party-lesson.js')+`
 ;(async()=>{
  const greetings=castList.map(hero=>partyGreetings[hero.name])
  assert.ok(greetings.every(g=>g.text.trim()&&g.src.startsWith('data:audio/mpeg;base64,')&&g.src.length>1000))
@@ -47,7 +47,7 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  finish()
  assert.ok(panel.innerHTML.includes('아기용 팀 우승!'))
  assert.ok(panel.innerHTML.includes('src="test-아기용"'))
- assert.ok(panel.innerHTML.includes('아기용 <span class="dim">4P</span><b>20점'))
+ assert.ok(panel.innerHTML.includes('아기용 <span class="dim">4P</span><b>20코인'))
  reset()
  console.log('Passed: unique human and computer characters, winner and player identity')
  let previous
@@ -75,8 +75,12 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  for(const first of [false,true])for(const second of [false,true]){
    duel=meeting(people[0]);won=[first,second,false,false];prize=[0,0,0,0]
    people[0].points=2;people[1].points=8
+   replyOrder=[2,1]
    judgeDuel()
-   if(first===second){
+   if(first&&second){
+     assert.equal(duel.winner,1);assert.equal(duel.loser,0)
+     assert.equal(people[0].points,0);assert.equal(people[1].points,13)
+   }else if(first===second){
      assert.equal(duel.loser,undefined);assert.equal(people[0].points,2);assert.equal(people[1].points,8)
    }else{
      assert.equal(people[0].points,first?7:0)
@@ -147,6 +151,15 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
    assert.equal(owner.points,balance)
    assert.equal(owner.gold,!correct)
  }
+ prepare();traps.clear();specials.clear();loot=new Set([1]);traps.set(2,-1)
+ $('meter').parentElement.classList={toggle(){}}
+ runLeg([1,2,3]);advance(285);assert.ok(collected.has(1))
+ advance(285);assert.equal(phase,'danger')
+ assert.equal(feedback.mobile(0).kind,'danger')
+ next();assert.equal(phase,'impact');assert.equal(feedback.mobile(0).kind,'hit')
+ next();assert.equal(phase,'land');assert.equal(owner.pos,2)
+ assert.ok(!pickups.length&&!collected.size&&loot.has(1))
+ assert.equal(owner.points,25)
  prepare();giveItem(owner,'mirror');action={type:'trap',from:1,id:0,cell:0};remaining=[1]
  defend();resolveHit('mirror');next()
  assert.equal(rival.pos,0);assert.equal(phase,'walk')
@@ -204,7 +217,10 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  paused=true;syncMusic();assert.ok(musicTrack.paused)
  paused=false;rewards.music=false;syncMusic();assert.ok(musicTrack.paused)
  rewards.music=true;syncMusic();assert.equal(musicTrack.plays,3)
- stage('end');assert.ok(musicTrack.paused);assert.equal(musicTrack.currentTime,0)
+ byCoins=true;coinGoal=50;people[0].points=40
+ stage('roll');assert.match(musicTrack.src,/village-sprint/)
+ byCoins=false
+ stage('end');assert.ok(musicTrack.paused);assert.equal(musicTrack.currentTime,0);assert.equal(fanfare.plays,1);assert.match(fanfare.src,/village-victory/)
  reset()
  console.log('Passed: music loop, question volume, mute, pause, preference and game end')
  const seenStages=new Set()
@@ -292,6 +308,21 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  assert.ok(!nextDeck.word.pool.some(r=>r[0]==='green'))
  console.log('Passed: 580 topics, multiple personal packs, duplicate removal, mixing, removal and duration estimates',times)
 
+ for(const first of [0,1]){
+   humans=2;duels=true;start()
+   people[0].pos=people[1].pos=4;duel=meeting(people[0]);area=0
+   ask()
+   assert.match(panel.innerHTML,/data-player="1"/)
+   const index=q.options.indexOf(q.answer)
+   answer(first,index);answer(first,index);answer(1-first,index)
+   assert.equal(duel.winner,first);assert.equal(duel.loser,1-first)
+   assert.equal(replyOrder[first],1);assert.equal(replyOrder[1-first],2)
+   const dest=duel.to
+   next();assert.equal(phase,'flight');next();assert.equal(people[1-first].pos,dest)
+   reset()
+ }
+ duels=false
+ console.log('Passed: first correct wins both directions on local pads and loser flies')
  const board=window.villageBoard
  const list=n=>packFrom('word','pack','book',Array.from({length:n},(_,i)=>['w'+i,'뜻'+i]))
  byCoins=false;mode=0;wordLimit=null;repeatMode=0
@@ -314,6 +345,31 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  assert.equal(sfx,false);toggleSound()
  rewards={...rewardDefaults}
  chooseHeroes=()=>{}
+ for(const map of [[0,1],[0,1,0,1,0,1]]){
+   board.bind({qr:true,disconnect(){}})
+   humans=map.length;setup();board.cast(map);duels=true;start()
+   people.forEach(p=>p.points=20)
+   giveItem(people[0],'magnet')
+   pickTarget('magnet');launch('magnet',1)
+   assert.equal(board.state(1).effect.kind,'danger')
+   next()
+   assert.equal(board.state(1).effect.kind,'hit')
+   assert.equal(board.state(1).effect.coins,-action.amount)
+   assert.equal(board.state(0).effect.coins,action.amount)
+   next()
+   people[0].pos=people[1].pos=4;duel=meeting(people[0]);area=0
+   ask()
+   const index=q.options.indexOf(q.answer)
+   if(lesson.teams)board.press(0,stepId,(index+1)%q.options.length)
+   for(const slot of (lesson.teams?[1,2,4,3,5]:[1,0]))board.press(slot,stepId,index)
+   assert.ok(won[0]&&won[1]);assert.equal(duel.winner,1)
+   assert.equal(board.state(0).effect.kind,'hit')
+   assert.equal(board.state(1).effect.kind,'good')
+   next();assert.equal(phase,'flight')
+   assert.equal(board.state(0).effect.kind,'move')
+   reset();duels=false
+ }
+ console.log('Passed: QR attack warnings, coin transfer, first correct solo and majority team duels')
  for(const map of [[0,1],[0,1,2],[0,1,2,3,4],[0,1,2,3,4,5],[0,1,0,1,0,1],[0,0,1,1,2,2],[0,1,1]]){
    const n=new Set(map).size
    board.bind({qr:true,disconnect(){}})

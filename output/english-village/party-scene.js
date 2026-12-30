@@ -361,11 +361,16 @@ function makeWorld(canvas, castList, tiles, people) {
  const treasures=[]
  for(let id of lootSpots){
     let {x,y,z}=coords[id],p=group(island,x,y+.75,z)
-    const crystal=group(p)
-    cyl(crystal,0x7f34e5,0,-.17,0,.433,.56,.02,7)
-    cyl(crystal,0xef96ff,0,.196,0,.254,.208,.435,7)
-    crystal.scale.setScalar(.70)
-    star(crystal,-.18,.16,.37,.094,white)
+    // Raised gold rim, stamped star on both faces and a ridged edge.
+    const coin=group(p)
+    const disc=(color,r,d,z)=>{cyl(coin,color,0,0,z,r,d,r,32).rotation.x=pi/2}
+    disc(0xd87808,.449,.136,0)
+    for(const side of [1,-1]){
+      disc(0xffc021,.43,.026,side*.068)
+      ring(coin,0xffef89,0,0,side*.087,.377,.032)
+      star(coin,0,0,side*.107,.245,0xfff2a6)
+    }
+    for(let j=0;j<12;j++)ball(coin,0xfda510,.444*sin(j*pi/6),.444*cos(j*pi/6),0,.017,.017,.05)
     p.position.x*=spacing;p.position.z*=spacing
     batch(p);treasures.push({id,p,y})
  }
@@ -983,7 +988,7 @@ function makeWorld(canvas, castList, tiles, people) {
    ring(g,white,0,.044,0,.63,.052).rotation.x=pi/2
    batch(g);return g
  }
- const gums=[]
+ const gums=[],stuck=jelly()
  // Reuse the little models as the layout changes. Their coordinates come
  // from the same board cells as movement, including the sloped bridges.
  function encounter(kind){
@@ -1173,12 +1178,14 @@ function makeWorld(canvas, castList, tiles, people) {
  let zoom=18,tx=0,ty=1.21,tz=0,last=0,angle=.78,pan=0,rollFocus=0,lastPhase=''
  function frame(now,state){
   let t=now*.001,dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
-  const {phase,opened,active,k,route,peek,won,goal,bonus,preview}=state
+  const {phase,opened,active,route,peek,won,goal,bonus,preview}=state
+  // Hold the instant of contact without stopping the game clock or QR updates.
+  const k=phase==='impact'&&!state.action.block&&!feedback.reduced?Math.max(0,(state.k-.064)/.936):state.k
   const {overview,loot,action,traps,boost}=state
   const dieOn=!overview&&(phase==='dice'||phase==='hold')
   treasures.forEach(({id,p,y})=>{
-    p.visible=loot.has(id)&&!traps.has(id)&&!people.some(o=>o.pos===id)
-    p.position.y=y+.78+.065*sin(t*2+id);p.rotation.y=t*.92+id
+    p.visible=loot.has(id)&&!state.collected.has(id)&&!traps.has(id)&&!people.some(o=>o.pos===id)
+    p.position.y=y+.78+.065*sin(t*2+id);p.rotation.y=t*1.64+id;p.rotation.x=-.38
   })
   const walking=phase==='walk',reveal=phase==='reward'&&goal>=0&&k>.42
   features.forEach((f,i)=>{
@@ -1209,7 +1216,7 @@ function makeWorld(canvas, castList, tiles, people) {
     gum.rotation.y=.15+.25*cos(t*2+id)
   }
   for(;pool<gums.length;pool++)gums[pool].visible=false
-  const cast=phase==='cast',impact=phase==='impact',warning=phase==='defend'
+  const cast=phase==='cast',impact=phase==='impact',warning=phase==='defend'||phase==='danger'
   const throwSide=cast&&coords[action.cell].x<coords[people[active].pos].x?-1:1
   const bound=x=>Math.max(0,Math.min(1,x))
   const smooth=x=>x*x*(3-2*x)
@@ -1231,10 +1238,12 @@ function makeWorld(canvas, castList, tiles, people) {
     const dx=trail.length?0:seat*(row.length>2?.66:.85)
     const jump=4*f*(1-f),stride=sin(pi*run),cycle=sin(tau*f)
     const flying=phase==='flight'&&state.duel.loser===i
-    const celebrating=phase==='flight'&&state.duel.winner===i||phase==='reward'&&won[i]||phase==='end'&&player.points===Math.max(...people.map(o=>o.points))
-    const sad=phase==='reward'&&!won[i]
+    const celebrating=impact&&!action.block&&action.beneficiary===i||phase==='flight'&&state.duel.winner===i||phase==='reward'&&won[i]&&state.duel?.loser!==i||phase==='end'&&player.points===Math.max(...people.map(o=>o.points))
+    const sad=phase==='reward'&&(!won[i]||state.duel?.loser===i)
     const firing=cast&&i===active
+    const startled=warning&&action.id===i
     const hurt=flying||hit&&!protect
+    const struggle=hit&&!protect&&action.type==='trap'?sin(k*pi)*sin(k*39):0
     const featured=i===active?close:0
     const smile=featured&&phase==='hold'&&k<.66
     const mood=celebrating||protect||smile?'happy':sad?'sad':firing?'angry':hurt?'ouch':'idle'
@@ -1264,6 +1273,8 @@ function makeWorld(canvas, castList, tiles, people) {
     const gaze=move?Math.atan2(v.x-a.x,v.z-a.z):0
     b.rotation.y=knock?tau*bound(k*1.52):move?gaze*(1-.08*cos(tau*f)):.115*cos(t+i)-.85*wind+.71*pitch+(celebrating&&style===2?tau*smooth(bound(k*2)):0)
     if(firing)b.rotation.y*=throwSide
+    if(startled)b.position.y+=.13*Math.abs(sin(9*t))
+    if(hit&&!protect)b.position.y+=.26*Math.abs(struggle)-.19*sin(pi*k)
     b.rotation.x=move?.16+.075*cycle:-.45*recoil-.26*wind+.38*pitch+.19*dip
     b.rotation.z=.044*sin(2*t+i)+.12*stride+.46*recoil+.23*cheer*(style===3?-1:1)+(protect?.12*sin(k*pi):0)
     if(flying){
@@ -1294,6 +1305,8 @@ function makeWorld(canvas, castList, tiles, people) {
     for(const {sign,arm,foot} of limbs){
       arm.rotation.x=protect?-1.48:sign*.87*stride-.09*yawn+(sign===throwSide?wind*2.45-pitch*1.86:-pitch*.72)
       arm.rotation.z=sign*(.19+.11*yawn+.31*jump+cheer*(style===1&&sign<0?.25:2.2)+wind*1.07+Math.abs(recoil)*1.7+(protect?.26:0))
+      if(startled)arm.rotation.z=sign*(1.9+.23*sin(12*t))
+      if(hit&&!protect)arm.rotation.z+=sign*.62+struggle*.83
       foot.rotation.x=-sign*1.06*stride+.32*jump
       if(i===active)arm.rotation.z+=sign*(2.25*toss+(smile?1.45*sin(pi*k/.66):0))
       foot.position.y=.31+.16*Math.max(0,sign*stride)+.12*cheer
@@ -1316,6 +1329,12 @@ function makeWorld(canvas, castList, tiles, people) {
     else m.position.set(mx+throwSide*.93*(1-flight),pos.y+2.1+(dest.y+endY-pos.y-2.1)*flight+sin(pi*flight)*2.8,mz)
     m.rotation.z=.25*cos(7*t)
     m.scale.setScalar(cast?.15+.98*bound(k*6):1.13)
+  }
+  stuck.visible=impact&&!action.block&&action.type==='trap'
+  if(stuck.visible){
+    stuck.position.copy(target)
+    const squash=sin(29*k)*.18
+    stuck.scale.set(1.43+squash,1.62-squash,1.43+squash)
   }
   bubble.visible=impact&&action.block
   if(bubble.visible){
@@ -1431,7 +1450,7 @@ function makeWorld(canvas, castList, tiles, people) {
         lean=.2-.53*smooth(k);elevation=.44+.13*arc
         size+=1.18*arc-.69*beat
       }else{
-        kick=.105*sin(12*pi*k)*Math.pow(1-bound(k/.36),2)
+        kick=feedback.reduced?0:.147*sin(12*pi*k)*Math.pow(1-bound(k/.36),2)
         lean=.17-.39*arc;elevation=action.type==='trap'?.83:.42+.18*arc
         size+=(pushed?2.4:1.1)*arc-1.62*beat
         if(pushed){
@@ -1468,6 +1487,7 @@ function makeWorld(canvas, castList, tiles, people) {
   cam.zoom=1/height
   cam.position.set(cx+sin(yaw)*44*cos(pitch),focusY+44*sin(pitch),cz+cos(yaw)*44*cos(pitch))
   cam.lookAt(cx,focusY,cz);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  feedback.locate(pawns,project)
   if(overview){
     // Label empty stretches of water instead of covering playable spaces.
     const labels=[[10.4,13.4],[16.2,-8.6],[-10.5,-13.9],[-16.2,8.65],[-10.45,-8.45]]

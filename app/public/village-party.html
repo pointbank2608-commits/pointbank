@@ -365,7 +365,47 @@ dialog:has(.shelf){width:min(32em,94vw);padding:1.2em}
  .config:has([data-page=rewards][aria-pressed=true]) .materials{display:none}
  .setupOptions,.setupSummary,.materials{gap:.34em}
 }
-</style></head>
+
+body[data-phase=danger] :is(#panel,#progress){visibility:hidden}
+#encounter{position:fixed;inset:0;z-index:9;pointer-events:none}
+.overview #encounter{display:none}
+.reaction{position:absolute;top:26%;display:flex;align-items:center;gap:.45em;padding:.4em .88em .4em .45em;max-width:32%;color:white;font-size:clamp(14px,2.3vmin,36px);font-weight:900;line-height:1.14;border:.17em solid white;border-radius:1.35em;box-shadow:0 .23em #152b70aa,0 .4em .9em #0d2d7055;word-break:keep-all}
+.reaction .avatar{width:3em;height:3em;border-radius:50%;border:.12em solid #fff;object-fit:cover}
+.reaction small{display:block;color:#fff7b2;font-size:.76em;margin-bottom:.2em}
+.reaction.left{left:4%;--way:-40%}
+.reaction.right{right:4%;--way:40%}
+.reaction.hurt{background:linear-gradient(155deg,#da3058,#922752)}
+.reaction.win{background:linear-gradient(155deg,#096ab8,#3925ab)}
+.itemPass{position:absolute;top:28%;right:47%;width:6%;color:#12266c;background:white;padding:.45em;border-radius:50%;box-shadow:0 .25em #eda82e}
+.itemPass svg{display:block;width:100%}
+.score .coinDelta{color:#693205;white-space:nowrap;z-index:2}
+.score .coinDelta.debit{background:#c32048;color:white}
+#panel:has(.duelPads){padding:.65em}
+#panel:has(.duelPads) .answers{gap:.32em}
+#panel:has(.duelPads) .ans{opacity:1;padding:.32em .5em;cursor:default}
+.duelPads{display:grid;gap:.3em;margin-top:.5em}
+.duelPads>div{display:flex;align-items:center;gap:.32em;padding:.25em;background:#e2edff;border-radius:.72em}
+.duelPads b{width:24%;text-align:center;font-size:.8em}
+.duelPads button{flex:1;min-height:42px;touch-action:manipulation;font-size:1.08em;border-radius:.56em;background:#2856d6;color:#fff;box-shadow:0 .14em #152d91}
+.duelPads button small{font-size:.62em;color:#fff59c;margin-left:.3em}
+.duelPads .locked{opacity:.45;pointer-events:none}
+@media(orientation:portrait){
+ .reaction{top:18%;max-width:43%;font-size:clamp(12px,2.8vw,24px)}
+ .reaction .avatar{width:2.2em;height:2.2em}
+ .itemPass{top:23%;width:9%}
+}
+@media(prefers-reduced-motion:no-preference){
+ .reaction{animation:impactSlide .27s both}
+ .reaction.hurt .avatar{animation:impactRecoil .52s}
+ .reaction.win .avatar{animation:impactJump .62s}
+ .itemPass{animation:impactPass 1.45s ease-in-out both}
+ .score .coinDelta{animation:coinBadge 1.52s both}
+}
+@keyframes impactSlide{from{opacity:0;transform:translateX(var(--way)) scale(.72)}75%{transform:scale(1.06)}}
+@keyframes impactRecoil{20%,65%{transform:translateX(9%) rotate(12deg)}40%,80%{transform:translateX(-9%) rotate(-14deg)}}
+@keyframes impactJump{40%{transform:translateY(-28%) rotate(-11deg)}70%{transform:translateY(3%)}}
+@keyframes impactPass{0%{opacity:0;transform:translate(29vw,0) scale(.5)}40%{opacity:1;transform:translate(0,-10vh) scale(1.3) rotate(-22deg)}100%{opacity:0;transform:translate(-29vw,0) scale(.4)}}
+@keyframes coinBadge{0%{transform:scale(.5)}24%{transform:scale(1.16)}78%{opacity:1}100%{transform:translateY(-30%);opacity:0}}</style></head>
 <body>
 <canvas id="ocean" aria-hidden="true"></canvas>
 <main>
@@ -382,7 +422,7 @@ dialog:has(.shelf){width:min(32em,94vw);padding:1.2em}
 </section>
 <aside id="panel"></aside>
 </div></main>
-<canvas id="fx" aria-hidden="true"></canvas>
+<div id="encounter" aria-live="polite"></div><canvas id="fx" aria-hidden="true"></canvas>
 <dialog id="modal"></dialog>
 <script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
@@ -754,11 +794,16 @@ function makeWorld(canvas, castList, tiles, people) {
  const treasures=[]
  for(let id of lootSpots){
     let {x,y,z}=coords[id],p=group(island,x,y+.75,z)
-    const crystal=group(p)
-    cyl(crystal,0x7f34e5,0,-.17,0,.433,.56,.02,7)
-    cyl(crystal,0xef96ff,0,.196,0,.254,.208,.435,7)
-    crystal.scale.setScalar(.70)
-    star(crystal,-.18,.16,.37,.094,white)
+    // Raised gold rim, stamped star on both faces and a ridged edge.
+    const coin=group(p)
+    const disc=(color,r,d,z)=>{cyl(coin,color,0,0,z,r,d,r,32).rotation.x=pi/2}
+    disc(0xd87808,.449,.136,0)
+    for(const side of [1,-1]){
+      disc(0xffc021,.43,.026,side*.068)
+      ring(coin,0xffef89,0,0,side*.087,.377,.032)
+      star(coin,0,0,side*.107,.245,0xfff2a6)
+    }
+    for(let j=0;j<12;j++)ball(coin,0xfda510,.444*sin(j*pi/6),.444*cos(j*pi/6),0,.017,.017,.05)
     p.position.x*=spacing;p.position.z*=spacing
     batch(p);treasures.push({id,p,y})
  }
@@ -1376,7 +1421,7 @@ function makeWorld(canvas, castList, tiles, people) {
    ring(g,white,0,.044,0,.63,.052).rotation.x=pi/2
    batch(g);return g
  }
- const gums=[]
+ const gums=[],stuck=jelly()
  // Reuse the little models as the layout changes. Their coordinates come
  // from the same board cells as movement, including the sloped bridges.
  function encounter(kind){
@@ -1566,12 +1611,14 @@ function makeWorld(canvas, castList, tiles, people) {
  let zoom=18,tx=0,ty=1.21,tz=0,last=0,angle=.78,pan=0,rollFocus=0,lastPhase=''
  function frame(now,state){
   let t=now*.001,dt=Math.max(0,Math.min(.1,(now-last)/1000));last=now
-  const {phase,opened,active,k,route,peek,won,goal,bonus,preview}=state
+  const {phase,opened,active,route,peek,won,goal,bonus,preview}=state
+  // Hold the instant of contact without stopping the game clock or QR updates.
+  const k=phase==='impact'&&!state.action.block&&!feedback.reduced?Math.max(0,(state.k-.064)/.936):state.k
   const {overview,loot,action,traps,boost}=state
   const dieOn=!overview&&(phase==='dice'||phase==='hold')
   treasures.forEach(({id,p,y})=>{
-    p.visible=loot.has(id)&&!traps.has(id)&&!people.some(o=>o.pos===id)
-    p.position.y=y+.78+.065*sin(t*2+id);p.rotation.y=t*.92+id
+    p.visible=loot.has(id)&&!state.collected.has(id)&&!traps.has(id)&&!people.some(o=>o.pos===id)
+    p.position.y=y+.78+.065*sin(t*2+id);p.rotation.y=t*1.64+id;p.rotation.x=-.38
   })
   const walking=phase==='walk',reveal=phase==='reward'&&goal>=0&&k>.42
   features.forEach((f,i)=>{
@@ -1602,7 +1649,7 @@ function makeWorld(canvas, castList, tiles, people) {
     gum.rotation.y=.15+.25*cos(t*2+id)
   }
   for(;pool<gums.length;pool++)gums[pool].visible=false
-  const cast=phase==='cast',impact=phase==='impact',warning=phase==='defend'
+  const cast=phase==='cast',impact=phase==='impact',warning=phase==='defend'||phase==='danger'
   const throwSide=cast&&coords[action.cell].x<coords[people[active].pos].x?-1:1
   const bound=x=>Math.max(0,Math.min(1,x))
   const smooth=x=>x*x*(3-2*x)
@@ -1624,10 +1671,12 @@ function makeWorld(canvas, castList, tiles, people) {
     const dx=trail.length?0:seat*(row.length>2?.66:.85)
     const jump=4*f*(1-f),stride=sin(pi*run),cycle=sin(tau*f)
     const flying=phase==='flight'&&state.duel.loser===i
-    const celebrating=phase==='flight'&&state.duel.winner===i||phase==='reward'&&won[i]||phase==='end'&&player.points===Math.max(...people.map(o=>o.points))
-    const sad=phase==='reward'&&!won[i]
+    const celebrating=impact&&!action.block&&action.beneficiary===i||phase==='flight'&&state.duel.winner===i||phase==='reward'&&won[i]&&state.duel?.loser!==i||phase==='end'&&player.points===Math.max(...people.map(o=>o.points))
+    const sad=phase==='reward'&&(!won[i]||state.duel?.loser===i)
     const firing=cast&&i===active
+    const startled=warning&&action.id===i
     const hurt=flying||hit&&!protect
+    const struggle=hit&&!protect&&action.type==='trap'?sin(k*pi)*sin(k*39):0
     const featured=i===active?close:0
     const smile=featured&&phase==='hold'&&k<.66
     const mood=celebrating||protect||smile?'happy':sad?'sad':firing?'angry':hurt?'ouch':'idle'
@@ -1657,6 +1706,8 @@ function makeWorld(canvas, castList, tiles, people) {
     const gaze=move?Math.atan2(v.x-a.x,v.z-a.z):0
     b.rotation.y=knock?tau*bound(k*1.52):move?gaze*(1-.08*cos(tau*f)):.115*cos(t+i)-.85*wind+.71*pitch+(celebrating&&style===2?tau*smooth(bound(k*2)):0)
     if(firing)b.rotation.y*=throwSide
+    if(startled)b.position.y+=.13*Math.abs(sin(9*t))
+    if(hit&&!protect)b.position.y+=.26*Math.abs(struggle)-.19*sin(pi*k)
     b.rotation.x=move?.16+.075*cycle:-.45*recoil-.26*wind+.38*pitch+.19*dip
     b.rotation.z=.044*sin(2*t+i)+.12*stride+.46*recoil+.23*cheer*(style===3?-1:1)+(protect?.12*sin(k*pi):0)
     if(flying){
@@ -1687,6 +1738,8 @@ function makeWorld(canvas, castList, tiles, people) {
     for(const {sign,arm,foot} of limbs){
       arm.rotation.x=protect?-1.48:sign*.87*stride-.09*yawn+(sign===throwSide?wind*2.45-pitch*1.86:-pitch*.72)
       arm.rotation.z=sign*(.19+.11*yawn+.31*jump+cheer*(style===1&&sign<0?.25:2.2)+wind*1.07+Math.abs(recoil)*1.7+(protect?.26:0))
+      if(startled)arm.rotation.z=sign*(1.9+.23*sin(12*t))
+      if(hit&&!protect)arm.rotation.z+=sign*.62+struggle*.83
       foot.rotation.x=-sign*1.06*stride+.32*jump
       if(i===active)arm.rotation.z+=sign*(2.25*toss+(smile?1.45*sin(pi*k/.66):0))
       foot.position.y=.31+.16*Math.max(0,sign*stride)+.12*cheer
@@ -1709,6 +1762,12 @@ function makeWorld(canvas, castList, tiles, people) {
     else m.position.set(mx+throwSide*.93*(1-flight),pos.y+2.1+(dest.y+endY-pos.y-2.1)*flight+sin(pi*flight)*2.8,mz)
     m.rotation.z=.25*cos(7*t)
     m.scale.setScalar(cast?.15+.98*bound(k*6):1.13)
+  }
+  stuck.visible=impact&&!action.block&&action.type==='trap'
+  if(stuck.visible){
+    stuck.position.copy(target)
+    const squash=sin(29*k)*.18
+    stuck.scale.set(1.43+squash,1.62-squash,1.43+squash)
   }
   bubble.visible=impact&&action.block
   if(bubble.visible){
@@ -1824,7 +1883,7 @@ function makeWorld(canvas, castList, tiles, people) {
         lean=.2-.53*smooth(k);elevation=.44+.13*arc
         size+=1.18*arc-.69*beat
       }else{
-        kick=.105*sin(12*pi*k)*Math.pow(1-bound(k/.36),2)
+        kick=feedback.reduced?0:.147*sin(12*pi*k)*Math.pow(1-bound(k/.36),2)
         lean=.17-.39*arc;elevation=action.type==='trap'?.83:.42+.18*arc
         size+=(pushed?2.4:1.1)*arc-1.62*beat
         if(pushed){
@@ -1861,6 +1920,7 @@ function makeWorld(canvas, castList, tiles, people) {
   cam.zoom=1/height
   cam.position.set(cx+sin(yaw)*44*cos(pitch),focusY+44*sin(pitch),cz+cos(yaw)*44*cos(pitch))
   cam.lookAt(cx,focusY,cz);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  feedback.locate(pawns,project)
   if(overview){
     // Label empty stretches of water instead of covering playable spaces.
     const labels=[[10.4,13.4],[16.2,-8.6],[-10.5,-13.9],[-16.2,8.65],[-10.45,-8.45]]
@@ -2216,6 +2276,220 @@ const partyGreetings={
     "src": "data:audio/mpeg;base64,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"
   }
 }
+</script><script>// Each effect is scoped to a board step. No delayed callbacks mutate game state.
+const feedback=(()=>{
+ const reduced=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+ const colors={trap:'#f955bd',fog:'#9e86ff',magnet:'#ffae18',splash:'#21ceff',thief:'#ffa04b',swap:'#6affde',warp:'#ba87ff',guard:'#5ef3ff',mirror:'#b3fffa',gold:'#ffd930',dash:'#ff8245',double:'#73a4ff'}
+ const labels={trap:'젤리에 붙잡혔어요!',fog:'먹구름! 다음 주사위 1~3',splash:'물풍선! 2칸 뒤로',magnet:'코인 자석',thief:'아이템 도둑',swap:'자리 교환!',warp:'함정으로 순간이동!',guard:'방어 성공!',mirror:'반사 성공!',gold:'정답 보상 2배!',dash:'로켓 +3칸!',double:'주사위 두 개!'}
+ const voices={cast:['Take that!','Here we go!','Gotcha!'],danger:['Watch out!','Oh no!'],block:['Nice try!','Safe!'],mirror:['Back to you!','Surprise!'],impact:['Ouch!','Uh-oh!','Oh no!'],magnet:['My coins!','Oh no!'],flight:['Whoa!','Oops!'],drawResult:['Lucky me!','Yay!']}
+ let last=[],delta=[],anchors=[],targets=[],kind='',phrase='',speaker=-1,voice=null,ticks=0,origin=null,flights=[],lastPickup=-500
+ const playing=new Set()
+ function quiet(){
+   if(voice){window.speechSynthesis?.cancel();voice=null}
+   for(const node of playing)node.stop()
+   playing.clear()
+ }
+ function say(id,event){
+   const lines=voices[event],s=window.speechSynthesis
+   speaker=id;phrase=lines[Math.floor(Math.random()*lines.length)]
+   if(!sfx||!s||!window.SpeechSynthesisUtterance||document.hidden||s.speaking||id<0)return
+   const options=s.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang))
+   if(!options.length)return
+   const hero=people[id].hero,u=new SpeechSynthesisUtterance(phrase)
+   u.voice=options[hero%options.length];u.lang=u.voice.lang;u.pitch=.93+(hero%5)*.12
+   u.rate=1.12+(hero%3)*.06;u.volume=.68
+   u.onend=u.onerror=()=>{if(voice===u)voice=null}
+   voice=u;s.speak(u)
+ }
+ // Short pitch sweeps, noise bursts and metal partials, synthesized on the board.
+ function cue(type){
+   if(!sfx||!window.AudioContext||document.hidden||paused)return
+   ctx??=new AudioContext()
+   if(ctx.state==='suspended')ctx.resume()
+   function sweep(a,b,d,delay=0,wave='sine',gain=.085){
+     const t=ctx.currentTime+delay,g=ctx.createGain(),noise=wave==='noise'
+     const node=noise?ctx.createBufferSource():ctx.createOscillator()
+     const tone=noise?ctx.createBiquadFilter():node
+     if(noise){
+       const buf=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*d),ctx.sampleRate),data=buf.getChannelData(0)
+       for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+       node.buffer=buf;node.connect(tone);tone.type='bandpass'
+     }else node.type=wave
+     tone.frequency.setValueAtTime(a,t);tone.frequency.exponentialRampToValueAtTime(b,t+d)
+     g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(gain,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d)
+     tone.connect(g);g.connect(ctx.destination);playing.add(node);node.onended=()=>playing.delete(node);node.start(t);node.stop(t+d)
+   }
+   const ring=(f,t)=>{sweep(f,f,.29,t,'sine',.068);sweep(f*2.08,f*2.04,.15,t,'sine',.026)}
+   switch(type){
+    case 'gain':case 'pickup':case 'loss':{
+      const up=type!=='loss'
+      for(let i=0;i<(type==='pickup'?2:4);i++)ring(up?1040+i*255:1290-i*231,i*.087)
+      break
+    }
+    case 'warn':sweep(380,860,.2,0,'triangle');sweep(380,860,.19,.2,'triangle');break
+    case 'trap':for(let i=0;i<4;i++)sweep(780-i*118,86,.2,i*.091,'triangle',.16);break
+    case 'splash':sweep(4100,300,.58,0,'noise',.38);for(let i=0;i<6;i++)sweep(330+i*94,1470,.12,i*.045);break
+    case 'fog':sweep(530,85,.96,0,'noise',.46);sweep(106,50,.53,.09,'triangle',.17);break
+    case 'swap':case 'warp':case 'flight':case 'dash':
+      sweep(240,1850,.61,0,'noise',.32);sweep(140,1320,.63,0,'triangle')
+      if(type==='swap')sweep(1350,145,.63,.14);break
+    case 'guard':case 'mirror':sweep(155,92,.13);ring(1360,0);ring(2010,.07);if(type==='mirror')sweep(415,2230,.38,.16);break
+    case 'magnet':sweep(91,728,.65,0,'triangle');for(let i=0;i<6;i++)ring(860+i*158,.15+i*.095);break
+    case 'thief':sweep(1320,280,.24);sweep(246,1200,.25,.27);break
+    case 'double':sweep(156,67,.16);sweep(312,102,.18,.16);break
+    case 'gold':case 'drawResult':for(let i=0;i<5;i++)ring(785+i*225,i*.074);break
+    case 'hit':sweep(186,47,.29,0,'triangle',.22);sweep(820,144,.25,0,'noise',.2);break
+    case 'tick':sweep(650+ticks*29,450,.057,0,'triangle');break
+   }
+ }
+ function reset(){last=[];lastPickup=-500}
+ function pickup(){cue('pickup');lastPickup=now}
+ function locate(pawns,project){
+   if(phase==='ready')return
+   anchors=pawns.map(({p})=>{const v=p.position;return project(v.x,v.y+1.22,v.z)})
+ }
+ function mobile(i){
+   const coins=delta[i]||0,pack=(icon,label,kind)=>({icon,label,kind,coins})
+   const a=action
+   if(phase==='cast'||phase==='danger'||phase==='defend'){
+     if(a.id===i)return pack('⚠️',gear[a.type][0]+(phase==='cast'&&a.type==='trap'?' 설치 중':' 경보!'),'danger')
+     if(a.from===i)return pack('🎯',gear[a.type][0]+' 사용!','move')
+   }
+   if(phase==='impact'){
+     if(a.id===i)return a.block?pack('🛡️',labels.guard,'good'):pack('💥',(a.reflected?'반사당했어요! ':'')+(a.stolen?gear[a.stolen][0]+' 잃음':labels[a.type]),'hit')
+     if(a.beneficiary===i)return pack(a.reflected?'🪞':'🎯',a.block?'상대가 막았어요':(a.reflected?'반사 성공! ':'')+(a.stolen?gear[a.stolen][0]+' 획득':labels[a.type].split('!')[0]+' 적중!'),a.block?'move':'good')
+   }
+   if(phase==='flight'&&duel.loser===i)return pack('💨','다른 칸으로 날아가요!','move')
+   if(phase==='reward'&&duel?.loser===i)return pack('💨','대결 패배'+(duel.loss?' · −'+duel.loss+'코인':''),'hit')
+   if(phase==='reward'&&duel?.winner===i)return pack('🏆','대결 승리 · 보너스 +5','good')
+   if(phase==='dice'&&kind&&active===i)return pack('✨',labels[kind],'good')
+   if(coins)return pack('🪙',coins>0?'코인 획득':'코인 사용',coins>0?'good':'move')
+ }
+ function begin(name){
+   delta=people.map((p,i)=>name==='ready'?0:p.points-(last[i]??p.points))
+   last=people.map(p=>p.points)
+   kind='';phrase='';speaker=-1;ticks=0;flights=[];targets=[];origin=null
+   if(name==='cast'||name==='danger'||name==='defend'){
+     kind=action.type
+     if(name!=='defend'){
+       cue('warn');say(name==='cast'?action.from:action.id,name)
+     }
+   }else if(name==='impact'){
+     kind=action.block?'guard':action.type
+     if(!action.block)cue('hit')
+     cue(kind)
+     if(action.reflected)cue('mirror')
+     say(action.reflected?action.beneficiary:action.id,action.reflected?'mirror':action.block?'block':kind==='magnet'?'magnet':'impact')
+   }else if(name==='dice'){
+     kind=boost?'dash':facesRolled.length>1?'double':people[active].gold?'gold':''
+     if(kind)cue(kind)
+   }else if(name==='flight'||name==='drawResult'){
+     cue(name);say(name==='flight'?duel.loser:active,name)
+   }
+   if(kind!=='magnet'){
+     if(delta.some(n=>n>0))cue('gain')
+     if(delta.some(n=>n<0)||name==='reward'&&duel?.loss)cue('loss')
+   }
+   if(!window.document)return
+   const layer=$('encounter')
+   layer.replaceChildren()
+   function card(i,title,side,tone){
+     const el=document.createElement('div')
+     el.className='reaction '+side+' '+tone
+     el.innerHTML=avatar(i)+'<div><small>'+esc(people[i].name)+(speaker===i?' · '+phrase:'')+'</small>'+title+'</div>'
+     layer.append(el)
+   }
+   if(name==='impact'){
+     const a=action,n=a.amount,stolen=a.stolen&&gear[a.stolen][0]
+     card(a.id,a.block?labels.guard:n?'−'+n+' 코인':stolen?stolen+' 잃음':labels[kind],'right',a.block?'win':'hurt')
+     if(a.beneficiary>=0){
+       card(a.beneficiary,a.block?'공격 차단':(a.reflected?'반사! ':'')+(n?'+'+n+' 코인':stolen?stolen+' 획득':gear[kind][0]+' 적중'),'left',a.block?'hurt':'win')
+       if(stolen)layer.insertAdjacentHTML('beforeend','<div class="itemPass">'+ico(a.stolen)+'</div>')
+     }
+   }else if(name==='cast'||name==='danger'){
+     if(name==='cast')card(action.from,gear[kind][0],'left','win')
+     card(action.id,'⚠ '+gear[kind][0],'right','hurt')
+   }else if(name==='flight'||name==='drawResult'||name==='dice'&&kind){
+     card(name==='flight'?duel.loser:active,name==='flight'?'날아가요!':labels[kind]||'당첨!','left',name==='flight'?'hurt':'win')
+   }
+   if(!delta.some(Boolean)&&!(name==='reward'&&duel?.loss))return
+   const rect=el=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}
+   const center=el=>[el.offsetLeft+el.offsetWidth/2,el.offsetTop+el.offsetHeight/2]
+   const left=layer.querySelector('.left'),right=layer.querySelector('.right')
+   if(name==='impact'&&action.amount&&left&&right)origin=[center(right),center(left)]
+   targets=Array.from(document.querySelectorAll('#scores .score strong'),(el,i)=>{
+     const diff=delta[i],loss=name==='reward'&&duel?.loser===i?duel.loss:0
+     if(!diff&&!loss)return null
+     const badge=document.createElement('span')
+     badge.className='add coinDelta'+(diff<0?' debit':'')
+     badge.textContent=loss&&prize[i]?'+'+prize[i]+' −'+loss:(diff>0?'+':'−')+Math.abs(diff)
+     el.parentElement.append(badge)
+     const target=rect(el)
+     if(!reduced){
+       const add=(amount,delay)=>{
+         for(let j=0;j<Math.min(10,Math.abs(amount));j++)flights.push({i,loss:amount<0,delay:delay+j*42,j})
+       }
+       if(!origin||diff>0)add(diff+loss,0)
+       if(loss)add(-loss,prize[i]?480:0)
+     }
+     return {target,node:el.lastChild,from:last[i]-diff,loss}
+   })
+ }
+ const clamp=x=>Math.min(1,Math.max(0,x))
+ function coin(c,x,y,r,t){
+   c.save();c.translate(x,y);c.rotate(.3*Math.sin(t));c.scale(.24+.76*Math.abs(Math.cos(t)),1)
+   const disk=(dy,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(0,dy,r,0,2*Math.PI);c.fill()}
+   disk(r*.17,r,'#b95610');disk(0,r,'#fff7a6');disk(0,r*.87,'#ffb410');disk(0,r*.68,'#e88c05');disk(1,r*.61,'#ffcf35')
+   c.fillStyle='#fffbd7';c.beginPath()
+   for(let i=0;i<10;i++){const a=i*Math.PI/5,s=r*(i%2 ? .22:.51);c.lineTo(Math.sin(a)*s,-Math.cos(a)*s)}
+   c.fill();c.restore()
+ }
+ function paint(c,w,h){
+   if(phase==='ready'||elapsed>2100&&phase!=='walk')return
+   const size=Math.max(10,Math.min(23,h*.023)),pi=Math.PI
+   if(phase==='spin'&&ticks<Math.floor(19*Math.sqrt(clamp(elapsed/1500)))){ticks++;cue('tick')}
+   if(['walk','land','danger'].includes(phase)&&now-lastPickup<365&&!reduced){
+     const [x,y]=anchors[active],t=(now-lastPickup)/365
+     coin(c,x,y-90*t,size,8*t)
+   }
+   targets.forEach((b,i)=>{
+     if(!b||reduced)return
+     const k=clamp((elapsed-180)/520),late=b.loss&&prize[i]?clamp((elapsed-650)/480):k
+     b.node.nodeValue=Math.round(b.from+(delta[i]+b.loss)*k-b.loss*late)
+   })
+   if(reduced)return
+   for(const {i,loss,delay,j} of flights){
+     const t=clamp((elapsed-delay)/635)
+     if(!t||t>=1)continue
+     const [tx,ty]=targets[i].target,[px,py]=anchors[i]||[]
+     const visible=px>0&&px<w&&py>0&&py<h&&i===active
+     const [[a,b],[x,y]]=origin|| (loss?[[tx,ty],[tx+Math.sin(j*4+1)*size*6,ty+size*3]]:[[visible?px:tx+size*Math.sin(j*4)*3,visible?py:ty-size*7],[tx,ty]])
+     const arc=Math.sin(pi*t)
+     c.save();c.globalAlpha=clamp((1-t)*6)
+     coin(c,a+(x-a)*t+size*Math.sin(j)*arc,b+(y-b)*t-size*(loss?6:3+j%3)*arc,size*(.55+.5*arc),j+9*t);c.restore()
+   }
+   const impact=phase==='impact',warning=phase==='danger'||phase==='defend'
+   if(!impact&&!warning&&!(phase==='dice'&&kind))return
+   const point=anchors[phase==='dice'?active:action.id]
+   if(!point)return
+   const [x,y]=point,t=clamp(elapsed/820)
+   if(t===1)return
+   c.save();c.translate(x,y);c.globalAlpha=1-t*t
+   c.strokeStyle=colors[kind];c.lineWidth=size*.45
+   c.beginPath();c.arc(0,0,size*(3.7+(warning?1-t:t)*4),0,2*pi);c.stroke()
+   for(let j=0;j<22;j++){
+     c.save();c.rotate(j*pi/11+(kind==='warp'||kind==='swap'?t*3:0))
+     c.translate(0,-size*(2.7+(4+j%4)*t))
+     c.fillStyle=j%3?colors[kind]:'#fff'
+     if(['splash','trap','fog'].includes(kind)){
+       c.beginPath();c.ellipse(0,0,size*.33,size*(.58+j%3*.2),0,0,2*pi);c.fill()
+     }else c.fillRect(-size*.12,0,size*.24,size*(.7+j%3*.4))
+     c.restore()
+   }
+   c.restore()
+ }
+ return {begin,reduced,locate,paint,pickup,mobile,quiet,reset}
+})()
 </script><script>'use strict'
 const $=id=>document.getElementById(id)
 const homeLink=$('gameHome')
@@ -2320,16 +2594,17 @@ const gear={
  guard:['방패','한 번 막기','<path fill="#48e1ba" d="M12 2l9 4q0 12-9 16Q3 18 3 6Z"/><path stroke="white" d="M8 12l3 3 5-6"/>']
 }
 for(const [id,g] of Object.entries(gear))icons[id]=g[2]
-let action=null,traps=new Map(),extraGem=0,remaining=[],slowed=false
+const collected=new Set()
+let action=null,traps=new Map(),extraCoins=0,remaining=[],slowed=false
 const spotNames={shop:'아이템 상점',lucky:'행운의 별',gift:'아이템 선물',trap:'젤리 함정'}
 let specials=new Map(),visit='',lastLayout='',duels=false,duel=null
 function dealBoard(){
- // Spread encounters across the harbour and each island, leaving starts and gems clear.
+ // Spread encounters across the harbour and each island, leaving starts and coinCells clear.
  const kinds=Object.keys(spotNames)
- const gems=new Set(lootSpots)
+ const coinCells=new Set(lootSpots)
  const board=new Map()
  function place(ids,types){
-   const cells=shuffle(ids.filter(n=>!gems.has(n)))
+   const cells=shuffle(ids.filter(n=>!coinCells.has(n)))
    for(const kind of shuffle(types)){
      const id=cells.find(n=>!board.has(n-1)&&!board.has(n+1)&&!board.has(n))??cells.find(n=>!board.has(n))
      board.set(id,kind)
@@ -2350,7 +2625,7 @@ function dealBoard(){
  specials=new Map([...board].filter(([,kind])=>kind!=='trap'))
 }
 function initRound(){
- loot=new Set(lootSpots);prize=people.map(()=>0);action=null;extraGem=0;remaining=[];slowed=false
+ loot=new Set(lootSpots);prize=people.map(()=>0);action=null;extraCoins=0;remaining=[];slowed=false
  traps=new Map();specials=new Map();visit='';duel=null
  people.forEach(p=>Object.assign(p,{tickets:[],luck:0,streak:0,notice:'',cashout:0,dash:0,guard:false,fog:false,gold:false,bag:new Set()}))
 }
@@ -2401,7 +2676,7 @@ function useSelf(type){
  banner('<b>황금 주머니</b>　다음 정답 보상 2배!')
 }
 function rollPrompt(){
- visit='';active=turn%cycle();area=tiles[people[active].pos];route=[];peek=[];boost=0;pickups=[];extraGem=0;action=null;slowed=false
+ collected.clear();visit='';active=turn%cycle();area=tiles[people[active].pos];route=[];peek=[];boost=0;pickups=[];extraCoins=0;action=null;slowed=false
  const p=people[active],auto=bot(active)
  if(p.tickets.length)return spinDraw()
  stage('roll',auto?1100:18000,()=>auto?botMove():roll())
@@ -2422,8 +2697,8 @@ function pickTarget(type){
  if(selfTools.includes(type))return useSelf(type)
  sound()
  stage('target',16000,()=>roll())
- const tip={magnet:'무작위로 5~12코인을 가져와요. 부족하면 잔액만 가져와요.',warp:'상대를 무작위 젤리 함정으로 옮겨요. 그 함정은 사라져요.',swap:'상대와 자리를 바꾸고 그곳에서 출발해요.',thief:'내게 없는 아이템 한 개를 무작위로 가져와요.',splash:'상대를 2칸 밀어요. 성공하면 이번 퀴즈 정답에 +3점!',fog:'다음 주사위를 1~3으로 줄이고 로켓을 잠가요.',trap:'상대 근처 길목에 설치해요. 밟으면 멈추고 이번 이동의 보석을 놓쳐요.'}
- render('<div class="aimCard"><div class="who '+type+'">'+ico(type)+gear[type][0]+' · 누구에게?</div><div class="itemLead">'+tip[type]+'</div>'+bar()+'<div class="targets">'+targets(type).map(p=>'<button data-victim="'+p.id+'" data-tool="'+type+'">'+avatar(p.id)+'<span>'+p.name+' 팀 <small>'+p.points+'점</small></span>'+(p.guard?ico('guard'):'')+(p.bag.has('mirror')?ico('mirror'):'')+'</button>').join('')+'</div><button class="secondary" id="cancelAim">다시 고르기</button></div>')
+ const tip={magnet:'무작위로 5~12코인을 가져와요. 부족하면 잔액만 가져와요.',warp:'상대를 무작위 젤리 함정으로 옮겨요. 그 함정은 사라져요.',swap:'상대와 자리를 바꾸고 그곳에서 출발해요.',thief:'내게 없는 아이템 한 개를 무작위로 가져와요.',splash:'상대를 2칸 밀어요. 성공하면 이번 퀴즈 정답에 +3코인!',fog:'다음 주사위를 1~3으로 줄이고 로켓을 잠가요.',trap:'상대 근처 길목에 설치해요. 밟으면 멈추고 이번 이동의 예정 코인을 놓쳐요.'}
+ render('<div class="aimCard"><div class="who '+type+'">'+ico(type)+gear[type][0]+' · 누구에게?</div><div class="itemLead">'+tip[type]+'</div>'+bar()+'<div class="targets">'+targets(type).map(p=>'<button data-victim="'+p.id+'" data-tool="'+type+'">'+avatar(p.id)+'<span>'+p.name+' 팀 <small>'+p.points+'코인</small></span>'+(p.guard?ico('guard'):'')+(p.bag.has('mirror')?ico('mirror'):'')+'</button>').join('')+'</div><button class="secondary" id="cancelAim">다시 고르기</button></div>')
 }
 function launch(type,id){
  if(!['roll','target'].includes(phase)||!available(type)||!targets(type).some(p=>p.id===id))return
@@ -2447,7 +2722,7 @@ function defend(){
  const auto=bot(id)
  stage('defend',auto?930:8000,()=>resolveHit(auto&&(type==='trap'||!moreRounds()||Math.random()<.75)?mirror&&(!p.guard||type==='magnet'||type==='thief')?'mirror':true:false))
  banner('<b>'+p.name+' 팀</b>　'+gear[type][0]+' 경보!')
- const risk={magnet:'상대가 내 코인을 최대 12개 가져가요.',warp:'함정 칸으로 순간이동해요.',swap:'상대와 자리를 바꿔요.',thief:'아이템 1개를 빼앗겨요.',splash:'2칸 밀려요. 상대가 정답을 맞히면 +3점!',trap:'여기서 멈추고 이번 이동의 보석을 놓쳐요.',fog:'다음 주사위 1~3 · 로켓 사용 불가'}
+ const risk={magnet:'상대가 내 코인을 최대 12개 가져가요.',warp:'함정 칸으로 순간이동해요.',swap:'상대와 자리를 바꿔요.',thief:'아이템 1개를 빼앗겨요.',splash:'2칸 밀려요. 상대가 정답을 맞히면 +3코인!',trap:'여기서 멈추고 이번 이동의 예정 코인을 놓쳐요.',fog:'다음 주사위 1~3 · 로켓 사용 불가'}
  const shield=p.guard?'<button class="btn shieldBtn" id="blockHit">'+ico('guard')+'방패 쓰기</button>':''
  const reflect=mirror?'<button class="btn shieldBtn" id="reflectHit">'+ico('mirror')+'반사 방패 · '+(type==='swap'||action.from<0?'막기':'되돌리기')+'</button>':''
  render('<div class="aimCard"><div class="who">'+avatar(id)+p.name+' 팀, 막을까요?</div><div class="itemLead">'+risk[type]+'</div>'+bar()+(auto?'컴퓨터가 결정하고 있어요':shield+reflect+'<button class="secondary" id="saveShield">아껴 두기</button><div class="itemLead">시간이 지나면 방패를 아껴요</div>')+'</div>')
@@ -2466,22 +2741,22 @@ function resolveHit(defense){
  const block=!!defense&&!reflect
  const p=reflect?people[from]:defender,source=reflect?defender:people[from]
  action.id=p.id
- action.block=block
+ Object.assign(action,{block,reflected:reflect,mirror,beneficiary:source?.id??-1})
  let msg='방어 성공!'
  if(!block)switch(type){
   case 'fog':p.fog=true;msg='다음 주사위는 1~3!';break
   case 'splash':
    action.push=makePath(p.pos,2,-1)
-   extraGem=reflect?0:3
-   msg='2칸 뒤로! '+(reflect?'':source.name+' 팀 정답 시 +3점')
+   extraCoins=reflect?0:3
+   msg='2칸 뒤로! '+(reflect?'':source.name+' 팀 정답 시 +3코인')
    break
   case 'trap':
    if(reflect)action.moves={[p.id]:action.cell}
-   msg=reflect?'설치자가 함정 칸으로!':'젤리에 멈췄어요! 이동 보석 0개'
+   msg=reflect?'설치자가 함정 칸으로!':'젤리에 멈췄어요!'+(pickups.length?' 예정 +'+(pickups.length*3)+'코인 취소':'')
    break
   case 'magnet':{
    const n=Math.min(p.points,5+Math.floor(Math.random()*8))
-   p.points-=n;source.points+=n
+   action.amount=n;p.points-=n;source.points+=n
    msg='−'+n+'코인 → '+source.name+' 팀 +'+n+'코인'
    break
   }
@@ -2500,24 +2775,23 @@ function resolveHit(defense){
   case 'thief':{
    const item=shuffle(stolenOptions(source,p))[0]
    if(item){
-    takeItem(p,item);giveItem(source,item)
+    action.stolen=item;takeItem(p,item);giveItem(source,item)
     msg=gear[item][0]+' → '+source.name+' 팀!'
    }else msg='가져올 아이템이 없어요!'
    break
   }
  }
- stage('impact',action.moves?1800:1350,()=>{
+ stage('impact',action.moves||action.amount||action.stolen?1800:1350,()=>{
    if(action.push)p.pos=action.push.at(-1)
    if(action.moves)for(const [i,to] of Object.entries(action.moves))people[i].pos=to
    action=null
    if(reachedGoal())return finish()
    if(type!=='trap')return roll()
    if(defense&&remaining.length)return runLeg(remaining)
-   if(!defense)pickups=[]
+   if(!defense){pickups=[];collected.clear()}
    land()
  })
  banner((reflect?'반사! ':'')+'<b>'+p.name+' 팀</b>　'+msg)
- sound(defense?510:315,.43,defense?1450:81)
 }
 const order=[[4,3,9],[5,1,8],[0,7,10],[2,6,11],[8,10,11]]
 const sets=['단어','문법','섞어서'],keys=['1234','QWER','ASDF','ZXCV']
@@ -2663,25 +2937,35 @@ function refresh(){
  $('pause').hidden=!live||phase==='end'
  $('scores').innerHTML=people.map((p,i)=>{
    const question=phase==='quiz',ok=phase==='reward'&&won[i],tag=question&&submitted[i]!=null?'제출 완료':phase==='reward'&&!bot(i)?(submitted[i]===null?'미응답':won[i]?'정답':'오답'):humanName(i)
-   return '<div class="score '+(live&&i===active&&area!==4&&phase!=='end'?'active':'')+'">'+avatar(i)+'<div>'+p.name+'<small class="'+(question&&submitted[i]!=null?'ok':'')+'">'+tag+(live&&!question&&phase!=='end'&&phase!=='reward'?(p.guard?ico('guard'):'')+(p.bag.has('mirror')?ico('mirror'):'')+(p.gold?' ×2':'')+(p.fog?ico('fog'):''):'')+'</small>'+(live&&phase!=='end'&&luckText(p)?'<small class="luckMeter">'+(phase==='reward'&&area!==4&&p.notice?p.notice:luckText(p))+'</small>':'')+'</div><strong title="보유 코인 · 1개당 1점"><small>🪙</small>'+p.points+'</strong>'+(ok?'<span class="add">'+(area===4?'성공':'+'+prize[i])+'</span>':'')+'</div>'
+   return '<div class="score '+(live&&i===active&&area!==4&&phase!=='end'?'active':'')+'">'+avatar(i)+'<div>'+p.name+'<small class="'+(question&&submitted[i]!=null?'ok':'')+'">'+tag+(live&&!question&&phase!=='end'&&phase!=='reward'?(p.guard?ico('guard'):'')+(p.bag.has('mirror')?ico('mirror'):'')+(p.gold?' ×2':'')+(p.fog?ico('fog'):''):'')+'</small>'+(live&&phase!=='end'&&luckText(p)?'<small class="luckMeter">'+(phase==='reward'&&area!==4&&p.notice?p.notice:luckText(p))+'</small>':'')+'</div><strong title="보유 코인 · 1개당 1점"><small>🪙</small>'+p.points+'</strong>'+(ok&&area===4?'<span class="add">성공'+'</span>':'')+'</div>'
  }).join('')
 }
 let lesson=null,stepId=0
 // Music lives on the shared board only. Web Audio is unlocked on the first
 // gesture in the frame, including the teacher's start tap in QR mode.
-let musicTrack=null,blockedMusic=false
+let musicTrack=null,blockedMusic=false,currentSong='',fanfare=null
 function syncMusic(){
+ if(!sfx||paused||document.hidden)feedback.quiet()
  if(!window.Audio)return
- const playing=rewards.music&&sfx&&!paused&&!document.hidden&&!['ready','end'].includes(phase)
- if(!playing){
+ const audible=rewards.music&&sfx&&!paused&&!document.hidden
+ if(phase!=='end'||!audible)fanfare?.pause()
+ if(phase!=='end')fanfare=null
+ if(!audible||phase==='ready'||phase==='end'){
    if(musicTrack){musicTrack.pause();if(phase==='ready'||phase==='end')musicTrack.currentTime=0}
+   if(phase==='end'&&audible&&!fanfare){
+     fanfare=new Audio('/live-party/village-victory.mp3')
+     fanfare.volume=.29
+     fanfare.play().catch(()=>{})
+   }
    return
  }
- if(!musicTrack){
-   musicTrack=new Audio('/live-party/village-breeze.mp3')
+ const song=byCoins&&people.some(p=>p.points>=coinGoal*.8)?'sprint':'breeze'
+ if(song!==currentSong){
+   musicTrack?.pause();currentSong=song
+   musicTrack=new Audio('/live-party/village-'+song+'.mp3')
    musicTrack.loop=true
  }
- musicTrack.volume=phase==='quiz' ? .105 : phase==='reward' ? .14 : .24
+ musicTrack.volume=['cast','impact','danger','defend','flight','spin','quiz'].includes(phase) ? .10:phase==='reward' ? .14:.24
  if(musicTrack.paused&&!blockedMusic)musicTrack.play().catch(()=>{blockedMusic=true})
 }
 function resumeMusic(){
@@ -2694,7 +2978,7 @@ document.addEventListener('keydown',resumeMusic)
 function stage(name,ms=0,done=null){
  stepId++
  document.body.dataset.phase=name;phase=name;syncMusic();elapsed=0;lengthMs=ms;next=done;lastDraw=-100
- $('moveText').textContent='';banner();refresh()
+ $('moveText').textContent='';banner();refresh();feedback.begin(name)
  $('board').classList.toggle('focus',!['ready','end','team','choose'].includes(phase))
 }
 function choicesUI(title,key,labels,selected){
@@ -2741,7 +3025,7 @@ function setup(){
 }
 function start(){
  gamePlan=questionPlan()
- initRound();dealBoard()
+ feedback.reset();initRound();dealBoard()
  opened.clear();bonus=[];litSteps=0;showTime=0;historyLog=[];reviewQueue.clear();lastReview=-10;played.clear();turn=0;goal=-1;won=[];particles=[]
  bank={decks:newDeck(),word:shuffle(words),spell:shuffle(spelling),grammar:shuffle(grammar),mission:shuffle(missions)}
  people.forEach((p,i)=>{p.pos=startCell(i,people.length);p.points=0})
@@ -2811,8 +3095,8 @@ function choosePath(){
  stage('choose',10500,()=>walk(0))
  render('<div class="who">'+avatar(active)+(dice+boost)+'칸 · 어느 길로 갈까요?</div><div class="pathKey">노란 고리가 이동 경로예요</div><div class="answers paths">'+choices.map(({path,name,bonus,dir,hazard},i)=>{
   const tile=tiles[path.at(-1)],special=specials.get(path.at(-1))
-  return '<button class="ans" data-path="'+i+'"><i>'+({2:'↗',1:'↑','-1':'↓',0:'↔'})[dir]+'</i><div>'+name+'<div class="dim">'+(hazard<0?(spotNames[special]||areas[tile]):'<strong class="danger">'+(hazard+1)+'칸째 함정!</strong>')+'</div></div><b class="extra">'+(bonus?'♦ +'+(bonus*3):tile===1&&!special?'로켓':'')+'</b></button>'
- }).join('')+'</div>'+bar()+'<div class="hint">'+(choices.some(c=>c.hazard>=0)?'함정은 방패로 통과 · 실패하면 멈추고 보석 0개':'♦ 정답 보너스　·　시간이 지나면 첫 번째 길')+'</div>')
+  return '<button class="ans" data-path="'+i+'"><i>'+({2:'↗',1:'↑','-1':'↓',0:'↔'})[dir]+'</i><div>'+name+'<div class="dim">'+(hazard<0?(spotNames[special]||areas[tile]):'<strong class="danger">'+(hazard+1)+'칸째 함정!</strong>')+'</div></div><b class="extra">'+(bonus?'🪙 +'+(bonus*3):tile===1&&!special?'로켓':'')+'</b></button>'
+ }).join('')+'</div>'+bar()+'<div class="hint">'+(choices.some(c=>c.hazard>=0)?'함정은 방패로 통과 · 실패하면 멈추고 예정 코인 취소':'🪙 정답 보너스　·　시간이 지나면 첫 번째 길')+'</div>')
 }
 function walk(i){runLeg(choices[i].path)}
 function runLeg(path){
@@ -2825,7 +3109,9 @@ function runLeg(path){
    const p=people[active];p.pos=route.at(-1)
    if(hit<0)return land()
    action={type:'trap',id:active,cell:p.pos,from:traps.get(p.pos)}
-   traps.delete(p.pos);defend()
+   traps.delete(p.pos)
+   stage('danger',550,defend)
+   banner('<b>'+p.name+' 팀</b>　젤리 함정!')
  })
  if(boost)banner('로켓 질주!　<b>+3칸</b>')
 }
@@ -2840,17 +3126,21 @@ function duelTitle(){
 }
 function judgeDuel(){
  const {a,b}=duel
- if(won[a]===won[b]){
+ // Each accepted submission gets a strictly increasing order on the board.
+ // In team play retain the majority verdict and compare only votes for that answer.
+ const order=i=>lesson?.teams?Math.min(...membersOf(i).filter(s=>phoneAnswers[s]===submitted[i]).map(s=>replyOrder[s]??Infinity)):replyOrder[i]??Infinity
+ const both=won[a]&&won[b]
+ if(!won[a]&&!won[b]||both&&order(a)===order(b)){
    duel.result='무승부! 두 팀 모두 자리를 지켜요.'
    return
  }
- const winner=won[a]?a:b,loser=won[a]?b:a
+ const winner=both?(order(a)<order(b)?a:b):won[a]?a:b,loser=winner===a?b:a
  const loss=Math.min(3,people[loser].points)
  const empty=tiles.map((_,i)=>i).filter(i=>!traps.has(i)&&!specials.has(i)&&!loot.has(i)&&!people.some(p=>p.pos===i))
  const to=shuffle(empty)[0]
  people[winner].points+=5;prize[winner]+=5
  people[loser].points-=loss
- Object.assign(duel,{winner,loser,to,result:people[winner].name+' +5코인 · '+people[loser].name+' −'+loss+'코인'})
+ Object.assign(duel,{winner,loser,to,loss,result:(both?'먼저 정답! ':'')+people[winner].name+' +5코인 · '+people[loser].name+(loss?' −'+loss+'코인':' 이동')})
 }
 function endLanding(){
  if(reachedGoal())return finish()
@@ -2883,7 +3173,7 @@ function land(){
      notice='가방이 가득 차서 2코인 획득!'
    }
  }
- surprise=visit==='lucky'?'행운의 보석':people.length!==4||(active+round())%2?'모두 도전':'둘씩 짝꿍전'
+ surprise=visit==='lucky'?'행운의 금화':people.length!==4||(active+round())%2?'모두 도전':'둘씩 짝꿍전'
  const other=1+(round()+active)%3
  mates=people.map((_,i)=>i^other)
  if(duel)surprise=duelTitle()+' 대결'
@@ -2893,8 +3183,8 @@ function land(){
 }
 function eventText(){
  const pair=surprise==='둘씩 짝꿍전'
- const msg=duel?'대결은 혼자 맞히면 +5, 패자는 최대 −3코인과 무작위 이동'+(visit==='lucky'?' · 행운 +3':''):pair?people[0].name+' + '+people[mates[0]].name+' / '+people.filter((_,i)=>i!==0&&i!==mates[0]).map(p=>p.name).join(' + ')+'<br>짝이 함께 맞히면 각자 +2점':surprise==='행운의 보석'?'이번엔 맞힌 팀 모두 +3점 보너스!':rewards.draw?'다른 팀 차례에 맞히면 행운 +1':'다 함께 도전해요!'
- return '<div class="evt">'+msg+(pickups.length||extraGem?'<div>♦ '+people[active].name+' 팀 정답 시 +'+(pickups.length*3+extraGem)+'점 추가</div>':'')+'</div>'
+ const msg=duel?'먼저 맞히면 +5코인! 패자는 최대 −3코인과 무작위 이동'+(visit==='lucky'?' · 행운 +3':''):pair?people[0].name+' + '+people[mates[0]].name+' / '+people.filter((_,i)=>i!==0&&i!==mates[0]).map(p=>p.name).join(' + ')+'<br>짝이 함께 맞히면 각자 +2코인':surprise==='행운의 금화'?'이번엔 맞힌 팀 모두 +3코인 보너스!':rewards.draw?'다른 팀 차례에 맞히면 행운 +1':'다 함께 도전해요!'
+ return '<div class="evt">'+msg+(pickups.length||extraCoins?'<div>🪙 '+people[active].name+' 팀 정답 시 +'+(pickups.length*3+extraCoins)+'코인 추가</div>':'')+'</div>'
 }
 // This local preview keeps first responses and retries in memory only.
 let repeatMode=0,reviewQueue=new Map(),lastReview=-10
@@ -2998,13 +3288,20 @@ function question(){
  const level=area===2?'심화':!useGrammar&&area===0?'기초':'기본'
  return {title,text,options:shuffle(options),answer,hint,alternate,original,level}
 }
+let replyOrder=[],submissionNo=0
+function duelPads(){
+ return '<div class="duelPads">'+people.slice(0,humans).map((p,i)=>
+   '<div id="key'+i+'"><b>'+p.name+'</b>'+q.options.map((_,j)=>'<button data-player="'+i+'" data-choice="'+j+'" aria-label="'+p.name+' '+(j+1)+'번">'+(j+1)+(i?'<small>['+keys[i][j]+']</small>':'')+'</button>').join('')+'</div>').join('')+'</div>'
+}
 function ask(){
+ replyOrder=[];submissionNo=0
  q=drawQuestion();submitted=people.map(()=>null);phoneAnswers=lesson?.teams?lesson.seats.map(()=>null):[];won=[];goal=-1
  stage('quiz',quizSeconds()*1000,settle)
  lesson?.cue?.('shown',turn)
  banner(duel?'<b>같은 칸 대결</b>　'+duelTitle():area===4?'<b>공동 미션</b>　'+missionText()+' 성공!':'<b>'+areas[area]+'</b>　모두 함께 풀어요!')
- const controls=humans>1&&!lesson?.qr?'<div class="keys">'+people.slice(0,humans).map((p,i)=>'<div id="key'+i+'">'+p.name+' '+keys[i].slice(0,q.options.length).split('').join(' ')+'</div>').join('')+'</div>':''
- render('<div class="nav"><span class="tag">'+quizText()+'　·　'+(area===4?'공동 미션':surprise)+'</span><strong id="clock">'+lengthMs/1000+'초</strong></div>'+bar()+'<div class="eyebrow">'+(area===4?'':rewards.differential?'내 차례 +'+baseReward(q)+' / 다른 팀 +'+correctCoins(q,(active+1)%people.length)+'코인 · ':'정답 +'+baseReward(q)+'코인 · ')+(q.attempt>1?'다시 도전 · ':'')+esc(q.title)+'</div><h2 class="prompt">'+esc(q.text)+'</h2><div class="answers">'+q.options.map((a,i)=>'<button class="ans" data-a="'+i+'"><i>'+(i+1)+'</i>'+esc(a)+'</button>').join('')+'</div>'+controls+(area===4?'':eventText())+'<div class="hint" id="reply">'+(lesson?.qr?'휴대폰에서 답을 선택하세요.':humans===1?'보기를 누르거나 숫자 1~'+q.options.length+'로 답해요':'팀별 키를 누르거나 '+people[0].name+'부터 차례로 터치')+'</div>')
+ const pads=duel&&humans>1&&!lesson?.qr
+ const controls=pads?duelPads():humans>1&&!lesson?.qr?'<div class="keys">'+people.slice(0,humans).map((p,i)=>'<div id="key'+i+'">'+p.name+' '+keys[i].slice(0,q.options.length).split('').join(' ')+'</div>').join('')+'</div>':''
+ render('<div class="nav"><span class="tag">'+quizText()+'　·　'+(area===4?'공동 미션':surprise)+'</span><strong id="clock">'+lengthMs/1000+'초</strong></div>'+bar()+'<div class="eyebrow">'+(area===4?'':rewards.differential?'내 차례 +'+baseReward(q)+' / 다른 팀 +'+correctCoins(q,(active+1)%people.length)+'코인 · ':'정답 +'+baseReward(q)+'코인 · ')+(q.attempt>1?'다시 도전 · ':'')+esc(q.title)+'</div><h2 class="prompt">'+esc(q.text)+'</h2><div class="answers">'+q.options.map((a,i)=>'<button class="ans" '+(pads?'disabled ':'')+'data-a="'+i+'"><i>'+(i+1)+'</i>'+esc(a)+'</button>').join('')+'</div>'+controls+(area===4?'':eventText())+'<div class="hint" id="reply">'+(lesson?.qr?'휴대폰에서 답을 선택하세요.':pads?'자기 팀 번호를 누르세요. 먼저 맞히면 승리!':humans===1?'보기를 누르거나 숫자 1~'+q.options.length+'로 답해요':'팀별 키를 누르거나 '+people[0].name+'부터 차례로 터치')+'</div>')
 }
 let phoneAnswers=[]
 const membersOf=team=>lesson.seats.flatMap((t,i)=>t===team?[i]:[])
@@ -3024,6 +3321,7 @@ function answerPhone(i,index){
  if(!lesson.teams)return answer(i,index)
  if(phoneAnswers[i]!=null)return
  if(phoneAnswers.every(a=>a==null))lesson.cue?.('submitted',turn)
+ replyOrder[i]=++submissionNo
  phoneAnswers[i]=index
  const team=lesson.seats[i]
  if(membersOf(team).every(m=>phoneAnswers[m]!=null))submitted[team]=vote(team)
@@ -3034,13 +3332,15 @@ function answerPhone(i,index){
 function answer(i,j){
  if(phase!=='quiz'||overview||paused||submitted[i]!=null||i<0||i>=humans||!Number.isInteger(j)||j<0||j>=q.options.length)return
  if(submitted.slice(0,humans).every(a=>a==null))lesson?.cue?.('submitted',turn)
+ replyOrder[i]=++submissionNo
  submitted[i]=j;sound(448,.068,659);refresh()
  if(humans>1&&!lesson?.qr)$('key'+i).classList.add('locked')
  let pending=submitted.slice(0,humans).findIndex(a=>a===null)
  if(pending<0){settle();return}
- $('reply').textContent=lesson?.qr?'휴대폰에서 답을 선택하세요.':'터치 차례 · '+people[pending].name+' 팀'
+ $('reply').textContent=lesson?.qr?'휴대폰에서 답을 선택하세요.':duel?'자기 팀 번호를 누르세요. 먼저 맞히면 승리!':'터치 차례 · '+people[pending].name+' 팀'
 }
 function aiReply(i){
+ replyOrder[i]=++submissionNo
  const key=q.options.indexOf(q.answer)
  submitted[i]=Math.random()<[0,.76,.61,.72][i]?key:(key+1+Math.floor(Math.random()*(q.options.length-1)))%q.options.length
 }
@@ -3057,7 +3357,7 @@ function settle(){
   let gain=0
   const streakGain=party?0:awardProgress(p,won[i])
   if(!party&&won[i]){
-    gain=correctCoins(q,i)+(i===active?pickups.length*3+extraGem:0)
+    gain=correctCoins(q,i)+(i===active?pickups.length*3+extraCoins:0)
     if(surprise==='둘씩 짝꿍전'&&won[mates[i]])gain+=2
     if(visit==='lucky')gain+=3
     if(p.gold){gain*=2;p.gold=false}
@@ -3068,6 +3368,7 @@ function settle(){
  })
  if(duel)judgeDuel()
  if(!party&&won[active])pickups.forEach(k=>loot.delete(k))
+ collected.clear()
  historyLog.push({...q,personal:phoneAnswers.slice(),submitted:submitted.slice(0,humans),won:won.slice(0,humans)})
  goal=-1;bonus=[]
  const litByPlayer=won.slice(0,humans).some(Boolean)
@@ -3097,6 +3398,7 @@ function settle(){
  const reply=$('reply')
  reply.className='feedback '+(light?'good':'bad')
  panel.querySelector('.evt')?.remove()
+ panel.querySelector('.duelPads')?.remove()
  reply.textContent=(party?(success?'공동 미션 성공! ':litByPlayer?'개인 성공! 팀 목표는 다음에 도전해요. ':'함께 다시 봐요. '):humans===1?(won[0]?'정답! +'+prize[0]+'　':submitted[0]===null?'시간 종료　':'다시 기억해요! '):'정답 '+(key+1)+'번　')+(!won.slice(0,humans).every(Boolean)&&!q.hint.includes(q.answer+' = ')?'정답 '+q.answer+' · ':'')+q.hint
  if(duel)reply.textContent=duel.result+' · '+reply.textContent
  panel.scrollTop=panel.scrollHeight
@@ -3160,7 +3462,7 @@ function finish(){
  const victors=sorted.filter(p=>p.points===sorted[0].points)
  banner(opened.size===12?'<b>축제 완성!</b> 마을 전체가 깨어났어요!':opened.size?'마을 곳곳에 <b>'+opened.size+'개의 변화!</b>':'다시 도전해 봐요!')
  render('<div class="center"><div class="eyebrow">'+(reachedGoal()?coinGoal+'코인 달성':'항구 축제')+'　·　최종 순위</div><h2>'+(victors.length===1?victors[0].name+' 팀 우승!':'공동 우승!')+'</h2></div>'+
- sorted.map(p=>'<div class="rank '+(victors.includes(p)?'top':'')+'">'+(1+sorted.findIndex(a=>a.points===p.points))+'위 '+avatar(p.id)+p.name+' <span class="dim">'+humanName(p.id)+(p.cashout?' · 남은 추첨권 +'+p.cashout:'')+'</span><b>'+p.points+(byCoins?'코인':'점')+'</b></div>').join('')+
+ sorted.map(p=>'<div class="rank '+(victors.includes(p)?'top':'')+'">'+(1+sorted.findIndex(a=>a.points===p.points))+'위 '+avatar(p.id)+p.name+' <span class="dim">'+humanName(p.id)+(p.cashout?' · 남은 추첨권 +'+p.cashout:'')+'</span><b>'+p.points+'코인'+'</b></div>').join('')+
  (reviewQueue.size&&!(gamePlan.scaled&&mode===0&&repeatMode)?'<button class="secondary drill" id="drill">남은 오답·미응답 '+reviewQueue.size+'개 함께 풀기</button>':'<p class="hint">공동 미션은 팀 점수에 포함되지 않아요.</p>')+'<button class="secondary" id="review">내 답과 정답 보기</button><button class="btn" id="again">다시 준비하기</button>')
 }
 function reset(){
@@ -3214,7 +3516,8 @@ panel.addEventListener('click',e=>{
    setup();sound();return
  }
  if(d.path!=null&&phase==='choose')walk(+d.path)
- if(d.a!=null&&!lesson?.qr){answer(submitted.findIndex(a=>a===null),+d.a);b.blur()}
+ if(d.player!=null&&duel&&!lesson?.qr)return answer(+d.player,+d.choice)
+ if(d.a!=null&&!lesson?.qr&&!(duel&&humans>1)){answer(submitted.findIndex(a=>a===null),+d.a);b.blur()}
  if(b.id==='start'){
    if(lesson?.save||lesson?.qr)return lesson.prepare()
    chooseHeroes()
@@ -3355,7 +3658,7 @@ function review(){
  }).join('<br>')+'</p><div class="review">'+report+'</div>')
 }
 $('pause').onclick=()=>showDialog('<h2>잠시 멈췄어요</h2><p class="center">지금까지 밝힌 마을 시설 '+opened.size+' / 12</p><button class="secondary" id="rankNow">현재 순위로 마치기</button><button class="secondary" id="exit">게임을 끝내고 처음으로</button>')
-$('help').onclick=()=>showDialog('<h2>항구에 축제를 열어요!</h2><p>새 판마다 함정, 상점, 행운의 별, 선물 위치가 바뀌어요. 선물에 도착하면 아이템 하나를 받고 상점에서는 퀴즈 후 점수로 아이템을 사요. 1점은 1코인이에요.</p><p>① 주사위 전에 아이템을 하나 쓸 수 있어요. 물풍선은 상대를 2칸 밀고 내 정답에 3점 추가, 먹구름은 다음 주사위를 1~3으로 제한하고 로켓과 더블 주사위를 잠가요. 젤리 함정을 밟으면 멈추고 이번 이동에서 모은 보석을 놓쳐요. 자기 함정은 안전해요.</p><details class="gearGuide"><summary>아이템 12종 · 효과와 가격 보기</summary>'+Object.entries(prices).map(([id,cost])=>'<div>'+ico(id)+'<b>'+gear[id][0]+'</b><span>'+gear[id][1]+'</span>'+cost+'코인</div>').join('')+'<p>자석은 잔액까지만, 도둑 가방은 내게 없는 아이템만 가져와요. 순간이동하면 도착한 함정은 사라져요. 황금 주머니는 다음 일반 퀴즈 정답 보상을 두 배로 줘요. 대결 승리 보너스는 그대로예요. 반사 방패는 공격을 한 번 돌려보내요. 자리 교환과 주인 없는 함정은 취소해요.</p></details><p>방패로 한 번 막을 수 있어요. 공동 미션에서 맞히면 방패를 다시 얻어요. 숫자가 멈추면 가고 싶은 길을 고르세요. 섬으로 가는 다리와 지름길을 골라 보세요. 로켓은 한 번에 3칸 더 가요. 특별한 표시가 없는 기차 칸에 도착하면 충전돼요.</p><p>같은 칸 대결을 켜면 도착한 칸에 있는 상대 한 팀과 대결해요. 한쪽만 맞히면 승자는 5코인을 더 받아요. 패자는 최대 3코인을 잃고 무작위 빈칸으로 이동해요. 둘 다 맞히거나 틀리면 무승부예요.</p><p>② 누가 도착해도 모두 함께 풀어요. 난이도에 따라 3·5·8코인을 받아요. 차등 지급에서는 다른 팀 차례에 1·2·3코인을 받아요. 공동 미션은 코인과 연속 기록에서 제외해요. 지나온 보석은 한 개당 이동 팀에 3점 추가, 짝꿍전은 둘 다 맞히면 각각 2점 추가, 행운 이벤트는 정답 팀마다 3점 추가예요. 직접 참여한 팀이 한 팀이라도 맞히면 마을 시설이 하나씩 깨어나요.</p><details class="gearGuide"><summary>행운 게이지와 연속 정답</summary><p>다른 팀 차례에 맞히면 행운 +1. 게이지를 채우면 다음 내 차례에 자동으로 뽑아요. 연속 보너스를 켜면 3연속 행운 +1, 5연속 3코인, 10연속 특별 추첨 후 10개마다 반복해요. 추첨을 끄면 5연속마다 3코인이에요.</p><p>기본 확률은 3코인 30%, 5코인 20%, 방어 15%, 주사위 15%, 공격 10%, 10코인 7%, 희귀 3%예요. 역전 보너스로 하위권은 3코인이 22%, 10코인이 12%, 희귀가 6%예요. 특별 추첨은 10코인과 희귀가 반반이에요. 문제 수로 끝나면 남은 추첨권은 3코인, 특별권은 10코인이 돼요.</p></details><p>③ 모두 한 번씩 이동하면 공동 미션! 과반수가 맞히면 공동 미션 성공! 직접 참여한 팀의 정답도 마을을 밝혀요. 문제 수 모드는 모두 같은 수의 문제를 풀고 최고 점수가 우승해요. 목표 코인 모드는 현재 잔액이 목표에 도달하면 끝나요. 동시에 달성하면 잔액이 가장 많은 팀이 이겨요. 동점이면 공동 우승이에요.</p><div class="box">내 단어장으로 문제 수를 정하면 단어는 한 번씩 나오고 오답은 게임이 끝난 뒤 복습해요. 그 외에는 오답 복습을 자동으로 두면 참여 팀이 틀리거나 놓친 문제가 두 문제 이상 뒤에 다시 나올 수 있어요. 보기는 다시 섞고 기본 문법 빈칸은 다른 문장으로 바꿔요. 마지막에는 순위와 별개로 남은 문제를 함께 풀 수 있어요.</div><div class="box">QR 참여 팀은 휴대폰에서 조작해요. 기본 게임은 같은 기기에서 팀별로 화면에 나온 보기 번호를 골라요.<br>1P 1234　2P QWER<br>3P ASDF　4P ZXCV<br>터치는 아직 답하지 않은 팀 순서예요. 빈자리는 컴퓨터 팀이 맡아요.</div>')
+$('help').onclick=()=>showDialog('<h2>항구에 축제를 열어요!</h2><p>새 판마다 함정, 상점, 행운의 별, 선물 위치가 바뀌어요. 선물에 도착하면 아이템 하나를 받고 상점에서는 퀴즈 후 점수로 아이템을 사요. 1점은 1코인이에요.</p><p>① 주사위 전에 아이템을 하나 쓸 수 있어요. 물풍선은 상대를 2칸 밀고 내 정답에 3점 추가, 먹구름은 다음 주사위를 1~3으로 제한하고 로켓과 더블 주사위를 잠가요. 젤리 함정을 밟으면 멈추고 이번 이동의 예정 코인을 놓쳐요. 자기 함정은 안전해요.</p><details class="gearGuide"><summary>아이템 12종 · 효과와 가격 보기</summary>'+Object.entries(prices).map(([id,cost])=>'<div>'+ico(id)+'<b>'+gear[id][0]+'</b><span>'+gear[id][1]+'</span>'+cost+'코인</div>').join('')+'<p>자석은 잔액까지만, 도둑 가방은 내게 없는 아이템만 가져와요. 순간이동하면 도착한 함정은 사라져요. 황금 주머니는 다음 일반 퀴즈 정답 보상을 두 배로 줘요. 대결 승리 보너스는 그대로예요. 반사 방패는 공격을 한 번 돌려보내요. 자리 교환과 주인 없는 함정은 취소해요.</p></details><p>방패로 한 번 막을 수 있어요. 공동 미션에서 맞히면 방패를 다시 얻어요. 숫자가 멈추면 가고 싶은 길을 고르세요. 섬으로 가는 다리와 지름길을 골라 보세요. 로켓은 한 번에 3칸 더 가요. 특별한 표시가 없는 기차 칸에 도착하면 충전돼요.</p><p>같은 칸 대결을 켜면 도착한 칸에 있는 상대 한 팀과 대결해요. 먼저 정답을 맞히면 5코인을 더 받아요. QR 팀전은 팀 답이 맞아야 하고, 팀에서 처음 맞힌 순서로 겨뤄요. 패자는 최대 3코인을 잃고 무작위 빈칸으로 이동해요. 둘 다 틀리거나 답을 못 내면 무승부예요.</p><p>② 누가 도착해도 모두 함께 풀어요. 난이도에 따라 3·5·8코인을 받아요. 차등 지급에서는 다른 팀 차례에 1·2·3코인을 받아요. 공동 미션은 코인과 연속 기록에서 제외해요. 길 위 금화는 이동 팀이 정답을 맞히면 한 개당 3코인 적립, 짝꿍전은 둘 다 맞히면 각각 2점 추가, 행운 이벤트는 정답 팀마다 3점 추가예요. 직접 참여한 팀이 한 팀이라도 맞히면 마을 시설이 하나씩 깨어나요.</p><details class="gearGuide"><summary>행운 게이지와 연속 정답</summary><p>다른 팀 차례에 맞히면 행운 +1. 게이지를 채우면 다음 내 차례에 자동으로 뽑아요. 연속 보너스를 켜면 3연속 행운 +1, 5연속 3코인, 10연속 특별 추첨 후 10개마다 반복해요. 추첨을 끄면 5연속마다 3코인이에요.</p><p>기본 확률은 3코인 30%, 5코인 20%, 방어 15%, 주사위 15%, 공격 10%, 10코인 7%, 희귀 3%예요. 역전 보너스로 하위권은 3코인이 22%, 10코인이 12%, 희귀가 6%예요. 특별 추첨은 10코인과 희귀가 반반이에요. 문제 수로 끝나면 남은 추첨권은 3코인, 특별권은 10코인이 돼요.</p></details><p>③ 모두 한 번씩 이동하면 공동 미션! 과반수가 맞히면 공동 미션 성공! 직접 참여한 팀의 정답도 마을을 밝혀요. 문제 수 모드는 모두 같은 수의 문제를 풀고 최고 점수가 우승해요. 목표 코인 모드는 현재 잔액이 목표에 도달하면 끝나요. 동시에 달성하면 잔액이 가장 많은 팀이 이겨요. 동점이면 공동 우승이에요.</p><div class="box">내 단어장으로 문제 수를 정하면 단어는 한 번씩 나오고 오답은 게임이 끝난 뒤 복습해요. 그 외에는 오답 복습을 자동으로 두면 참여 팀이 틀리거나 놓친 문제가 두 문제 이상 뒤에 다시 나올 수 있어요. 보기는 다시 섞고 기본 문법 빈칸은 다른 문장으로 바꿔요. 마지막에는 순위와 별개로 남은 문제를 함께 풀 수 있어요.</div><div class="box">QR 참여 팀은 휴대폰에서 조작해요. 기본 게임은 같은 기기에서 팀별로 화면에 나온 보기 번호를 골라요.<br>1P 1234　2P QWER<br>3P ASDF　4P ZXCV<br>터치는 아직 답하지 않은 팀 순서예요. 빈자리는 컴퓨터 팀이 맡아요.</div>')
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{banner('브라우저의 전체 화면을 이용해 주세요.')}}
 function toggleSound(){
  sfx=!sfx;blockedMusic=false;syncMusic()
@@ -3385,7 +3688,11 @@ function confetti(dt){
 }
 function advance(dt){
  elapsed+=dt
- if(phase==='walk'&&Math.floor(elapsed/285)>Math.floor((elapsed-dt)/285))sound(320+elapsed*.2,.05,680)
+ if(phase==='walk'&&Math.floor(elapsed/285)>Math.floor((elapsed-dt)/285)){
+   const cell=route[Math.floor(elapsed/285)-1]
+   if(loot.has(cell)){collected.add(cell);feedback.pickup()}
+   else sound(320+elapsed*.2,.05,680)
+ }
  if(phase==='quiz'){
    $('clock').textContent=Math.ceil(Math.max(0,lengthMs-elapsed)/1000)+'초'
    for(let i=humans;i<people.length;i++)if(elapsed>1340+i*810&&submitted[i]==null){aiReply(i);refresh()}
@@ -3408,8 +3715,9 @@ function frame(t){
  if(t-lastDraw<(phase==='ready'?40:21))return
  const gap=(t-lastDraw)/1000
  lastDraw=t
- world.frame(now,{phase,specials,duel,opened,active,k:lengthMs?elapsed/lengthMs:0,route,peek,won,goal,bonus,overview,loot,action,traps,boost,preview:phase==='ready'})
+ world.frame(now,{phase,specials,duel,opened,active,k:lengthMs?elapsed/lengthMs:0,route,peek,won,goal,bonus,overview,loot,collected,action,traps,boost,preview:phase==='ready'})
  confetti(Math.min(gap,dt/1000+.018))
+ if(!overview)feedback.paint(fctx,fx.width,fx.height)
 }
 setup();requestAnimationFrame(frame)
 </script>
@@ -3622,14 +3930,17 @@ window.villageBoard={
      return state
    }
    if(paused||overview)return {...state,prompt:'잠시 쉬어 가요.'}
+   state.effect=feedback.mobile(i)
+   if(phase==='planted')state.prompt=people[action.id].name+' 팀 길목에 젤리 함정 설치!'
+   if(phase==='danger'||phase==='impact'||phase==='cast')state.prompt=people[action.id].name+' 팀 · '+gear[action.type][0]+(phase==='impact'?(action.block?' 방어!':' 적중!'):'')
    if(phase==='spin'||phase==='drawResult')return {...state,prompt:drawMessage}
    if(phase==='quiz'){
      if((lesson.teams?phoneAnswers[slot]:submitted[i])!=null)return {...state,prompt:'답을 보냈어요!'}
-     return {...state,prompt:(duel?'대결 · '+duelTitle()+'\n':'')+(area!==4?'정답 +'+correctCoins(q,i)+'코인 · '+luckText(p)+'\n':'')+q.title+'\n'+q.text,buttons:q.options}
+     return {...state,prompt:(duel?'먼저 맞히면 승리! '+duelTitle()+'\n':'')+(area!==4?'정답 +'+correctCoins(q,i)+'코인 · '+luckText(p)+'\n':'')+q.title+'\n'+q.text,buttons:q.options}
    }
    if(phase==='reward')return {...state,prompt:(lesson.teams?'내 답 · '+(q.options[phoneAnswers[slot]]??'미응답')+' / 팀 답 · '+(q.options[submitted[i]]??'미응답')+'\n':'')+(duel?duel.result+'\n':'')+(area!==4&&won[i]?'+'+prize[i]+'코인 · '+(p.notice||luckText(p))+'\n':'')+(won[i]?'정답! ':submitted[i]==null?'시간 종료 · ':'다시 기억해요 · ')+q.answer+'\n'+q.hint}
    if(phase==='flight')return {...state,prompt:duel.result+'\n'+people[duel.loser].name+' 팀 이동!'}
-   if(phase==='end')return {...state,prompt:'최종 '+(1+people.filter(other=>other.points>p.points).length)+'위 · '+p.points+(byCoins?'코인':'점')}
+   if(phase==='end')return {...state,prompt:'최종 '+(1+people.filter(other=>other.points>p.points).length)+'위 · '+p.points+'코인'}
    if(['roll','target','defend','choose','shop'].includes(phase)){
      if(actor!==i)return {...state,prompt:people[actor].name+' 팀 차례'}
      if(watch)return {...state,prompt:(controller+1)+'P가 조작할 차례예요.'}

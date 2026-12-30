@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {randomTicket,seatChannel,type RemoteView} from '../lib/villageRemote'
 import '../components/arcade/village.css'
 
@@ -36,12 +36,25 @@ export default function VillageJoinPage({ticket=location.hash.slice(1),waiting}:
   document.addEventListener('visibilitychange',ping)
   return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',ping);channel.close()}
  },[ticket,linked])
+ const effect=view?.effect
+ const lastBuzz=useRef<string>('')
+ useEffect(()=>{
+   if(!effect||document.hidden||!navigator.vibrate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+   const id=ticket+'-'+view?.step
+   if(lastBuzz.current===id)return
+   lastBuzz.current=id
+   navigator.vibrate(effect.kind==='hit'?[70,45,105]:effect.kind==='danger'?[32,55,32]:25)
+ },[effect,view?.step,ticket])
  if(!view&&waiting)return <>{waiting}</>
  return <main className="village-phone">
   <header>수업뚝딱 · 영어 마을 대작전</header>
   {view?<section>
-   <div><b>{view.seat}P {view.team&&'· '+view.team+'팀 '} {view.hero!=null&&heroes[view.hero]}</b><b>{['ready','lobby'].includes(view.phase)?'준비 중':view.coinGoal?view.points+' / '+view.coinGoal+'코인':view.turn+' / '+view.total+'문제 · '+view.points+'점'}</b></div>
+   <div><b>{view.seat}P {view.team&&'· '+view.team+'팀 '} {view.hero!=null&&heroes[view.hero]}</b><b>{['ready','lobby'].includes(view.phase)?'준비 중':view.coinGoal?view.points+' / '+view.coinGoal+'코인':view.turn+' / '+view.total+'문제 · '+view.points+'코인'}</b></div>
    {view.controller&&<p>이번 조작 · {view.controller}P</p>}
+   {effect&&<aside key={view.step} role="status" className={'village-signal '+effect.kind}>
+    {effect.icon} {effect.label}
+    {!!effect.coins&&<strong>{effect.coins>0?'+':''}{effect.coins} 코인</strong>}
+   </aside>}
    <h1>{view.prompt}</h1>
    <article>{view.buttons.map((label,i)=><button key={view.step+'-'+i} disabled={!label} onClick={()=>send?.(i,view.step)}>
     {view.phase==='ready'?heroes[i]+(!label?' ✓':''):label}

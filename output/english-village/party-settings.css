@@ -95,3 +95,44 @@ dialog:has(.shelf){width:min(32em,94vw);padding:1.2em}
  .config:has([data-page=rewards][aria-pressed=true]) .materials{display:none}
  .setupOptions,.setupSummary,.materials{gap:.34em}
 }
+
+body[data-phase=danger] :is(#panel,#progress){visibility:hidden}
+#encounter{position:fixed;inset:0;z-index:9;pointer-events:none}
+.overview #encounter{display:none}
+.reaction{position:absolute;top:26%;display:flex;align-items:center;gap:.45em;padding:.4em .88em .4em .45em;max-width:32%;color:white;font-size:clamp(14px,2.3vmin,36px);font-weight:900;line-height:1.14;border:.17em solid white;border-radius:1.35em;box-shadow:0 .23em #152b70aa,0 .4em .9em #0d2d7055;word-break:keep-all}
+.reaction .avatar{width:3em;height:3em;border-radius:50%;border:.12em solid #fff;object-fit:cover}
+.reaction small{display:block;color:#fff7b2;font-size:.76em;margin-bottom:.2em}
+.reaction.left{left:4%;--way:-40%}
+.reaction.right{right:4%;--way:40%}
+.reaction.hurt{background:linear-gradient(155deg,#da3058,#922752)}
+.reaction.win{background:linear-gradient(155deg,#096ab8,#3925ab)}
+.itemPass{position:absolute;top:28%;right:47%;width:6%;color:#12266c;background:white;padding:.45em;border-radius:50%;box-shadow:0 .25em #eda82e}
+.itemPass svg{display:block;width:100%}
+.score .coinDelta{color:#693205;white-space:nowrap;z-index:2}
+.score .coinDelta.debit{background:#c32048;color:white}
+#panel:has(.duelPads){padding:.65em}
+#panel:has(.duelPads) .answers{gap:.32em}
+#panel:has(.duelPads) .ans{opacity:1;padding:.32em .5em;cursor:default}
+.duelPads{display:grid;gap:.3em;margin-top:.5em}
+.duelPads>div{display:flex;align-items:center;gap:.32em;padding:.25em;background:#e2edff;border-radius:.72em}
+.duelPads b{width:24%;text-align:center;font-size:.8em}
+.duelPads button{flex:1;min-height:42px;touch-action:manipulation;font-size:1.08em;border-radius:.56em;background:#2856d6;color:#fff;box-shadow:0 .14em #152d91}
+.duelPads button small{font-size:.62em;color:#fff59c;margin-left:.3em}
+.duelPads .locked{opacity:.45;pointer-events:none}
+@media(orientation:portrait){
+ .reaction{top:18%;max-width:43%;font-size:clamp(12px,2.8vw,24px)}
+ .reaction .avatar{width:2.2em;height:2.2em}
+ .itemPass{top:23%;width:9%}
+}
+@media(prefers-reduced-motion:no-preference){
+ .reaction{animation:impactSlide .27s both}
+ .reaction.hurt .avatar{animation:impactRecoil .52s}
+ .reaction.win .avatar{animation:impactJump .62s}
+ .itemPass{animation:impactPass 1.45s ease-in-out both}
+ .score .coinDelta{animation:coinBadge 1.52s both}
+}
+@keyframes impactSlide{from{opacity:0;transform:translateX(var(--way)) scale(.72)}75%{transform:scale(1.06)}}
+@keyframes impactRecoil{20%,65%{transform:translateX(9%) rotate(12deg)}40%,80%{transform:translateX(-9%) rotate(-14deg)}}
+@keyframes impactJump{40%{transform:translateY(-28%) rotate(-11deg)}70%{transform:translateY(3%)}}
+@keyframes impactPass{0%{opacity:0;transform:translate(29vw,0) scale(.5)}40%{opacity:1;transform:translate(0,-10vh) scale(1.3) rotate(-22deg)}100%{opacity:0;transform:translate(-29vw,0) scale(.4)}}
+@keyframes coinBadge{0%{transform:scale(.5)}24%{transform:scale(1.16)}78%{opacity:1}100%{transform:translateY(-30%);opacity:0}}
