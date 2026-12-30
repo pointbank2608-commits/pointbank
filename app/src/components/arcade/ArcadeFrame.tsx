@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {createPortal} from 'react-dom'
 import LessonGame from '../../../scripts/english-arcade/LessonGame'
 import styles from '../../../scripts/english-arcade/style.css?inline'
-import {arcadeNames,readyArcade,type ArcadePlan} from '../../lib/lessonArcade'
+import {arcadeNames,readyArcade,type ClassicPlan as ArcadePlan} from '../../lib/lessonArcade'
 import type {IslandCue} from '../grammar/practice/island'
 
 // The game shares React and the common sensor sink, but owns its viewport and styles.

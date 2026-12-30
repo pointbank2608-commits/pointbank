@@ -1,0 +1,71 @@
+/* The teacher sees the time and the chosen materials before starting. */
+body[data-phase=ready] #panel>div:has(.config){display:block;animation:none}
+body[data-phase=ready] #panel .config .setting{display:flex;align-items:center;margin:0;gap:.4em;grid-area:auto}
+body[data-phase=ready] #panel .config h3{font-size:.93em;min-width:3.9em;margin:0}
+.config .choices{flex:1}
+.config .lengthChoices button{white-space:nowrap;font-size:.93em}
+.config .lengthChoices .adjust{flex:0 0 1.7em;font-size:1em;background:white;color:#2449b4;box-shadow:0 2px #c2d1ea}
+.config .lengthChoices .adjust:disabled{opacity:.45}
+.config .lengthHint{background:#edf4ff;color:#214697;padding:.43em .4em;border-radius:.62em;text-align:center;font-size:.82em;line-height:1.27}
+@media(min-aspect-ratio:117/100){
+ body[data-phase=ready] #panel:has(.lengthChoices){width:min(42vw,23.8em);font-size:min(1em,2.81vh)}
+}
+@media(max-aspect-ratio:117/100) and (min-width:541px){
+ body[data-phase=ready] #panel:has(.lengthChoices){max-height:61%}
+}
+.setupSummary,.setupOptions,.materials{display:grid;gap:.44em;min-width:0;grid-template-columns:minmax(0,1fr)}
+.config{display:grid;gap:.7em}
+.config .setupSummary h2{display:none}
+.materials{grid-template-columns:100%}
+.sourcePick{display:flex;gap:.45em;align-items:center;padding:.51em .6em;background:#fff;border:1.5px solid #a6c2f9;border-radius:.74em;color:#224884;text-align:left}
+.sourcePick span{font-size:.91em;color:#325dd1;white-space:nowrap}
+.sourcePick strong{font-size:.87em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sourcePick b{font-size:1.42em;line-height:.7;color:#3868e7}
+.estimate{background:#dff7f2;border-radius:.8em;padding:.53em .7em;display:flex;align-items:center;gap:.32em;color:#0b6167;font-size:.95em}
+.estimate svg{height:1.25em;width:1.25em}
+.estimate strong{margin-left:auto;font-size:1.21em;line-height:1.1}
+.timing{text-align:center;color:#52688c;font-size:.77em}
+#panel .config .btn{margin:.06em 0 .25em}
+dialog:has(.shelf){width:min(32em,94vw);padding:1.2em}
+.shelf{display:grid;gap:.58em;color:#183461;grid-template-columns:100%}
+.shelfTop,.shelfFoot,.filters{display:flex;gap:.6em;align-items:center;justify-content:space-between}
+.shelfTop h2{font-size:1.34em}
+.shelf button:not(.btn,.choices button){border-radius:.62em;background:#e8f1ff;padding:.5em .75em;color:#234d9b}
+.shelf .btn{margin:.08em 0 .22em;flex:1;font-size:1.13em}
+#selection{font-size:.88em;color:#275cbf}
+.selectionInfo{display:flex;gap:.4em;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.selectionInfo strong{color:#0b6167;background:#dff7f2;padding:.25em .6em;border-radius:.6em}
+.chips{display:flex;gap:.44em;flex-wrap:wrap;max-height:5.8em;overflow:auto}
+.chips:not(:empty){margin-top:.36em}
+.shelf .chips button{max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.shelf input,.shelf select{font:inherit;border:1.5px solid #bfd1ef;border-radius:.6em;padding:.55em;color:#19386a;background:white;min-width:0;width:100%}
+.shelf select{max-width:43%}
+#matchCount,#account{color:#4d6488;font-size:.85em;margin:.42em 0}
+#packList{max-height:min(36dvh,17em);overflow:auto;display:grid;gap:.37em}
+.shelf #packList button{background:white;display:grid;grid-template-columns:1fr auto;text-align:left;align-items:center;border:1.5px solid #c8dafa;row-gap:.14em}
+.shelf #packList button[aria-pressed=true]{background:#e2f8ef;border-color:#2db995;color:#106555}
+#packList small{color:#556889;grid-column:1;font-size:.8em}
+#packList i{font-size:1.45em;grid-column:2;grid-row:1/3;font-style:normal}
+#libraryError{color:#aa2847;font-size:.87em;margin:0}
+#libraryError:empty,#account:empty{display:none}
+#teacherForm{display:grid;gap:.6em}
+#teacherForm label{display:grid;gap:.2em}
+#teacherForm p{margin:0;font-size:.9em}
+.prompt,.ans,.review,#reply{white-space:pre-line;overflow-wrap:anywhere}
+@media(max-aspect-ratio:117/100) and (min-width:541px){
+ .config{grid-template-columns:1.05fr 1fr;gap:1em;align-items:center}
+ .setupSummary{grid-area:1/1}
+ .setupOptions{grid-area:1/2}
+ body[data-phase=ready] #panel .config .setting{display:block}
+ body[data-phase=ready] #panel .config h3{font-size:.86em;margin-bottom:.16em}
+ .config .setupSummary h2{display:block;font-size:1.25em}
+}
+@media(max-width:540px) and (orientation:portrait){
+ body[data-phase=ready] #panel{max-height:55%;font-size:max(12px,1em)}
+ .config,.setupSummary,.setupOptions,.materials{gap:.29em}
+}
+@media(min-aspect-ratio:117/100){
+ body[data-phase=ready] #panel{width:min(34vw,23em)}
+ body[data-phase=ready] #panel .config .setting{min-height:2.5em}
+ .config .setupSummary h2{display:none}
+}

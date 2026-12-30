@@ -161,6 +161,7 @@ const IceCreamWorksheetPage = lazyPage(() => import('./pages/IceCreamWorksheetPa
 const MysteryBoxPage = lazyPage(() => import('./pages/MysteryBoxPage'));
 const MysteryBoxPrintPage = lazyPage(() => import('./pages/MysteryBoxPrintPage'));
 const LiveJoinPage = lazyPage(() => import('./pages/LiveJoinPage'));
+const VillageJoinPage = lazyPage(() => import('./pages/VillageJoinPage'));
 const CvcWorkbookPage = lazyPage(() => import('./pages/CvcWorkbookPage'));
 const PhonicsWorkbookPage = lazyPage(() => import('./pages/PhonicsWorkbookPage'));
 const GrammarSheetsPage = lazyPage(() => import('./pages/GrammarSheetsPage'));
@@ -188,6 +189,7 @@ function AppRoutes() {
     return (
       <Routes>
         <Route path="/join" element={<LiveJoinPage />} />
+        <Route path="/join/village" element={<VillageJoinPage />} />
         <Route path="/join/:code" element={<LiveJoinPage />} />
       </Routes>
     );

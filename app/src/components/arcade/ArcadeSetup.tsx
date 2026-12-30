@@ -1,4 +1,5 @@
-import {useEffect,useMemo,useRef,useState} from 'react'
+import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react'
+import type {ClassicPlan,VillageGame,VillagePlan} from '../../lib/lessonArcade'
 import {createPortal} from 'react-dom'
 import type {WordList} from '../../lib/types'
 import {arcadeNames,arcadeWords,arcadePick,type ArcadeKind,type ArcadePlan} from '../../lib/lessonArcade'
@@ -13,32 +14,48 @@ type Props={
  game:ArcadeKind; lists:WordList[]; initialList?:string
  plan?:ArcadePlan; apply:(plan:ArcadePlan)=>void
 }
+const Village=lazy(()=>import('./Village'))
 export function ArcadeThumbnail({game}:{game:ArcadeKind}){
+ if(game==='village'||game==='villageQr')return <span className="arcade-scene" style={{background:'url(/village-board.svg) center / cover',position:'relative'}}><b style={{position:'absolute',bottom:5,right:6,color:'white',background:'#15347e',borderRadius:14,padding:'3px 10px'}}>{game==='villageQr'?'QR 참여':'한 화면'}</b></span>
  return <span className={'arcade-scene arcade-'+game} aria-hidden="true"><Thumb memory={game==='memory'}/></span>
 }
 export function ArcadeButton(props:Props){
  const [open,set]=useState(false)
  const memory=props.game==='memory'
+ const village=props.game==='village'||props.game==='villageQr'
  return <>
  {props.plan?<button type="button" className="island-trigger" onClick={()=>set(true)}>자료·게임 설정 변경</button>:
  <button type="button" className={'activity-card-main arcade-card '+props.game} onClick={()=>set(true)} data-activity-id={'arcade.'+props.game}>
   <span className="activity-card-label"><strong>{arcadeNames[props.game]}</strong></span>
   <ArcadeThumbnail game={props.game}/>
-  <span className="activity-description">{memory?'빛나는 순서 기억하기':'영어 퀴즈로 정상까지 · 2~4팀'}</span>
+  <span className="activity-description">{village?(props.game==='villageQr'?'휴대폰으로 함께 조작 · 1~4팀':'한 화면에서 함께 모험 · 1~4팀'):memory?'빛나는 순서 기억하기':'영어 퀴즈로 정상까지 · 2~4팀'}</span>
   <strong>내 단어장 · 문법 문제은행</strong>
  </button>}
- {open&&createPortal(<Setup {...props} close={()=>set(false)}/>,document.body)}
+ {open&&createPortal(village?<VillageDialog {...props} game={props.game as VillageGame} plan={props.plan as VillagePlan|undefined} close={()=>set(false)}/>:<Setup {...props} game={props.game as ClassicPlan['game']} plan={props.plan as ClassicPlan|undefined} close={()=>set(false)}/>,document.body)}
  </>
+}
+function VillageDialog({game,lists,plan,apply,close}:Props&{game:VillageGame;plan?:VillagePlan;close:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{const d=dialog.current!;d.showModal();return()=>d.close()},[])
+ return <dialog ref={dialog} className="village-dialog" aria-label={arcadeNames[game]} onCancel={close} onClick={e=>e.stopPropagation()} onKeyDown={e=>e.stopPropagation()}>
+  <header><b>{arcadeNames[game]}</b><span>{game==='villageQr'?'발표할 때 팀마다 QR이 생겨요.':'한 화면에서 차례로 조작해요.'} 남는 자리는 컴퓨터가 맡아요.</span><button type="button" onClick={close}>취소</button></header>
+  <Suspense fallback={<p>게임판을 준비하고 있어요.</p>}><Village game={game} lists={lists} plan={plan} save={p=>{apply(p);close()}}/></Suspense>
+ </dialog>
 }
 export function ArcadeEditor(props:Props&{plan:ArcadePlan}){
  const {plan}=props
+ if('rounds' in plan)return <>
+  <div className="island-editor"><ArcadeButton {...props}/><b>{plan.name} · {plan.coinGoal?'목표 '+plan.coinGoal+'코인':'1인당 '+plan.rounds*5+'문제 · 주사위 '+plan.rounds+'번'}</b>
+   <span>{plan.game==='villageQr'?'발표 시 QR 입장 · 미리보기는 한 화면으로 진행':'한 화면'} · {plan.humans}팀</span></div>
+  <div style={{height:'clamp(530px,65vh,880px)',borderRadius:18,overflow:'hidden'}}><ArcadePlayer key={JSON.stringify(plan)} plan={plan}/></div>
+ </>
  return <>
  <div className="island-editor"><ArcadeButton {...props}/><b>{plan.name} · {plan.source.items.length}{plan.source.kind==='bank'?'문제':'단어'}</b>
   <span>{plan.game==='memory'?plan.goal+'단계':plan.teams+'팀'}</span></div>
  <div style={{height:'clamp(530px,65vh,880px)',borderRadius:18,overflow:'hidden'}}><ArcadePlayer plan={plan}/></div>
  </>
 }
-function Setup({game,lists,initialList,plan,close,apply}:Props&{close:()=>void}){
+function Setup({game,lists,initialList,plan,close,apply}:Props&{plan?:ClassicPlan;game:ClassicPlan['game'];close:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null)
  useEffect(()=>{const d=dialog.current!;d.showModal();return()=>d.close()},[])
  const memory=game==='memory'

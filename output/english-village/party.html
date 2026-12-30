@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>영어 마을 대작전 · 반짝이는 항구 축제</title>
+<link href="party.css" rel="stylesheet"><link href="party-settings.css" rel="stylesheet"></head>
+<body>
+<canvas id="ocean" aria-hidden="true"></canvas>
+<main>
+<header>
+<div class="logo"><div><span data-icon="game"></span> 수업뚝딱 <small>PARTY</small></div><h1>영어 마을 <b>대작전</b></h1></div>
+<div id="progress"></div>
+<div id="tools"><button id="castView" aria-label="캐릭터 선택"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="2.5"/><circle cx="9" cy="5" r="2.7"/><circle cx="16" cy="5" r="2.7"/><circle cx="21" cy="10" r="2.5"/><path d="M5 17Q12 4 19 17Q21 23 15 21Q12 20 9 21Q3 23 5 17"/></svg><span>캐릭터</span></button><button id="allmap">전체 지도</button><button id="help" aria-label="게임 방법">?</button><button id="sound" data-icon="volume" aria-label="효과음 끄기"></button><button id="pause" data-icon="pause" aria-label="잠시 멈춤" hidden></button><button id="full" data-icon="full" aria-label="전체 화면"></button></div>
+</header>
+<div class="layout">
+<section class="stage" aria-label="바닷가 축제 마을">
+<div id="board"><canvas id="world" aria-label="마을 탐험 3D 게임판"></canvas>
+<div id="labels"></div><div id="float" aria-live="polite"></div><div id="moveText"></div></div>
+<div id="scores"></div>
+</section>
+<aside id="panel"></aside>
+</div></main>
+<canvas id="fx" aria-hidden="true"></canvas>
+<dialog id="modal"></dialog>
+<script src="three.min.js"></script><script src="party-scene.js"></script>
+<script src="party-bank.js"></script><script src="party-materials.js"></script><script src="party-voices.js"></script><script src="party.js"></script>
+</body></html>

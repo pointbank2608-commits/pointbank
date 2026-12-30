@@ -140,6 +140,8 @@ const soloBlocks: BlockDef[] = STEP_KINDS.filter((k) => k.t !== 'intro').map((k)
 }));
 
 const arcadeBlocks:BlockDef[]=[
+  {id:'arcade.village',role:'main',category:'game',icon:'casino',uses:['group'],status:'ready',name:{ko:'영어 마을 대작전 · 기본',en:'Village Party'},slide:{kind:'arcade',mode:'village'}},
+  {id:'arcade.villageQr',role:'main',category:'game',icon:'qr_code',uses:['group'],status:'ready',name:{ko:'영어 마을 대작전 · QR',en:'Village Party QR'},slide:{kind:'arcade',mode:'villageQr'}},
   {id:'arcade.memory',role:'main',category:'game',icon:'psychology',uses:['group'],status:'ready',name:{ko:'바닷속 메모리',en:'Reef Memory'},slide:{kind:'arcade',mode:'memory'}},
   {id:'arcade.snakes',role:'main',category:'game',icon:'casino',uses:['group'],status:'ready',name:{ko:'뱀과 사다리',en:'Snakes and Ladders'},slide:{kind:'arcade',mode:'snakes'}},
 ]

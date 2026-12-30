@@ -1,0 +1,240 @@
+// Exercise the actual browser deck builder and the shared teacher record converter without logging in.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),vm=require('node:vm')
+const library=require('../../app/scripts/coast-live/library.js')
+const {createReader}=require('../../app/scripts/coast-live/shelf.js')
+const files=(...names)=>names.map(n=>fs.readFileSync(path.join(__dirname,n),'utf8')).join('\n')
+const ui=new Map()
+const document={body:{dataset:{}},addEventListener(){},querySelectorAll:()=>[],getElementById(id){
+ if(!ui.has(id))ui.set(id,{classList:{toggle(){},add(){}},addEventListener(){},setAttribute(){},getContext(){},querySelectorAll:()=>[]})
+ return ui.get(id)
+}}
+const fixture={
+ word_lists:[['apple','사과','red','빨강'],['apple','사과','green','초록','orange','주황']].map((r,i)=>({
+   id:'book'+i,name:'Book '+i,kind:'word',items:r.flatMap((word,j)=>j%2?[]:[{word,meaning:r[j+1]}])
+ })),
+ teacher_grammar_blocks:[1,2].map(i=>({id:'g'+i,name:'G'+i,block:{content:{name:'G'+i,examples:['I am '+i,'You are '+i],translations:['나'+i,'너'+i]}}}))
+}
+const api={from(table){let id;return {
+ select(){return this},eq(k,v){if(k==='id')id=v;return this},order(){return this},
+ range(){return {data:fixture[table]}},maybeSingle(){return {data:fixture[table].find(r=>r.id===id)}}
+}}}
+const teacher=createReader(api,{academy_id:'test',id:'teacher'},library)
+const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-voices.js','party.js')+`
+;(async()=>{
+ const greetings=castList.map(hero=>partyGreetings[hero.name])
+ assert.ok(greetings.every(g=>g.text.trim()&&g.src.startsWith('data:audio/mpeg;base64,')&&g.src.length>1000))
+ assert.equal(new Set(greetings.map(g=>g.src)).size,castList.length)
+ console.log('Passed: distinct embedded greetings for all characters')
+ for(let n=1;n<=4;n++){
+   for(let first=0;first<castList.length;first++){
+     const picks=fillHeroes([first],n)
+     assert.equal(picks[0],first)
+     assignHeroes(picks)
+     assert.equal(new Set(people.map(p=>p.hero)).size,4)
+     people.forEach((p,i)=>{
+       if(i<n)assert.equal(p.hero,picks[i])
+       assert.equal(p.name,castList[p.hero].name)
+       assert.equal(p.id,i)
+       assert.equal(p.pos,6*i)
+     })
+   }
+ }
+ humans=4;sfx=false
+ $('board').getBoundingClientRect=()=>({x:0,y:0,width:1280,height:720})
+ world.portraits=castList.map(({name})=>({icon:'test-'+name}))
+ assignHeroes([7,4,6,5])
+ people[3].points=20
+ finish()
+ assert.ok(panel.innerHTML.includes('아기용 팀 우승!'))
+ assert.ok(panel.innerHTML.includes('src="test-아기용"'))
+ assert.ok(panel.innerHTML.includes('아기용 <span class="dim">4P</span><b>20점'))
+ reset()
+ console.log('Passed: unique human and computer characters, winner and player identity')
+ let previous
+ for(let game=0;game<500;game++){
+   initRound();dealBoard()
+   assert.equal(traps.size,6)
+   assert.equal(specials.size,18)
+   const occupied=[...traps.keys(),...specials.keys()]
+   assert.equal(new Set(occupied).size,24)
+   assert.ok(occupied.every(i=>i>=0&&i<75&&![0,6,12,18,...lootSpots].includes(i)))
+   for(const kind of ['lucky','shop','gift'])assert.equal([...specials.values()].filter(v=>v===kind).length,6)
+   for(const path of branches)assert.equal(path.slice(1,-1).filter(n=>occupied.includes(n)).length,4)
+   assert.notEqual(lastLayout,previous);previous=lastLayout
+   assert.ok(people.every(p=>!p.guard&&!p.dash&&!p.bag.size))
+ }
+ active=0;people[0].points=6;phase='shop'
+ buyItem('splash');buyItem('dash')
+ assert.equal(people[0].points,3)
+ assert.ok(people[0].bag.has('splash')&&!people[0].dash)
+ assert.equal(canBuy(people[0],'splash'),false)
+ console.log('Passed: 500 layouts, no starter items, single purchase, coin balance')
+ people[1].pos=people[0].pos
+ assert.equal(meeting(people[0]),null)
+ duels=true
+ for(const first of [false,true])for(const second of [false,true]){
+   duel=meeting(people[0]);won=[first,second,false,false];prize=[0,0,0,0]
+   people[0].points=2;people[1].points=8
+   judgeDuel()
+   if(first===second){
+     assert.equal(duel.loser,undefined);assert.equal(people[0].points,2);assert.equal(people[1].points,8)
+   }else{
+     assert.equal(people[0].points,first?7:0)
+     assert.equal(people[1].points,second?13:5)
+     assert.ok(Number.isInteger(duel.to)&&![...specials.keys(),...traps.keys(),...loot,...people.map(p=>p.pos)].includes(duel.to))
+   }
+ }
+ duel=null;duels=false;reset()
+ console.log('Passed: optional duel, ties, bonus, loss floor and safe landing')
+ world.roll=()=>{}
+ panel.querySelector=()=>null
+ $('meter').parentElement={}
+ const [owner,rival]=people
+ const prepare=()=>{byCoins=false;humans=4;rounds=2;start();owner.points=25;rival.points=25}
+ assert.equal(Object.keys(prices).length,12)
+ for(const id of Object.keys(gear)){
+   prepare()
+   openStore()
+   buyItem(id)
+   assert.ok(hasItem(owner,id),id)
+   assert.equal(owner.points,25-prices[id])
+   assert.equal(canBuy(owner,id),false)
+ }
+ for(const defense of ['none','guard','mirror']){
+   for(const id of ['magnet','swap','warp','thief','splash','fog']){
+     prepare()
+     if(defense!=='none')giveItem(rival,defense)
+     if(id==='thief'){giveItem(rival,'dash');giveItem(owner,'gold')}
+     giveItem(owner,id)
+     const before=new Set(traps.keys())
+     pickTarget(id);launch(id,1)
+     assert.equal(phase,'cast')
+     next()
+     if(defense!=='none'){
+       assert.equal(phase,'defend')
+       resolveHit(defense==='mirror'?'mirror':true)
+       assert.ok(!hasItem(rival,defense))
+     }
+     assert.equal(phase,'impact')
+     next()
+     assert.equal(phase,'dice')
+     assert.equal(owner.points+rival.points,50)
+     const target=defense==='mirror'?owner:rival
+     if(defense==='guard'){
+       assert.equal(rival.pos,6);assert.equal(owner.pos,0);assert.equal(rival.points,25)
+       assert.ok(!rival.fog&&!action);continue
+     }
+     if(id==='magnet')assert.ok(target.points>=13&&target.points<=20)
+     if(id==='warp')assert.ok(before.has(target.pos)&&!traps.has(target.pos))
+     if(id==='swap')assert.deepEqual([owner.pos,rival.pos],defense==='mirror'?[0,6]:[6,0])
+     if(id==='thief')assert.ok(defense==='mirror'?hasItem(rival,'gold')&&!hasItem(owner,'gold'):owner.dash&&!rival.dash)
+     if(id==='splash')assert.equal(target.pos,defense==='mirror'?22:4)
+     if(id==='fog')assert.ok(defense==='mirror'?slowed&&dice<=3:rival.fog)
+   }
+ }
+ prepare();giveItem(owner,'magnet');byCoins=true;coinGoal=30;owner.points=29;rival.points=2
+ launch('magnet',1);next();next()
+ assert.equal(phase,'end');assert.equal(owner.points,31);assert.equal(rival.points,0)
+ prepare();giveItem(owner,'double');owner.fog=true;assert.ok(!available('double'))
+ owner.fog=false;pickTarget('double')
+ assert.equal(facesRolled.length,2);assert.equal(dice,facesRolled[0]+facesRolled[1])
+ assert.ok(choices.every(c=>c.path.length===dice&&c.path.every(i=>i>=0&&i<75)))
+ prepare();giveItem(owner,'gold');pickTarget('gold')
+ assert.ok(owner.gold&&!hasItem(owner,'gold'))
+ for(const [correct,balance] of [[false,25],[true,37],[true,43]]){
+   area=0;surprise='모두 도전';q={text:'t',options:['a','b'],answer:'a',hint:'a',title:'t'}
+   submitted=[correct?0:1,1,1,1];settle()
+   assert.equal(owner.points,balance)
+   assert.equal(owner.gold,!correct)
+ }
+ prepare();giveItem(owner,'mirror');action={type:'trap',from:1,id:0,cell:0};remaining=[1]
+ defend();resolveHit('mirror');next()
+ assert.equal(rival.pos,0);assert.equal(phase,'walk')
+ reset()
+ console.log('Passed: 12 shop items, directed attacks, shields, single reflection, capped transfer and win, double roll, deferred double reward')
+ const seenStages=new Set()
+ for(let game=0;game<120;game++){
+   rounds=1+game%3;humans=1+game%4;mode=Math.floor(game/3)%3;duels=true
+   start()
+   for(let step=0;phase!=='end';step++){
+     assert.ok(step<350,'Game stalled in '+phase)
+     seenStages.add(phase)
+     if(phase==='roll'&&!bot(active))roll()
+     else if(phase==='choose')walk(Math.floor(Math.random()*choices.length))
+     else if(phase==='quiz'){
+       for(let i=0;i<humans;i++)answer(i,(q.options.indexOf(q.answer)+i%2)%q.options.length)
+     }else if(phase==='shop'&&!bot(active))buyItem('skip')
+     else next()
+     assert.ok(people.every(p=>p.points>=0&&p.pos>=0&&p.pos<75))
+   }
+   assert.equal(historyLog.length,rounds*5)
+   reset()
+ }
+ assert.ok(seenStages.has('flight')&&seenStages.has('shop'))
+ console.log('Passed: 120 full games, 1-4 seats, 5/10/15 questions, shop and flight')
+ for(const goalMode of [false,true])for(const kind of [0,1,2])for(const count of [1,4]){
+   byCoins=goalMode;coinGoal=200;rounds=goalMode?1:10;humans=count;mode=kind;duels=true
+   start()
+   for(let step=0;phase!=='end';step++){
+     assert.ok(step<3000,'Game stalled in '+phase)
+     if(phase==='quiz'){
+       for(let i=0;i<humans;i++)answer(i,q.options.indexOf(q.answer))
+     }else next()
+   }
+   assert.ok(historyLog.every(item=>item.submitted.length===humans&&item.submitted.every(v=>v!==null)))
+   if(goalMode){
+     assert.ok(historyLog.length>5&&reachedGoal())
+   }else assert.equal(historyLog.length,50)
+   reset()
+ }
+ byCoins=true;coinGoal=20
+ assert.deepEqual(['기초','기본','실전','심화'].map(level=>baseReward({level})),[3,5,8,8])
+ visit='shop';people[0].points=20;people[1].points=20
+ endLanding()
+ assert.equal(phase,'end')
+ assert.ok(panel.innerHTML.includes('공동 우승'))
+ reset()
+ byCoins=false;humans=4;rounds=2;duels=false
+ console.log('Passed: individual question count, goal beyond one round, tied finish before shop, difficulty rewards')
+ const topics=await bankTopics()
+ assert.equal(topics.length,580)
+ for(const topic of topics){
+   for(const q of topic.rows){
+     assert.ok(q.options.includes(q.answer))
+     assert.ok(q.options.length>=2&&q.options.length<=4)
+     assert.equal(new Set(q.options).size,q.options.length)
+   }
+ }
+ for(const kind of ['word','grammar']){
+   const list=await teacher.list(kind)
+   for(const r of list)picked[kind].push(personalPack(await teacher.read(r.id)))
+   assert.equal(picked[kind].length,2)
+ }
+ const times=[]
+ mode=2;rounds=3
+ for(humans=1;humans<=4;humans++)times.push(estimate())
+ assert.equal(new Set(times).size,4)
+ for(const current of [0,1,2]){
+   mode=current;humans=1;repeatMode=1
+   bank={decks:newDeck()};area=0
+   assert.equal(bank.decks.word?.pool.length,current===1?undefined:4)
+   const seen=new Set()
+   for(turn=0;turn<15;turn++){
+     const v=drawQuestion()
+     assert.equal(v.kind,current===0||current===2&&turn%2===0?'word':'grammar')
+     assert.ok(v.options.includes(v.answer)&&v.options.length>=2)
+     assert.equal(new Set(v.options).size,v.options.length)
+     if(v.kind==='word')assert.ok(['apple','green','red','orange'].includes(v.text))
+     else assert.ok(/^I am [12]|^You are [12]/.test(v.text.split('\\n').at(-1)))
+     seen.add(v.text)
+   }
+   assert.equal(seen.size,current===2?8:4)
+ }
+ picked.word.pop();picked.grammar.pop()
+ mode=2
+ const nextDeck=newDeck()
+ assert.equal(nextDeck.word.pool.length,2);assert.equal(nextDeck.grammar.pool.length,2)
+ assert.ok(!nextDeck.word.pool.some(r=>r[0]==='green'))
+ console.log('Passed: 580 topics, multiple personal packs, duplicate removal, mixing, removal and duration estimates',times)
+})()`,{atob,Blob,DecompressionStream,Response,assert,teacher,console,document,makeWorld:()=>({}),requestAnimationFrame(){}})
+run.catch(e=>{console.error(e);process.exitCode=1})

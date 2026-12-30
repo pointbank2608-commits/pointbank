@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 144">
+<defs><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#009aff"/><stop offset="1" stop-color="#31ebd8"/></linearGradient>
+<g id="tree"><path stroke="#a56234" stroke-width="7" d="M0 0v-20"/><circle cy="-22" r="14" fill="#1baf6a"/><circle cy="-29" r="10" fill="#aadc32"/></g>
+<g id="tile"><ellipse ry="9" rx="13" fill="#ffbe13" stroke="white" stroke-width="3"/></g></defs>
+<path fill="url(#sea)" d="M0 0h360v144H0z"/><ellipse cx="180" cy="88" rx="155" ry="52" fill="#5fceb6" stroke="#99faff" stroke-width="6"/>
+<ellipse cx="180" cy="80" rx="154" ry="51" fill="#a6de43" stroke="#ffe599" stroke-width="12"/>
+<path d="M1 89L110 62L231 115L360 63" fill="none" stroke="#ffc86a" stroke-width="24" stroke-linejoin="round"/>
+<use href="#tree" x="65" y="70"/><use href="#tree" x="92" y="52"/><use href="#tree" x="266" y="60"/><use href="#tree" x="295" y="72"/>
+<use href="#tile" x="42" y="80"/><use href="#tile" x="86" y="68"/><use href="#tile" x="121" y="67"/><use href="#tile" x="229" y="114"/><use href="#tile" x="285" y="94"/><use href="#tile" x="341" y="71"/>
+<g stroke="#e1d1ce" stroke-width="3" fill="#fffcf1"><rect x="149" y="4" width="21" height="62" rx="12" transform="rotate(-12 160 35)"/><rect x="188" y="4" width="21" height="62" rx="12" transform="rotate(12 198 35)"/><circle cx="179" cy="72" r="41"/></g>
+<path d="M150 97Q179 110 207 97L203 117Q180 127 155 117" fill="#f63767"/>
+<g fill="#35203e"><ellipse cx="162" cy="70" rx="5" ry="7"/><ellipse cx="196" cy="70" rx="5" ry="7"/><path d="M172 80Q179 85 186 80Q179 101 172 80"/></g>
+<g fill="#ff98aa"><circle cx="151" cy="82" r="6"/><circle cx="207" cy="82" r="6"/></g>
+<path fill="#ffe72b" stroke="white" stroke-width="3" d="M242 12l6 12 14 2-10 9 2 14-12-6-12 6 2-14-10-9 14-2z"/>
+</svg>
