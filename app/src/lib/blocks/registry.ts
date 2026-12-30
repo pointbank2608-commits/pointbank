@@ -87,6 +87,7 @@ const phonicsGameBlocks: BlockDef[] = PHONICS_GAMES.map(game => ({
 
 /** 단체수업의 배우기 화면 — 슬라이드 종류 하나 = 블록 하나 */
 const learnBlocks: BlockDef[] = [
+  {id:'learn.wordExplorer',role:'main',category:'learn',icon:'travel_explore',uses:['group'],status:'ready',name:{ko:'단어 탐험',en:'Word explorer'},slide:{kind:'wordExplorer'}},
   {id:'learn.stem',role:'main',category:'learn',icon:'science',uses:['group','print'],status:'ready',name:{ko:'STEM 수업',en:'STEM lesson'},slide:{kind:'stem'}},
   { id: 'learn.wordShow', role: 'main', category: 'learn', icon: 'style', uses: ['group'], status: 'ready', name: { ko: '단어 소개', en: 'Word introduction' }, needs: { words: { min: 1 } }, slide: { kind: 'wordshow' }, concept: 'wordIntro' },
   { id: 'learn.study', role: 'main', category: 'learn', icon: 'view_carousel', uses: ['group'], status: 'ready', name: { ko: '카드로 외우기', en: 'Study cards' }, needs: { words: { min: 1 } }, slide: { kind: 'study' } },
@@ -154,6 +155,7 @@ export const isGradedSolo = (b: BlockDef): boolean => !!b.soloStep && SOLO_GRADE
 export function blockOfSlide(slide: LessonSlide): BlockDef | null {
   switch (slide.kind) {
     case 'arcade': return findBlock('arcade.'+slide.arcade.game);
+    case 'wordExplorer': return findBlock('learn.wordExplorer');
     case 'stem':
       return findBlock('learn.stem');
     case 'game':

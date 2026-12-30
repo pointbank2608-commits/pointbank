@@ -29,6 +29,7 @@ const TAG_OF: Record<LessonSlide['kind'], TagKey> = {
   game: 'game',
   material: 'material',
   study: 'vocab',
+  wordExplorer: 'vocab',
   wordshow: 'vocab',
   attendance: 'vocab',
   grammar: 'grammar',

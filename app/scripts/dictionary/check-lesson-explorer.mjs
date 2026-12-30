@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createLessonUxServer } from '../lessons/ux-server.mjs';
+const {chromium,expect}=await import(process.env.PLAYWRIGHT_TEST_MODULE||'../../node_modules/@playwright/test/index.mjs');
+const rows=JSON.parse(fs.readFileSync(new URL('./fixture-words.json',import.meta.url)));
+rows.push({...rows[0],id:'look-up-test',word:'look up',meaning:'찾아보다',part_of_speech:'숙어',category:'동작',extra_categories:['교실 영어'],image_url:null});
+const port=5563, origin='http://127.0.0.1:'+port;
+const server=await createLessonUxServer(port,false,[{name:'explorer-bank',enforce:'pre',
+ config:()=>({define:{'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(origin),'import.meta.env.VITE_SUPABASE_ANON_KEY':JSON.stringify('test-local'),'import.meta.env.VITE_LEARNING_SENSORS_ENABLED':'"false"'}}),
+ transform(code,id){if(id.replaceAll('\\','/').endsWith('/src/lib/api.ts'))return code+'\nfuncs.fetchWordBank=async()=>'+JSON.stringify(rows)+';';},
+}]);
+let browser,page;
+const errors=[];
+try{
+ await server.listen();
+ browser=await chromium.launch({channel:'chrome',headless:true});
+ page=await browser.newPage({viewport:{width:1420,height:930}});
+ page.setDefaultTimeout(13000);
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',msg=>{if(msg.type()==='error'&&!msg.text().includes('Failed to load resource'))console.log(msg.text().slice(0,210));});
+ await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await page.addInitScript(()=>{
+   localStorage.setItem('classbank.selectedClassId','a');
+   localStorage.setItem('classbank.startCheck.skip','1');
+   Element.prototype.requestFullscreen=async()=>{};
+ });
+ await page.goto(origin+'/curriculum');
+ await page.getByRole('button',{name:/직접 구성하기/}).click();
+ const edit=page.locator('[data-lesson-edit-form]');
+ await edit.locator('input[type=text]').first().fill('QA 단어 탐험');
+ await edit.getByRole('button',{name:/활동 추가/}).first().click();
+ const picker=page.locator('.lesson-activity-picker'), card=picker.locator('[data-activity-id="learn.wordExplorer"]');
+ await picker.locator('nav').getByRole('button',{name:/단어.*문장/}).click();
+ await expect(card).toBeVisible();
+ await picker.locator('nav').getByRole('button',{name:/게임·퀴즈/}).click();
+ await expect(card).toBeVisible();
+ await card.click();
+ const setup=page.locator('.explorer-setup');
+ const select=(n,v)=>setup.locator('select').nth(n).selectOption(v);
+ const button=(name)=>setup.getByRole('button',{name,exact:true});
+ await select(0,'true');await select(1,'교실 영어');await expect(setup.getByText('look up')).toBeVisible();
+ await select(0,'false');await select(1,'몸');await select(2,'quiz');
+ await button('전체 해제').click();await expect(button('수업에 추가')).toBeDisabled();
+ await setup.locator('input[type=search]').fill('eye');await button('검색 결과만 선택').click();
+ await setup.locator('input[type=search]').fill('');
+ await setup.locator('label').filter({hasText:'hand'}).first().click();
+ await expect(setup.locator('input:checked')).toHaveCount(2);
+ await button('미리보기').click();
+ await expect(setup.locator('.dsg[data-mode=quiz]')).toBeVisible();
+ await setup.getByRole('button',{name:/단어 설정/}).click();
+ await button('수업에 추가').click();
+ await page.locator('.explorer-detail button').click();
+ await expect(setup.locator('input:checked')).toHaveCount(2);
+ await setup.locator('label').filter({hasText:'ear'}).first().click();
+ await button('변경 적용').click();
+ await edit.getByRole('button',{name:'저장',exact:true}).click();await edit.waitFor({state:'hidden'});
+ const saved=await page.evaluate(()=>window.__lessonQA.lessons.find(l=>l.name==='QA 단어 탐험'));
+ assert.equal(saved.playlist.length,1);
+ const slide=saved.playlist[0];
+ assert.equal(slide.kind,'wordExplorer');
+ assert.deepEqual(slide.explorer.entryIds.slice().sort(),['ear','eye','hand']);
+ assert.equal(slide.explorer.mode,'quiz');
+ await page.reload();
+ await page.locator('#lesson-card-'+saved.id).getByRole('button',{name:'수업 시작',exact:true}).click();
+ await page.waitForURL(url=>url.pathname==='/curriculum/'+saved.id+'/slide/'+slide.id);
+ await expect(page.locator('.explorer-screen .dsg[data-mode=quiz] .dsg-count')).toContainText('1 / 3');
+ await expect(page.locator('.dsg-lens')).toBeVisible();
+ await page.locator('.dsg-modes button').first().click();
+ await expect(page.locator('.dsg-spot')).toHaveCount(3);
+ await page.locator('[data-spot=hand]').click();
+ await expect(page.locator('.dsg-word h3')).toHaveText('hand');
+ await expect(page.locator('.dsg-reaction')).toHaveCount(1);
+ await page.setViewportSize({width:390,height:844});
+ assert.ok(await page.locator('.explorer-screen').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ assert.deepEqual(errors,[]);
+ console.log('OK: group builder, both activity tabs, phrase secondary category, quiz preview, edited subset, save, reload, runner and study.');
+} catch(e){
+ console.log(errors.slice(0,3),await page?.locator('body').innerText().then(s=>s.slice(-620)));
+ throw e;
+}finally{await browser?.close();await server.close();}

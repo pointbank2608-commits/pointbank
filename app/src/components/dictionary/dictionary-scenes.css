@@ -28,7 +28,8 @@
 .dsg-crosshair{position:absolute;inset:0;background:linear-gradient(#fff9,#fff9) center/1px 19px no-repeat,linear-gradient(#fff9,#fff9) center/19px 1px no-repeat}
 .dsg-crosshair::after{content:'';position:absolute;left:50%;top:50%;width:5px;height:5px;transform:translate(-50%,-50%);background:#0f6482;border-radius:50%;box-shadow:0 0 0 2px white}
 .dsg-focus{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}.dsg-focus ellipse{fill:#fff2;stroke:#0866ff;stroke-width:.35;stroke-dasharray:1 .7}
-.dsg-spot-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}.dsg .dsg-spot-list button{min-width:44px;padding:7px;font-size:13px;position:relative}.dsg .dsg-spot-list button[aria-pressed=true]{background:#0866ff;color:white;border-color:#0866ff}.dsg-spot-list small{position:absolute;right:3px;top:0;font-size:10px;color:#17816e}
+.dsg-spot-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}.dsg .dsg-spot-list button{min-width:44px;padding:7px;font-size:13px;position:relative}.dsg .dsg-spot-list button[aria-pressed=true],.dsg .dsg-spot-list button[aria-pressed=true]:hover:enabled{background:#0756ce;color:white;border-color:#0756ce}
+.dsg-spot-list [aria-pressed=true] small{color:white}.dsg-spot-list small{position:absolute;right:3px;top:0;font-size:10px;color:#17816e}
 .dsg-panel{min-width:0;min-height:250px;border:1px solid #dce6ee;border-radius:20px;background:white;padding:22px;overflow-wrap:anywhere}
 .dsg-word h3{font-size:34px;line-height:1.1;font-weight:850;letter-spacing:-.03em;margin:8px 0}.dsg-pos{font-size:12px;color:#667a90;margin:12px 0 3px}.dsg-meaning{font-size:20px;line-height:1.45;margin:0 0 18px;font-weight:650}
 .dsg .dsg-audio{background:#edf7f5;border-color:#c5e3db;color:#1a6b60;display:inline-flex;align-items:center;gap:9px;font-size:13px}.dsg-example{margin-top:20px;border-top:1px solid #e6edf2;padding-top:15px}.dsg-example p{font-size:16px;line-height:1.65;margin:0 0 12px}.dsg-example button{font-size:12px}
@@ -49,3 +50,108 @@
 @media(max-width:500px){.dsg .dsg-stage .dsg-spot{width:10px;min-height:10px;height:10px;padding:0;border-width:2px}.dsg .dsg-stage .dsg-spot>span{display:none}}
 
 .dsg .dsg-spot:is([data-spot=foot],[data-spot=toe],[data-spot=finger],[data-spot=nose]){width:14px;min-height:14px;height:14px;padding:0}.dsg .dsg-spot:is([data-spot=foot],[data-spot=toe],[data-spot=finger],[data-spot=nose])>span{display:none}
+
+.dsg-cover{display:grid;place-items:center;aspect-ratio:4/3;background:#dcecfb;font-size:36px;font-weight:850;color:#205480;border-radius:16px}
+.dsg-navigation,.dsg-page{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.dsg-navigation button,.dsg-page button,.dsg-page select{padding:8px 12px;font-size:14px;min-height:40px}
+.dsg-navigation [aria-pressed=true]{background:#e8f2ff;color:#0755be;border-color:#71afff}
+.dsg-navigation .dsg-unseen{margin-left:auto;border:0;color:#0755be;background:#eff5ff}
+.dsg-page{margin:0 0 12px;justify-content:space-between}
+.dsg-page select{font-weight:700;color:#183b5b;background:white;border:1px solid #ccdcea;border-radius:12px;cursor:pointer}
+.dsg-word,.dsg-question,.dsg-choices button,.dsg-summary li{overflow-wrap:anywhere;min-width:0}
+.dsg-question form,.dsg-question .dsg-choices{min-width:0}
+@media(max-width:850px){
+ .dsg-page{margin-bottom:6px}
+ .dsg-navigation button,.dsg-page button,.dsg-page select{padding:6px 8px;font-size:12px}
+ .dsg-navigation{gap:4px}
+}
+
+.dsg-rooms{display:flex;gap:6px;flex-wrap:wrap}
+.dsg-rooms button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.dsg-rooms small{font-size:12px;color:#55718c;font-weight:600}
+.dsg-rooms [aria-pressed=true],.dsg-rooms [aria-pressed=true]:hover:enabled{background:#116f6a;color:#fff;border-color:#116f6a}
+.dsg-rooms [aria-pressed=true] small{color:#d8fff9}
+.dsg-room-tag{display:inline-block;margin-right:9px;padding:4px 10px;border-radius:10px;color:#106760;background:#dcf6ed;font-size:13px}
+.dsg-observation{font-size:15px;line-height:1.55;color:#195e59;margin:14px 0;padding:12px;background:#e9f8f4;border-radius:12px;word-break:keep-all}
+.dsg-word .dsg-observation{grid-column:1/-1}
+.dsg[data-lab] .dsg-spot-list{justify-content:center}
+.dsg[data-lab] .dsg-spot.is-active{background:#0866ff}
+.dsg[data-lab] .dsg-modes button[aria-pressed=true]:hover:enabled{background:#fff;color:#005ee6}
+.dsg[data-lab] .dsg-question h3{line-height:1.55}
+.dsg[data-lab] .dsg-idle{min-height:145px}
+@media(max-width:850px){
+ .dsg-rooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:4px}
+ .dsg-rooms button{justify-content:center;font-size:12px;gap:3px;padding:6px 3px;white-space:normal;flex-wrap:wrap}
+ .dsg-rooms small{font-size:10px}
+ .dsg[data-lab] .dsg-navigation{position:relative}
+ .dsg[data-lab] .dsg-spot-list button{min-width:37px;min-height:38px;padding:6px}
+ .dsg[data-lab] .dsg-spot-list{gap:4px}
+ .dsg[data-lab] .dsg-question h3{font-size:17px}
+}
+
+/* Discovery scenes use the same 4:3 coordinate system as the lab. */
+.dsg-world-wrap,.dsg-play>div{min-width:0}
+.dsg-world{position:relative;isolation:isolate;aspect-ratio:4/3;width:100%;overflow:hidden;border-radius:20px;background-color:#daefea;background-repeat:no-repeat;container-type:inline-size;user-select:none}
+.dsg-world .dsg-treasure,.dsg .dsg-world .dsg-treasure:hover:enabled{
+ position:absolute;display:block;transform:translate(-50%,-50%);padding:0;min-height:0;
+ aspect-ratio:1;border:0;background:none;border-radius:50%;box-shadow:none;touch-action:manipulation;
+}
+.dsg-world .dsg-treasure:is(.is-selected,:focus-visible,:hover){z-index:2}
+.dsg-shadow{position:absolute;left:8%;bottom:-3%;width:84%;height:16%;border-radius:50%;background:radial-gradient(ellipse,#43240273,transparent 70%);pointer-events:none}
+.dsg-figure,.dsg-piece,.dsg-ring{position:absolute;inset:0;display:block;pointer-events:none}
+.dsg-figure{transform-origin:50% 85%;transition:scale .2s;filter:drop-shadow(0 .6cqw .5cqw #49280829)}
+.dsg-world button:hover .dsg-figure,.dsg-world button:focus-visible .dsg-figure{scale:1.08}
+.dsg-piece{background-size:400% 400%;background-repeat:no-repeat;width:100%;height:100%}
+.dsg-holder{position:absolute;inset:4%;padding:4%;background:linear-gradient(130deg,#ffffffe8,#baddeab0 65%,#fff);border-radius:50%;box-shadow:inset 0 -.5cqw .4cqw #00335447,0 .5cqw .6cqw #54370133}
+.dsg-holder img{width:100%;height:100%;border-radius:inherit;display:block;object-fit:contain;background:#fffaee}
+.dsg-holder.is-orb:after,.dsg-holder.is-mirror:after,.dsg-holder.is-paint:after{
+ content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse 33% 13% at 36% 12%,#fff9,transparent 90%),radial-gradient(circle,transparent 57%,#fff6 68%,#fff1 70%)}
+.dsg-holder.is-plate{padding:7%;background:linear-gradient(#ecf7ff,#fff);box-shadow:inset 0 0 0 .45cqw white,inset 0 -.6cqw .6cqw #718ebf,0 1cqw #a8c1d6}
+.dsg-holder.is-mirror{border-radius:50% 50% 40% 40%;background:linear-gradient(120deg,#fa9953,#fff4b2,#da772c);box-shadow:0 .65cqw #a25f33}
+.dsg-holder.is-sign{background:linear-gradient(#e99149,#ffd497);border-radius:16%;box-shadow:0 .65cqw #a65f2c}
+.dsg-holder.is-sign:after{content:'';position:absolute;top:100%;left:41%;width:18%;height:12%;background:#8c5028;box-shadow:0 .4cqw .3cqw #513a1c50}
+.dsg-holder.is-speech{background:#fff;border-radius:34%;box-shadow:0 .6cqw #c6d9f5}
+.dsg-holder.is-speech:after{content:'';position:absolute;bottom:-9%;left:21%;border:1.4cqw solid transparent;border-top-color:white;border-left-color:white}
+.dsg-holder.is-book{background:#fff7d6;border-radius:10% 14% 14% 10%;box-shadow:0 .42cqw #e3c699,0 .85cqw #fff4d7,0 1.37cqw #206b7b,-.8cqw 0 #206b7b}
+.dsg-holder.is-book:after{content:'';position:absolute;top:0;right:13%;width:12%;height:18%;background:#df5639;clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
+.dsg-holder.is-window{border-radius:45% 45% 15% 15%;background:linear-gradient(140deg,#d0fffc,#65b4ce);box-shadow:0 .8cqw #306888}
+.dsg-holder.is-clock{background:repeating-conic-gradient(#fff7ce 0 26deg,#915420 26deg 30deg);box-shadow:0 0 0 .6cqw #c58031,0 .8cqw #773a25}
+.dsg-holder.is-paint{border-radius:41% 59% 50% 36%;background:#fff}
+.dsg-holder.is-puzzle{border-radius:23%;background:linear-gradient(130deg,#fff8b1,#ffb549);box-shadow:0 .9cqw #d97731}
+.dsg-world .dsg-treasure small{display:grid;place-items:center;position:absolute;left:-4%;bottom:0;width:clamp(18px,4cqw,30px);aspect-ratio:1;font:800 clamp(11px,2cqw,16px) system-ui;color:#17334e;border:2px solid white;background:#fffef1;box-shadow:0 2px 5px #102b5040;border-radius:50%;pointer-events:none}
+.dsg-world .dsg-treasure.is-selected small{background:#0c6a8a;color:white}
+.dsg-ring{inset:-5%;border-radius:50%;box-shadow:0 0 0 .65cqw white,0 0 0 1.22cqw #116b84,0 1cqw 2cqw #22345255;outline:1px solid #fff}
+.dsg-ring:after{content:'';position:absolute;right:7%;bottom:8%;height:25%;width:9%;background:#116b84;border:2px solid white;border-radius:3cqw;transform:translate(50%,71%) rotate(-43deg)}
+.dsg[data-mode=quiz] .dsg-world .dsg-treasure:not(.is-selected){opacity:.6;filter:saturate(.45)}
+.dsg-clue p[lang]{font-size:16px;line-height:1.45;margin:10px 0}
+.dsg-reaction{position:absolute;pointer-events:none;inset:0;z-index:5}
+.dsg-reaction i{position:absolute;left:42%;top:32%;font:900 clamp(20px,3vw,36px)/1 system-ui;color:#ffe441;text-shadow:0 1px 2px #8c4200;-webkit-text-stroke:1px white;opacity:0;animation:dsg-burst .9s ease-out both;--dx:-180%}
+.dsg-reaction i:nth-child(2){--dx:0%;color:#ff7964;animation-delay:.08s;top:0}
+.dsg-reaction i:nth-child(3){--dx:180%;color:#4adffd;animation-delay:.14s}
+.dsg-lens .dsg-reaction i{top:48%}
+@keyframes dsg-burst{0%{opacity:0;transform:scale(.3)}35%{opacity:1}100%{opacity:0;transform:translate(var(--dx),-175%) rotate(20deg) scale(1.25)}}
+.dsg-figure[data-motion]{animation:dsg-pop .65s ease-in-out}
+.dsg-figure:is([data-motion=wave],[data-motion=music],[data-motion=sway],[data-motion=party]){animation-name:dsg-wiggle}
+.dsg-figure:is([data-motion=jump],[data-motion=serve],[data-motion=rise]){animation-name:dsg-jump}
+.dsg-figure:is([data-motion=fly],[data-motion=breeze]){animation:dsg-fly 1.1s ease-in-out}
+.dsg-figure:is([data-motion=drive],[data-motion=swim],[data-motion=write],[data-motion=link]){animation:dsg-travel .9s ease-in-out}
+.dsg-figure:is([data-motion=spin],[data-motion=orbit]){transform-origin:center;animation:dsg-roll 1s ease-in-out}
+@keyframes dsg-pop{30%,70%{transform:scale(1.16)}50%{transform:scale(1.04)}}
+@keyframes dsg-jump{15%{transform:translateY(3%)}42%{transform:translateY(-33%) rotate(-7deg)}75%{transform:translateY(-9%) rotate(4deg)}}
+@keyframes dsg-wiggle{20%,65%{transform:rotate(10deg)}42%,85%{transform:rotate(-9deg)}}
+@keyframes dsg-fly{20%{transform:translate(-12%,-20%) rotate(-8deg)}50%{transform:translate(0,-48%) rotate(7deg)}75%{transform:translate(18%,-26%) rotate(-5deg)}}
+@keyframes dsg-travel{25%{transform:translate(-16%,2%) rotate(-4deg)}68%{transform:translate(22%,-6%) rotate(4deg)}}
+@keyframes dsg-roll{50%{transform:translateY(-10%) rotate(180deg)}100%{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dsg .dsg-figure,.dsg .dsg-reaction i{animation:none;transition:none}.dsg .dsg-world button:hover .dsg-figure{scale:1}}
+
+.dsg-digit{position:absolute;inset:0;display:grid;place-items:center;font-size:14cqw;line-height:1;font-family:system-ui,sans-serif;font-weight:1000;letter-spacing:-.08em;color:#ffbd37;-webkit-text-stroke:.3cqw #fff0a4;text-shadow:0 .4cqw #bf672a,0 .9cqw #9d4323}
+.dsg-reaction svg{width:100%;height:100%;animation:dsg-flutter .22s ease-in-out 4 both}
+@keyframes dsg-flutter{from,to{opacity:0;transform:translateY(4%)}50%{opacity:1;transform:translateY(-5%)}}
+@media(prefers-reduced-motion:reduce){.dsg-reaction svg{display:none}}
+
+.dsg-lens .dsg-mini{position:absolute;width:60%;height:60%;top:25%;left:20%;animation:dsg-mini 1s ease-out both}
+@keyframes dsg-mini{0%{opacity:0;transform:translateX(-80%)}25%,68%{opacity:1}100%{opacity:0;transform:translateX(80%)}}
+@media(prefers-reduced-motion:reduce){.dsg-lens .dsg-mini{display:none}}
+.dsg-world .dsg-treasure.is-selected .dsg-holder{scale:.96}
+.dsg-world .dsg-treasure.is-selected .dsg-holder.is-book{scale:.85}
+.dsg .dsg-world .dsg-treasure:focus-visible{outline:3px solid white;box-shadow:0 0 0 6px #0866ff}

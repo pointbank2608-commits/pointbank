@@ -54,6 +54,8 @@ import type { GrammarSlide } from '../lib/types';
 import { ChooseFocus } from './grammar/focus/ChooseFocus';
 import { resolveFocus, imageFor, focusPreset } from './grammar/focus/resolve';
 import { type FocusPlan, makeSlide } from './grammar/focus/catalog';
+import {ExplorerDetail} from './dictionary/LessonExplorer';
+import ExplorerCover from './dictionary/ExplorerCover';
 import LessonActivityPicker, { printSections, worksheetCards, type ActivityWorksheetOptions } from './LessonActivityPicker';
 import GameWorkspace from './GameWorkspace';
 import { saveMyGrammar } from '../lib/myGrammar';
@@ -538,7 +540,7 @@ export default function LessonSlideSorter({
     let slide: LessonSlide;
     switch (ref.kind) {
       case 'arcade': return; // Dedicated material picker builds the complete slide.
-      case 'stem': return;
+      case 'wordExplorer': case 'stem': return;
       case 'game':
         if (!ref.gameType) return;
         slide = { id, kind: 'game', gameType: ref.gameType };
@@ -586,6 +588,11 @@ export default function LessonSlideSorter({
     <>
     {pickerOpen&&<LessonActivityPicker storageKey={recentKey} cards={cards} gameSources={gameSources} slides={slides} replaceTargetId={replaceTargetId} insertAfterId={insertAfterId} selected={selected} sourceName={wordList?.name ?? ''} entries={phonicsEntries} lessonName={lessonName} academyId={academyId} canAttachHelper={!!selectedId&&!replaceTargetId}
       onClose={()=>{setPickerOpen(false);setInsertAfterId(null);if(addMode==='library')setAddMode(null);}}
+      onExplorer={explorer=>{
+        if(!inputSession.active)return;
+        pendingActivity.current='learn.wordExplorer';
+        if(placeSlides([{id:uid(),kind:'wordExplorer',explorer}])){setPickerOpen(false);setAddMode(null);}
+      }}
       onStem={lesson=>{
         pendingActivity.current='learn.stem';
         const frames=lesson.frames.map(frame=>({...frame,id:uid()}));
@@ -888,6 +895,7 @@ function slideThumbLabel(slide: LessonSlide, t: TFunction): { icon: string; labe
     const game = PHONICS_GAMES.find(candidate => candidate.id === slide.gameId);
     return { icon: 'hearing', label: game?.[t('lessonUx.language') === 'en' ? 'en' : 'ko'] ?? t('gameBrowse.phonics') };
   }
+  if(slide.kind==='wordExplorer')return {icon:'travel_explore',label:t('dictionaryScene.explorer')+' · '+slide.explorer.category};
   if(slide.kind==='stem')return {icon:'science',label:slide.frame.title};
   if (slide.kind === 'image') return { icon: 'image', label: t('curriculum.slides.kindImage') };
   if (slide.kind === 'study') return { icon: 'style', label: t('curriculum.slides.kindStudy') };
@@ -1013,6 +1021,7 @@ function SlideThumb({
       <div className="flex h-24 w-40 shrink-0 items-center justify-center bg-surface-container lg:w-full">
         {slide.kind === 'pdf' ? <LessonPdfThumbnail slide={slide} /> : phonicsGame ? <PhonicsGameCover game={phonicsGame} />
           : word ? <LessonWordThumbnail card={word} study={slide.kind === 'study'} />
+          : slide.kind === 'wordExplorer' ? <ExplorerCover category={slide.explorer.category}/>
           : slide.kind === 'stem' ? <StemFrameView frame={slide.frame} meta={slide.stemMeta} interactive={false}/> : slide.kind === 'canvas' ? (
           <CanvasSlideView slide={slide} className="pointer-events-none" />
         ) : slide.kind === 'arcade' ? (
@@ -1115,6 +1124,7 @@ function SlideDetail({
 }) {
   const { t } = useTranslation();
 
+  if (slide.kind === 'wordExplorer') return <ExplorerDetail key={slide.id} plan={slide.explorer} apply={explorer=>onUpdate({explorer})}/>;
   if (slide.kind === 'pdf') return <LessonPdfView key={slide.pdfPath} slide={slide} />;
   if (slide.kind === 'phonicsGame') {
     return <PhonicsGameSlideDetail slide={slide} cards={gameCards} topic={phonicsTopic} onUpdate={onUpdate} />;

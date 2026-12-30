@@ -1,0 +1,38 @@
+.classroom-dialog.explorer-dialog{width:min(960px,calc(100vw - 20px));max-width:none;max-height:94dvh;padding:0;border:none;border-radius:22px;color:#123459;background:white}
+.explorer-dialog::backdrop{background:#0f213b99}
+.explorer-setup{display:flex;flex-direction:column;gap:14px;max-height:94dvh;overflow:auto;padding:22px}
+.explorer-setup>header,.explorer-setup>footer,.explorer-tools,.explorer-detail{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.explorer-setup>header h2{font-size:22px;font-weight:800;margin-right:auto}
+.explorer-setup>footer strong{margin-right:auto}
+.explorer-filter,.explorer-setup>p,.explorer-list small{color:#466584;font-size:14px}
+.explorer-filters,.explorer-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.explorer-filters label{font-size:14px;font-weight:700}
+.explorer-filters select,.explorer-tools input,.explorer-setup>button,.explorer-setup :is(header,footer,.explorer-tools,.explorer-list)>button,.explorer-detail button{background:white;border:1px solid #c4d6eb;border-radius:10px;padding:9px 12px;color:#153a63;min-height:42px;font-weight:700}
+.explorer-filters select{width:100%;display:block;margin-top:5px}
+.explorer-tools input{min-width:140px;flex:1;font-weight:400}
+.explorer-list{overflow:auto;min-height:120px;max-height:45dvh;align-content:start;padding:3px}
+.explorer-list label{display:flex;align-items:center;gap:10px;padding:10px;cursor:pointer;border:1px solid #cbd9ee;border-radius:12px;overflow-wrap:anywhere}
+.explorer-list label:has(:checked){background:#edf6ff;border-color:#98c1fa}
+.explorer-list label:focus-within{outline:2px solid #0064ea}
+.explorer-list input{width:18px;height:18px;flex:none;accent-color:#0866ff}
+.explorer-list small{display:block}
+.explorer-setup>footer>button.explorer-save,.explorer-detail button{background:#0866ff;color:white;border-color:#0866ff}
+.explorer-setup button:disabled{opacity:.5}
+.explorer-detail{border:1px solid #cbd9ee;padding:14px;border-radius:16px}
+.explorer-detail>div{width:130px;overflow:hidden;border-radius:10px}
+.explorer-detail p{margin-right:auto;line-height:1.8}
+.explorer-player{width:100%;min-height:0;max-width:1180px;margin:auto;color:#123459;background:white;border-radius:18px;text-align:left}
+.explorer-screen{background:#edf3fa;overflow:auto}
+.explorer-screen .dsg-play>div:first-child{width:100%;max-width:max(420px,calc((100dvh - 378px)*1.333));justify-self:center}
+.explorer-screen .dsg-header{margin-bottom:8px}
+.explorer-screen .dsg-toolbar{padding-bottom:8px}
+.explorer-screen .dsg-instruction{margin:8px 0}
+@media(max-width:720px){
+ .explorer-filters,.explorer-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .explorer-filters label:nth-child(2){grid-row:1;grid-column:1/-1}
+ .explorer-setup{padding:14px;gap:9px}
+ .explorer-list label{padding:7px;gap:6px}
+ .explorer-setup>footer strong{width:100%}
+ .explorer-list small{font-size:12px}
+ .explorer-tools input{flex-basis:100%}
+}
