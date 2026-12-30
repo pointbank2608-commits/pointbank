@@ -9,7 +9,11 @@ export type ArcadeBank={kind:'bank';items:ArcadePick[]}
 export type VillageGame='village'|'villageQr'
 export type VillageQuestion={level?:string;title:string;text:string;answer:string;options:string[];hint:string}
 type Pack<T>={id:string;label:string;rows:T[]}
+export type VillageRewards={
+ differential?:boolean;draw?:boolean;threshold?:3|5|7;streak?:boolean;comeback?:boolean;music?:boolean
+}
 export type VillagePlan={
+ rewards?:VillageRewards
  version:1; game:VillageGame; name:string; rounds:number; questionCount?:number; estimatedTime?:string; coinGoal?:number; humans:number; mode:number; repeatMode:number
  word:Pack<[string,string]>[]; grammar:Pack<VillageQuestion>[]; duels?:boolean
 }

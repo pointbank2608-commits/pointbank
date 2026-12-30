@@ -360,7 +360,8 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   // ---- 소리(칠판에서만 — 학생 휴대폰에는 안 난다) ----
   const sfx = useGameSfx('quizshow');
   useBgm(sfx.lobby, phase === 'lobby' && roundIntro == null, 0.3);
-  useBgm(sfx.bgm, phase === 'question', 0.18);
+  useBgm(sfx.bgm, !racing && phase === 'question', 0.18);
+  useBgm('/live-party/turbo-bay.mp3', racing && (phase === 'question' || phase === 'reveal'), 0.2);
   const playerCount = players.length;
   const prevPlayers = useRef(playerCount);
   useGameHistoryEffect(() => {

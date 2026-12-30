@@ -151,8 +151,8 @@ export function playSfx(n: number | undefined, volume = 0.8): void {
 const activeBgm = new Set<HTMLAudioElement>();
 
 /** 배경음악 반복 재생. 돌려받은 함수를 부르면 멈춘다. 소리를 끄면 멈췄다가 켜면 이어서 나온다. */
-export function startBgm(n: number, volume = 0.3): () => void {
-  const a = new Audio(url(n));
+export function startBgm(n: number | string, volume = 0.3): () => void {
+  const a = new Audio(typeof n === 'string' ? n : url(n));
   a.loop = true;
   a.volume = volume;
   activeBgm.add(a);
@@ -180,7 +180,7 @@ export function useGameSfx<K extends GameSfxKey>(game: K): (typeof GAME_SFX)[K] 
 }
 
 /** 배경음악을 켜 둘 조건(예: 문제를 푸는 중)이 참인 동안만 반복 재생 */
-export function useBgm(n: number | undefined, playing: boolean, volume = 0.3): void {
+export function useBgm(n: number | string | undefined, playing: boolean, volume = 0.3): void {
   useEffect(() => {
     if (!n || !playing) return;
     return startBgm(n, volume);

@@ -137,6 +137,7 @@ const WhackAMolePage = lazyPage(() => import('./pages/WhackAMolePage'));
 const WheelPage = lazyPage(() => import('./pages/WheelPage'));
 const WinLoseQuizPage = lazyPage(() => import('./pages/WinLoseQuizPage'));
 const WatermelonPage = lazyPage(() => import('./pages/WatermelonPage'));
+const VillagePage = lazyPage(() => import('./pages/VillagePage'));
 const QuizShowPage = lazyPage(() => import('./pages/QuizShowPage'));
 const ShoppingPage = lazyPage(() => import('./pages/ShoppingPage'));
 const TreasureDigPage = lazyPage(() => import('./pages/TreasureDigPage'));
@@ -452,6 +453,7 @@ function AppRoutes() {
             <Route path="/games/gameshowquiz" element={<GameWorkspace><GameShowQuizPage /></GameWorkspace>} />
             <Route path="/games/winlosequiz" element={<GameWorkspace><WinLoseQuizPage /></GameWorkspace>} />
             <Route path="/games/watermelon" element={<GameWorkspace><WatermelonPage /></GameWorkspace>} />
+            <Route path="/games/village" element={<VillagePage />} />
             <Route path="/games/quizshow" element={<GameWorkspace><QuizShowPage /></GameWorkspace>} />
             <Route path="/games/shopping" element={<GameWorkspace><ShoppingPage /></GameWorkspace>} />
             <Route path="/games/treasuredig" element={<GameWorkspace><TreasureDigPage /></GameWorkspace>} />

@@ -141,7 +141,7 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  assert.ok(choices.every(c=>c.path.length===dice&&c.path.every(i=>i>=0&&i<75)))
  prepare();giveItem(owner,'gold');pickTarget('gold')
  assert.ok(owner.gold&&!hasItem(owner,'gold'))
- for(const [correct,balance] of [[false,25],[true,37],[true,43]]){
+ for(const [correct,balance] of [[false,25],[true,35],[true,40]]){
    area=0;surprise='모두 도전';q={text:'t',options:['a','b'],answer:'a',hint:'a',title:'t'}
    submitted=[correct?0:1,1,1,1];settle()
    assert.equal(owner.points,balance)
@@ -152,6 +152,61 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  assert.equal(rival.pos,0);assert.equal(phase,'walk')
  reset()
  console.log('Passed: 12 shop items, directed attacks, shields, single reflection, capped transfer and win, double roll, deferred double reward')
+ // Rewards are paid per character, not per connected handset.
+ prepare()
+ const earned=people[1]
+ for(const [level,mine,other] of [['기초',3,1],['기본',5,2],['심화',8,3]]){
+   assert.equal(correctCoins({level},0),mine);assert.equal(correctCoins({level},1),other)
+   rewards.differential=false;assert.equal(correctCoins({level},1),mine);rewards.differential=true
+ }
+ let streakCoins=0
+ for(let i=1;i<=10;i++){
+   streakCoins+=awardProgress(earned,true)
+   if(i===3)assert.equal(earned.luck,4)
+ }
+ assert.equal(streakCoins,3);assert.deepEqual(earned.tickets,[false,false,true])
+ awardProgress(earned,false);assert.equal(earned.streak,0);assert.equal(earned.luck,1)
+ const odds=p=>drawNames.map((_,k)=>Array.from({length:100},(_,i)=>drawIndex(p,false,(i+.5)/100)).filter(i=>i===k).length)
+ assert.deepEqual(odds(earned),[30,20,15,15,10,7,3])
+ earned.points=0;people[2].points=20;assert.deepEqual(odds(earned),[22,20,15,15,10,12,6])
+ rewards.comeback=false;assert.deepEqual(odds(earned),[30,20,15,15,10,7,3])
+ assert.equal(drawIndex(earned,true,.25),5);assert.equal(drawIndex(earned,true,.75),6)
+ giveItem(earned,'guard');giveItem(earned,'mirror');giveDraw(earned,2);assert.equal(earned.points,3)
+ turn=1;rollPrompt()
+ for(let i=0;i<3;i++){assert.equal(phase,'spin');next();assert.equal(phase,'drawResult');next()}
+ assert.equal(phase,'roll');assert.equal(earned.tickets.length,0)
+ rewards.draw=false;rewards.streak=false
+ for(let i=0;i<10;i++)assert.equal(awardProgress(earned,true),0)
+ assert.equal(earned.luck,1);assert.equal(earned.tickets.length,0)
+ rewards={...rewardDefaults}
+ for(const threshold of [3,5,7]){
+   prepare();rewards.threshold=threshold;rewards.streak=false
+   for(let j=0;j<threshold;j++)awardProgress(earned,true)
+   assert.equal(earned.tickets.length,1);assert.equal(earned.luck,0)
+   turn=gamePlan.count-1;after();assert.equal(phase,'end');assert.equal(earned.points,28)
+ }
+ rewards={...rewardDefaults}
+ reset()
+ console.log('Passed: tiered/equal payouts, luck, streaks, exact odds, comeback, duplicates, draw queue, ticket cashout')
+ // Verify board music without a sound device, including switching questions and muting.
+ const MockAudio=class {
+   constructor(url){this.src=url;this.paused=true;this.plays=0}
+   play(){this.paused=false;this.plays++;return Promise.resolve()}
+   pause(){this.paused=true}
+ }
+ sfx=true;window.Audio=globalThis.Audio=MockAudio
+ stage('ready');assert.equal(musicTrack,null)
+ stage('roll');assert.ok(musicTrack.loop);assert.match(musicTrack.src,/village-breeze/)
+ const boardVolume=musicTrack.volume
+ stage('quiz');assert.ok(musicTrack.volume<boardVolume);assert.equal(musicTrack.plays,1)
+ toggleSound();assert.ok(musicTrack.paused)
+ toggleSound();assert.equal(musicTrack.plays,2)
+ paused=true;syncMusic();assert.ok(musicTrack.paused)
+ paused=false;rewards.music=false;syncMusic();assert.ok(musicTrack.paused)
+ rewards.music=true;syncMusic();assert.equal(musicTrack.plays,3)
+ stage('end');assert.ok(musicTrack.paused);assert.equal(musicTrack.currentTime,0)
+ reset()
+ console.log('Passed: music loop, question volume, mute, pause, preference and game end')
  const seenStages=new Set()
  for(let game=0;game<120;game++){
    rounds=1+game%3;humans=1+game%4;mode=Math.floor(game/3)%3;duels=true
@@ -249,6 +304,15 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  assert.notEqual(estimate(),fullTime)
  mode=2;assert.equal(questionPlan().count,34)
  mode=0;wordLimit=null;picked.word=[list(17)]
+ let savedPlan
+ board.bind({qr:false,game:'village',save:plan=>{savedPlan=plan},disconnect(){}})
+ rewards={...rewardDefaults,threshold:3,streak:false,music:false}
+ lesson.prepare()
+ rewards={...rewardDefaults}
+ board.bind({qr:true,game:'villageQr',plan:savedPlan,sound:false,disconnect(){}})
+ assert.equal(rewards.threshold,3);assert.equal(rewards.streak,false);assert.equal(rewards.music,false)
+ assert.equal(sfx,false);toggleSound()
+ rewards={...rewardDefaults}
  chooseHeroes=()=>{}
  for(const map of [[0,1],[0,1,2],[0,1,2,3,4],[0,1,2,3,4,5],[0,1,0,1,0,1],[0,0,1,1,2,2],[0,1,1]]){
    const n=new Set(map).size

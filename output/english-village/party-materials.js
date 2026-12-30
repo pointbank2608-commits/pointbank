@@ -26,8 +26,9 @@ function questionPlan(sources=picked,limit=wordLimit,n=actorCount()){
  const capacity=mode===1||!sources.word.length?0:distinctSets('word',sources.word).flat().length
  let count=rounds*5
  if(byCoins){
-   // The leading team earns roughly four net coins per scored question.
-   const paid=Math.ceil(coinGoal/4)
+   // Estimate the leader's net pace including other players' turns.
+   const pace=(rewards.differential?2+3/n:4)+(rewards.draw?2/rewards.threshold:0)+(rewards.streak ? .18 : 0)
+   const paid=Math.ceil(coinGoal/pace)
    count=paid+Math.floor((paid-1)/n)
  }else if(capacity){
    count=Math.min(capacity,limit??capacity)*(mode===2?2:1)
@@ -56,6 +57,11 @@ function estimate(sources=picked,plan=questionPlan(sources),n=actorCount(),devic
    // Six shops on 75 squares. Estimate occasional meetings, not extra quiz turns.
    const events=coop?0:6/75*(team<humans?6:1.5)+(duels?.16*(.68+.5*2.1):0)
    seconds+=movement+response+events+(coop?3.6:3)+.34
+ }
+ // A draw takes 2.95s. Assume 70% correct on other teams' turns.
+ if(rewards.draw){
+   const perPlayer=Math.max(0,(count-Math.floor(count/(n+1)))*(n-1)/n-1)
+   seconds+=2.95*n*Math.floor(perPlayer*(rewards.streak ? .8 : .7)/rewards.threshold)
  }
  // About one quarter of turns may be familiar on a second attempt.
  if(!repeatMode)seconds-=Math.floor((plan.scaled?plan.grammar:count)/4)*1.6

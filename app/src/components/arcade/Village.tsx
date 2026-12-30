@@ -1,4 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
+import {fetchAllWordLists} from '../../lib/api'
+import {isGameSoundOn} from '../../lib/gameSfx'
 import QRCode from 'qrcode'
 import {useAuth} from '../../context/AuthContext'
 import {arcadeNames,readyArcade,type VillageGame,type VillagePlan} from '../../lib/lessonArcade'
@@ -9,9 +11,9 @@ import type {IslandCue} from '../grammar/practice/island'
 import './village.css'
 
 export type Guest={ticket:string;nickname:string}
-type Props={guests?:Guest[];game:VillageGame; plan?:VillagePlan; present?:boolean; cue?:IslandCue; lists?:WordList[]; save?:(plan:VillagePlan)=>void}
+type Props={standalone?:boolean;guests?:Guest[];game:VillageGame; plan?:VillagePlan; present?:boolean; cue?:IslandCue; lists?:WordList[]; save?:(plan:VillagePlan)=>void}
 type Board={
- bind(options:Props&{linked:boolean;qr:boolean;fullscreen:()=>void;connect:(n:number)=>void;disconnect:()=>void;materials?:(k:string)=>Promise<unknown[]>}):void
+ bind(options:Props&{sound:boolean;linked:boolean;qr:boolean;fullscreen:()=>void;connect:(n:number)=>void;disconnect:()=>void;materials?:(k:string)=>Promise<unknown[]>}):void
  state(i:number):RemoteView|undefined
  press(i:number,step:number,index:number):void
  cast(seats:number[]):boolean
@@ -130,10 +132,11 @@ export default function Village(props:Props){
    board.current=api
    const wrapper=e.currentTarget.parentElement!
    api.bind({
-    plan,game,present,save,cue:props.cue,linked:!!guests,qr:game==='villageQr'&&Boolean(save||present),
+    plan,game,present,save,sound:isGameSoundOn(),cue:props.cue,linked:!!guests,qr:game==='villageQr'&&Boolean(save||present),
     fullscreen:()=>{void (document.fullscreenElement?document.exitFullscreen():wrapper.requestFullscreen()).catch(()=>{})},
     connect:setSize,disconnect:()=>setSize(0),
-    materials:save?async kind=>{
+    materials:(save||props.standalone)?async kind=>{
+     if(props.standalone&&kind==='word'&&profile?.academy_id)return fetchAllWordLists(profile.academy_id,'word')
      if(kind==='word')return (lists??[]).filter(l=>l.kind!=='sentence')
      if(!profile?.academy_id)throw Error('선생님 계정으로 로그인해 주세요.')
      return listMyGrammar(profile.academy_id,profile.id)

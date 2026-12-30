@@ -46,7 +46,7 @@ type Draft={mode:Game|'both';options:Plan[]}
 function draftFor(plan:Plan[]):Draft{
   return {
     mode:plan.length===1?plan[0].game:'both',
-    options:[...plan,...initialPlan.filter(p=>!plan.some(item=>item.game===p.game)).map(p=>({...p,source:plan[0].source,village:plan[0].village,villageCount:plan[0].villageCount,villageReview:plan[0].villageReview,villageDuels:plan[0].villageDuels}))]
+    options:[...plan,...initialPlan.filter(p=>!plan.some(item=>item.game===p.game)).map(p=>({...p,source:plan[0].source,village:plan[0].village,villageCount:plan[0].villageCount,villageReview:plan[0].villageReview,villageDuels:plan[0].villageDuels,villageRewards:plan[0].villageRewards}))]
   }
 }
 function readSets(key:string):SavedSet[]{
@@ -119,6 +119,10 @@ export function PartyLobby(props:LobbyProps){
   }
   function shared(patch:Partial<Plan>){
     if(draft)edit({options:draft.options.map(p=>({...p,...patch}))})
+  }
+  const rules=plan[0].villageRewards??{}
+  function changeRules(patch:typeof rules){
+    shared({villageRewards:{...rules,...patch}})
   }
   function update(game:Game,patch:Partial<Plan>){
     if(draft)edit({options:draft.options.map(p=>p.game===game?{...p,...patch}:p)})
@@ -293,6 +297,25 @@ export function PartyLobby(props:LobbyProps){
                     onClick={()=>shared({villageDuels:on})}>{on?'켜기':'끄기'}</button>)}</div>
                 </div>
               </div>
+              <div className="ps-row"><span>정답 보상</span><div className="ps-options" role="group" aria-label="정답 보상">
+                {[true,false].map(on=><button key={String(on)} aria-pressed={(rules.differential!==false)===on}
+                  onClick={()=>changeRules({differential:on})}>{on?'차등 지급':'동일 지급'}</button>)}
+              </div></div>
+              <p>{rules.differential===false?'정답당 3·5·8코인':'내 차례 3·5·8코인 / 다른 차례 1·2·3코인'}</p>
+              <div className="ps-pairs">
+                {([['draw','럭키드로우'],['streak','연속 정답'],['comeback','역전 보너스'],['music','배경음악']] as const).map(([key,label])=>
+                  <div className="ps-row" key={key} role="group" aria-label={label}><span>{label}</span>
+                    <div className="ps-options">{[true,false].map(on=><button key={String(on)}
+                      disabled={key==='comeback'&&rules.draw===false}
+                      aria-pressed={(rules[key]!==false)===on} onClick={()=>changeRules({[key]:on})}>{on?'켜기':'끄기'}</button>)}</div>
+                  </div>)}
+              </div>
+              {rules.draw!==false&&<>
+                <div className="ps-row"><span>행운 게이지</span><div className="ps-options" role="group" aria-label="행운 게이지">
+                  {([3,5,7] as const).map(n=><button key={n} aria-pressed={(rules.threshold??5)===n} onClick={()=>changeRules({threshold:n})}>{n}개</button>)}
+                </div></div>
+                <p>다른 팀 차례에 맞히면 행운 +1 · 다음 내 차례에 자동 추첨</p>
+              </>}
             </>:<p role="alert">단어 2개 이상 또는 객관식·OX 자료를 선택하세요.</p>}
           </section>}
         </div>

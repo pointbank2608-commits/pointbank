@@ -2,6 +2,7 @@
 // Phones get only their own legal moves, never the deck or the answer key.
 window.villageBoard={
  bind(options){
+   if(options.sound===false&&sfx)toggleSound()
    const {plan,game,save,connect,disconnect}=options
    lesson={...options,label:save?(plan?'변경 적용':'수업에 추가'):options.qr?'QR 입장 열기':'캐릭터 고르기',
     leave(){
@@ -18,7 +19,7 @@ window.villageBoard={
      if(save){
        const names=['word','grammar'].filter(needed).map(selectionLabel)
        const packs=k=>needed(k)?picked[k].map(({id,label,rows})=>({id,label,rows})):[]
-       save({version:1,game,name:names.join(' · '),humans,rounds,questionCount:gamePlan.scaled?gamePlan.count:undefined,estimatedTime:estimate(picked,gamePlan),coinGoal:byCoins?coinGoal:undefined,mode,repeatMode,duels,word:packs('word'),grammar:packs('grammar')})
+       save({version:1,game,name:names.join(' · '),humans,rounds,questionCount:gamePlan.scaled?gamePlan.count:undefined,estimatedTime:estimate(picked,gamePlan),coinGoal:byCoins?coinGoal:undefined,mode,repeatMode,duels,rewards:{...rewards},word:packs('word'),grammar:packs('grammar')})
      }else{
        selections=[]
        connect(humans)
@@ -30,6 +31,8 @@ window.villageBoard={
      ;({humans,rounds,mode,repeatMode}=plan)
      if(!options.qr)humans=Math.min(4,humans)
      duels=plan.duels===true
+     rewards={...rewardDefaults,...plan.rewards}
+     if(![3,5,7].includes(rewards.threshold))rewards.threshold=5
      byCoins=plan.coinGoal!=null
      coinGoal=plan.coinGoal??40
      wordLimit=plan.questionCount?Math.ceil(plan.questionCount/(mode===2?2:1)):null
@@ -68,11 +71,12 @@ window.villageBoard={
      return state
    }
    if(paused||overview)return {...state,prompt:'잠시 쉬어 가요.'}
+   if(phase==='spin'||phase==='drawResult')return {...state,prompt:drawMessage}
    if(phase==='quiz'){
      if((lesson.teams?phoneAnswers[slot]:submitted[i])!=null)return {...state,prompt:'답을 보냈어요!'}
-     return {...state,prompt:(duel?'대결 · '+duelTitle()+'\n':'')+(byCoins&&area!==4?'정답 +'+baseReward(q)+'코인 · ':'')+q.title+'\n'+q.text,buttons:q.options}
+     return {...state,prompt:(duel?'대결 · '+duelTitle()+'\n':'')+(area!==4?'정답 +'+correctCoins(q,i)+'코인 · '+luckText(p)+'\n':'')+q.title+'\n'+q.text,buttons:q.options}
    }
-   if(phase==='reward')return {...state,prompt:(lesson.teams?'내 답 · '+(q.options[phoneAnswers[slot]]??'미응답')+' / 팀 답 · '+(q.options[submitted[i]]??'미응답')+'\n':'')+(duel?duel.result+'\n':'')+(won[i]?'정답! ':submitted[i]==null?'시간 종료 · ':'다시 기억해요 · ')+q.answer+'\n'+q.hint}
+   if(phase==='reward')return {...state,prompt:(lesson.teams?'내 답 · '+(q.options[phoneAnswers[slot]]??'미응답')+' / 팀 답 · '+(q.options[submitted[i]]??'미응답')+'\n':'')+(duel?duel.result+'\n':'')+(area!==4&&won[i]?'+'+prize[i]+'코인 · '+(p.notice||luckText(p))+'\n':'')+(won[i]?'정답! ':submitted[i]==null?'시간 종료 · ':'다시 기억해요 · ')+q.answer+'\n'+q.hint}
    if(phase==='flight')return {...state,prompt:duel.result+'\n'+people[duel.loser].name+' 팀 이동!'}
    if(phase==='end')return {...state,prompt:'최종 '+(1+people.filter(other=>other.points>p.points).length)+'위 · '+p.points+(byCoins?'코인':'점')}
    if(['roll','target','defend','choose','shop'].includes(phase)){

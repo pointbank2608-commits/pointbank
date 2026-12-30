@@ -11,7 +11,7 @@ body[data-phase=ready] #panel .config h3{font-size:.93em;min-width:3.9em;margin:
  body[data-phase=ready] #panel:has(.lengthChoices){width:min(42vw,23.8em);font-size:min(1em,2.81vh)}
 }
 @media(max-aspect-ratio:117/100) and (min-width:541px){
- body[data-phase=ready] #panel:has(.lengthChoices){max-height:61%}
+ body[data-phase=ready] #panel:has(.rewardTabs){max-height:70%;font-size:min(2vw,1.94dvh)}
 }
 .setupSummary,.setupOptions,.materials{display:grid;gap:.44em;min-width:0;grid-template-columns:minmax(0,1fr)}
 .config{display:grid;gap:.7em}
@@ -75,3 +75,23 @@ dialog:has(.shelf){width:min(32em,94vw);padding:1.2em}
 .wordCount input::-webkit-inner-spin-button,.wordCount input::-webkit-outer-spin-button{appearance:none}
 .config .wordCount button[data-words=all]{flex:1.7}
 .draftCount{margin-top:.35em;font-weight:bold}
+
+.rewardTabs{margin-bottom:.22em}
+#scores .score .luckMeter{color:#06725a;font-size:.64em;line-height:1.15;white-space:normal;word-break:keep-all}
+.luckyDial{position:relative;width:12em;aspect-ratio:1;margin:1.35em auto 1em}
+.luckyDial:after{content:"";position:absolute;top:-.9em;left:calc(50% - .85em);border:solid transparent;border-width:1.7em .85em 0;border-top-color:#e93868;filter:drop-shadow(0 2px 1px #70305188)}
+.luckyDial>div{position:relative;width:100%;height:100%;border:.38em solid #ffc442;border-radius:50%;box-shadow:0 .35em #d78325,0 .5em 1em #72351233;background:conic-gradient(from -25.714deg,#ffe48a 14.286%,#ace9fa 0 28.571%,#aff4d8 0 42.857%,#d0caff 0 57.143%,#ffc4bd 0 71.429%,#ffdf53 0 85.714%,#ecaaff 0);animation:luckySpin 1.45s cubic-bezier(.12,.56,.16,1) forwards}
+.luckyDial>div:after{content:"★";position:absolute;inset:36%;display:grid;place-items:center;color:#ffb212;font-size:1.8em;border-radius:50%;background:white}
+.luckyDial span{position:absolute;width:100%;left:0;top:0;height:50%;transform-origin:bottom;transform:rotate(calc(var(--n)*360deg/7));padding-top:1.3em;font-size:.77em;color:#173770}
+@keyframes luckySpin{to{transform:rotate(var(--angle))}}
+@media(prefers-reduced-motion:reduce){.luckyDial>div{animation:none;transform:rotate(var(--angle))}}
+.logo #gameHome{pointer-events:auto;display:inline-flex;align-items:center;gap:.28em;padding:.23em .62em;background:white;color:#173a78;border-radius:2em;text-decoration:none;text-shadow:none;font-size:.94em;box-shadow:0 .16em #173a7855}
+.logo #gameHome[hidden]{display:none}
+.logo #gameHome svg{height:1.08em;width:1.08em}
+.logo #gameHome:focus-visible{outline:3px solid #ffdc31}
+@media(min-aspect-ratio:117/100){
+ body[data-phase=ready] #panel:has(.rewardTabs){width:min(39vw,24.6em);font-size:min(1em,max(14px,2.19dvh));max-height:84%}
+ body[data-phase=ready] #panel .config .setting{min-height:2.35em}
+ .config:has([data-page=rewards][aria-pressed=true]) .materials{display:none}
+ .setupOptions,.setupSummary,.materials{gap:.34em}
+}

@@ -27,6 +27,27 @@ const phonicsCards = PHONICS_GAMES.map(game => ({
   unit: phonicsUnits.find(unit => !gameAvailability(game, unit)) ?? phonicsUnits.find(unit => game.stages.includes(unit.step)),
 }));
 
+const villageId = 'arcade:village';
+function VillageCard({ sample = false }: { sample?: boolean }) {
+  const { i18n } = useTranslation();
+  const en = i18n.resolvedLanguage?.startsWith('en');
+  const favorites = useGameFavorites();
+  const name = en ? 'English Village Party · Classic' : '영어 마을 대작전 · 기본';
+  return <div className="relative grid">
+    <Link to={sample ? '/village-party.html' : '/games/village'} reloadDocument={sample}
+      className="group overflow-hidden rounded-xl bg-surface-container-lowest shadow-card transition hover:-translate-y-1 hover:shadow-lg">
+      <img className="h-36 w-full object-cover" src="/live-party/village-adventure.webp" alt="" />
+      <div className="p-5">
+        <h3 className="font-title-md text-title-md text-on-surface">{name}</h3>
+        <p className="font-body-md text-body-md text-on-surface-variant">
+          {en ? 'Roll the dice and answer word and grammar questions together. 1–4 teams on one screen.' : '주사위를 굴리고 다 같이 단어·문법 퀴즈를 풀어요. 한 화면에서 1~4팀이 참여해요.'}
+        </p>
+      </div>
+    </Link>
+    {!sample && favorites.enabled && <GameFavoriteButton name={name} selected={favorites.ids.has(villageId)} onToggle={()=>favorites.toggle(villageId)}/>}
+  </div>;
+}
+
 export default function GamesPage() {
   const { hasFullAccess, profile } = useAuth();
   return hasFullAccess ? <FullGameCatalogue /> : <FreeGameCatalogue key={profile?.id + ':' + (profile?.free_game_choices ?? []).join(',')} />;
@@ -68,6 +89,7 @@ function FreeGameCatalogue() {
     <h2 className="text-2xl font-bold">{t('freeGames.sample')}</h2>
     <p>{t('freeGames.sampleHint')}</p>
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {isStaff && <VillageCard sample />}
       {GAME_CATALOG.filter(game => !isFreeTierGame(game.type, saved)).map(game => <GameCard key={game.type} g={game} locked={false} sample />)}
     </div>
   </section>;
@@ -125,9 +147,15 @@ function FullGameCatalogue() {
   const phonics = !showLibrary && (activeCategory === 'all' || activeCategory === 'phonics')
     ? phonicsPool.filter(({game}) => `${game.ko} ${game.en} ${game.goal.join(' ')}`.toLocaleLowerCase().includes(search))
     : [];
+  // This shared-screen board uses its own lesson setup, like the standalone phonics cards.
+  const villageAvailable = !showLibrary && (!favoritesOnly || favorites.ids.has(villageId));
+  const villageGroup = (category: GameBrowseGroup | 'all') =>
+    villageAvailable && (category === 'all' || category === 'word' || category === 'grammar');
+  const showVillage = villageGroup(activeCategory) &&
+    '영어마을대작전기본일반단어문법퀴즈주사위보드게임englishvillagepartyclassic'.includes(search.replace(/\s+/g, ''));
   const categoryCount = (category: GameBrowseGroup) => category === 'phonics'
     ? showLibrary ? 0 : phonicsPool.length
-    : generalPool.filter(game => gameBrowseGroups(game).includes(category)).length;
+    : generalPool.filter(game => gameBrowseGroups(game).includes(category)).length + Number(villageGroup(category));
 
   const libraryEmpty = showLibrary && libraryLoaded && (libraryTypes?.length ?? 0) === 0;
 
@@ -236,12 +264,13 @@ function FullGameCatalogue() {
             ))}
           </div>
 
-          {games.length === 0 && phonics.length === 0 && <div className="rounded-xl bg-surface-container-lowest p-8 text-center">
+          {!showVillage && games.length === 0 && phonics.length === 0 && <div className="rounded-xl bg-surface-container-lowest p-8 text-center">
             <p>{favoritesOnly && favorites.ids.size===0 ? (en?'Tap a star on a game card to find it here.':'게임 카드의 별을 누르면 여기에 모아 볼 수 있어요.') : t('classroomUx.noGames')}</p>
             <button type="button" onClick={() => { setQuery(''); setActiveCategory('all'); }} className="mt-3 min-h-11 rounded-lg px-4 text-primary underline">{t('classroomUx.clearFilters')}</button>
           </div>}
-          {(games.length > 0 || phonics.length > 0) && (
+          {(showVillage || games.length > 0 || phonics.length > 0) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {showVillage && <VillageCard />}
               {games.map((g) => (
                 <div key={g.type} className="relative grid">
                   <GameCard g={g} locked={isStaff && !hasFullAccess && !isFreeTierGame(g.type)} />

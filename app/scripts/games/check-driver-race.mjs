@@ -94,6 +94,8 @@ try {
   const noExtras=makeVillage({...plan[0],villageReview:false,villageDuels:false},pack,[],'')
   assert.equal(noExtras.repeatMode,1)
   assert.equal(noExtras.duels,false)
+  const villageRewards={threshold:7,draw:true,music:false,comeback:false,differential:true,streak:false}
+  assert.deepEqual(makeVillage({...plan[0],villageRewards},pack,[],'').rewards,villageRewards)
   assert.equal(board.duels,true)
   assert.equal(board.repeatMode,0)
   assert.notEqual(timeText(linked),timeText(linked,board))
