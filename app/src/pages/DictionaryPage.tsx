@@ -552,7 +552,7 @@ export default function DictionaryPage() {
         </div>
       )}
 
-      {entries && tab === 'word' && !useCurr && <DictionarySceneLauncher key={category} category={category} entries={filtered} />}
+      {entries && category !== 'all' && !useCurr && <DictionarySceneLauncher key={filterKey} category={category} entries={filtered} />}
 
       {error && <div className="font-body-md text-body-md text-error">{error}</div>}
 

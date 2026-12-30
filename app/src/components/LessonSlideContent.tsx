@@ -1,3 +1,4 @@
+import {ExplorerPlayer} from './dictionary/LessonExplorer';
 import {ArcadePlayer} from './arcade/ArcadePlayer';
 import { useOptionalLessonRunner } from '../context/LessonRunnerContext';
 import TimedVideoLesson from './TimedVideoLesson';
@@ -99,6 +100,9 @@ export default function LessonSlideContent({
 
   const boardBox = fill ? 'absolute inset-0 p-2 md:p-4' : 'h-[75vh]';
 
+  if(slide.kind==='wordExplorer')return <div className={fill?'explorer-screen absolute inset-0 p-2':'explorer-screen w-full'}>
+    <ExplorerPlayer key={JSON.stringify([slide.id,slide.explorer])} plan={slide.explorer} liveSlide={!student&&!preview&&fill?slide:undefined}/>
+  </div>;
   if(slide.kind==='stem')return <div className={fill?'stem-lesson-content':''}><StemFrameView key={slide.id} frame={slide.frame} meta={slide.stemMeta} interactive={!student}/></div>;
 
   if (clipDown) {

@@ -21,7 +21,7 @@ import { GRAMMAR_WORD_SHEET } from '../lib/grammarCoreWords';
 import type { CurriculumLesson, GameType, SlideHelper, WordList } from '../lib/types';
 
 export interface RunnerStep {
-  kind: 'arcade' | 'stem' | 'image' | 'pdf' | 'phonicsGame' | 'canvas' | 'study' | 'grammar' | 'reading' | 'shadow' | 'qna' | 'drill' | 'rainbow' | 'wordshow' | 'attendance' | 'video' | 'web' | 'game' | 'material' | 'print';
+  kind: 'wordExplorer' | 'arcade' | 'stem' | 'image' | 'pdf' | 'phonicsGame' | 'canvas' | 'study' | 'grammar' | 'reading' | 'shadow' | 'qna' | 'drill' | 'rainbow' | 'wordshow' | 'attendance' | 'video' | 'web' | 'game' | 'material' | 'print';
   path: string;
   label: string;
   activityTitle?: string;
@@ -63,6 +63,7 @@ interface RunnerState {
 }
 
 interface RunnerValue {
+  recordExplorerAction: (action:'audio'|'hint'|'revealed'|'shown'|'submitted', index:number)=>void;
   recordSlideAudio: () => void;
   recordGrammarCue: (action: 'shown' | 'submitted' | 'hint' | 'revealed', stageIndex: number) => void;
   replaceGame: (type: GameType, templateId: string, state: Record<string, unknown>) => void;
@@ -180,7 +181,9 @@ export function LessonRunnerProvider({ children }: { children: ReactNode }) {
         sourceClipId = 'clipId' in slide ? slide.clipId : undefined;
         sourceVideoUrl = 'videoUrl' in slide ? slide.videoUrl : undefined;
         currentHelpers = slide.helpers && slide.helpers.length > 0 ? slide.helpers : undefined;
-        if(slide.kind==='stem'){
+        if(slide.kind==='wordExplorer'){
+          push({kind:'wordExplorer',path:`/curriculum/${lesson.id}/slide/${slide.id}`,label:t('dictionaryScene.explorer')+' · '+slide.explorer.category,icon:'travel_explore'});
+        } else if(slide.kind==='stem'){
           push({kind:'stem',path:`/curriculum/${lesson.id}/slide/${slide.id}`,label:slide.frame.title,icon:'science'});
         } else if (slide.kind === 'pdf' || slide.kind === 'phonicsGame') {
           const game = slide.kind === 'phonicsGame' ? PHONICS_GAMES.find(g => g.id === slide.gameId) : undefined;
@@ -536,7 +539,7 @@ export function LessonRunnerProvider({ children }: { children: ReactNode }) {
 
   return (
     <LessonRunnerContext.Provider
-      value={{ runner, preparingCollectionGame, start, next, prev, goTo, replaceGame, exit, isFullscreen, toggleFullscreen, zoom, setZoom, startView, stopView, recordSlideAudio: () => recordActivity('audio'), recordGrammarCue: recordActivity }}
+      value={{ runner, preparingCollectionGame, start, next, prev, goTo, replaceGame, exit, isFullscreen, toggleFullscreen, zoom, setZoom, startView, stopView, recordSlideAudio: () => recordActivity('audio'), recordExplorerAction: recordActivity, recordGrammarCue: recordActivity }}
     >
       <PresentSyncContext.Provider value={teacherSync}>
       {children}

@@ -1,3 +1,5 @@
+import {ExplorerSetup} from './dictionary/LessonExplorer';
+import type {ExplorerPlan} from '../lib/lessonExplorer';
 import {ArcadeButton} from './arcade/ArcadeSetup';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -53,8 +55,8 @@ export const worksheetCards: BlockDef[] = WORKSHEET_TAB_CATALOG.map(tab => ({
 const pptCard:BlockDef={id:'media.ppt',role:'main',category:'media',icon:'upload_file',uses:['group'],status:'ready',nameKey:'lessonPpt.title'};
 const activities = [...GROUP_ACTIVITIES, ...worksheetCards, pptCard];
 const gameGroups = new Map(GAME_CATALOG.map(game => [game.type, gameBrowseGroups(game)]));
-const gameCards = activities.filter(block => activityCategory(block) === 'games');
-const belongsToGameGroup = (block: BlockDef, group: GameBrowseGroup) => block.slide?.kind==='arcade' ? group==='word'||group==='grammar' : block.slide?.kind === 'phonicsGame'
+const gameCards = activities.filter(block => activityCategory(block) === 'games'||block.slide?.kind==='wordExplorer');
+const belongsToGameGroup = (block: BlockDef, group: GameBrowseGroup) => block.slide?.kind==='wordExplorer'?group==='word':block.slide?.kind==='arcade' ? group==='word'||group==='grammar' : block.slide?.kind === 'phonicsGame'
   ? group === 'phonics' : !!block.slide?.gameType && !!gameGroups.get(block.slide.gameType)?.includes(group);
 export const printSections = materialSections().map(section => ({
   ...section,
@@ -78,7 +80,7 @@ function isWorkbook(block: BlockDef) {
   return !!materialId && !!(workbookOfMaterial(materialId) || workbookStep(materialId));
 }
 
-export default function LessonActivityPicker({onArcadePick,wordLists,onPick,onGrammarPick,onFocusPick,onPracticePick,onVideo,onPdf,onSightWord,onPowerPoint,onStem,onBundle,onClose,canAttachHelper,storageKey,cards,gameSources,slides,replaceTargetId,insertAfterId,selected,sourceName,entries,lessonName,academyId}:{
+export default function LessonActivityPicker({onExplorer,onArcadePick,wordLists,onPick,onGrammarPick,onFocusPick,onPracticePick,onVideo,onPdf,onSightWord,onPowerPoint,onStem,onBundle,onClose,canAttachHelper,storageKey,cards,gameSources,slides,replaceTargetId,insertAfterId,selected,sourceName,entries,lessonName,academyId}:{
  wordLists:import('../lib/types').WordList[];onArcadePick:(plan:import('../lib/lessonArcade').ArcadePlan)=>void;
  onPracticePick:(plan:PracticePlan)=>void;
  onFocusPick:(plans:FocusPlan[])=>void;
@@ -87,6 +89,7 @@ export default function LessonActivityPicker({onArcadePick,wordLists,onPick,onGr
  cards:FullCardItem[];gameSources:ReturnType<typeof lessonGameSources>;slides:LessonSlide[];replaceTargetId:string|null;insertAfterId?:string|null;
  selected:LessonSlide|null;sourceName:string;entries:PhonicsBankEntry[];lessonName:string;
  academyId:string;onPdf:(asset:Omit<PdfSlide,'id'|'kind'>)=>void;
+ onExplorer:(plan:ExplorerPlan)=>void;
  onStem:(lesson:StemLesson)=>void; onPowerPoint?:(file: File | null)=>void;
  onSightWord:(url:string,title:string)=>void;
  onVideo?:(block:BlockDef,source:'provided'|'custom')=>void;
@@ -99,6 +102,7 @@ export default function LessonActivityPicker({onArcadePick,wordLists,onPick,onGr
  const [pdfBusy, setPdfBusy] = useState(false);
  const [pdfError, setPdfError] = useState('');
  const {clips}=useVideoClips();
+ const [explorer,setExplorer]=useState(false);
  const [stemOpen,setStemOpen]=useState(false);
  const [worksheetBlock,setWorksheetBlock]=useState<BlockDef|null>(null);
  const [stemPreview,setStemPreview]=useState<StemLesson|null>(null);
@@ -151,7 +155,7 @@ export default function LessonActivityPicker({onArcadePick,wordLists,onPick,onGr
  const searchLabel = cat==='bank'?'문법이나 문제 검색   예) can 부탁, 명사적 용법':t(grammarOpen ? 'grammar.searchPlaceholder' : 'lessonUx.search');
  const q=query.trim().toLocaleLowerCase();
  const islandVisible=q ? '보물섬 문법 탐험 주사위 보드게임 treasure island'.includes(q) : cat==='games'&&(gameGroup==='all'||gameGroup==='grammar');
- const defaults=['learn.wordShow','learn.study','learn.shadow','practice.quiz','game.matchup','media.video','free.canvas','learn.stem'];
+ const defaults=['learn.wordShow','learn.study','learn.wordExplorer','learn.shadow','practice.quiz','game.matchup','media.video','free.canvas','learn.stem'];
  const ids=recent.length?recent:defaults;
  const filtered=q?activities.filter(b=>`${name(b)} ${b.name?.ko??''} ${b.name?.en??''} ${ALIASES[b.id]??''} ${t('lessonUx.'+activityCategory(b))}`.toLocaleLowerCase().includes(q)):
   cat==='recent'?ids.map(id=>activities.find(b=>b.id===id)).filter((b):b is BlockDef=>!!b):
@@ -164,7 +168,7 @@ export default function LessonActivityPicker({onArcadePick,wordLists,onPick,onGr
    input.oncancel = () => onPowerPoint?.(null);
    input.click();
  }
- const choose=(b:BlockDef,layout?:CanvasExample)=>{if(locked.current)return;if(b.slide?.kind==='grammar'){setCat('grammar');setQuery('');setPreview(null);return;}if(b.id==='media.ppt'){choosePowerPoint();return;}if(b.id==='media.pdf'){pdfInput.current?.click();return;}if(b.slide?.kind==='stem'){setStemOpen(true);return;}if(b.slide?.materialId==='library'||(b.slide?.materialId==='worksheet'&&!b.id.startsWith('worksheet.'))){setWorksheetBlock(b);return;}locked.current=true;onPick(b,layout,theme);};
+ const choose=(b:BlockDef,layout?:CanvasExample)=>{if(locked.current)return;if(b.slide?.kind==='wordExplorer'){setExplorer(true);return;}if(b.slide?.kind==='grammar'){setCat('grammar');setQuery('');setPreview(null);return;}if(b.id==='media.ppt'){choosePowerPoint();return;}if(b.id==='media.pdf'){pdfInput.current?.click();return;}if(b.slide?.kind==='stem'){setStemOpen(true);return;}if(b.slide?.materialId==='library'||(b.slide?.materialId==='worksheet'&&!b.id.startsWith('worksheet.'))){setWorksheetBlock(b);return;}locked.current=true;onPick(b,layout,theme);};
  const canvasTitle = lessonName.trim() || t('lessonUx.sampleTitle');
  const selectedName = sourceName || t('lessonUx.linked');
  const after = insertAfterId ? slides.findIndex(slide => slide.id === insertAfterId) : -1;
@@ -183,7 +187,7 @@ export default function LessonActivityPicker({onArcadePick,wordLists,onPick,onGr
    return matches;
  }, [slides, replaceTargetId, insertionIndex, gameSources]);
  const gamePriority = (block: BlockDef) => {
-   if(block.slide?.kind==='arcade')return -1;
+   if(block.slide?.kind==='arcade'||block.slide?.kind==='wordExplorer')return -1;
    const match = block.slide?.gameType ? gameExamples.get(block.slide.gameType) : null;
    return !match?.content ? 2 : match.kind === 'builtin' ? 1 : 0;
  };
@@ -352,5 +356,6 @@ export default function LessonActivityPicker({onArcadePick,wordLists,onPick,onGr
    </div>
    {!grammarOpen && <footer><span className="material-symbols-outlined" aria-hidden>stacks</span><div><strong>{t('lessonUx.bundle')}</strong><small>{t('lessonUx.bundleFlow')}</small></div><span>{t('lessonUx.bundleCount')}</span><button type="button" onClick={()=>{if(!locked.current){locked.current=true;onBundle();}}}>{t('lessonUx.configure')}</button></footer>}
   </div>
+ {explorer&&<ExplorerSetup replace={!!replaceTargetId} onClose={()=>setExplorer(false)} apply={onExplorer}/>}
  </AccessibleDialog>;
 }

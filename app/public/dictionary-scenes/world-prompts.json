@@ -1,0 +1,222 @@
+{
+  "tool": "image_gen",
+  "backdrops": [
+    {
+      "file": "world-0.webp",
+      "categories": [
+        "동물",
+        "음식",
+        "자연/날씨",
+        "우주"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: sunny safari zoo meadow, acacia trees and a small wooden zoo observation hut at the edges, distant gentle hills, light green grass and grassy hummocks, no animals\nUPPER RIGHT: farmers market stall with red and white fabric awning, small hanging fruit garlands, open empty stepped blond wooden sales counters, no food on counters\nLOWER LEFT: blue mountain meadow weather station with fluffy clouds, sun, tiny windmill at side, little pond, rainbow in sky, grassy banks\nLOWER RIGHT: fantastical indigo galaxy and twinkling stars, distant ringed planet, tiny rocket landing pad on a softly lit lavender moon surface, no rocket"
+    },
+    {
+      "file": "world-1.webp",
+      "categories": [
+        "사람/가족",
+        "몸",
+        "옷",
+        "외모"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: welcoming cottage garden with white picket fence, cottage at top, trees, flowers at sides and a soft light yellow-green lawn\nUPPER RIGHT: mint pediatric clinic interior with medical cross, x-ray lightbox, eye exam symbols, pale blue floor, two cream examination benches\nLOWER LEFT: stylish pastel children's clothes boutique, lavender changing curtains, clothing racks only at sides and pale pink display platforms\nLOWER RIGHT: bright beauty salon with golden round mirrors and coral striped walls, tiny brush and comb jars on edges and glossy peach counters"
+    },
+    {
+      "file": "world-2.webp",
+      "categories": [
+        "교통",
+        "장소",
+        "나라/세계",
+        "위치/방향"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: friendly town street, small colorful houses and trees on horizon at top, traffic lights to sides, a very wide empty winding asphalt street with white lane dashes, no vehicles\nUPPER RIGHT: a miniature city square, scalloped colorful storefronts at back, fountain on edge, large open warm cobbled plaza\nLOWER LEFT: large world map mural high on wall in a geography travel hall, small globe and luggage at edges, warm sandy broad wooden exhibition plinths\nLOWER RIGHT: overhead view of a meandering pale path through green hedges, wooden sign posts with simple arrows, topiary, open clearings"
+    },
+    {
+      "file": "world-3.webp",
+      "categories": [
+        "학교/문구",
+        "교실 영어",
+        "사물",
+        "집/가구"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: sunlit warm classroom with green chalkboard with little chalk doodles of star and ruler, bookshelves at edges and bare blond school desk tops\nUPPER RIGHT: pastel blue English class with magnetic speech bubbles without writing, colorful alphabet-shaped geometric toys on side shelves, big cream table surfaces\nLOWER LEFT: cozy workshop with wooden pegboard tools lining upper wall, tool box to side, broad empty warm oak workbench\nLOWER RIGHT: open dollhouse interior with sunny living room, window curtains, potted plant in corner, sunlit warm wood floor and big pale rug, no furniture in middle"
+    },
+    {
+      "file": "world-4.webp",
+      "categories": [
+        "색깔",
+        "모양",
+        "크기",
+        "재료"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: rainbow paint studio with a giant rainbow arch mural, vivid paint drips at top, brushes in a jar on side, white painting table\nUPPER RIGHT: geometric colorful playground with pastel arches and giant sphere, cone and cube sculpture off to the sides, clean aqua play mat floor\nLOWER LEFT: measurement studio, tall and short ruler with only tick marks, graduated pillars near sides, warm striped work surfaces\nLOWER RIGHT: artisan craft workshop with bundles of yarn, rolled cloth, wood and clay samples on shelves near edges, broad pale worktops"
+    },
+    {
+      "file": "world-5.webp",
+      "categories": [
+        "숫자/시간",
+        "요일/달력",
+        "행사/활동",
+        "휴일/기념일"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: inside a whimsical clock tower with gold gears and a large round analog clock with only ticks, warm wooden golden platforms\nUPPER RIGHT: mint stationery studio with oversized pastel tear-off calendar with blank grid at top, little sun and moon symbols, desk surface\nLOWER LEFT: outdoor festival with scalloped colorful bunting above and striped carnival tents at edges, bright open green lawn\nLOWER RIGHT: joyful party hall with balloon clusters, paper streamers, present boxes at far edges, lilac cake display tables"
+    },
+    {
+      "file": "world-6.webp",
+      "categories": [
+        "감정",
+        "성격",
+        "동작",
+        "상태"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: puppet theater, coral velvet drapes, smiling and sad theatrical masks high above, golden stage lights, broad empty maple stage\nUPPER RIGHT: dreamy heart-themed forest clearing, heart-shaped trees and lanterns, light lime moss and a winding path\nLOWER LEFT: sports training gym with climbing bars, gym mats, open light turquoise floor with curved court markings\nLOWER RIGHT: a cozy observation conservatory with half sunny half rainy skyline through upper windows, empty ivory testing surfaces and leaves at sides"
+    },
+    {
+      "file": "world-7.webp",
+      "categories": [
+        "기능어",
+        "인사/표현",
+        "의문사",
+        "생각/소통"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: whimsical sentence factory toy conveyor belts, blank jigsaw blocks and colorful cogs on top, wide light teal conveyor surfaces\nUPPER RIGHT: outdoor cafe terrace with terracotta tiles, blue striped awning, coffee cups on ledge at sides, welcoming warm sunny open plaza\nLOWER LEFT: detective office with corkboard, connecting threads, magnifying glass on edge, warm empty wooden detective desk\nLOWER RIGHT: colorful radio studio with small microphones at sides, headphones, sound waves on back wall, broad light blue mixing desk"
+    },
+    {
+      "file": "world-8.webp",
+      "categories": [
+        "취미/오락",
+        "스포츠",
+        "음악",
+        "장난감"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: cozy craft hobby room with model airplane hanging above, game controller, skeins of yarn to sides, warm hobby tables\nUPPER RIGHT: green grassy soccer stadium, stands, bright flags, scoreboard with no text, white field markings, no players\nLOWER LEFT: amphitheater music stage, purple blue curtains and soft spotlights, giant gold music notes along back wall, broad wooden podium\nLOWER RIGHT: toy castle village, pastel block towers, tiny train track at edges, wide sunlit soft mint playroom floor"
+    },
+    {
+      "file": "world-9.webp",
+      "categories": [
+        "건강/질병",
+        "직업",
+        "쇼핑",
+        "돈"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: sunny quiet first-aid room, blue first aid kit and stethoscope on high shelf, light lavender beds at sides, broad clean counter space\nUPPER RIGHT: child career exhibition with miniature fire station, bakery, hospital and workshop facades lining top edge, large light peach open plaza\nLOWER LEFT: shopping mall with striped awnings, little market baskets and shopping bags at edges, pale pink marble floor and open central aisle\nLOWER RIGHT: friendly bank vault interior, oversized open safe door at upper back, gold coin piles and piggy bank on edges, broad warm counters"
+    },
+    {
+      "file": "world-10.webp",
+      "categories": [
+        "과학기술",
+        "환경",
+        "일상생활",
+        "독해/이야기"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: futuristic white robotics workshop, articulated robot arms at sides, glowing blue circuits, empty clean futuristic turquoise worktops\nUPPER RIGHT: verdant ecological reserve, wind turbines, solar panel on hillside, small clear creek, open green lawn\nLOWER LEFT: sunlit home kitchen and breakfast nook, gingham curtains and hanging pans, clock on wall, light wood breakfast counters\nLOWER RIGHT: magical storybook library, colored bookshelves, starry arched window at back, warm lamps at edges, wide empty wood reading desks"
+    },
+    {
+      "file": "world-11.webp",
+      "categories": [
+        "사회/제도",
+        "일/경제",
+        "학문/지식",
+        "과학"
+      ],
+      "prompt": "Make a landscape 4:3 GAME BACKGROUND ATLAS, one image filled edge-to-edge with FOUR DIFFERENT SCENERY BACKGROUNDS arranged EXACTLY as 2 by 2 quadrants with perfectly straight hard joins at x50% y50%. No panels or frames, NO BORDERS, no blank gutters, no margin. All four must be equal-size 4:3 landscape rectangles. Each quadrant depicts a self-contained wide shot of a different interactive miniature play set, from a camera looking down slightly. Premium playful clay stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. These are EMPTY GAME STAGES awaiting pieces, each must have a very spacious, uncluttered blank foreground consisting of the bottom TWO THIRDS of that quadrant. Put all architectural details, decoration and scenery along the upper third and extreme side edges of each, leave the center and bottom open for our objects to stand on. Not empty color swatches, each must read strongly as a different location. No people, no text of any language, no numbers, no logos, no UI or buttons.\nUPPER LEFT: civic square with classical courthouse columns and clock tower, tree planters along sides, light stone stairs and wide open plaza\nUPPER RIGHT: modern office, high window overlooking skyline, tiny chart with colorful bars without numbers, stationery at side, spacious blond desks\nLOWER LEFT: scholar study with tall shelves, books and graduation cap, brass telescope near edge, sunny warm desks\nLOWER RIGHT: science museum with blue wall, gear and atom motifs, beakers at edges, bright white display plinths"
+    },
+    {
+      "file": "world-12.webp",
+      "categories": [
+        "맛/질감"
+      ],
+      "prompt": "4:3 landscape GAME BACKGROUND, one single delightful miniature tasting kitchen for a class on flavors and textures, tiny chef hat hanging on the wall, small mixing bowl with whisk, strawberries, honey and lemons along far back upper edge. Large empty cream kitchen table surface across the entire lower 65% of the image waiting for pieces. Pale mint and pink cabinets in the upper third, warm soft window light from left. Slightly elevated front view. Premium stop-motion film diorama, detailed rounded 3D polymer clay textures, warm soft ambient occlusion and cinematic daylight, candy pastel colors, sharp charming little details at the top and edges. No people, no text of any language, no numbers, no logos, no UI or buttons."
+    }
+  ],
+  "pieces": [
+    {
+      "file": "pieces-0.webp",
+      "ids": [
+        "animal",
+        "bear",
+        "bird",
+        "cat",
+        "chicken",
+        "cow",
+        "dog",
+        "dolphin",
+        "duck",
+        "fish",
+        "hen",
+        "horse",
+        "lion",
+        "monkey",
+        "pig",
+        "sheep"
+      ],
+      "prompt": "Square transparent PNG game sprite sheet. Exactly 16 separate little objects, arranged in a perfectly aligned 4x4 invisible grid, four rows of four, equal square cells. Each object centered within its cell, entire silhouette with comfortable clear padding on all sides, width and height within 80% of the cell. All objects of similar visual size. True transparent background. No background, borders, panels, dividing lines, text, letters, captions, numerals, logos, or ground shadows. Premium hand sculpted stop-motion 3D colorful clay toy figurines, soft tactile details and subtle polymer clay texture, charming rounded shapes, soft studio light upper left, three-quarter front view. Strict positions:\nRow 1 left to right: small puppy and kitten together | brown teddy-like real bear | bright bluebird with wings open hovering in air | orange striped cat\nRow 2 left to right: little red comb white chicken | spotted dairy cow | happy tan dog | jumping dolphin\nRow 3 left to right: yellow duck | orange fish | brown hen sitting with eggs | brown pony\nRow 4 left to right: lion with mane | monkey | pig | sheep"
+    },
+    {
+      "file": "pieces-1.webp",
+      "ids": [
+        "apple",
+        "banana",
+        "bread",
+        "breakfast",
+        "butter",
+        "cake",
+        "candy",
+        "cheese",
+        "coffee",
+        "cream",
+        "dinner",
+        "egg",
+        "food",
+        "fruit",
+        "grape",
+        "hamburger"
+      ],
+      "prompt": "Square transparent PNG game sprite sheet. Exactly 16 separate little objects, arranged in a perfectly aligned 4x4 invisible grid, four rows of four, equal square cells. Each object centered within its cell, entire silhouette with comfortable clear padding on all sides, width and height within 80% of the cell. All objects of similar visual size. True transparent background. No background, borders, panels, dividing lines, text, letters, captions, numerals, logos, or ground shadows. Premium hand sculpted stop-motion 3D colorful clay toy figurines, soft tactile details and subtle polymer clay texture, charming rounded shapes, soft studio light upper left, three-quarter front view. Strict positions:\nRow 1 left to right: red apple | yellow bananas | loaf of bread | small plate of bacon and eggs and toast\nRow 2 left to right: slab of butter on dish | pink strawberry cake | wrapped candy | Swiss cheese wedge\nRow 3 left to right: cup of coffee | whipped cream dollop in bowl | plate with roast chicken and vegetables | white egg cracked open\nRow 4 left to right: grocery bag full of food | fruit basket | purple grapes | hamburger"
+    },
+    {
+      "file": "pieces-2.webp",
+      "ids": [
+        "bell",
+        "drum",
+        "guitar",
+        "music",
+        "piano",
+        "song",
+        "violin",
+        "instrument",
+        "earth",
+        "moon",
+        "rocket",
+        "sky",
+        "space",
+        "star",
+        "sun",
+        "universe"
+      ],
+      "prompt": "Square transparent PNG game sprite sheet. Exactly 16 separate little objects, arranged in a perfectly aligned 4x4 invisible grid, four rows of four, equal square cells. Each object centered within its cell, entire silhouette with comfortable clear padding on all sides, width and height within 80% of the cell. All objects of similar visual size. True transparent background. No background, borders, panels, dividing lines, text, letters, captions, numerals, logos, or ground shadows. Premium hand sculpted stop-motion 3D colorful clay toy figurines, soft tactile details and subtle polymer clay texture, charming rounded shapes, soft studio light upper left, three-quarter front view. Strict positions:\nRow 1 left to right: golden bell | drum with sticks | acoustic guitar | colorful pair of music notes\nRow 2 left to right: black grand piano | a handheld microphone with music notes | violin | a trumpet with two little maracas\nRow 3 left to right: blue globe of Earth | yellow crescent moon | red rocketship | puffy cloud with tiny sun and blue sky rainbow\nRow 4 left to right: astronaut floating in space | single big golden five pointed star | smiling sun with orange rays | spiral galaxy full of small stars and planets"
+    },
+    {
+      "file": "pieces-3.webp",
+      "ids": [
+        "ball",
+        "balloon",
+        "bicycle",
+        "car",
+        "card",
+        "doll",
+        "robot",
+        "toy",
+        "train",
+        "puzzle",
+        "board-game",
+        "teddy-bear",
+        "stuffed-animal",
+        "puppet",
+        "toy-car",
+        "airplane"
+      ],
+      "prompt": "Square transparent PNG game sprite sheet. Exactly 16 separate little objects, arranged in a perfectly aligned 4x4 invisible grid, four rows of four, equal square cells. Each object centered within its cell, entire silhouette with comfortable clear padding on all sides, width and height within 80% of the cell. All objects of similar visual size. True transparent background. No background, borders, panels, dividing lines, text, letters, captions, numerals, logos, or ground shadows. Premium hand sculpted stop-motion 3D colorful clay toy figurines, soft tactile details and subtle polymer clay texture, charming rounded shapes, soft studio light upper left, three-quarter front view. Strict positions:\nRow 1 left to right: soccer ball | one red balloon with short string | blue bicycle | red toy car\nRow 2 left to right: ace of hearts | rag doll wearing pink dress | toy robot | wooden rocking horse\nRow 3 left to right: toy steam locomotive | jigsaw puzzle | small gameboard with two little pawns | brown teddy bear\nRow 4 left to right: fluffy bunny plush | hand puppet | little wind-up yellow car | passenger airplane"
+    }
+  ]
+}

@@ -1,9 +1,12 @@
+import {WORLD_VERSION} from './wordWorlds';
+import {labObjects,labImage,type LabObject} from './scienceLab';
 import type { WordBankEntry } from './types';
 
-export type SceneId = 'body' | 'traffic';
-export type SceneSpot = { id: string; words: string[]; meanings: string[]; x: number; y: number; rx: number; ry: number };
+export type SceneId = 'body' | 'traffic' | 'science' | 'cards';
+export type SceneSpot = { id: string; words: string[]; meanings: string[]; x: number; y: number; rx: number; ry: number; lab?: LabObject };
 export type DictionaryScene = { id: SceneId; category: string; image: string; version: string; spots: SceneSpot[] };
-export type SceneTarget = SceneSpot & { entry: WordBankEntry };
+export type PictureTarget = SceneSpot & { entry: WordBankEntry; kind: 'picture' };
+export type SceneTarget = PictureTarget | { kind: 'card'; id:string; entry: WordBankEntry };
 const spot=(id:string,words:string[],meanings:string[],x:number,y:number,rx=3,ry=3):SceneSpot=>({id,words,meanings,x,y,rx,ry});
 export const DICTIONARY_SCENES: DictionaryScene[] = [
  {id:'body',category:'몸',image:'/dictionary-scenes/body-clinic.webp',version:'body-clinic-v1',spots:[
@@ -33,17 +36,30 @@ export const DICTIONARY_SCENES: DictionaryScene[] = [
   spot('truck',['truck','lorry'],['트럭','화물차'],78,76,11,9),
   spot('road',['road','street'],['도로','길','거리'],49,85,8,5),
  ]},
+ {id:'science',category:'과학',image:labImage('thermal'),version:'science-lab-v1',spots:
+  labObjects.map(lab=>({...spot(lab.id,[lab.word],[lab.meaning],lab.x,lab.y,4.2,5.2),lab}))},
 ];
-export const dictionaryScene=(category:string)=>DICTIONARY_SCENES.find(scene=>scene.category===category);
+export const dictionaryScene=(category:string)=>DICTIONARY_SCENES.find(scene=>scene.category===category)
+ ?? { id:'cards' as const, category, image:'', version:WORLD_VERSION, spots:[] };
 /** Match the supplied dictionary sense, never just a homograph or a made-up source ID. */
-export function sceneTargets(scene:DictionaryScene,entries:WordBankEntry[]):SceneTarget[]{
+export function sceneTargets(scene:DictionaryScene,entries:WordBankEntry[]):PictureTarget[]{
  return scene.spots.flatMap(s=>{
-  const entry=s.words.flatMap(word=>entries.filter(e=>e.word.trim().toLowerCase()===word && /명사|noun/i.test(e.part_of_speech) && s.meanings.some(m=>e.meaning.split(/[,;·/]/).some(gloss=>gloss.trim().startsWith(m))))).sort((a,b)=>a.sense_number-b.sense_number)[0];
-  return entry?[{...s,entry}]:[];
+  const lab=s.lab;
+  const entry=lab?entries.find(e=>e.id===lab.id&&e.word===lab.word&&e.part_of_speech===lab.pos&&e.sense_number===1):s.words.flatMap(word=>entries.filter(e=>e.word.trim().toLowerCase()===word && /명사|noun/i.test(e.part_of_speech) && s.meanings.some(m=>e.meaning.split(/[,;·/]/).some(gloss=>gloss.trim().startsWith(m))))).sort((a,b)=>a.sense_number-b.sense_number)[0];
+  // A lab gloss and example belong to this presentation, never to the source word bank.
+  const shown=entry&&lab?{...entry,meaning:lab.meaning,example_sentence:lab.example.replace('___',lab.word)}:entry;
+  return shown?[{...s,entry:shown,kind:'picture' as const}]:[];
  });
+}
+/** Keep every dictionary sense, including additional names for an already occupied spot. */
+export function categoryTargets(scene:DictionaryScene, entries:WordBankEntry[]):SceneTarget[]{
+ const remaining=new Map(entries.map(e=>[e.id,e]));
+ const mapped=sceneTargets(scene,[...remaining.values()]).filter(t=>remaining.delete(t.entry.id));
+ return [...mapped,...Array.from(remaining.values(),entry=>({id:'card:'+entry.id,entry,kind:'card' as const}))];
 }
 export const normalizedSceneAnswer=(value:string)=>value.normalize('NFKC').trim().toLowerCase().replace(/[.!?]+$/,'').replace(/\s+/g,' ');
 export function sceneAnswerMatches(target:SceneTarget,value:string){
+ if(target.kind==='card')return normalizedSceneAnswer(value)===normalizedSceneAnswer(target.entry.word);
  const accepted=[target.entry.word,...target.words];
  if(target.id==='eye')accepted.push('eyes');if(target.id==='ear')accepted.push('ears');
  if(target.id==='hand')accepted.push('hands');if(target.id==='arm')accepted.push('arms');
@@ -55,6 +71,16 @@ export function shuffledScene<T>(values:T[],random= Math.random):T[]{
  const out=[...values];for(let i=out.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[out[i],out[j]]=[out[j],out[i]];}return out;
 }
 export function sceneChoices(target:SceneTarget,targets:SceneTarget[]){
- const others=shuffledScene(targets.filter(t=>t.id!==target.id && normalizedSceneAnswer(t.entry.word)!==normalizedSceneAnswer(target.entry.word)));
- return shuffledScene([target,...others.slice(0,3)]);
+ // Draw only the current question's distractors, even for categories with thousands of entries.
+ const candidates:SceneTarget[]=[target];
+ const glosses=new Set(target.entry.meaning.split(/[,;·/]/).map(s=>s.trim()).filter(Boolean));
+ for(const t of shuffledScene(targets)){
+  if(target.kind==='picture'&&target.lab&&t.kind==='picture'&&t.lab&&
+    [['rot','decay'],['power','electricity','energy'],['material','substance']].some(set=>set.includes(t.id)&&set.includes(target.id)))continue;
+  if(t.entry.meaning.split(/[,;·/]/).some(s=>glosses.has(s.trim())))continue;
+  if(candidates.some(c=>sceneAnswerMatches(c,t.entry.word)||sceneAnswerMatches(t,c.entry.word)))continue;
+  candidates.push(t);
+  if(candidates.length===4)break;
+ }
+ return shuffledScene(candidates);
 }

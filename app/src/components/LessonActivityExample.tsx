@@ -1,3 +1,4 @@
+import ExplorerCover from './dictionary/ExplorerCover';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GameThumbnail } from './GameBrowseCards';
@@ -151,6 +152,9 @@ export function LessonActivityExample({ block, cards, gameMatch, phonicsMatch, s
   } else if (layout) {
     actual = layout === 'word' && !!cards.length;
     picture = <CanvasSlideView slide={canvasExample(layout, theme, title, first)} className="pointer-events-none" />;
+  } else if (kind === 'wordExplorer') {
+    return <><div className={'activity-example '+(large?'activity-example-large':'')}><ExplorerCover/></div>
+      <small className="activity-description">{t('dictionaryScene.cardsOnly')}</small></>;
   } else if (kind === 'wordshow' || kind === 'study') {
     actual = cards.length > 0;
     next = actual ? undefined : 'needWords';
