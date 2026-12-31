@@ -1,6 +1,6 @@
 import {PartyLobby,type PartyLibrary} from './PartyLobby'
 import {lazy,Suspense} from 'react'
-import type {HostQuestion} from '../lib/partyVillage'
+import {villageTurn,type HostQuestion} from '../lib/partyVillage'
 import {linkedSeat} from '../lib/villageRemote'
 import type {Guest} from './arcade/Village'
 import {useItemBoard} from '../lib/itemRaceLive'
@@ -338,6 +338,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
       setStartLocal(started)
       setNow(started)
       setFormation(null)
+      setVillageRoom(null)
       setPeek(false)
       history?.clear()
       ping()
@@ -473,16 +474,26 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   }
 
   const village=(qs[0] as HostQuestion|undefined)?.villagePlan
+  const villageFirst=!!village&&(qs[0] as HostQuestion).partyPlan?.[0].villageAt===0
+  const villageDue=!!village&&!preview&&villageTurn(phase,qIndex,current)
+  const upcoming=gameOf(qs[qIndex+1])
   async function openVillage(){
     if(!session||busy||!village)return
-    const ids=players.map(p=>p.id)
-    if(!ids.length||ids.length>32)return
+    if(!players.length||players.length>32)return
     setBusy(true)
     setError(null)
     try{
-      const {data,error}=await supabase.from('live_players').select('id,token,nickname').eq('session_id',session.id).in('id',ids).order('joined_at').order('id')
-      if(error||data?.length!==ids.length||data.some(row=>!row.token))throw Error()
-      const lastGame=gameOf(qs[qs.length-1])
+      // Close entry before reading the roster. Index -1 leaves question 0 for
+      // live_start_match and keeps every phone on its existing join token.
+      if(phase==='lobby'){
+        const waiting=await liveHostSet(session.id,'leaderboard',-1)
+        setSession(waiting)
+        ping()
+        void refresh(session.id)
+      }
+      const {data,error}=await supabase.from('live_players').select('id,token,nickname').eq('session_id',session.id).order('joined_at').order('id')
+      if(error||!data?.length||data.length>32||data.some(row=>!row.token))throw Error()
+      const lastGame=gameOf(current)
       const last=lastGame&&session.party_matches?.[lastGame]
       const guests=await Promise.all(data.map(async row=>({
         nickname:row.nickname,ticket:await linkedSeat(row.token),team:last?.teams[row.id]
@@ -502,29 +513,39 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
     'flex items-center gap-2 rounded-full bg-warm-yellow px-7 py-3 text-[clamp(16px,1.6cqw,26px)] font-bold text-deep-navy shadow-lg transition-transform hover:scale-[1.03] disabled:opacity-50';
 
   const forming=formation==null?undefined:gameOf(qs[formation])
-  if(session&&forming&&(phase==='lobby'||phase==='leaderboard'))return <PartyFormation
+  const formationPanel=session&&forming&&(phase==='lobby'||phase==='leaderboard')?<PartyFormation
     itemRace={forming==='race'&&formation!=null&&qs[formation]?.round?.includes(marker)}
     key={session.id+forming} game={forming} players={players} busy={busy} error={error}
     previous={session.party_matches?.[forming==='quiz'?'race':'quiz']}
-    cancel={()=>{setFormation(null);setError(null)}} start={startMatch}/>
+    cancel={()=>{setFormation(null);setError(null)}} start={startMatch}/>:null
+  if(formationPanel&&!villageRoom)return formationPanel
   if (!session || (phase==='lobby' && roundIntro==null)) return (
     <PartyLobby library={library} quizConfig={quizConfig} questions={questions} title={title} busy={busy} preview={preview}
       speedBonus={speedBonus} error={error} start={start} session={session} players={players}
-      qr={qr} next={next} end={endContest} kick={kick}/>
+      qr={qr} next={villageFirst?openVillage:next} end={endContest} kick={kick}/>
   )
-  if(village&&villageRoom?.id===session.id&&phase==='final'){
+  if(villageDue&&qIndex===-1&&!villageRoom){
+    return <div className="party"><section className="party-panel">
+      <h2>영어 마을 대작전</h2>
+      {error&&<p role="alert">{error}</p>}
+      <button className="party-start" disabled={busy||!players.length} onClick={openVillage}>{busy?'마을 준비 중…':'마을 입장'}</button>
+      <button disabled={busy} onClick={endContest}>{t('liveQuiz.end')}</button>
+    </section></div>
+  }
+  if(village&&villageRoom?.id===session.id&&villageDue){
     const guests=villageRoom.guests
-    return <div style={{height:'90dvh',display:'flex',flexDirection:'column'}}>
+    return <>{formationPanel}<div style={{height:'90dvh',display:formationPanel?'none':'flex',flexDirection:'column'}}>
       <div className="flex items-center justify-between bg-deep-navy px-4 py-2 text-white">
         <b>영어 마을 대작전 · {village.name} · {guests.length}명</b>
         {error&&<span role="alert">{error}</span>}
+        {upcoming&&<button className="rounded-full bg-warm-yellow px-4 py-2 font-bold text-deep-navy"
+          disabled={busy} onClick={next}>다음 게임 · {gameNames[upcoming]} →</button>}
         <button disabled={busy} onClick={endContest}>대회 끝내기</button>
       </div>
       <Suspense fallback={<p>마을 준비 중…</p>}><LinkedVillage plan={{...village,humans:guests.length}} game="villageQr" guests={guests} present/></Suspense>
-    </div>
+    </div></>
   }
   const party=gameOf(qs[0])
-  const upcoming=gameOf(qs[qIndex+1])
   const afterReveal=party?(!upcoming?'종합 순위 보기':upcoming===gameOf(current)?'다음 문제':'중간 순위 보기'):t('liveQuiz.showRanking')
 
   const header = (
@@ -586,7 +607,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
       const games=[...new Set(qs.map(gameOf))].filter(g=>g!=null)
       const subtotals=games.map(g=>new Map(liveRanking(players,answers.filter(a=>gameOf(qs[a.q_index])===g)).map(row=>[row.player.id,row.score])))
       return <div className="party">
-        <h2>{board&&games.length===1?'아이템전 결과':phase==='final'&&!village?'종합 순위':'중간 순위'}</h2>
+        <h2>{board&&games.length===1?'아이템전 결과':phase==='final'&&!villageDue?'종합 순위':'중간 순위'}</h2>
         <section className="party-panel">
           <div style={{maxHeight:'44vh',overflow:'auto'}}>
             {board&&<table className="party-results">
@@ -625,8 +646,8 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
           </div>
           {preview&&<p>실제 경기에서는 참가자별 점수를 합산해요.</p>}
           {error&&<p role="alert">{error}</p>}
-          {phase==='final'&&village&&!preview&&<button className="party-start" disabled={busy||!players.length||players.length>32} onClick={openVillage}>같은 참가자로 영어 마을 시작 →</button>}
-          {phase==='final'?<button className={village?'':'party-start'} disabled={busy} onClick={endContest}>{t('liveQuiz.end')}</button>:
+          {villageDue&&<button className="party-start" disabled={busy||!players.length||players.length>32} onClick={openVillage}>같은 참가자로 영어 마을 시작 →</button>}
+          {phase==='final'||villageDue?<button className={villageDue?'':'party-start'} disabled={busy} onClick={endContest}>{t('liveQuiz.end')}</button>:
             <button className="party-start" disabled={busy} onClick={next}>{upcoming&&gameNames[upcoming]} 경기 방식 선택 →</button>}
         </section>
       </div>

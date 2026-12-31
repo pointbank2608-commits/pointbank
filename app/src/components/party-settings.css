@@ -33,6 +33,10 @@
   .ps-heading button,summary,.ps-reset{font-size:.87em;color:#3059c6}
   .ps-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5em}
   .ps-tile{position:relative}
+  .ps-reorder-hint{font-size:.84em;color:#3457ae}
+  .ps-cover[data-movable=true]{touch-action:none;cursor:grab;user-select:none;-webkit-touch-callout:none}
+  .ps-cover[data-dragging=true]{cursor:grabbing;box-shadow:0 8px 22px #14399555;outline:3px solid #ffc72c}
+  .ps-cover:focus-visible{outline:3px solid #144ec5;outline-offset:3px}
   .ps-cover{width:100%;padding:0 0 .5em;background:white;border:2px solid #cfe0fa;overflow:hidden;font-size:.87em;white-space:nowrap}
   .ps-cover::before{display:block;content:'';height:clamp(60px,11dvh,115px);margin-bottom:.48em;background:url('/live-party/party-games.webp') left 35%/201% auto}
   .race .ps-cover::before{background-position:right 35%}

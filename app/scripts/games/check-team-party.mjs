@@ -96,19 +96,64 @@ try {
   for(let i=0;i<80;i++)await join(i)
   await assert.rejects(join(80),/full/)
   await start(0,solo(await rows('select * from live_players')))
-  const again=async list=>{
+  const again=async (list,villageFirst=false)=>{
     await db.exec("update live_sessions set phase='lobby',q_index=-1,party_matches='{}';delete from live_players")
     await rows("update live_sessions set questions=$1::jsonb",[JSON.stringify(list)])
     await join(1)
     const [p]=await rows('select * from live_players')
-    await start(0,solo([p]))
+    if(villageFirst)await rows("select live_host_set(id,'leaderboard',-1) from live_sessions")
+    else await start(0,solo([p]))
     return p
   }
+  const advance=i=>rows("select (live_host_set(id,'question',$1)).phase from live_sessions",[i])
+  const expire=()=>db.exec("update live_sessions set questions=jsonb_set(questions,array[q_index::text,'raceEndsAt'],'1'::jsonb)")
+  // Play every order on one student token, including a village before the
+  // first scored question, and a timed race inserting extra questions.
+  const {createJiti}=await import('jiti')
+  const load=createJiti(import.meta.url,{fsCache:false})
+  const {arrangeParty,partyOrder,attachVillage,villageTurn,timeText}=load('../../src/lib/partyVillage.ts')
+  const {prepareSeries,gameOf,initialPlan}=load('../../src/lib/liveParty.ts')
+  const old=initialPlan.map(o=>({...o,village:true}))
+  assert.deepEqual(partyOrder(old),['quiz','race','village'])
+  const samples=new Map([['current',[0,1].map(id=>({id:String(id),kind:'choice',prompt:'test'+id,choices:['x','y'],correctIndex:1}))]])
+  const village={mode:0,word:[{rows:[['a','b']]}],rounds:1}
+  for(const at of [0,1,2])for(const backwards of [true,false])for(const timedRace of [true,false]){
+    const order=backwards?['race','quiz']:['quiz','race']
+    order.splice(at,0,'village')
+    const plan=arrangeParty(initialPlan.map(o=>o.game==='race'&&timedRace?{...o,raceSeconds:60}:o),order)
+    assert.deepEqual(partyOrder(JSON.parse(JSON.stringify(plan))),order)
+    const list=attachVillage(prepareSeries(plan,samples),plan,village)
+    const detail=timeText(list,village).split(' · ')[1]
+    assert.deepEqual(detail.split(' / ').map(s=>s.startsWith('영어')?'village':s.startsWith('3D')?'race':'quiz'),order)
+    const user=await again(list,at===0)
+    const seen=[]
+    let st=await state(user)
+    if(at===0){
+      assert.equal(st.question,null)
+      assert(villageTurn(st.phase,st.q_index,st.question))
+      seen.push('village')
+      await start(0,solo([user]))
+    }
+    for(let game=0;game<2;game++){
+      st=await state(user)
+      const kind=gameOf(st.question)
+      seen.push(kind)
+      await vote(user,st.q_index,1)
+      await advance(st.q_index+1)
+      st=await state(user)
+      assert.equal(gameOf(st.question),kind)
+      if(timedRace&&kind==='race')await expire()
+      await rows("select live_host_set(id,$1,q_index) from live_sessions",[game?'final':'leaderboard'])
+      st=await state(user)
+      if(villageTurn(st.phase,st.q_index,st.question))seen.push('village')
+      if(!game)await start(st.q_index+1,solo([user]))
+    }
+    assert.deepEqual(seen,order)
+  }
+  console.log('PASS: all six game orders, fixed and timed racing, same student token and saved order')
   const gate={round:'3D 레이싱 · 1/1',kind:'choice',seconds:0,prompt:'sun',choices:['해','달'],correctIndex:0}
   const quiz={...gate,round:'보카 대회 · 1/1'}
   const timed={...gate,round:'3D 레이싱 · 시간제 · 아이템전',raceGate:1,raceSeconds:60,racePool:[gate,{...gate,prompt:'moon',correctIndex:1}]}
-  const advance=i=>rows("select (live_host_set(id,'question',$1)).phase from live_sessions",[i])
-  const expire=()=>db.exec("update live_sessions set questions=jsonb_set(questions,array[q_index::text,'raceEndsAt'],'1'::jsonb)")
   const wait=()=>db.exec("update live_sessions set q_started_at=now()-interval '2 hours'")
   let p=await again([gate])
   await wait()

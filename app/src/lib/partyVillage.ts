@@ -2,10 +2,31 @@ import type {LiveQuestion} from './types'
 import type {VillagePlan} from './lessonArcade'
 import type {convert} from './partyMaterials'
 import {marker,finishMs} from './itemRace'
-import {gameOf,gameNames,type Plan} from './liveParty'
+import {gameOf,gameNames,type Game,type Plan} from './liveParty'
 
 export const villageMarker=' · 다음은 영어 마을'
 export type HostQuestion=LiveQuestion & {partyPlan?:Plan[];villagePlan?:VillagePlan}
+
+export type PartyGame=Game|'village'
+
+// Only the scored games own question rows. Old sets always played village last.
+export function partyOrder(plan:Plan[]):PartyGame[]{
+ const order:PartyGame[]=plan.map(p=>p.game)
+ if(plan[0]?.village)order.splice(plan[0].villageAt??order.length,0,'village')
+ return order
+}
+
+export function arrangeParty(options:Plan[],order:PartyGame[]):Plan[]{
+ const at=order.indexOf('village')
+ return order.filter(game=>game!=='village').map(game=>({
+   ...options.find(p=>p.game===game)!,village:at>=0,villageAt:at>=0?at:undefined
+ }))
+}
+
+export function villageTurn(phase:string|null,index:number,question?:Pick<LiveQuestion,'round'>|null){
+ return (phase==='leaderboard'&&index===-1)||
+   ((phase==='leaderboard'||phase==='final')&&!!question?.round?.endsWith(villageMarker))
+}
 
 // Keep the selected material in the teacher's session snapshot. live_state
 // exposes only the round label, never this pack or the host's configuration.
@@ -32,8 +53,11 @@ export function makeVillage(plan:Plan,pack:ReturnType<typeof convert>|undefined,
 }
 
 export function attachVillage(series:LiveQuestion[],plan:Plan[],village?:VillagePlan):HostQuestion[]{
+ const at=plan[0]?.villageAt??plan.length
+ const previous=plan[at-1]?.game
+ const boundary=previous?series.findLastIndex(q=>gameOf(q)===previous):-1
  return series.map((q,i)=>({...q,...(i===0?{partyPlan:plan,villagePlan:village}:{}),
-   ...(village&&i===series.length-1?{round:q.round+villageMarker}:{})}))
+   ...(village&&i===boundary?{round:q.round+villageMarker}:{})}))
 }
 
 export function timeText(series:LiveQuestion[],village?:VillagePlan,size=4){
@@ -46,7 +70,8 @@ export function timeText(series:LiveQuestion[],village?:VillagePlan,size=4){
  function format(seconds:number){
    return (seconds>=60?Math.floor(seconds/60)+'분 ':'')+(seconds%60?seconds%60+'초':'')
  }
- for(const game of ['quiz','race'] as const){
+ for(const game of new Set(series.map(gameOf))){
+   if(!game)continue
    const rows=series.filter(q=>gameOf(q)===game)
    if(!rows.length)continue
    if(game==='race'&&rows[0].raceSeconds)add(gameNames[game],rows[0].raceSeconds)
@@ -71,7 +96,9 @@ export function timeText(series:LiveQuestion[],village?:VillagePlan,size=4){
    const rules=village.rewards
    const perPlayer=Math.max(0,moves*(actors-1)/actors-1)
    const draws=rules?.draw===false?0:actors*Math.floor(perPlayer*(rules?.streak===false ? .7 : .8)/(rules?.threshold??5))
+   const at=(series[0] as HostQuestion|undefined)?.partyPlan?.[0].villageAt??parts.length
    add('영어 마을',Math.round((seconds+draws*2.95)/5)*5)
+   parts.splice(at,0,parts.pop()!)
  }
  return sum?'약 '+format(sum)+' · '+parts.join(' / '):'출제 자료를 선택하세요'
 }

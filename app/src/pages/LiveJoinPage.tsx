@@ -2,7 +2,7 @@ import {useDriverItems} from '../lib/itemRaceLive'
 import {marker} from '../lib/itemRace'
 import {gameOf} from '../lib/liveParty';
 import {linkedSeat} from '../lib/villageRemote'
-import {villageMarker} from '../lib/partyVillage'
+import {villageTurn} from '../lib/partyVillage'
 import VillageJoinPage from './VillageJoinPage'
 import DriverRace from '../components/DriverRace';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -115,7 +115,7 @@ export default function LiveJoinPage() {
   // 문제가 바뀌면 입력칸 비우기
   const itemMode=!!state?.question?.round?.includes(marker)&&gameOf(state.question)==='race'&&state.phase!=='ended'
   const kart=useDriverItems(token,itemMode)
-  const waitingVillage=state?.phase==='final'&&state.question?.round?.endsWith(villageMarker)
+  const waitingVillage=!!state&&villageTurn(state.phase,state.q_index,state.question)
   const [ticket,setTicket]=useState('')
   useEffect(()=>{
     let live=true
@@ -279,6 +279,11 @@ export default function LiveJoinPage() {
         </div>
       </div>
     );
+  }
+
+  if(waitingVillage&&!q){
+    const waiting=<div className={shell}><p className={center}>곧 영어 마을로 이동해요. 이 화면에서 기다려 주세요.</p></div>
+    return ticket?<VillageJoinPage ticket={ticket} waiting={waiting}/>:waiting
   }
 
   if (state.phase === 'lobby' || !q) {

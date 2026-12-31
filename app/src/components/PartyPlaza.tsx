@@ -11,11 +11,11 @@ import './party-plaza.css'
 const palette=['#ff3039','#1880fe','#ffb400','#7651f4','#00b97a','#ff52ad','#ff7417','#9cd923','#17cfe7','#cbd6e5']
 type Props={
   session:LiveSession|null;qr:string|null;players:LivePlayer[];busy:boolean;preview:boolean
-  village?:VillagePlan;toggleVillage:()=>void;ready:boolean;error:string|null;cards:{game:Game;count:number;time:number;label:string;minutes?:number;noLimit?:boolean}[]
+  villageAt?:number;village?:VillagePlan;toggleVillage:()=>void;ready:boolean;error:string|null;cards:{game:Game;count:number;time:number;label:string;minutes?:number;noLimit?:boolean}[]
   next:()=>void;end:()=>void;kick:(player:LivePlayer)=>void;settings:(game?:Game)=>void;openRoom:()=>void
 }
 
-export default function PartyPlaza({session,qr,players,busy,preview,village,toggleVillage,ready,error,cards,next,end,kick,settings,openRoom}:Props){
+export default function PartyPlaza({session,qr,players,busy,preview,village,villageAt,toggleVillage,ready,error,cards,next,end,kick,settings,openRoom}:Props){
   const workspace=useGameWorkspace()
   const presenting=usePresenting()
   const sound=useGameSoundOn()
@@ -42,6 +42,8 @@ export default function PartyPlaza({session,qr,players,busy,preview,village,togg
   }
   const seats=Math.max(10,players.length)
   const capacity=village||cards.some(c=>c.game==='race')?32:80
+  const route:(Props['cards'][number]|null)[]=[...cards]
+  route.splice(village?villageAt??cards.length:cards.length,0,null)
   const board=<div className={'cb-plaza'+(standalone?' live':'')}>
     <div className="pl-surface">
       <header>
@@ -77,17 +79,12 @@ export default function PartyPlaza({session,qr,players,busy,preview,village,togg
             </section>
             <section className="partyDesk">
               <div className="pl-route" aria-label="오늘의 게임 순서">
-                {cards.map(({game,label,count,time,minutes,noLimit},i)=><button type="button" key={game} className={'routeItem '+game}
-                  disabled={busy} aria-label={gameNames[game]+' 설정 열기'} onClick={()=>settings(game)}>
-                  <span className="gameArt" aria-hidden="true"/>
-                  <i>{i+1}</i>
-                  <span className="gameInfo"><b>{gameNames[game]}</b><span title={label}>{label}</span><small>{minutes?minutes+'분 경기':count+'문제'} · {noLimit?'문제당 무제한':time?time+'초':'문제별'}</small></span>
-                </button>)}
-                <button type="button" className="routeItem village" aria-pressed={!!village}
+                {route.map((card,i)=>{
+                  if(!card)return <button key="village" type="button" className="routeItem village" aria-pressed={!!village}
                   aria-label={village?'영어 마을 대작전 빼기':'영어 마을 대작전 추가'}
                   disabled={busy||preview||(!village&&players.length>32)} onClick={toggleVillage}>
                   <span className="gameArt" aria-hidden="true"/>
-                  <i aria-hidden="true">{village?cards.length+1:'＋'}</i>
+                  <i aria-hidden="true">{village?i+1:'＋'}</i>
                   <span className="gameInfo">
                     <b>영어 마을 대작전</b>
                     <span title={village?.name}>{village?village.name:preview?'QR 대회에서 추가':'개인전 · 팀전'}</span>
@@ -95,6 +92,14 @@ export default function PartyPlaza({session,qr,players,busy,preview,village,togg
                       preview||players.length>32?'최대 32명':'＋ 게임 추가 · 최대 32명'}</small>
                   </span>
                 </button>
+                  const {game,label,count,time,minutes,noLimit}=card
+                  return <button type="button" key={game} className={'routeItem '+game}
+                  disabled={busy} aria-label={gameNames[game]+' 설정 열기'} onClick={()=>settings(game)}>
+                  <span className="gameArt" aria-hidden="true"/>
+                  <i>{i+1}</i>
+                  <span className="gameInfo"><b>{gameNames[game]}</b><span title={label}>{label}</span><small>{minutes?minutes+'분 경기':count+'문제'} · {noLimit?'문제당 무제한':time?time+'초':'문제별'}</small></span>
+                </button>
+                })}
               </div>
               <section className="guestPanel">
                 <div className="line"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8M18 14q4 1 4 7"/></svg>참가자 <span className="pl-joined" aria-live="polite">{players.length} / {capacity}</span></h2>
@@ -113,7 +118,7 @@ export default function PartyPlaza({session,qr,players,busy,preview,village,togg
               </section>
               <div className="partyActions">
                 <button className="pl-setup" disabled={busy} onClick={()=>settings()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="6" r="2.5"/><circle cx="14" cy="17" r="2.5"/></svg>게임 설정</button>
-                <button className="pl-go" disabled={busy||!session||(!preview&&!players.length)||players.length>capacity} onClick={next}>{players.length>capacity?capacity+'명까지 참여 가능':session&&(preview||players.length)?(preview?'게임 시작':'개인전 · 팀전 선택'):'입장 대기 중'}</button>
+                <button className="pl-go" disabled={busy||!session||(!preview&&!players.length)||players.length>capacity} onClick={next}>{players.length>capacity?capacity+'명까지 참여 가능':session&&(preview||players.length)?(preview?'게임 시작':village&&villageAt===0?'영어 마을 시작':'개인전 · 팀전 선택'):'입장 대기 중'}</button>
               </div>
             </section>
           </div>

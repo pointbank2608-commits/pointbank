@@ -4,7 +4,8 @@ import type {LivePlayer,LiveSession} from '../lib/liveQuiz'
 import {convert} from '../lib/partyMaterials'
 import {listMyGrammar,type SavedGrammar} from '../lib/myGrammar'
 import {gameNames,gameOf,initialPlan,materialQuestions,prepareSeries,type Game,type Plan} from '../lib/liveParty'
-import {attachVillage,makeVillage,timeText,type HostQuestion} from '../lib/partyVillage'
+import PartyGamePicker from './PartyGamePicker'
+import {arrangeParty,partyOrder,type PartyGame,attachVillage,makeVillage,timeText,type HostQuestion} from '../lib/partyVillage'
 import './live-party.css'
 import RaceSettings from './RaceSettings'
 import PartyPlaza from './PartyPlaza'
@@ -43,10 +44,10 @@ function StepChoice({label,value,choices,shortcuts,unit,zero,change}:StepProps){
 }
 const counts=Array.from({length:20},(_,i)=>i+1)
 const times=[8,10,12,15,20,30,45,60]
-type Draft={mode:Game|'both';options:Plan[]}
+type Draft={order:PartyGame[];options:Plan[]}
 function draftFor(plan:Plan[]):Draft{
   return {
-    mode:plan.length===1?plan[0].game:'both',
+    order:partyOrder(plan),
     options:[...plan,...initialPlan.filter(p=>!plan.some(item=>item.game===p.game)).map(p=>({...p,source:plan[0].source,village:plan[0].village,villageCount:plan[0].villageCount,villageReview:plan[0].villageReview,villageDuels:plan[0].villageDuels,villageRewards:plan[0].villageRewards}))]
   }
 }
@@ -63,8 +64,7 @@ export function PartyLobby(props:LobbyProps){
   useEffect(()=>{if(restored)setApplied(restored)},[restored])
   const [draft,setDraft]=useState<Draft|null>(null)
   // Keep both configurations while switching modes. Only selected games may be saved or played.
-  const plan=useMemo(()=>!draft?applied:draft.mode==='both'?draft.options:
-    draft.options.filter(p=>p.game===draft.mode),[draft,applied])
+  const plan=useMemo(()=>!draft?applied:arrangeParty(draft.options,draft.order),[draft,applied])
   const [saved,setSaved]=useState<SavedGrammar[]>([])
   const [message,setMessage]=useState('')
   const key='classbank:party:v1:'+library?.academy+':'+library?.owner
@@ -133,7 +133,7 @@ export function PartyLobby(props:LobbyProps){
     catch{setMessage('이 기기에서 저장할 수 없어요.')}
   }
   function openSettings(options:Plan[]){
-    setFocus(options[0].game)
+    setFocus(partyOrder(options)[0])
     setEditing(false)
     setDraftSound(sound)
     setDraft(draftFor(options))
@@ -146,7 +146,7 @@ export function PartyLobby(props:LobbyProps){
   const activeVillage=(active[0] as HostQuestion|undefined)?.villagePlan
   async function toggleVillage(){
     if(busy||props.preview)return
-    const options=applied.map(p=>({...p,village:!activeVillage}))
+    const options=applied.map(p=>({...p,village:!activeVillage,villageAt:undefined}))
     // A restored room can predate shared materials. Let the teacher resolve
     // different or unavailable sources before changing the live question set.
     const updated=buildSeries(options)
@@ -158,17 +158,17 @@ export function PartyLobby(props:LobbyProps){
     if(session&&!await start(updated))return
     setApplied(options)
   }
-  function choose(game:Game|'village'){
+  function choose(game:PartyGame){
     if(!draft)return
-    if(game==='village'){
-      if(!plan[0].village)shared({village:true})
-    }else if(!plan.some(p=>p.game===game))edit({mode:'both'})
+    if(!draft.order.includes(game))edit({order:[...draft.order,game]})
     setFocus(game)
   }
-  function remove(game:Game|'village'){
-    if(game==='village')shared({village:false})
-    else edit({mode:plan.find(p=>p.game!==game)!.game})
-    if(focus===game)setFocus(plan.find(p=>p.game!==game)!.game)
+  function remove(game:PartyGame){
+    if(!draft)return
+    const order=draft.order.filter(g=>g!==game)
+    if(!order.some(g=>g!=='village'))return
+    edit({order})
+    if(focus===game)setFocus(order[0])
   }
   useEffect(()=>{
     function show(event:Event){
@@ -198,31 +198,13 @@ export function PartyLobby(props:LobbyProps){
     return {game:g??'quiz' as const,label:(g==='race'?(rows[0]?.round?.includes(' · 아이템전')?'아이템전 · ':'스피드전 · '):'')+label(applied.find(p=>p.game===g)?.source??'current'),count:rows.length,time,minutes:(rows[0]?.raceSeconds??0)/60,noLimit:g==='race'&&rows[0]?.seconds===0}
   })
   return <>
-    <PartyPlaza {...props} cards={cards} village={activeVillage} toggleVillage={toggleVillage} ready={ready} settings={showSettings}
+    <PartyPlaza {...props} cards={cards} villageAt={applied[0].villageAt} village={activeVillage} toggleVillage={toggleVillage} ready={ready} settings={showSettings}
       openRoom={()=>void start(active,!!session)}/>
     <dialog className="cb-party-dialog" aria-label="게임 설정" ref={settings} onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>{setDraft(null);setEditing(false)}}>
       {draft&&<fieldset disabled={busy} className="ps-sheet">
         <div className="ps-main">
-          <div className="ps-heading">
-            <h2>게임 설정</h2>
-            {plan.length===2&&<button disabled={editing} onClick={()=>edit({options:[...plan].reverse()})}>⇄ 순서 바꾸기</button>}
-          </div>
-          <div className="ps-picks" role="group" aria-label="오늘의 게임">
-            {([...draft.options.map(p=>p.game),'village'] as const).map(game=>{
-              const last=game==='village'
-              const order=last?(plan[0].village?plan.length:-1):plan.findIndex(p=>p.game===game)
-              const selected=order>=0
-              const disabled=(last&&props.preview)||((last||game==='race')&&!selected&&props.players.length>32)
-              const name=last?'영어 마을 대작전':gameNames[game]
-              return <div key={game} className={'ps-tile '+game}>
-                <button className="ps-cover" aria-pressed={focus===game} disabled={editing||disabled}
-                  aria-label={name+(selected?' 설정':' 추가')} onClick={()=>choose(game)}>
-                  <span aria-hidden="true">{selected?order+1:'＋'}</span>{name}
-                </button>
-                {selected&&(last||plan.length>1)&&<button className="ps-remove" disabled={editing} aria-label={name+' 빼기'} onClick={()=>remove(game)}>−</button>}
-              </div>
-            })}
-          </div>
+          <PartyGamePicker order={draft.order} focus={focus} editing={editing||busy} preview={props.preview}
+            players={props.players.length} choose={choose} remove={remove} reorder={order=>edit({order})}/>
           <p>{props.preview?'마을은 QR 대회에서 추가할 수 있어요.':props.players.length>32?'32명을 넘으면 보카 대회만 선택할 수 있어요.':
             plan[0].village?'QR 한 번으로 마을까지 · 최대 32명 · 마을 순위는 별도 집계':'보카 대회나 레이싱을 하나 이상 선택하세요. 마을은 최대 32명이에요.'}</p>
           <label className="ps-source">공통 출제 범위
@@ -240,7 +222,7 @@ export function PartyLobby(props:LobbyProps){
               <select disabled={editing} aria-label="내 게임 세트" value={selectedSet} onChange={e=>{
                 const item=sets.find(s=>s.name===e.target.value)
                 setSelectedSet(e.target.value);setSetName(e.target.value)
-                if(item){setDraft(draftFor(item.plan));setFocus(item.plan[0].game)}
+                if(item){setDraft(draftFor(item.plan));setFocus(partyOrder(item.plan)[0])}
               }}><option value="">세트 불러오기</option>{sets.map(s=><option key={s.name}>{s.name}</option>)}</select>
               <input aria-label="세트 이름" placeholder="세트 이름" maxLength={40} value={setName} onChange={e=>setSetName(e.target.value)}/>
               <button disabled={!ready||!setName.trim()} onClick={()=>{
@@ -259,7 +241,7 @@ export function PartyLobby(props:LobbyProps){
             const total=rows[0]?.racePool?.length??rows.length
             const current=common==='current'?props.quizConfig?.liveContestRounds:undefined
             return <section key={game} aria-label={gameNames[game]}>
-              <h3><i>{plan.findIndex(p=>p.game===game)+1}</i>{gameNames[game]}<small>{total}문제 {raceSeconds?'순환':'출제'}</small></h3>
+              <h3><i>{draft.order.indexOf(game)+1}</i>{gameNames[game]}<small>{total}문제 {raceSeconds?'순환':'출제'}</small></h3>
               {game==='race'&&<RaceSettings timed={!!raceSeconds} value={items} onChange={items=>update('race',{items})}/>}
               {game==='quiz'&&(rounds||edits)?
                 <button className="ps-reset" disabled={editing} onClick={()=>{if(!edits||confirm('편집한 문제를 초기화할까요?'))update(game,{rounds:undefined,edits:undefined,count:4,seconds:0})}}>빠른 설정으로 초기화</button>:
@@ -298,7 +280,7 @@ export function PartyLobby(props:LobbyProps){
             </section>
           })}
           {focus==='village'&&plan[0].village&&<section aria-label="영어 마을 대작전">
-            <h3><i>{plan.length+1}</i>영어 마을 대작전<small>{village&&(village.questionCount??village.rounds*5)+'문제 · '}시작 전 팀 선택</small></h3>
+            <h3><i>{draft.order.indexOf('village')+1}</i>영어 마을 대작전<small>{village&&(village.questionCount??village.rounds*5)+'문제 · '}시작 전 팀 선택</small></h3>
             {village?<><StepChoice label="1인당" value={plan[0].villageCount||0}
               choices={[5,10,15,20,30].filter(n=>!village.word.length||n<=village.word[0].rows.length)}
               shortcuts={[5,10,15]} unit="" zero={village.mode===0?'전체':'기본'} change={villageCount=>shared({villageCount})}/>
