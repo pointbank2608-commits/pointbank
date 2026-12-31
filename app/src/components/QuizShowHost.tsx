@@ -1,5 +1,6 @@
 import {PartyLobby,type PartyLibrary} from './PartyLobby'
-import {lazy,Suspense} from 'react'
+import {usePartyPause} from './PartyPause'
+import {lazy,Suspense,useEffect} from 'react'
 import {villageTurn,type HostQuestion} from '../lib/partyVillage'
 import {linkedSeat} from '../lib/villageRemote'
 import type {Guest} from './arcade/Village'
@@ -123,7 +124,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   const clock = preview ? historyClock : liveClock;
   const channelRef = useRef<RealtimeChannel | null>(null);
   const phase: LivePhase | null = session?.phase ?? null;
-  const pauseLocked = !preview && (phase === 'question' || busy);
+  const pauseLocked = !preview && (phase === 'question' || !!villageRoom || busy);
   useGameHistoryEffect(() => {
     if (!pauseLocked || !setPauseLocked) return;
     setPauseLocked(true);
@@ -201,18 +202,53 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   }, [session?.id], false, "app/src/components/QuizShowHost.tsx:effect4");
 
   useGameHistoryEffect(() => {
-    if (!session || preview || session.phase!=='lobby') return;
+    if (!session || preview) return;
     let active=true;
     void QRCode.toDataURL(liveJoinUrl(session.code), { margin: 2, width: 480, errorCorrectionLevel: 'M' }).then(result=>{if(active)setQr(result)});
     return ()=>{active=false};
-  }, [session?.code, session], false, "app/src/components/QuizShowHost.tsx:effect5");
+  }, [session?.code,preview], false, "app/src/components/QuizShowHost.tsx:effect5");
+
+  const inVillage=!!villageRoom&&villageRoom.id===session?.id
+  const {controls,frozen,working}=usePartyPause({
+    room:preview?null:session,players,qr,busy,
+    playing:formation==null&&(phase==='question'||phase==='reveal'||inVillage),
+    apply(row,serverTime){
+      setSession(row)
+      if(row.phase==='question'){
+        const at=Date.now()
+        setStartLocal(at+Date.parse(row.q_started_at!)-serverTime)
+        setNow(at)
+      }
+      ping()
+      void refresh(row.id)
+    }
+  })
+  // A teacher-approved transfer rotates the live ticket, keeping the same
+  // seat order and board. Only the per-device channels need to reconnect.
+  useEffect(()=>{
+    if(!session||!inVillage||!session.seat_version)return
+    let disposed=false
+    let retry:ReturnType<typeof setTimeout>
+    async function relink(id:string){
+      const {data,error}=await supabase.from('live_players').select('id,token').eq('session_id',id)
+      if(disposed)return
+      if(error||!data){
+        retry=setTimeout(()=>void relink(id),2000)
+        return
+      }
+      const tickets=new Map(await Promise.all(data.map(async p=>[p.id,await linkedSeat(p.token)] as const)))
+      if(!disposed)setVillageRoom(room=>room&&room.id===id?{id,guests:room.guests.map(g=>({...g,ticket:tickets.get(g.id)??g.ticket}))}:room)
+    }
+    void relink(session.id)
+    return ()=>{disposed=true;clearTimeout(retry)}
+  },[session?.id,session?.seat_version,inVillage])
 
   // 문제 타이머
   useGameHistoryEffect(() => {
-    if (phase !== 'question') return;
+    if (phase !== 'question'||frozen) return;
     const id = clock.setInterval(() => setNow(preview ? historyClock.dateNow() : Date.now()), 250);
     return () => clock.clearInterval(id);
-  }, [phase, clock, preview], false, "app/src/components/QuizShowHost.tsx:effect6");
+  }, [phase, clock, preview,frozen], false, "app/src/components/QuizShowHost.tsx:effect6");
 
   function ping() {
     void channelRef.current?.send({ type: 'broadcast', event: 'state', payload: {} });
@@ -347,7 +383,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   }
 
   function next() {
-    if (!session) return;
+    if (!session||frozen||working) return;
     if (gameOf(qs[0])) {
       const step=nextPartyStep(qs,qIndex,session.phase,raceOver)
       if(!preview&&step.phase==='question'&&(phase==='lobby'||phase==='leaderboard')){
@@ -382,7 +418,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
     current.raceEndsAt+(Number.isFinite(serverStart)&&startLocal!=null?startLocal-serverStart:0)
   const raceTime=raceClock({seconds:secs,raceEndsAt:deadline},startLocal??now,now)
   const raceOver=racing&&raceTime.left===0
-  const gateKey=session?.id+'-'+qIndex+'-'+session?.q_started_at
+  const gateKey=session?.id+'-'+qIndex
   const remaining =
     phase === 'question' && startLocal != null && current?.kind !== 'buzzer'
       ? Math.min(secs, Math.max(0, Math.ceil(secs - (now - startLocal) / 1000)))
@@ -392,14 +428,14 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   const finishGate = racing && !current?.raceSeconds && gameOf(qs[qIndex+1])!=='race'
   const enableAudio=useGameSoundOn()
   const itemMode=racing&&current?.round?.includes(marker)
-  const board=useItemBoard(session,players,answers,!!(itemMode&&passed&&finishGate),!!preview,deadline)
+  const board=useItemBoard(session,players,answers,!!(itemMode&&passed&&finishGate),!!preview,deadline,frozen)
   useGameHistoryEffect(()=>{
-    if(!passed || busy || error || !session) return
+    if(!passed || busy || error || !session || frozen || working) return
     // Give the last kart time to cross. Stable dependencies keep polling
     // and clock ticks from repeatedly postponing the same transition.
     const timer=clock.setTimeout(next,raceOver?0:finishGate?(itemMode?finishMs+400:1250):650)
     return ()=>clock.clearTimeout(timer)
-  },[passed,busy,error,session?.id,qIndex,phase,finishGate,raceOver,clock],false,'quizshow-race-gate')
+  },[passed,busy,error,session?.id,qIndex,phase,finishGate,raceOver,clock,frozen,working],false,'quizshow-race-gate')
   // 듣기 라운드: 문제가 열릴 때 한 번 읽어 준다(다시 듣기 버튼도 있음)
   useGameHistoryEffect(() => {
     if (phase === 'question' && current?.style === 'listen' && current.speak) {
@@ -412,8 +448,8 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   // ---- 소리(칠판에서만 — 학생 휴대폰에는 안 난다) ----
   const sfx = useGameSfx('quizshow');
   useBgm(sfx.lobby, phase === 'lobby' && roundIntro == null, 0.3);
-  useBgm(sfx.bgm, !racing && phase === 'question', 0.18);
-  useBgm('/live-party/turbo-bay.mp3', racing && (phase === 'question' || phase === 'reveal'), 0.2);
+  useBgm(sfx.bgm, !frozen && !racing && phase === 'question', 0.18);
+  useBgm('/live-party/turbo-bay.mp3', !frozen && racing && (phase === 'question' || phase === 'reveal'), 0.2);
   const playerCount = players.length;
   const prevPlayers = useRef(playerCount);
   useGameHistoryEffect(() => {
@@ -496,7 +532,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
       const lastGame=gameOf(current)
       const last=lastGame&&session.party_matches?.[lastGame]
       const guests=await Promise.all(data.map(async row=>({
-        nickname:row.nickname,ticket:await linkedSeat(row.token),team:last?.teams[row.id]
+        id:row.id,nickname:row.nickname,ticket:await linkedSeat(row.token),team:last?.teams[row.id]
       })))
       setVillageRoom({id:session.id,guests})
     }catch{setError('마을 입장 정보를 불러오지 못했어요. 참가자 1~32명과 연결 상태를 확인하고 다시 눌러 주세요.')}
@@ -518,9 +554,9 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
     key={session.id+forming} game={forming} players={players} busy={busy} error={error}
     previous={session.party_matches?.[forming==='quiz'?'race':'quiz']}
     cancel={()=>{setFormation(null);setError(null)}} start={startMatch}/>:null
-  if(formationPanel&&!villageRoom)return formationPanel
+  if(formationPanel&&!villageRoom)return <>{controls}{formationPanel}</>
   if (!session || (phase==='lobby' && roundIntro==null)) return (
-    <PartyLobby library={library} quizConfig={quizConfig} questions={questions} title={title} busy={busy} preview={preview}
+    <PartyLobby controls={controls} library={library} quizConfig={quizConfig} questions={questions} title={title} busy={busy} preview={preview}
       speedBonus={speedBonus} error={error} start={start} session={session} players={players}
       qr={qr} next={villageFirst?openVillage:next} end={endContest} kick={kick}/>
   )
@@ -537,12 +573,13 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
     return <>{formationPanel}<div style={{height:'90dvh',display:formationPanel?'none':'flex',flexDirection:'column'}}>
       <div className="flex items-center justify-between bg-deep-navy px-4 py-2 text-white">
         <b>영어 마을 대작전 · {village.name} · {guests.length}명</b>
+        {controls}
         {error&&<span role="alert">{error}</span>}
         {upcoming&&<button className="rounded-full bg-warm-yellow px-4 py-2 font-bold text-deep-navy"
           disabled={busy} onClick={next}>다음 게임 · {gameNames[upcoming]} →</button>}
         <button disabled={busy} onClick={endContest}>대회 끝내기</button>
       </div>
-      <Suspense fallback={<p>마을 준비 중…</p>}><LinkedVillage plan={{...village,humans:guests.length}} game="villageQr" guests={guests} present/></Suspense>
+      <Suspense fallback={<p>마을 준비 중…</p>}><LinkedVillage frozen={frozen} plan={{...village,humans:guests.length}} game="villageQr" guests={guests} present/></Suspense>
     </div></>
   }
   const party=gameOf(qs[0])
@@ -566,6 +603,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
         <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>group</span>
         {t('liveQuiz.participating', { count: players.length })}
       </span>
+      {controls}
       {racing&&phase==='question'&&raceTime.left!=null&&<b>경기 {clockText(raceTime.left)}</b>}
       {racing&&phase==='question'&&!secs&&!passed&&<button disabled={busy} onClick={()=>setSkippedGate(gateKey)}
         className="rounded-full bg-white px-4 py-2 font-bold text-deep-navy">{finishGate?'결승으로':'다음 관문'} →</button>}
@@ -609,6 +647,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
       return <div className="party">
         <h2>{board&&games.length===1?'아이템전 결과':phase==='final'&&!villageDue?'종합 순위':'중간 순위'}</h2>
         <section className="party-panel">
+          {controls}
           <div style={{maxHeight:'44vh',overflow:'auto'}}>
             {board&&<table className="party-results">
               <caption>아이템전 · 최종 주행 순위</caption>
@@ -728,7 +767,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   const revealed = phase === 'reveal';
   if(racing)return <div className={stage}>
     {header}
-    <PartyRace board={board&&{...board,sound:board.sound&&enableAudio}} session={session} players={players} answers={answers} deadline={deadline} remaining={raceTime.gate} preview={preview} passed={passed}/>
+    <PartyRace frozen={frozen} board={board&&{...board,sound:board.sound&&enableAudio&&!frozen}} session={session} players={players} answers={answers} deadline={deadline} remaining={raceTime.gate} preview={preview} passed={passed}/>
     {error&&footer('다시 연결','refresh')}
   </div>
   const counts = (current.choices ?? ['O', 'X']).map((_, i) => currentAnswers.filter((a) => a.choice === i).length);

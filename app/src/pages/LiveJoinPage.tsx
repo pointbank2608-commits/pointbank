@@ -1,3 +1,5 @@
+import {usePauseClock} from '../components/PartyPause'
+import {lastLiveRoom,rememberLiveToken} from '../lib/liveQuiz'
 import {useDriverItems} from '../lib/itemRaceLive'
 import {marker} from '../lib/itemRace'
 import {gameOf} from '../lib/liveParty';
@@ -27,7 +29,7 @@ import { liveChoiceLabel } from '../lib/liveQuiz';
  * 대회 퀴즈쇼 — 학생 휴대폰 화면(/join, /join/:code). 로그인 없이 입장 번호 + 닉네임만.
  * 화면은 선생님 칠판을 따라간다: 방송(broadcast) 신호가 오면 바로 서버에 묻는다. 신호를 놓칠 때를 대비한
  * 예비 폴링은 방송 연결이 살아 있으면 10초, 끊겼거나 다시 붙는 중이면 2초(동시 대회가 많아도 서버가 버티게).
- * 창이 꺼져도 같은 휴대폰이면 저장해 둔 열쇠로, 다른 브라우저면 같은 닉네임으로 다시 들어와 점수가 이어진다(032).
+ * 창이 꺼져도 같은 휴대폰이면 저장해 둔 열쇠로, 다른 브라우저면 선생님 승인으로 점수가 이어진다.
  * 이름은 닉네임만 받는다(개인정보를 남기지 않게) — 선생님이 칠판에서 부적절한 닉네임을 내보낼 수 있다.
  */
 export default function LiveJoinPage() {
@@ -36,20 +38,21 @@ export default function LiveJoinPage() {
   const navigate = useNavigate();
   const [code, setCode] = useState(codeParam ?? '');
   const [nickname, setNickname] = useState(() => readLiveNickname());
-  const [rejoined, setRejoined] = useState(false);
+  const [rejoined, setRejoined] = useState(()=>!!codeParam&&!!readLiveToken(codeParam));
   const [token, setToken] = useState<string | null>(() => (codeParam ? readLiveToken(codeParam) : null));
   const [state, setState] = useState<LiveStudentState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [text, setText] = useState('');
   const [pending, setPending] = useState<number | 'text' | 'buzz' | null>(null);
+  const pausedRef=useRef(false)
   const offsetRef = useRef(0);
   const lastResponse = useRef(0);
   const request = useRef(0);
   const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
-    if (!token) return;
+    if (!token||document.hidden) return;
     const id=++request.current;
     try {
       const s = await liveState(token);
@@ -58,7 +61,8 @@ export default function LiveJoinPage() {
       lastResponse.current=id;
       if (s.error === 'no_player') {
         // 선생님이 내보냈거나 대회가 새로 열림
-        forgetLiveToken(code);
+        if(readLiveToken(code)===token)forgetLiveToken(code);
+        setReturning(true)
         setToken(null);
         setState(null);
         setError(t('liveQuiz.err_no_player'));
@@ -67,6 +71,7 @@ export default function LiveJoinPage() {
       const received=Date.now();
       offsetRef.current = Date.parse(s.server_now) - received;
       setNow(received);
+      pausedRef.current=!!s.paused_at
       setState(s);
     } catch {
       /* 잠깐 끊김 — 다음 번에 */
@@ -94,10 +99,21 @@ export default function LiveJoinPage() {
           setPoll(FALLBACK_POLL_MS);
         }
       });
-    const onVisible = () => document.visibilityState === 'visible' && void load();
+    let alive=true
+    const heartbeat=()=>{
+      if(document.hidden)return
+      void supabase.rpc('live_ping',{p_token:token}).then(({data,error})=>{
+        if(alive&&!error&&data!==pausedRef.current)void load()
+      })
+    }
+    heartbeat()
+    const beat=setInterval(heartbeat,4000)
+    const onVisible = () => {heartbeat();void load()};
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('online', onVisible);
     return () => {
+      alive=false
+      clearInterval(beat)
       lastResponse.current=++request.current;
       window.clearInterval(poll);
       void supabase.removeChannel(ch);
@@ -130,8 +146,8 @@ export default function LiveJoinPage() {
     activeQuestion.current=qKey;
     setText('');
     setPending(null);
-    setError(null);
-  }, [qKey]);
+    if(token)setError(null);
+  }, [qKey,token]);
 
   useEffect(() => {
     if (state?.phase !== 'question') return;
@@ -139,40 +155,87 @@ export default function LiveJoinPage() {
     return () => window.clearInterval(id);
   }, [state?.phase]);
 
-  async function join() {
-    const c = code.replace(/\D/g, '');
-    if (c.length !== 6 || !nickname.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // 이 휴대폰이 이 대회에 들어왔던 적이 있으면(첫 화면 /join 으로 다시 온 경우) 그 열쇠로 이어서
-      const saved = readLiveToken(c);
-      if (saved) {
-        const s = await liveState(saved).catch(() => null);
-        if (s && s.error !== 'no_player') {
-          setCode(c);
-          if (codeParam !== c) navigate(`/join/${c}`, { replace: true });
-          setToken(saved);
-          setRejoined(true);
-          return;
-        }
-        forgetLiveToken(c);
-      }
-      const res = await liveJoin(c, nickname.trim());
-      const tk = res.token;
-      if (res.rejoined) setRejoined(true);
-      setCode(c);
-      if (codeParam !== c) navigate(`/join/${c}`, { replace: true });
-      setToken(tk);
-    } catch (e) {
-      setError(t(liveErrorKey(e)));
-    } finally {
-      setBusy(false);
+  const {frozen,count}=usePauseClock(state,offsetRef.current)
+  const [returning,setReturning]=useState(false)
+  const [claim,setClaim]=useState<{key:string;pin:string;code:string;name:string}|null>(null)
+  const [cancel,setCancel]=useState(false)
+  const cancelling=useRef(false)
+  const last=lastLiveRoom()
+
+  const enter=useCallback((c:string,key:string,back:boolean)=>{
+    setCode(c)
+    setToken(key)
+    setRejoined(back)
+    setError(null)
+    if(codeParam!==c)navigate('/join/'+c,{replace:true})
+  },[codeParam,navigate])
+
+  useEffect(()=>{
+    if(!claim)return
+    let disposed=false,running=false
+    async function check(){
+      if(!claim||running||disposed)return
+      running=true
+      try{
+        const {data,error}=await supabase.rpc('live_return_claim',{p_key:claim.key,p_cancel:cancelling.current})
+        if(disposed)return
+        if(error)throw error
+        setError(null)
+        if(data.status==='waiting')return
+        setClaim(null)
+        const cancelled=cancelling.current
+        cancelling.current=false
+        setCancel(false)
+        if(data.status==='approved'){
+          rememberLiveToken(claim.code,claim.name,data.token)
+          enter(claim.code,data.token,true)
+        }else if(!cancelled)setError('요청이 거절되었거나 만료됐어요. 선생님께 확인해 주세요.')
+      }catch{if(!disposed)setError('다시 연결하고 있어요…')}
+      finally{running=false}
     }
+    const timer=setInterval(check,1500)
+    return ()=>{disposed=true;clearInterval(timer)}
+  },[claim,enter])
+
+  async function join() {
+    const c=code.replace(/\D/g,'')
+    const name=nickname.trim()
+    if(c.length!==6||busy||claim)return
+    setBusy(true)
+    setError(null)
+    try{
+      if(returning){
+        const saved=readLiveToken(c)
+        if(saved){enter(c,saved,true);return}
+        if(!name)return
+        const {data,error}=await supabase.rpc('live_return_request',{p_code:c,p_nickname:name})
+        if(error)throw error
+        setClaim({code:c,name,key:data.key,pin:data.pin})
+      }else{
+        if(!name)return
+        const prior=readLiveToken(c)
+        if(prior){
+          const seat=await liveState(prior)
+          if(!seat.error&&seat.phase!=='ended'){
+            setReturning(true)
+            setError('이 기기로 이미 입장했어요. '+seat.nickname+' 자리로 돌아갈 수 있어요.')
+            return
+          }
+        }
+        const res=await liveJoin(c,name)
+        enter(c,res.token,false)
+      }
+    }catch(e){
+      const msg=String((e as {message?:string}).message)
+      setError(msg.includes('nickname_taken')?'이미 사용 중인 닉네임이에요. 기존 참가자는 재입장을 선택하세요.':
+        msg.includes('unknown_seat')?'입장 번호와 기존 닉네임을 확인해 주세요.':
+        msg.includes('requests_pending')?'대기 중인 요청이 있어요. 선생님께 확인해 주세요.':
+        msg.includes('finished')?'새로 입장이 끝났어요. 기존 참가자는 재입장을 선택하세요.':t(liveErrorKey(e)))
+    }finally{setBusy(false)}
   }
 
   async function submit(choice: number | null, answerText: string | null, kind: 'choice' | 'text' | 'buzz') {
-    if (!token || !state || pending!=null) return;
+    if (frozen || !token || !state || pending!=null) return;
     setPending(kind === 'choice' ? choice : kind);
     setError(null);
     try {
@@ -182,7 +245,7 @@ export default function LiveJoinPage() {
       await load();
     } catch (e) {
       if (activeQuestion.current!==qKey) return;
-      setError(t(liveErrorKey(e)));
+      if(!(e as {message?:string}).message?.includes('paused'))setError(t(liveErrorKey(e)));
       setPending(null);
       void load();
     }
@@ -212,7 +275,8 @@ export default function LiveJoinPage() {
 
   /* ---------- 입장 ---------- */
   if (!token || !state) {
-    const ready = code.replace(/\D/g, '').length === 6 && nickname.trim().length > 0;
+    const saved=returning&&!!readLiveToken(code)
+    const ready = code.replace(/\D/g, '').length === 6 && (saved||nickname.trim().length > 0);
     return (
       <div className={`${shell} items-center justify-center p-6`} style={{backgroundImage:"url(/live-party/party-plaza.webp)",backgroundSize:"cover",backgroundPosition:"center"}}>
         <form
@@ -226,7 +290,22 @@ export default function LiveJoinPage() {
             <span className="material-symbols-outlined text-primary" style={{ fontSize: '32px' }}>emoji_events</span>
             <h1 className="text-2xl font-bold">{t('liveQuiz.joinTitle')}</h1>
           </div>
-          {token && !state && <p className="text-center text-on-surface-variant">{t('common.loading')}</p>}
+          {token?<div className="text-center"><p>게임 연결 중…</p>
+            <button type="button" className="mt-3 font-bold text-primary" onClick={()=>{setToken(null);setReturning(true)}}>입장 화면으로</button></div>
+          :claim?<div className="text-center" role="status">
+            <b>{claim.name} · 재입장 승인 대기</b>
+            <div className="my-4 rounded-xl bg-blue-50 py-4 text-5xl font-bold tracking-widest text-primary">{claim.pin}</div>
+            <p>선생님께 이 확인 번호를 보여 주세요.<br/>2분 안에 승인하면 바로 돌아가요.</p>
+            <button type="button" disabled={cancel} onClick={()=>{cancelling.current=true;setCancel(true)}} className="mt-4 rounded-xl border px-6 py-3 font-bold">요청 취소</button>
+          </div>:<>
+          <div className="grid grid-cols-2 rounded-xl bg-blue-50 p-1">
+            {['새로 입장','재입장'].map((label,i)=><button key={label} type="button" disabled={busy}
+              aria-pressed={!!i===returning} className={'rounded-lg py-3 font-bold '+(!!i===returning?'bg-primary text-white':'text-primary')}
+              onClick={()=>{setReturning(!!i);setError(null)}}>{label}</button>)}
+          </div>
+          {!codeParam&&last&&readLiveToken(last)&&(!code||last===code)&&<button type="button" disabled={busy}
+            className="w-full rounded-xl bg-teal-50 p-3 font-bold text-teal-800" onClick={()=>enter(last,readLiveToken(last)!,true)}>마지막 게임 {last} 바로 복귀 →</button>}
+          <p className="text-center text-sm">{returning?(saved?'저장된 자리와 점수로 돌아가요.':'기존 닉네임을 입력하고 선생님 승인을 받으세요.'):'처음 참여하는 학생은 대기실에서 입장해요.'}</p>
           <label className="block">
             <span className="mb-1 block text-sm font-bold text-on-surface-variant">{t('liveQuiz.codeLabel')}</span>
             <input
@@ -238,7 +317,7 @@ export default function LiveJoinPage() {
               className="w-full rounded-xl border-2 border-outline-variant px-4 py-3 text-center text-3xl font-bold tracking-[0.3em] outline-none focus:border-primary"
             />
           </label>
-          <label className="block">
+          {!saved&&<label className="block">
             <span className="mb-1 block text-sm font-bold text-on-surface-variant">{t('liveQuiz.nicknameLabel')}</span>
             <input
               value={nickname}
@@ -248,16 +327,17 @@ export default function LiveJoinPage() {
               placeholder={t('liveQuiz.nicknamePlaceholder')}
               className="w-full rounded-xl border-2 border-outline-variant px-4 py-3 text-center text-xl font-bold outline-none focus:border-primary"
             />
-          </label>
-          {error && <p className="rounded-lg bg-error-container px-3 py-2 text-center text-sm text-on-error-container">{error}</p>}
+          </label>}
           <button
             type="submit"
             disabled={!ready || busy}
             className="w-full rounded-full bg-primary py-3.5 text-lg font-bold text-on-primary shadow-md disabled:opacity-40"
           >
-            {busy ? t('common.loading') : t('liveQuiz.joinButton')}
+            {busy?t('common.loading'):saved?'바로 재입장':returning?'재입장 요청':'새로 입장'}
           </button>
           <p className="text-center text-xs text-on-surface-variant">{t('liveQuiz.privacyNote')}</p>
+          </>}
+          {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-center text-sm text-red-800">{error}</p>}
         </form>
       </div>
     );
@@ -280,6 +360,11 @@ export default function LiveJoinPage() {
       </div>
     );
   }
+
+  if(frozen)return <div className={shell}>{topBar}<div className={center} role="status">
+    <h2 className="text-3xl font-bold">{count?'곧 다시 시작해요':'게임 일시정지'}</h2>
+    {count?<strong className="text-8xl text-warm-yellow">{count}</strong>:<p>연결됐어요. 이 화면에서 기다려 주세요.</p>}
+  </div></div>
 
   if(waitingVillage&&!q){
     const waiting=<div className={shell}><p className={center}>곧 영어 마을로 이동해요. 이 화면에서 기다려 주세요.</p></div>

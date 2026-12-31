@@ -10,9 +10,10 @@ import {randomTicket,seatChannel,type RemoteView} from '../../lib/villageRemote'
 import type {IslandCue} from '../grammar/practice/island'
 import './village.css'
 
-export type Guest={ticket:string;nickname:string;team?:number}
-type Props={standalone?:boolean;guests?:Guest[];game:VillageGame; plan?:VillagePlan; present?:boolean; cue?:IslandCue; lists?:WordList[]; save?:(plan:VillagePlan)=>void}
+export type Guest={id:string;ticket:string;nickname:string;team?:number}
+type Props={frozen?:boolean;standalone?:boolean;guests?:Guest[];game:VillageGame; plan?:VillagePlan; present?:boolean; cue?:IslandCue; lists?:WordList[]; save?:(plan:VillagePlan)=>void}
 type Board={
+ freeze?:(value:boolean)=>void
  bind(options:Props&{sound:boolean;linked:boolean;qr:boolean;fullscreen:()=>void;connect:(n:number)=>void;disconnect:()=>void;materials?:(k:string)=>Promise<unknown[]>}):void
  state(i:number):RemoteView|undefined
  press(i:number,step:number,index:number):void
@@ -76,7 +77,7 @@ function Lobby({size,board,onCancel,guests}:{guests?:Guest[];size:number;board:B
    }
    const link=seatChannel(ticket,msg=>{
     if(msg.type!=='hello'&&msg.type!=='press')return
-    if(device&&device!==msg.device){
+    if(device&&device!==msg.device&&(!guests||msg.type!=='hello')){
      if(msg.type==='hello')link.send({type:'view',device:msg.device,busy:true})
      return
     }
@@ -129,16 +130,18 @@ export default function Village(props:Props){
  const [size,setSize]=useState(0)
  const [error,fail]=useState('')
  const {plan,game,present,save,lists,guests}=props
+ useEffect(()=>{board.current?.freeze?.(!!props.frozen)},[props.frozen])
  if(plan&&!readyArcade(plan))return <p role="alert">게임 설정에서 자료와 문제 수를 다시 선택해 주세요.</p>
  return <div className="village-frame">
   <iframe title={arcadeNames[game]} src="/village-party.html" allowFullScreen onLoad={e=>{
    const api=(e.currentTarget.contentWindow as (Window&{villageBoard?:Board})|null)?.villageBoard
    if(!api){fail('3D 게임판을 열지 못했어요. 브라우저의 그래픽 가속을 확인해 주세요.');return}
    board.current=api
+   api.freeze?.(!!props.frozen)
    const wrapper=e.currentTarget.parentElement!
    api.bind({
     plan,game,present,save,sound:isGameSoundOn(),cue:props.cue,linked:!!guests,qr:game==='villageQr'&&Boolean(save||present),
-    fullscreen:()=>{void (document.fullscreenElement?document.exitFullscreen():wrapper.requestFullscreen()).catch(()=>{})},
+    fullscreen:()=>{void (document.fullscreenElement?document.exitFullscreen():(guests?document.documentElement:wrapper).requestFullscreen()).catch(()=>{})},
     connect:setSize,disconnect:()=>setSize(0),
     materials:(save||props.standalone)?async kind=>{
      if(props.standalone&&kind==='word'&&profile?.academy_id)return fetchAllWordLists(profile.academy_id,'word')

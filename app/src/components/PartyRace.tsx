@@ -5,8 +5,8 @@ import type {ItemBoard} from '../lib/itemRaceLive'
 import {useKartSound} from './BayPocket'
 import {gameOf,raceRows} from '../lib/liveParty'
 
-type Props={board?:ItemBoard;session:LiveSession;players:LivePlayer[];answers:LiveAnswer[];deadline?:number;remaining:number|null;preview:boolean;passed:boolean}
-export default function PartyRace({session,players,answers,remaining,preview,passed,board,deadline}:Props){
+type Props={frozen?:boolean;board?:ItemBoard;session:LiveSession;players:LivePlayer[];answers:LiveAnswer[];deadline?:number;remaining:number|null;preview:boolean;passed:boolean}
+export default function PartyRace({session,players,answers,remaining,preview,passed,board,deadline,frozen}:Props){
   const frame=useRef<HTMLIFrameElement>(null)
   const [ready,setReady]=useState(false)
   const [failed,setFailed]=useState(false)
@@ -26,7 +26,7 @@ export default function PartyRace({session,players,answers,remaining,preview,pas
     lapStart.current=performance.now() - (phase==='question'?(remaining==null?Math.max(0,Date.now()-started):ms-remaining*1000):0)
     // Reset only on a question boundary so server refreshes never restart the animation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[index,phase])
+  },[index,phase,frozen])
   useEffect(()=>{
     const receive=(e:MessageEvent)=>{
       if(e.origin!==location.origin||e.source!==frame.current?.contentWindow)return
@@ -44,10 +44,10 @@ export default function PartyRace({session,players,answers,remaining,preview,pas
   useEffect(()=>{
     if(!ready||!racers.length)return
     const cars=board?leaders:racers.slice(0,16).map((r,i)=>({...r,i:racers.length>16?i:r.i}))
-    frame.current?.contentWindow?.postMessage({game:'race',id:session.id,me:-1,phase:'ask',passed,items:!!board,finishing:!!board?.finish,finishLeft:deadline!=null?deadline-Date.now():board?.finish?board.finish-Date.now():null,
+    frame.current?.contentWindow?.postMessage({game:'race',frozen,id:session.id,me:-1,phase:'ask',passed,items:!!board,finishing:!!board?.finish,finishLeft:deadline!=null?deadline-Date.now():board?.finish?board.finish-Date.now():null,
       q:index-first,size:question.raceSeconds?0:size,ms,elapsed:performance.now()-lapStart.current,
       lanes:question.choices?.length,players:cars},location.origin)
-  },[ready,racers,players,session.id,first,index,size,ms,remaining,passed,question.choices,board,deadline])
+  },[ready,racers,players,session.id,first,index,size,ms,remaining,passed,question.choices,board,deadline,frozen])
   return <div className="party-race">
     <div className="party-row">
       <b>{board?.finish?'결승 직선! 남은 아이템을 사용하세요':question.prompt}</b><span>{board?.finish?Math.max(0,Math.ceil((board.finish-Date.now())/1000))+'초':passed?'관문 통과':remaining==null?'전원 응답 대기':remaining+'초'} · {answers.filter(a=>a.q_index===index).length}명 응답</span>

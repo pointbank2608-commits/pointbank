@@ -5,6 +5,7 @@ const driver=location.search==='?driver'
 document.querySelector('canvas').addEventListener('webglcontextlost',()=>parent.postMessage('track-error',location.origin))
 function renderRaceFrame(time){
   if (!snapshot) return
+  if(snapshot.frozen){requestAnimationFrame(renderRaceFrame);return}
   if(driver&&time-lastTime<32){requestAnimationFrame(renderRaceFrame);return}
   lastTime=time
   try { drawWorld(snapshot, !driver, time / 1000, snapshot.pick??null) } catch { parent.postMessage("track-error",location.origin);return }

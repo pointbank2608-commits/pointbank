@@ -53,9 +53,10 @@ const questions=Array.from({length:4},(_,i)=>({round:'3D 레이싱 · '+(i+1)+'/
 questions[0].partyPlan=[{game:'race',items:defaults}]
 const teams=Object.fromEntries(players.map(({id},i)=>[id,1+i%8]))
 const session={id:'practice',questions,phase:'question',party_matches:{race:{mode:'manual',teams}}}
+let frozen=false
 let board=mount(),answers=[],index=0
 const phones=players.map(()=>mount())
-const host=()=>board.render(()=>useItemBoard({...session,q_index:index},players,answers,index===3,false))
+const host=()=>board.render(()=>useItemBoard({...session,q_index:index},players,answers,index===3,false,undefined,frozen))
 const phone=i=>phones[i].render(()=>useDriverItems(players[i].token,true))
 const flush=()=>new Promise(resolve=>setImmediate(resolve))
 const step=ms=>{now+=ms;for(const fn of ticks)fn()}
@@ -69,6 +70,19 @@ for(index=0;index<2;index++){
 }
 const gift=phone(0).view.bag[0]
 assert(gift)
+frozen=true
+const pausedCars=JSON.stringify(host().cars)
+phone(0).fire(gift.id,gift.left)
+step(120000)
+assert.equal(JSON.stringify(host().cars),pausedCars)
+session.held_ms=120000
+session.seat_version=1
+host()
+await flush()
+frozen=false
+host();step(125)
+assert.deepEqual(phone(0).view.bag[0],gift)
+assert(!host().done)
 assert.equal(phone(0).view.combo,2)
 assert.equal(phone(8).view.me,phone(0).view.me)
 assert.equal(phone(8).view.bag.length,0)

@@ -866,7 +866,10 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <GameHistoryButtons/>
-          {workspace.playing && <button type="button" className={`${util} ${workspace.running ? '' : 'bg-primary! text-white!'}`} data-quick-control={compactTools || undefined} disabled={workspace.pauseLocked || (!workspace.running && !workspace.canStart)} title={workspace.pauseLocked ? t('teacherGame.livePauseHint') : undefined} onClick={workspace.running ? workspace.pause : workspace.start}>
+          {workspace.playing && <button type="button" className={`${util} ${workspace.running ? '' : 'bg-primary! text-white!'}`} data-quick-control={compactTools || undefined} disabled={(workspace.pauseLocked&&info?.gameType!=='quizshow') || (!workspace.running && !workspace.canStart)} title={workspace.pauseLocked&&info?.gameType!=='quizshow' ? t('teacherGame.livePauseHint') : undefined} onClick={()=>{
+            if(workspace.running&&info?.gameType==='quizshow'&&!window.dispatchEvent(new Event('party:pause',{cancelable:true})))return
+            if(!workspace.pauseLocked)(workspace.running?workspace.pause:workspace.start)()
+          }}>
             {t(workspace.running ? 'teacherGame.pause' : 'flow.resume')}
           </button>}
           {onRestart && <button className={util} onClick={onRestart} data-frame-restart>{text('다시하기', 'Restart')}</button>}

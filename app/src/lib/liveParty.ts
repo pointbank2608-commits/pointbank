@@ -4,7 +4,7 @@ import type {convert} from './partyMaterials'
 
 export const gameNames = {quiz:'보카 대회', race:'3D 레이싱'}
 export type Game = keyof typeof gameNames
-export type Plan = {raceSeconds?:number;items?:import('./itemRace').Rules; villageRewards?:import('./lessonArcade').VillageRewards; rounds?:ContestRoundSetting[]; bonus?:boolean; edits?:LiveQuestion[]; village?:boolean; villageAt?:number; villageCount?:number; villageReview?:boolean; villageDuels?:boolean; game: Game; source: string; count: number; seconds: number}
+export type Plan = {pauseMode?:'notify'|'auto'|'manual';raceSeconds?:number;items?:import('./itemRace').Rules; villageRewards?:import('./lessonArcade').VillageRewards; rounds?:ContestRoundSetting[]; bonus?:boolean; edits?:LiveQuestion[]; village?:boolean; villageAt?:number; villageCount?:number; villageReview?:boolean; villageDuels?:boolean; game: Game; source: string; count: number; seconds: number}
 export const initialPlan: Plan[] = [
   {game:'quiz', source:'current', count:4, seconds:0},
   {game:'race', source:'current', count:4, seconds:12}
@@ -155,7 +155,7 @@ export function raceRows(players:LivePlayer[],answers:LiveAnswer[],first:number,
       streak=a?.correct?streak+1:0
     }
     const answer=byPlayer.get(p.id+':'+index)
-    const pickedAt=answer?Math.max(0, Date.parse(answer.answered_at)-started):0
+    const pickedAt=answer?answer.elapsed_ms??Math.max(0, Date.parse(answer.answered_at)-started):0
     const boost=boostMs(pickedAt,streak)
     // The board never shows which lane another student chose.
     return {i,name:p.nickname,score,ready:!!answer,pickedAt,boost,streak,total:score*4,rank:0,lane:null}

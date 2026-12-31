@@ -43,11 +43,17 @@ export function useDriverItems(token:string|null,enabled:boolean){
 }
 
 type Board={sound:boolean;id:string;cars:Grid;finish:number;done:boolean}
-export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answers:LiveAnswer[],finishing:boolean,preview:boolean,deadline?:number){
+export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answers:LiveAnswer[],finishing:boolean,preview:boolean,deadline?:number,frozen=false){
   const first=session?.questions.findIndex(q=>q.round?.startsWith('3D 레이싱 · ')&&q.round.includes(marker))??-1
   const plan=(session?.questions[0] as HostQuestion)?.partyPlan?.find(p=>p.game==='race')
   const id=session&&first>=0&&session.q_index>=first&&!preview?session.id:''
+  // Simulation time excludes all pauses and countdowns. Deadlines inside
+  // the race, including in-flight attacks and inventory, use this same clock.
+  const timerState=useRef({frozen,held:0})
+  timerState.current={frozen,held:session?.held_ms??0}
+  const gameTime=()=>Date.now()-timerState.current.held
   const [board,setBoard]=useState<Board>()
+  const backup=useRef<{id:string;roster:string;race:Race}|null>(null)
   const ref=useRef<Race|null>(null)
   const notify=useRef(()=>{})
   const notifySeat=useRef((_i:number)=>{})
@@ -58,12 +64,14 @@ export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answe
     const ids=roster.split(',')
     const seats=ids.map((key,i)=>match?.mode!=='solo'&&match?.teams[key]?match.teams[key]-1:i)
     const key='bay:v1:'+id
-    let r=createRace(seats,{...defaults,...plan?.items},Date.now())
+    let r=createRace(seats,{...defaults,...plan?.items},gameTime())
     try{
       const saved=JSON.parse(sessionStorage.getItem(key)||'null')
       if(saved?.roster===roster)r=saved.race
     }catch{/* Storage can be disabled on a shared display. */}
-    if(deadline&&!r.finish)r.finish=deadline
+    if(backup.current?.id===id&&backup.current.roster===roster)r=backup.current.race
+    backup.current={id,roster,race:r}
+    if(deadline&&!r.finish)r.finish=deadline-timerState.current.held
     ref.current=r
     let closed=false,last=0,lastSave=0,dirty=true,finished=false
     const links:Link[]=[]
@@ -73,12 +81,12 @@ export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answe
     notify.current=()=>{dirty=true;save()}
     let lastImpact=0
     const tick=()=>{
-      const now=Date.now()
-      if(finished)return
+      const now=gameTime()
+      if(finished||timerState.current.frozen)return
       advance(r,now)
       const impact=Math.max(...r.cars.map(c=>c.hit?.at??0))
       if(impact>lastImpact){lastImpact=impact;dirty=true}
-      setBoard({sound:r.rules.sound,id,cars:grid(r),finish:deadline?0:r.finish,done:r.done})
+      setBoard({sound:r.rules.sound,id,cars:grid(r),finish:deadline||!r.finish?0:r.finish+timerState.current.held,done:r.done})
       if(r.done||now-last>950||(dirty&&now-last>=400)){
         links.forEach((_,i)=>send(i));dirty=false;last=now
       }
@@ -96,8 +104,8 @@ export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answe
         links[i]=connect(ticket,p=>{
           if(closed)return
           if('hello' in p)return send(i)
-          if(!('id' in p)||!Number.isInteger(p.id))return
-          advance(r,Date.now())
+          if(timerState.current.frozen||!('id' in p)||!Number.isInteger(p.id))return
+          advance(r,gameTime())
           const item=r.drivers[i].bag.find(b=>b.id===p.id)
           if(item&&item.left===p.left&&useItem(r,i,p.id))notify.current()
           send(i)
@@ -108,15 +116,15 @@ export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answe
     const attempt=()=>void open().catch(()=>{if(!closed)retry=setTimeout(attempt,2500)})
     attempt()
     return ()=>{closed=true;clearTimeout(retry);clearInterval(timer);save();links.forEach(l=>l.close());ref.current=null}
-  },[id,roster])
+  },[id,roster,session?.seat_version])
   useEffect(()=>{
     const r=ref.current
-    if(!r||r.done||!session)return
+    if(!r||r.done||!session||frozen)return
     const last=session.questions.findLastIndex(q=>q.round?.startsWith('3D 레이싱 · '))
     const gate=Math.min(session.q_index,last)
     const ids=roster.split(',')
     let changed=false
-    advance(r,Date.now())
+    advance(r,gameTime())
     for(const a of answers){
       if(a.session_id!==id||a.q_index<first||a.q_index>gate)continue
       const i=ids.indexOf(a.player_id)
@@ -129,7 +137,7 @@ export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answe
       r.finish=r.time+(finishing?finishMs:1);changed=true
     }
     if(changed)notify.current()
-  },[id,roster,answers,first,session,finishing])
+  },[id,roster,answers,first,session,finishing,frozen])
   return board?.id===id?board:undefined
 }
 export type ItemBoard=ReturnType<typeof useItemBoard>

@@ -17,7 +17,7 @@ import PartyQuizOptions,{validRounds} from './PartyQuizOptions'
 
 export type PartyLibrary={owner:string;academy:string;lists:WordList[]}
 type SetupProps={quizConfig?:import('../lib/types').GameTemplateConfig;library?:PartyLibrary;questions:LiveQuestion[];title:string;busy:boolean;preview:boolean;error:string|null;start:(questions:LiveQuestion[],replace?:boolean)=>Promise<boolean>;speedBonus:boolean}
-type LobbyProps=SetupProps & {session:LiveSession|null;qr:string|null;players:LivePlayer[];next:()=>void;end:()=>void;kick:(p:LivePlayer)=>void}
+type LobbyProps=SetupProps & {controls?:React.ReactNode;session:LiveSession|null;qr:string|null;players:LivePlayer[];next:()=>void;end:()=>void;kick:(p:LivePlayer)=>void}
 type SavedSet={name:string;plan:Plan[]}
 type StepProps={
   label:string; value:number; choices:number[]; shortcuts:number[]; unit:string; zero:string; change:(n:number)=>void
@@ -48,7 +48,7 @@ type Draft={order:PartyGame[];options:Plan[]}
 function draftFor(plan:Plan[]):Draft{
   return {
     order:partyOrder(plan),
-    options:[...plan,...initialPlan.filter(p=>!plan.some(item=>item.game===p.game)).map(p=>({...p,source:plan[0].source,village:plan[0].village,villageCount:plan[0].villageCount,villageReview:plan[0].villageReview,villageDuels:plan[0].villageDuels,villageRewards:plan[0].villageRewards}))]
+    options:[...plan,...initialPlan.filter(p=>!plan.some(item=>item.game===p.game)).map(p=>({...p,source:plan[0].source,pauseMode:plan[0].pauseMode,village:plan[0].village,villageCount:plan[0].villageCount,villageReview:plan[0].villageReview,villageDuels:plan[0].villageDuels,villageRewards:plan[0].villageRewards}))]
   }
 }
 function readSets(key:string):SavedSet[]{
@@ -217,6 +217,16 @@ export function PartyLobby(props:LobbyProps){
               </optgroup>)}
             </select>
           </label>
+          {!props.preview&&<div className="ps-online">
+            <strong>학생 연결이 끊기면</strong>
+            <div className="ps-options" role="group" aria-label="일시정지 방식">
+              {(['notify','auto','manual'] as const).map((mode,i)=><button key={mode}
+                aria-pressed={(plan[0].pauseMode??'notify')===mode}
+                onClick={()=>shared({pauseMode:mode})}>{['알림만','자동 정지','수동'][i]}</button>)}
+            </div>
+            <p>{plan[0].pauseMode==='auto'?'10초 이상 응답이 없는 기기가 있으면 경기를 멈춰요.':
+              plan[0].pauseMode==='manual'?'선생님이 직접 일시정지하고 연결을 확인해요.':'연결이 끊기면 알려드려요. 경기는 계속돼요.'} 다른 기기에서 재입장할 때는 선생님이 승인해요.</p>
+          </div>}
           {library&&<details><summary>내 게임 세트 · 이 기기</summary>
             <div className="ps-sets">
               <select disabled={editing} aria-label="내 게임 세트" value={selectedSet} onChange={e=>{

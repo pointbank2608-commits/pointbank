@@ -10,7 +10,14 @@ import type { ContestRoundSetting, ContestRoundType, FullCardItem, LiveQuestion,
 
 export type LivePhase = 'lobby' | 'question' | 'reveal' | 'leaderboard' | 'final';
 
-export interface LiveSession {
+export interface LivePause {
+  paused_at?:string|null;
+  resume_at?:string|null;
+}
+
+export interface LiveSession extends LivePause {
+  held_ms?:number;
+  seat_version?:number;
   party_matches?: Partial<Record<'quiz'|'race',import('./liveParty').PartyMatch>>;
   id: string;
   code: string;
@@ -41,6 +48,7 @@ export interface LiveAnswer {
   correct: boolean | null;
   potential: number;
   points: number;
+  elapsed_ms?:number|null;
   answered_at: string;
 }
 
@@ -483,7 +491,7 @@ export function liveJoinUrl(code: string): string {
 
 /* ---------------- 학생(휴대폰) ---------------- */
 
-export interface LiveStudentState {
+export interface LiveStudentState extends LivePause {
   team?: {number:number;rank:number;score:number;count:number}|null;
   race?: {
     grid: { slot: number; me: boolean; rank: number; score: number }[];
@@ -540,20 +548,23 @@ export function readLiveNickname(): string {
   }
 }
 
-/**
- * 입장. 같은 닉네임을 쓰던 휴대폰이 20초 넘게 조용하면(창이 꺼짐) 같은 참가자로 다시 들어와
- * 점수·답 기록이 이어진다 — rejoined: true (supabase/032_live_quiz_rejoin.sql).
- */
+export function rememberLiveToken(code:string,nickname:string,token:string){
+  try{
+    localStorage.setItem(tokenKey(code),token)
+    localStorage.setItem(NICK_KEY,nickname)
+    localStorage.setItem('classbank.live.last',code)
+  }catch{/* Browsers may block local storage. */}
+}
+export function lastLiveRoom(){
+  try{return localStorage.getItem('classbank.live.last')??''}catch{return ''}
+}
+
+// New seats only. Recover a different device via the approval flow.
 export async function liveJoin(code: string, nickname: string): Promise<{ token: string; rejoined: boolean }> {
   const { data, error } = await supabase.rpc('live_join', { p_code: code, p_nickname: nickname });
   if (error) throw error;
   const res = data as { token: string; rejoined?: boolean };
-  try {
-    localStorage.setItem(tokenKey(code), res.token);
-    localStorage.setItem(NICK_KEY, nickname);
-  } catch {
-    /* 새로고침하면 다시 들어와야 할 뿐 */
-  }
+  rememberLiveToken(code,nickname,res.token)
   return { token: res.token, rejoined: res.rejoined === true };
 }
 

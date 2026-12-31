@@ -10,12 +10,13 @@ import './party-plaza.css'
 
 const palette=['#ff3039','#1880fe','#ffb400','#7651f4','#00b97a','#ff52ad','#ff7417','#9cd923','#17cfe7','#cbd6e5']
 type Props={
+  controls?:React.ReactNode;
   session:LiveSession|null;qr:string|null;players:LivePlayer[];busy:boolean;preview:boolean
   villageAt?:number;village?:VillagePlan;toggleVillage:()=>void;ready:boolean;error:string|null;cards:{game:Game;count:number;time:number;label:string;minutes?:number;noLimit?:boolean}[]
   next:()=>void;end:()=>void;kick:(player:LivePlayer)=>void;settings:(game?:Game)=>void;openRoom:()=>void
 }
 
-export default function PartyPlaza({session,qr,players,busy,preview,village,villageAt,toggleVillage,ready,error,cards,next,end,kick,settings,openRoom}:Props){
+export default function PartyPlaza({controls,session,qr,players,busy,preview,village,villageAt,toggleVillage,ready,error,cards,next,end,kick,settings,openRoom}:Props){
   const workspace=useGameWorkspace()
   const presenting=usePresenting()
   const sound=useGameSoundOn()
@@ -103,7 +104,7 @@ export default function PartyPlaza({session,qr,players,busy,preview,village,vill
               </div>
               <section className="guestPanel">
                 <div className="line"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M16 3a4 4 0 0 1 0 8M18 14q4 1 4 7"/></svg>참가자 <span className="pl-joined" aria-live="polite">{players.length} / {capacity}</span></h2>
-                {session&&<button className="pl-new" disabled={busy} onClick={()=>{if(!live||confirm('현재 방을 종료하고 새 입장 번호를 발급할까요? 참가자는 다시 입장해야 해요.'))openRoom()}}>
+                {controls}{session&&<button className="pl-new" disabled={busy} onClick={()=>{if(!live||confirm('현재 방을 종료하고 새 입장 번호를 발급할까요? 참가자는 다시 입장해야 해요.'))openRoom()}}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 3v7h7"/></svg>새 방 만들기</button>}</div>
                 <div className="pl-roster">
                   {Array.from({length:seats},(_,i)=>{
