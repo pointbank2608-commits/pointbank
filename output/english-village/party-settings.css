@@ -140,3 +140,61 @@ body[data-phase=danger] :is(#panel,#progress){visibility:hidden}
 
 #scores:has(.score:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr));font-size:.75em}
 .seats:has(button:nth-child(7)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+
+.toy{display:inline-block;vertical-align:middle;width:1.35em;height:1.35em;object-fit:contain;flex:none;filter:drop-shadow(0 .11em .055em #21385c42)}
+.power .toy,.storeGrid .toy,.who .toy{width:3.2em;height:3.2em}
+.toyPrize .toy{width:5em;height:5em}
+.shieldBtn .toy{width:2em;height:2em}
+.itemPass .toy{width:100%;height:auto}
+.toyShelf{display:grid;grid-template-columns:repeat(3,1fr);gap:.44em;margin:.7em 0}
+.toyShelf button{border-radius:1em;background:linear-gradient(#e4f7ff,#fff);box-shadow:inset 0 0 0 2px #c2def7;text-align:center;display:grid;justify-items:center;align-content:center;padding:.4em .12em;color:#163161;gap:.16em}
+.toyShelf .toy{width:3.3em;height:3.3em}
+.toyShelf button[aria-pressed=true]{background:#fff0b4;box-shadow:inset 0 0 0 .18em #f2aa16}
+.toyCaption{display:grid;gap:.2em;background:#dff8f4;color:#005e67;padding:.5em;text-align:center;border-radius:.73em}.toyCaption strong{font-size:1.15em}
+.toyShelf small{font-size:.76em;color:#486194;line-height:1.15}
+.toyShelf b{font-size:.8em;word-break:keep-all}
+.toyShelf button:hover .toy,.power:focus-visible .toy,.power:hover .toy{transform:translateY(-6%) rotate(-9deg) scale(1.09)}
+.rewardTabs{grid-template-columns:repeat(3,1fr)}
+.choices.rewardTabs button{padding-inline:.06em;white-space:nowrap;font-size:.85em}
+@media(max-width:640px){.toyShelf{grid-template-columns:repeat(3,1fr)}}
+@media(prefers-reduced-motion:no-preference){.toy{transition:transform .18s ease-out}}
+
+/* Item rehearsal. The camera uses the measured canvas, even on a phone. */
+.toyCaption button{justify-self:center;padding:.34em .86em}
+body.testing{--shelf:clamp(295px,30vw,480px);--dock:clamp(96px,15dvh,138px);background:#123b71}
+body.testing :is(header,#panel,#scores,#labels,#float,#fx,#moveText,#encounter){display:none!important}
+body.testing #board{position:fixed;inset:0 auto auto 0;width:calc(100vw - var(--shelf));height:calc(100dvh - var(--dock));margin:0}
+.theater{position:fixed;inset:0;pointer-events:none;z-index:100;font-size:clamp(16px,1.36vw,24px);color:#152f6b}
+.theater>aside,.theater .reel{position:absolute;pointer-events:auto}
+.theater>aside{top:0;right:0;width:var(--shelf);height:100%;background:#fffaf0;padding:1em;display:flex;flex-direction:column;justify-content:safe center;gap:.78em;overflow:auto;box-shadow:-.23em 0 .84em #16257822}
+.theater .toyShelf{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;gap:.56em}
+.theater .toyShelf button{gap:0;padding:.35em 0 .55em}
+.theater .toyShelf .toy{width:min(5.1em,9.4dvh);height:min(5.1em,9.4dvh);object-fit:contain}
+.theater .toyShelf b{font-size:.93em}
+.theater .toyShelf button[aria-pressed=true]{color:#603422;background:linear-gradient(#fff0a5,#ffce47);box-shadow:inset 0 0 0 3px #ffae12,0 4px #ed8b11}
+.theaterTop,.theaterInfo,.scrub{display:flex;align-items:center;justify-content:space-between;gap:.54em}
+.theaterTop{flex-wrap:wrap}
+.theaterTop b{font-size:1.24em;letter-spacing:-.04em}
+.theaterTop button,.scrub button{background:#e2eeff;color:#214290;border-radius:.85em;padding:.54em .83em;font-size:.86em}
+.theaterInfo{padding:.78em;border-radius:.84em;background:#dff8f4;color:#005e67;flex-wrap:wrap}
+.theaterInfo strong{font-size:1.24em}
+.theaterInfo span{font-size:.91em}
+.theater .reel{bottom:0;left:0;width:calc(100% - var(--shelf));height:var(--dock);background:#122a61;color:white;display:grid;align-content:center;gap:.74em;padding:.65em 4vw;text-align:center}
+#clipPart{padding:.2em .63em;background:#ffe051;color:#482e0e;border-radius:1em;margin-right:.38em;font-size:.9em}
+#clipLine{font-size:1.15em}
+.scrub input{flex:1;min-width:0;cursor:pointer;accent-color:#ffda37}
+.theater #nextClip{width:100%;flex-shrink:0}
+@media(max-width:740px) and (orientation:portrait),(max-aspect-ratio:4/5){
+ body.testing{--dock:88px;--screen:46dvh}
+ body.testing #board{width:100%;height:var(--screen)}
+ .theater .reel{top:var(--screen);width:100%}
+ .theater>aside{top:calc(var(--screen) + var(--dock));width:100%;height:auto;bottom:0;gap:.52em;padding:.76em}
+ .theater .toyShelf{grid-template-columns:repeat(4,1fr);gap:.42em}
+ .theater .toyShelf .toy{width:3.1em;height:3.1em}
+ .theater .toyShelf button{padding:.1em .08em .3em}
+ .theater .toyShelf b{font-size:.8em}
+ .theater .theaterInfo{padding:.5em}
+ .theater #nextClip{display:none}
+ #clipLine{font-size:1em}
+}
+#clipSound[aria-pressed=true]{color:#fff;background:#2159b9}

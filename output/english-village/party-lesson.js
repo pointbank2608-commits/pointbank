@@ -72,6 +72,8 @@ window.villageBoard={
    }
    if(paused||overview)return {...state,prompt:'잠시 쉬어 가요.'}
    state.effect=feedback.mobile(i)
+   if(phase==='parry')state.prompt=people[action.id].name+' 팀 · 반사 방패로 되돌리기!'
+   if(phase==='land'&&i===active&&passGift)state.prompt='선물 칸 통과! '+gear[passGift][0]+' 획득!'
    if(phase==='planted')state.prompt=people[action.id].name+' 팀 길목에 젤리 함정 설치!'
    if(phase==='danger'||phase==='impact'||phase==='cast')state.prompt=people[action.id].name+' 팀 · '+gear[action.type][0]+(phase==='impact'?(action.block?' 방어!':' 적중!'):'')
    if(phase==='spin'||phase==='drawResult')return {...state,prompt:drawMessage}
@@ -84,8 +86,9 @@ window.villageBoard={
    if(phase==='end')return {...state,prompt:'최종 '+(1+people.filter(other=>other.points>p.points).length)+'위 · '+p.points+'코인'}
    if(['roll','target','defend','choose','shop'].includes(phase)){
      if(actor!==i)return {...state,prompt:people[actor].name+' 팀 차례'}
-     if(watch)return {...state,prompt:(controller+1)+'P가 조작할 차례예요.'}
-     state.prompt=panel.querySelector('.who')?.textContent||'어느 길로 갈까요?'
+     const gift=phase==='roll'&&turnGift?'차례 선물 · '+gear[turnGift][0]+' 획득!\n':''
+     if(watch)return {...state,prompt:gift+(controller+1)+'P가 조작할 차례예요.'}
+     state.prompt=gift+(panel.querySelector('.who')?.textContent||'어느 길로 갈까요?')
      if(phase==='defend'||phase==='target')state.prompt+='\n'+panel.querySelector('.itemLead').textContent
      state.buttons=remoteButtons().map(b=>b.innerText.trim())
    }

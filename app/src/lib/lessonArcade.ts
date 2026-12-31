@@ -10,7 +10,7 @@ export type VillageGame='village'|'villageQr'
 export type VillageQuestion={level?:string;title:string;text:string;answer:string;options:string[];hint:string}
 type Pack<T>={id:string;label:string;rows:T[]}
 export type VillageRewards={
- differential?:boolean;draw?:boolean;threshold?:3|5|7;streak?:boolean;comeback?:boolean;music?:boolean
+ supplies?:boolean;differential?:boolean;draw?:boolean;threshold?:3|5|7;streak?:boolean;comeback?:boolean;music?:boolean
 }
 export type VillagePlan={
  rewards?:VillageRewards

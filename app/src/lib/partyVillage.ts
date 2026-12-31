@@ -60,7 +60,8 @@ export function timeText(series:LiveQuestion[],village?:VillagePlan,size=4){
    const per=(village.mode===0?4:6)+Math.min(4,load/30)+(size-1)*1.15
    const moves=count-missions
    const auto=size===1?moves-Math.ceil(count/5):0
-   const movement=8.6+2.36+4.1*.285+1.72+.62*(1.57+1.18+size*.46+.6)
+   const itemRate=village.rewards?.supplies===false ? .62 : .8
+   const movement=8.6+2.36+4.1*.285+1.72+itemRate*(1.57+1.18+size*.46+.6)
    const events=6/75*6+(village.duels ? .16*(.68+.5*2.1):0)
    const seconds=moves*(movement+events+Math.min(14,per)+3.34)-auto*(7.5+6/75*4.5)+
      missions*(1.85+Math.min(18,per)+3.94)-(village.mode===0||village.repeatMode?0:Math.floor(count/4)*1.6)

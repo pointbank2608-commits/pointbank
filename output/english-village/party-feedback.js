@@ -48,21 +48,56 @@ const feedback=(()=>{
       for(let i=0;i<(type==='pickup'?2:4);i++)ring(up?1040+i*255:1290-i*231,i*.087)
       break
     }
+    // The first transient signals the wind-up. The second follows the release
+    // at 31% of the 1.57 s cast. The landing waits for the actual decision.
+    case 'throw-splash':
+      sweep(320,730,.26,0,'triangle');sweep(840,410,.18,.19)
+      sweep(960,3100,.47,.48,'noise',.26);break
+    case 'throw-trap':
+      sweep(510,114,.27);sweep(165,966,.28,.46,'triangle');break
+    case 'throw-fog':
+      sweep(170,1450,.83,0,'noise',.34);sweep(105,59,.65,.48,'triangle',.14);break
+    case 'throw-magnet':
+      for(let i=0;i<6;i++)sweep(148+i*53,290+i*62,.18,i*.118,'triangle',.1)
+      break
+    case 'throw-warp':
+      sweep(145,1450,.95);sweep(160,1570,.87,.08);sweep(2230,265,.58,.5,'noise',.21);break
+    case 'throw-swap':
+      sweep(510,118,.29);sweep(299,1270,.32,.44);sweep(1270,299,.32,.7);break
+    case 'throw-thief':
+      sweep(1160,560,.084,0,'noise',.21);sweep(1120,490,.09,.2,'noise',.21)
+      sweep(4550,804,.3,.47,'noise',.35);sweep(875,246,.17,.69);break
+    case 'supply':
+      sweep(192,514,.13,0,'triangle');ring(1710,.09);ring(2380,.156);break
+    case 'dash':
+      sweep(146,44,.28,0,'triangle',.18);sweep(225,3780,.9,.12,'noise',.41)
+      sweep(95,610,.78,.17,'triangle',.1);break
     case 'warn':sweep(380,860,.2,0,'triangle');sweep(380,860,.19,.2,'triangle');break
     case 'trap':for(let i=0;i<4;i++)sweep(780-i*118,86,.2,i*.091,'triangle',.16);break
     case 'splash':sweep(4100,300,.58,0,'noise',.38);for(let i=0;i<6;i++)sweep(330+i*94,1470,.12,i*.045);break
     case 'fog':sweep(530,85,.96,0,'noise',.46);sweep(106,50,.53,.09,'triangle',.17);break
-    case 'swap':case 'warp':case 'flight':case 'dash':
+    case 'swap':case 'warp':case 'flight':
       sweep(240,1850,.61,0,'noise',.32);sweep(140,1320,.63,0,'triangle')
       if(type==='swap')sweep(1350,145,.63,.14);break
     case 'guard':case 'mirror':sweep(155,92,.13);ring(1360,0);ring(2010,.07);if(type==='mirror')sweep(415,2230,.38,.16);break
     case 'magnet':sweep(91,728,.65,0,'triangle');for(let i=0;i<6;i++)ring(860+i*158,.15+i*.095);break
     case 'thief':sweep(1320,280,.24);sweep(246,1200,.25,.27);break
     case 'double':sweep(156,67,.16);sweep(312,102,.18,.16);break
-    case 'gold':case 'drawResult':for(let i=0;i<5;i++)ring(785+i*225,i*.074);break
+    case 'gold':sweep(2360,680,.28,0,'noise',.2);for(let i=0;i<6;i++)ring(1330+i%3*421,.1+i*.067);break
+    case 'drawResult':for(let i=0;i<5;i++)ring(785+i*225,i*.074);break
     case 'hit':sweep(186,47,.29,0,'triangle',.22);sweep(820,144,.25,0,'noise',.2);break
     case 'tick':sweep(650+ticks*29,450,.057,0,'triangle');break
    }
+ }
+ function itemCue(step,a,power){
+   if(step==='cast')cue('throw-'+a.type)
+   else if(step==='parry')cue('mirror')
+   else if(step==='impact'){
+     if(!a.block)cue('hit')
+     cue(a.block?(a.mirror?'mirror':'guard'):a.type)
+   }else if(step==='dice'&&power)cue(power)
+   else if(step==='planted')cue('trap')
+   else if(step==='supply')cue('supply')
  }
  function reset(){last=[];lastPickup=-500}
  function pickup(){cue('pickup');lastPickup=now}
@@ -77,6 +112,7 @@ const feedback=(()=>{
      if(a.id===i)return pack('⚠️',gear[a.type][0]+(phase==='cast'&&a.type==='trap'?' 설치 중':' 경보!'),'danger')
      if(a.from===i)return pack('🎯',gear[a.type][0]+' 사용!','move')
    }
+   if(phase==='parry')return a.id===i?pack('🪞','반사 방패!','good'):a.from===i?pack('⚠️','공격이 돌아와요!','danger'):undefined
    if(phase==='impact'){
      if(a.id===i)return a.block?pack('🛡️',labels.guard,'good'):pack('💥',(a.reflected?'반사당했어요! ':'')+(a.stolen?gear[a.stolen][0]+' 잃음':labels[a.type]),'hit')
      if(a.beneficiary===i)return pack(a.reflected?'🪞':'🎯',a.block?'상대가 막았어요':(a.reflected?'반사 성공! ':'')+(a.stolen?gear[a.stolen][0]+' 획득':labels[a.type].split('!')[0]+' 적중!'),a.block?'move':'good')
@@ -91,20 +127,18 @@ const feedback=(()=>{
    delta=people.map((p,i)=>name==='ready'?0:p.points-(last[i]??p.points))
    last=people.map(p=>p.points)
    kind='';phrase='';speaker=-1;ticks=0;flights=[];targets=[];origin=null
+   itemCue(name,action,rollPower)
    if(name==='cast'||name==='danger'||name==='defend'){
      kind=action.type
      if(name!=='defend'){
-       cue('warn');say(name==='cast'?action.from:action.id,name)
+       if(name==='danger')cue('warn')
+       say(name==='cast'?action.from:action.id,name)
      }
    }else if(name==='impact'){
      kind=action.block?'guard':action.type
-     if(!action.block)cue('hit')
-     cue(kind)
-     if(action.reflected)cue('mirror')
      say(action.reflected?action.beneficiary:action.id,action.reflected?'mirror':action.block?'block':kind==='magnet'?'magnet':'impact')
    }else if(name==='dice'){
-     kind=boost?'dash':facesRolled.length>1?'double':people[active].gold?'gold':''
-     if(kind)cue(kind)
+     kind=rollPower
    }else if(name==='flight'||name==='drawResult'){
      cue(name);say(name==='flight'?duel.loser:active,name)
    }
@@ -126,7 +160,7 @@ const feedback=(()=>{
      card(a.id,a.block?labels.guard:n?'−'+n+' 코인':stolen?stolen+' 잃음':labels[kind],'right',a.block?'win':'hurt')
      if(a.beneficiary>=0){
        card(a.beneficiary,a.block?'공격 차단':(a.reflected?'반사! ':'')+(n?'+'+n+' 코인':stolen?stolen+' 획득':gear[kind][0]+' 적중'),'left',a.block?'hurt':'win')
-       if(stolen)layer.insertAdjacentHTML('beforeend','<div class="itemPass">'+ico(a.stolen)+'</div>')
+       if(stolen)layer.insertAdjacentHTML('beforeend','<div class="itemPass">'+prop(a.stolen)+'</div>')
      }
    }else if(name==='cast'||name==='danger'){
      if(name==='cast')card(action.from,gear[kind][0],'left','win')
@@ -210,5 +244,5 @@ const feedback=(()=>{
    }
    c.restore()
  }
- return {begin,reduced,locate,paint,pickup,mobile,quiet,reset}
+ return {begin,itemCue,reduced,locate,paint,pickup,mobile,quiet,reset}
 })()

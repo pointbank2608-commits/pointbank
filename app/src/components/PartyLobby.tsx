@@ -303,13 +303,14 @@ export function PartyLobby(props:LobbyProps){
               </div></div>
               <p>{rules.differential===false?'정답당 3·5·8코인':'내 차례 3·5·8코인 / 다른 차례 1·2·3코인'}</p>
               <div className="ps-pairs">
-                {([['draw','럭키드로우'],['streak','연속 정답'],['comeback','역전 보너스'],['music','배경음악']] as const).map(([key,label])=>
+                {([['supplies','아이템 추가 지급'],['draw','럭키드로우'],['streak','연속 정답'],['comeback','역전 보너스'],['music','배경음악']] as const).map(([key,label])=>
                   <div className="ps-row" key={key} role="group" aria-label={label}><span>{label}</span>
                     <div className="ps-options">{[true,false].map(on=><button key={String(on)}
                       disabled={key==='comeback'&&rules.draw===false}
                       aria-pressed={(rules[key]!==false)===on} onClick={()=>changeRules({[key]:on})}>{on?'켜기':'끄기'}</button>)}</div>
                   </div>)}
               </div>
+              {rules.supplies!==false&&<p>쓸 수 있는 아이템이 2개 미만이면 내 차례에 1개 지급 · 선물 칸을 지나면 방패 1개까지</p>}
               {rules.draw!==false&&<>
                 <div className="ps-row"><span>행운 게이지</span><div className="ps-options" role="group" aria-label="행운 게이지">
                   {([3,5,7] as const).map(n=><button key={n} aria-pressed={(rules.threshold??5)===n} onClick={()=>changeRules({threshold:n})}>{n}개</button>)}

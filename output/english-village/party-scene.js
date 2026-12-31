@@ -1030,38 +1030,134 @@ function makeWorld(canvas, castList, tiles, people) {
    for(const kind in markers)markers[kind].slice(counts[kind]).forEach(m=>{m.userData.cell=null})
    currentLayout=layout
  }
- const drop=group(island)
- ball(drop,0x1dbaff,0,0,0,.49,.54,.49)
- ball(drop,white,-.23,.3,.3,.105)
- cyl(drop,blue,0,.55,0,.142,.17,.044)
- batch(drop)
- const missiles={splash:drop,trap:jelly(),fog:cloud(island)}
- // Each projectile has a distinctive silhouette when it flies across the board.
- for(const type of ['magnet','warp','swap','thief']){
-  const g=missiles[type]=group(island)
-  if(type==='magnet'){
-   for(const d of [-1,1]){
-    block(g,0xe82751,d*.34,0,0,.25,.78,.28,.05)
-    block(g,white,d*.34,.39,0,.25,.23,.28,.04)
+ // One physical model per item. Reuse its mesh for the board, the hand
+ // and the still-life photos in the inventory (one render per model).
+ function makeToy(type){
+   if(type==='trap')return jelly()
+   if(type==='fog'){
+     const g=cloud(island)
+     for(const d of [-1,1]){
+       ball(g,white,d*.19,.087,.323,.096)
+       ball(g,navy,d*.17,.08,.387,.045)
+       block(g,navy,d*.2,.18,.4,.23,.052,.085).rotation.z=d*.4
+     }
+     return g
    }
-   block(g,0xe82751,0,-.34,0,.91,.23,.28,.07)
-   ball(g,gold,0,.36,0,.19)
-  }else if(type==='warp'){
-   for(let j=0;j<3;j++)ring(g,j===1?0x53ddff:0x993fff,0,0,0,.64-.17*j,.073).rotation.y=(j-1)*.78
-   ball(g,white,0,0,0,.21)
-  }else if(type==='swap'){
-   for(const d of [-1,1]){
-    const color=d>0?0x1ddcba:gold
-    block(g,color,0,.21*d,0,1,.16,.19,.04)
-    for(const s of [-1,1])block(g,color,d*.4,d*.21+s*.11,0,.4,.15,.2,.03).rotation.z=-s*d*.72
+   const g=group(island)
+   const shine=(x,y,z)=>ball(g,white,x,y,z,.06,.114,.032).rotation.z=-.56
+   const aqua=0x26d5ff,ink=0x241f54
+   if(type==='splash'){
+     ball(g,0x148cef,0,0,0,.51,.56,.51)
+     ring(g,aqua,0,-.13,0,.485,.045).rotation.x=pi/2
+     cyl(g,blue,0,.58,0,.15,.19,.05)
+     ring(g,gold,0,.5,0,.094,.047).rotation.x=pi/2
+     shine(-.26,.27,.377);ball(g,white,-.12,.39,.349,.039)
+   }else if(type==='magnet'){
+     mesh(g,new T.TorusGeometry(.415,.158,12,36,pi),0xe91b42,0,-.06,0).rotation.z=pi
+     for(const d of [-1,1]){
+       block(g,0xe91b42,d*.415,.14,0,.31,.45,.32,.055)
+       block(g,0xbbecff,d*.415,.44,0,.31,.21,.32,.055)
+       block(g,white,d*.415,.4,.157,.29,.055,.02)
+     }
+     cyl(g,gold,0,.3,0,.2,.094).rotation.x=pi/2
+     star(g,0,.31,.065,.135,white)
+   }else if(type==='warp'){
+     // Brass travel compass with a violet glass portal.
+     ring(g,wood,0,.65,0,.14,.047)
+     ring(g,gold,0,0,0,.51,.1)
+     ball(g,0x371996,0,0,0,.5,.5,.17)
+     for(let i=0;i<28;i++){
+       const a=i*.42,r=.043+.013*i
+       ball(g,i<14?aqua:0xbb73ff,sin(a)*r,cos(a)*r,.177,.057)
+     }
+     for(let i=0;i<4;i++)star(g,.523*sin(i*pi/2),.523*cos(i*pi/2),.1,.088,white)
+   }else if(type==='swap'){
+     // Paired walkie-talkies.
+     for(const d of [-1,1]){
+       const r=group(g,d*.31,0,0)
+       r.rotation.z=-d*.22
+       cyl(r,ink,d*.12,.51,0,.05,.45)
+       block(r,d>0?0xff7228:0x04ced0,0,-.062,0,.51,.91,.35,.1)
+       block(r,ink,0,.13,.186,.38,.28,.04,.016)
+       block(r,0x83ffd6,0,.143,.214,.29,.17,.02)
+       for(let i=0;i<3;i++)block(r,ink,0,-.12-i*.103,.176,.28,.046,.04,.018)
+     }
+   }else if(type==='thief'){
+     ring(g,ink,0,.393,0,.202,.068)
+     block(g,0x512888,0,-.05,0,1.06,.88,.64,.15)
+     block(g,0x9457d4,0,.17,.1,1.08,.31,.63,.12)
+     block(g,ink,0,-.116,.361,.89,.3,.095,.046)
+     for(const d of [-1,1])ball(g,white,d*.19,-.094,.412,.112,.058,.028).rotation.z=d*.42
+     block(g,gold,0,.195,.442,.176,.2,.066,.02)
+   }else if(type==='dash'){
+     const r=group(g)
+     r.rotation.z=-.55
+     ball(r,white,0,.02,0,.306,.61,.306)
+     cyl(r,red,0,.48,0,.02,.39,.265)
+     ring(r,gold,0,.085,.285,.122,.032)
+     ball(r,blue,0,.085,.288,.116,.116,.033)
+     for(const d of [-1,1])ball(r,red,.278*d,-.273,0,.108,.272,.072).rotation.z=d*.42
+     cyl(r,navy,0,-.46,0,.145,.164,.198)
+     cyl(r,0xff7d16,0,-.68,0,.153,.3,.01)
+   }else if(type==='double'){
+     for(const d of [-1,1]){
+       const r=group(g,.272*d,-.19*d,.12*d)
+       r.rotation.set(.2,.22*d,-.23*d)
+       block(r,d>0?red:0x7541f5,0,0,0,.626,.632,.626,.095)
+       for(const s of [-1,1]){
+         ball(r,white,.14*s,.14*s,.316,.058)
+         ball(r,white,.14*s,-.14*s,.316,.058)
+       }
+       if(d>0)ball(r,white,0,0,.316,.058)
+       ball(r,white,0,.32,0,.067)
+       for(const s of [-1,1])ball(r,white,.32*d,.146*s,s*.14,.054)
+     }
+   }else if(type==='gold'){
+     ball(g,0xff991b,0,-.118,0,.53,.484,.42)
+     cyl(g,gold,0,.438,0,.375,.286,.155,9)
+     ring(g,wood,0,.284,0,.226,.07).rotation.x=pi/2
+     ring(g,0xffea75,0,-.085,.41,.204,.044)
+     star(g,0,-.085,.44,.15,white)
+     for(let i=-1;i<2;i++)cyl(g,gold,.19*i,.61,0,.153,.06).rotation.z=-i*.58
+   }else if(type==='guard'||type==='mirror'){
+     const mirror=type==='mirror'
+     const rim=mirror?0x9661e4:0xb45d22
+     for(const [rad,z,col] of [[.61,0,rim],[.554,.09,mirror?white:gold],[.456,.148,mirror?aqua:0x008a88]]){
+       cyl(g,col,0,0,z,rad,.104,rad,mirror?32:6).rotation.x=pi/2
+     }
+     if(mirror){
+       ball(g,0x6edfff,0,0,.19,.45,.45,.112)
+       for(let i=0;i<2;i++)block(g,white,.18*i,.1,.31,.062,.53-.18*i,.021).rotation.z=-.57
+     }else star(g,0,0,.25,.31,gold)
+     for(let i=0;i<6;i++)ball(g,white,.506*sin(i*pi/3),.506*cos(i*pi/3),.164,.039)
    }
-  }else{
-   ring(g,gold,0,.28,0,.24,.077)
-   block(g,0x584890,0,-.07,0,1.08,.74,.6,.13)
-   block(g,gold,0,-.04,.32,.24,.25,.08,.03)
-  }
-  batch(g)
+   batch(g)
+   return g
  }
+ const toys={},props={}
+ function photograph(){
+   const studio=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,.1,12)
+   for(const light of scene.children)if(light.isLight)studio.add(light.clone())
+   const frame=new T.Group()
+   studio.add(frame)
+   lens.position.set(1.7,1.7,6);lens.lookAt(0,0,0)
+   renderer.setSize(192,192,false)
+   for(const type of ['splash','trap','fog','dash','magnet','warp','swap','double','gold','mirror','thief','guard']){
+     const g=toys[type]=makeToy(type)
+     frame.add(g);g.visible=true
+     const box=new T.Box3().setFromObject(g),size=box.getSize(new T.Vector3())
+     g.position.copy(box.getCenter(new T.Vector3())).negate()
+     frame.scale.setScalar(1.64/Math.max(size.x,size.y,size.z))
+     renderer.render(studio,lens)
+     props[type]=canvas.toDataURL()
+     frame.remove(g)
+     frame.scale.setScalar(1)
+     island.add(g);g.visible=false
+   }
+ }
+ photograph()
+ const motion=makeItemMotion({group,ring,ball,cyl,island,toys})
+ const missiles=Object.fromEntries(['splash','trap','fog','magnet','warp','swap','thief'].map(id=>[id,toys[id]]))
  const bubble=group(island)
  ball(bubble,new T.MeshBasicMaterial({color:0x56f6ee,transparent:true,opacity:.32,depthWrite:false}),0,0,0,1.56)
  for(let j=0;j<2;j++)ring(bubble,new T.MeshBasicMaterial({color:j?0xfff79e:0x82fffe}),0,0,0,1.51,.047).rotation.x=j?1.35:-.62
@@ -1217,11 +1313,12 @@ function makeWorld(canvas, castList, tiles, people) {
   }
   for(;pool<gums.length;pool++)gums[pool].visible=false
   const cast=phase==='cast',impact=phase==='impact',warning=phase==='defend'||phase==='danger'
-  const throwSide=cast&&coords[action.cell].x<coords[people[active].pos].x?-1:1
+  const parry=phase==='parry'
+  const throwSide=action&&action.from>=0&&coords[action.cell].x<coords[people[action.from].pos].x?-1:1
   const bound=x=>Math.max(0,Math.min(1,x))
   const smooth=x=>x*x*(3-2*x)
   const spin=phase==='hold'?1:bound(k)
-  rollFocus=overview||preview?0:dieOn?bound(spin/.76):Math.max(0,rollFocus-dt/.48)
+  rollFocus=overview||preview||state.cut&&!dieOn?0:dieOn?bound(spin/.76):Math.max(0,rollFocus-dt/.48)
   const close=smooth(rollFocus)
   const toss=dieOn?sin(pi*bound((spin-.19)/.42)):0
   const crouch=dieOn?sin(pi*bound(spin/.22)):0
@@ -1265,6 +1362,11 @@ function makeWorld(canvas, castList, tiles, people) {
     if(impact&&action.moves?.[i]!=null){
       const dest=coords[action.moves[i]],f=smooth(bound((k-.10)/.76))
       p.position.set(a.x+(dest.x-a.x)*f,a.y+.16+(dest.y-a.y)*f+3.3*sin(pi*f),a.z+(dest.z-a.z)*f)
+      if(action.type==='swap'){
+        const lane=(i===action.from?1:-1)*sin(pi*f)
+        p.position.y+=1.12*lane
+        p.position.x+=.64*lane
+      }
       p.scale.multiplyScalar(1-.34*sin(pi*f))
     }
     b.position.y=.041*yawn+cheer*[.66,.29,.49,.34][style]+.28*wind-.127*dip
@@ -1311,6 +1413,7 @@ function makeWorld(canvas, castList, tiles, people) {
       if(i===active)arm.rotation.z+=sign*(2.25*toss+(smile?1.45*sin(pi*k/.66):0))
       foot.position.y=.31+.16*Math.max(0,sign*stride)+.12*cheer
     }
+    if(!overview&&!feedback.reduced)motion.pose(pawns[i],i,state,k,throwSide)
     storm.visible=(player.fog&&!featured)||(hit&&action.type==='fog'&&!protect)
     storm.position.set(0,2.64+.09*yawn,0)
   })
@@ -1327,9 +1430,27 @@ function makeWorld(canvas, castList, tiles, people) {
     const endY=action.type==='trap'? .28:1.33
     if(warning)m.position.set(target.x+1.52,target.y+1.3+.16*sin(6*t),target.z)
     else m.position.set(mx+throwSide*.93*(1-flight),pos.y+2.1+(dest.y+endY-pos.y-2.1)*flight+sin(pi*flight)*2.8,mz)
-    m.rotation.z=.25*cos(7*t)
+    m.rotation.set(0,0,.25*cos(7*t))
     m.scale.setScalar(cast?.15+.98*bound(k*6):1.13)
   }
+  for(const [id,model] of Object.entries(toys)){
+    if(missiles[id]&&(cast||warning))continue
+    model.visible=(state.exhibit||state.held)===id&&!overview&&!(dieOn&&id==='double')
+    if(!model.visible)continue
+    if(state.exhibit){
+      const spin=feedback.reduced?0:t
+      model.position.set(pos.x-2.28,pos.y+1.4+.08*sin(3*spin),pos.z+.42)
+      model.rotation.set(-.25,spin*1.35,.1)
+      model.scale.setScalar(1.97)
+      continue
+    }
+    const here=impact?target:pos
+    model.position.set(here.x-1.24,here.y+1.4+.18*sin(5*t),here.z+.34)
+    model.rotation.set(-.18,.56*sin(t*3),.08*sin(6*t))
+    model.scale.setScalar(1.36+.16*sin(pi*k))
+  }
+  motion.fx.visible=!overview&&!feedback.reduced
+  if(motion.fx.visible)motion.draw(state,k,throwSide,flight,pos,dest,target,pawns)
   stuck.visible=impact&&!action.block&&action.type==='trap'
   if(stuck.visible){
     stuck.position.copy(target)
@@ -1366,14 +1487,14 @@ function makeWorld(canvas, castList, tiles, people) {
   cursor.position.set(pos.x,pos.y+2.79+.138*sin(t*5),pos.z)
   const aRatio=w/h,tall=aRatio<1.17
   const aim=reveal?[...goals[goal]]:[pos.x,pos.z]
-  const viewing=overview||preview||phase==='end'||phase==='team'
+  const viewing=overview||preview&&!state.exhibit||phase==='end'||phase==='team'
   const choice=phase==='choose'
   const wide=Math.max(39,47/aRatio)*spacing
   let size=overview?wide:preview?Math.max(23,(tall?31:41)/aRatio):viewing?Math.max(24,36/aRatio):
     reveal?Math.max(10,13/aRatio)+4*k:choice?Math.max(19,26/aRatio):Math.max(10.8,12/aRatio)
   if(!overview&&phase==='reward'&&!reveal)size=Math.max(6.75,7.8/aRatio)
   const landing=phase==='land',planted=phase==='planted'
-  const cinematic=cast||impact||planted||walking||landing
+  const cinematic=cast||parry||impact||planted||walking||landing
   const offsetX=cinematic||overview||dieOn||tall||phase==='team'?0:.164
   let offsetY=overview?.015:preview?(tall?.18:.0):cinematic||dieOn||!tall||phase==='team'?.01:.207
   let elevation=overview?1.13:preview?.84:choice?.87:.63
@@ -1381,7 +1502,10 @@ function makeWorld(canvas, castList, tiles, people) {
   let level=viewing?(overview?1:1.21):reveal?1.43:pos.y+1.09
   let rate=4.6,sharpness=0,kick=0
   const subjects=[]
-  if(!overview&&phase==='flight'){
+  if(!overview&&state.exhibit){
+    aim[0]-=1.08
+    size=Math.max(6.5,6.6/aRatio);elevation=.35;level=pos.y+1.21;lean=.04;rate=7
+  }else if(!overview&&phase==='flight'){
     const pawn=pawns[state.duel.loser].p
     aim[0]=pawn.position.x;aim[1]=pawn.position.z
     level=pawn.position.y+1;rate=10;elevation=.81
@@ -1412,13 +1536,22 @@ function makeWorld(canvas, castList, tiles, people) {
     elevation=.46+.16*smooth(k);lean=.22-.36*smooth(k)
     rate=8;sharpness=.22+.41*sin(pi*k)
     subjects.push(pawns[active].p)
+  }else if(!overview&&parry){
+    const source=pawns[action.from].p.position
+    const u=smooth(bound((k-.2)/.72)),arc=sin(pi*u)
+    aim[0]=target.x+(source.x-target.x)*u
+    aim[1]=target.z+(source.z-target.z)*u
+    level=target.y+(source.y-target.y)*u+1.38+arc
+    size=Math.max(6.9,5.8/aRatio)+arc*(2.6+.49*target.distanceTo(source))
+    rate=17;lean=.19-.46*u;elevation=.43+.24*arc;sharpness=.57
+    subjects.push(pawns[action.id].p,pawns[action.from].p)
   }else if(!overview&&cast){
     // Pull out with the throw. The framing widens for cross-island shots.
     const arc=sin(pi*flight),reach=Math.hypot(dest.x-pos.x,dest.z-pos.z)
     const look=bound(flight+.046*arc)
     aim[0]=pos.x+(dest.x-pos.x)*look
     aim[1]=pos.z+(dest.z-pos.z)*look
-    level=pos.y+(dest.y-pos.y)*flight+1.46+2.22*arc
+    level=pos.y+(dest.y-pos.y)*flight+1.46+arc*(missiles[action.type].position.y-pos.y-(dest.y-pos.y)*flight-1.46)
     size=Math.max(7.4+arc*(3.6+.38*reach), (5.7+arc*(3+.24*reach))/aRatio)
     lean=throwSide*(-.30+.53*flight)
     elevation=.44+.38*arc
@@ -1453,6 +1586,14 @@ function makeWorld(canvas, castList, tiles, people) {
         kick=feedback.reduced?0:.147*sin(12*pi*k)*Math.pow(1-bound(k/.36),2)
         lean=.17-.39*arc;elevation=action.type==='trap'?.83:.42+.18*arc
         size+=(pushed?2.4:1.1)*arc-1.62*beat
+        if(action.type==='swap'){
+          const other=pawns[action.from].p.position
+          const both=sin(pi*bound(k/.9))
+          aim[0]+=(other.x-target.x)*.5*both
+          aim[1]+=(other.z-target.z)*.5*both
+          level+=(other.y-target.y)*.5*both
+          size+=both*Math.min(15,other.distanceTo(target)/aRatio+1.3)
+        }
         if(pushed){
           const next=roadPoint(people[action.id].pos,action.push,2*bound(k*1.52)+.45)
           aim[0]+=(next.x-groundPos.x)*.61;aim[1]+=(next.z-groundPos.z)*.61
@@ -1462,9 +1603,14 @@ function makeWorld(canvas, castList, tiles, people) {
       subjects.push(bubble,...sparks)
     }
   }
+  if(!overview&&(parry||cast||impact||dieOn||walking&&boost)){
+    subjects.push(motion.fx)
+    for(const model of Object.values(toys))if(model.visible&&!subjects.includes(model))subjects.push(model)
+    if(impact&&!action.block&&action.type==='swap')subjects.push(pawns[action.from].p)
+  }
   if(reduced.matches&&!viewing){lean=.1;elevation=.65;kick=0}
   // Cut back across distant islands between actions rather than rushing through scenery.
-  const cut=overview||lastPhase==='overview'||!lastPhase||
+  const cut=state.cut||overview||lastPhase==='overview'||!lastPhase||
     (phase!==lastPhase&&(dieOn||phase==='roll')&&Math.hypot(tx-pos.x,tz-pos.z)>zoom*.67)
   lastPhase=overview?'overview':phase
   const damp=speed=>cut?1:1-Math.exp(-dt*speed)
@@ -1532,5 +1678,5 @@ function makeWorld(canvas, castList, tiles, people) {
   if(subjects.length)renderFocused(subjects,Math.max(close,sharpness))
   else renderer.render(scene,cam)
  }
- return {frame,roll,project,coords,portraits,syncParty,openGallery,drawCast,greet}
+ return {props,frame,roll,project,coords,portraits,syncParty,openGallery,drawCast,greet}
 }

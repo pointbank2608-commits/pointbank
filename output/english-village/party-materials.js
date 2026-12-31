@@ -44,6 +44,7 @@ function estimate(sources=picked,plan=questionPlan(sources),n=actorCount(),devic
  // Wall-clock model in seconds. Retries replace regular questions within the chosen count.
  let seconds=0
  const {count}=plan
+ const itemRate=rewards.supplies ? .8 : .62
  const loads={}
  for(const k of ['word','grammar']){
    const pack=sources[k]
@@ -53,7 +54,7 @@ function estimate(sources=picked,plan=questionPlan(sources),n=actorCount(),devic
    const team=i%(n+1),coop=team===n,kind=kindAt(i)
    const reading=loads[kind]
    const response=Math.min(coop?18:14,(kind==='grammar'?6:4)+Math.min(4,reading/30)+(devices-1)*1.15)
-   const movement=coop?1.85:(team<humans?5.2+3.4:1.1)+(diceSpinMs+diceHoldMs)/1000+4.1*.285+1.72+(.62*(1.57+1.18+(humans*.46+.6)))
+   const movement=coop?1.85:(team<humans?5.2+3.4:1.1)+(diceSpinMs+diceHoldMs)/1000+4.1*.285+1.72+(itemRate*(1.57+1.18+(humans*.46+.6)))
    // Six shops on 75 squares. Estimate occasional meetings, not extra quiz turns.
    const events=coop?0:6/75*(team<humans?6:1.5)+(duels?.16*(.68+.5*2.1):0)
    seconds+=movement+response+events+(coop?3.6:3)+.34

@@ -94,7 +94,30 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  panel.querySelector=()=>null
  $('meter').parentElement={}
  const [owner,rival]=people
- const prepare=()=>{byCoins=false;humans=4;rounds=2;start();owner.points=25;rival.points=25}
+ const inv=p=>Object.keys(gear).filter(id=>hasItem(p,id))
+ humans=4;rounds=2;start()
+ assert.ok(turnGift&&available(turnGift));assert.equal(inv(owner).length,1)
+ assert.ok(people.slice(1).every(p=>!inv(p).length))
+ const firstGift=turnGift
+ rollPrompt();assert.equal(inv(owner).length,1)
+ turn=cycle();rollPrompt()
+ assert.ok(turnGift&&firstGift!==turnGift);assert.equal(inv(owner).length,2)
+ for(const id of Object.keys(gear))giveItem(owner,id)
+ turn+=cycle();rollPrompt();assert.equal(inv(owner).length,12);assert.equal(turnGift,'')
+ start();traps.clear();specials=new Map([[1,'gift'],[2,'gift']])
+ runLeg([1,2,3]);next()
+ assert.ok(defenses.includes(passGift));assert.equal(inv(owner).length,2)
+ assert.ok(hasItem(owner,passGift))
+ giveItem(owner,'guard');giveItem(owner,'mirror');assert.equal(passReward(owner),'')
+ start();traps.clear();specials=new Map([[1,'gift'],[2,'gift']])
+ runLeg([1,2]);next()
+ assert.equal(inv(owner).length,2);assert.equal(passGift,'')
+ rewards.supplies=false
+ start();traps.clear();specials=new Map([[1,'gift']]);runLeg([1,2]);next()
+ assert.equal(inv(owner).length,0)
+ reset()
+ console.log('Passed: usable turn gift, no duplicate on cancel, full inventory, passing and landing, opt out')
+ const prepare=()=>{byCoins=false;humans=4;rounds=2;rewards.supplies=false;start();owner.points=25;rival.points=25}
  assert.equal(Object.keys(prices).length,12)
  for(const id of Object.keys(gear)){
    prepare()
@@ -118,6 +141,7 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
        assert.equal(phase,'defend')
        resolveHit(defense==='mirror'?'mirror':true)
        assert.ok(!hasItem(rival,defense))
+       if(defense==='mirror'&&id!=='swap'){assert.equal(phase,'parry');next()}
      }
      assert.equal(phase,'impact')
      next()
@@ -161,7 +185,7 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  assert.ok(!pickups.length&&!collected.size&&loot.has(1))
  assert.equal(owner.points,25)
  prepare();giveItem(owner,'mirror');action={type:'trap',from:1,id:0,cell:0};remaining=[1]
- defend();resolveHit('mirror');next()
+ defend();resolveHit('mirror');assert.equal(phase,'parry');next();next()
  assert.equal(rival.pos,0);assert.equal(phase,'walk')
  reset()
  console.log('Passed: 12 shop items, directed attacks, shields, single reflection, capped transfer and win, double roll, deferred double reward')
@@ -337,17 +361,21 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
  mode=0;wordLimit=null;picked.word=[list(17)]
  let savedPlan
  board.bind({qr:false,game:'village',save:plan=>{savedPlan=plan},disconnect(){}})
- rewards={...rewardDefaults,threshold:3,streak:false,music:false}
+ rewards={...rewardDefaults,threshold:3,streak:false,music:false,supplies:false}
  lesson.prepare()
  rewards={...rewardDefaults}
  board.bind({qr:true,game:'villageQr',plan:savedPlan,sound:false,disconnect(){}})
- assert.equal(rewards.threshold,3);assert.equal(rewards.streak,false);assert.equal(rewards.music,false)
+ assert.equal(rewards.supplies,false);assert.equal(rewards.threshold,3);assert.equal(rewards.streak,false);assert.equal(rewards.music,false)
  assert.equal(sfx,false);toggleSound()
  rewards={...rewardDefaults}
  chooseHeroes=()=>{}
  for(const map of [[0,1],[0,1,0,1,0,1]]){
    board.bind({qr:true,disconnect(){}})
    humans=map.length;setup();board.cast(map);duels=true;start()
+   assert.equal(inv(people[0]).length,1)
+   assert.ok(available(turnGift))
+   for(const slot of map.keys())if(map[slot]===0)assert.ok(board.state(slot).prompt.includes(gear[turnGift][0]))
+   assert.equal(inv(people[0]).length,1)
    people.forEach(p=>p.points=20)
    giveItem(people[0],'magnet')
    pickTarget('magnet');launch('magnet',1)
