@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import type {LiveStudentState} from '../lib/liveQuiz'
 import BayPocket,{armEffects,type KartControls} from './BayPocket'
-import {driverGrid} from '../lib/liveParty'
+import {driverGrid,raceClock,clockText} from '../lib/liveParty'
 import './driver-race.css'
 
 type Props = {
@@ -26,12 +26,12 @@ export default function DriverRace({state,now,pending,error,onPick,kart}: Props)
   const options=q.choices!
   const mine=state.my_answer
   const picked=mine?.choice ?? pending
-  const ms=(q.seconds??20)*1000
+  const ms=(q.seconds||20)*1000
   const started=Date.parse(state.started_at!)
   const elapsed=Number.isFinite(started)?Math.min(ms,Math.max(0,now-started)):0
-  const seconds=Math.ceil((ms-elapsed)/1000)
+  const {gate:seconds,left,expired}=raceClock(q,Number.isFinite(started)?started:now,now)
   const grid=driverGrid(state)
-  const passed=!!mine || !seconds || state.phase!=='question'
+  const passed=!!mine || expired || state.phase!=='question'
   const boosting=kart?!!own&&own.boost>age&&!own.slow:grid.boost>0 && now-started<(state.race?.pickedMs??0)+grid.boost
   const long=options.some(c=>c.length>11)
   const connected=status==='ready'||status==='painted'
@@ -52,18 +52,18 @@ export default function DriverRace({state,now,pending,error,onPick,kart}: Props)
   },[status])
   useEffect(()=>{
     if(!connected)return
-    const {me,players,q,size}=driverGrid(state)
+    const {me,players,q:gateIndex,size}=grid
     frame.current?.contentWindow?.postMessage({
-      game:'race', id:'driver', me:v?.me??me, players:v?.cars??players, q, size, pick:picked,
-      items:!!kart, snapshotAge:age, finishing:!!v?.finish,finishLeft:v?.finish?v.finish-v.at-age:null,
+      game:'race', id:'driver', me:v?.me??me, players:v?.cars??players, q:gateIndex, size, pick:picked,
+      items:!!kart, snapshotAge:age, finishing:left!=null?left===0:!!v?.finish,finishLeft:q.raceEndsAt?q.raceEndsAt-now:v?.finish?v.finish-v.at-age:null,
       phase:'ask', passed, ms, elapsed, lanes:options.length
     },location.origin)
-  },[connected,state,picked,ms,options.length,passed,elapsed,v,!!kart])
+  },[connected,state,picked,ms,options.length,passed,elapsed,v,!!kart,left])
 
   return <main className="driver-race" onPointerDown={kart?armEffects:undefined}>
     <header>
       <strong>{state.nickname}</strong>
-      <span>{kart?'아이템전':'3D 레이싱'}　{grid.q+1} / {grid.size}</span>
+      <span>{kart?'아이템전':'3D 레이싱'}　{left!=null?'경기 '+clockText(left):grid.q+1+' / '+grid.size}</span>
       <b>{kart?(state.team?state.team.number+'팀 ':'')+Math.floor(own?.distance??0)+' m':(state.team?state.team.number+'팀 '+state.team.score:state.score.toLocaleString())+'점'}</b>
     </header>
     <div className="driver-view">
@@ -78,14 +78,14 @@ export default function DriverRace({state,now,pending,error,onPick,kart}: Props)
       <div className="driver-hud">
         <b>{kart?(own?own.rank+'위 / '+v!.cars.length:'준비 중'):grid.place==null?'내 카트':grid.place+'위 / '+(state.team?state.team.count+'팀':state.players+'명')}</b>
         {boosting?<b className="driver-boost">🚀 {kart?'부스터!':'부스터 '+grid.boost/1000+'초'}</b>:
-          !passed&&<b data-urgent={seconds<=5}>{seconds}초</b>}
+          !passed&&<b data-urgent={seconds!=null&&seconds<=5}>{seconds==null?(left==null?'시간 제한 없음':'문제당 제한 없음'):seconds+'초'}</b>}
       </div>
       {kart&&<BayPocket kart={kart} art={art}/>}
-      {!passed && <div className="driver-clock"><div style={{width:100-elapsed/ms*100+'%'}}/></div>}
+      {!passed && seconds!=null && <div className="driver-clock"><div style={{width:100-elapsed/ms*100+'%'}}/></div>}
     </div>
     <section className="driver-panel">
       <div className="driver-status" aria-live="polite" data-result={boosting?'win':''}>
-        {v?.finish?'결승까지 '+Math.max(0,Math.ceil((v.finish-v.at-age)/1000))+'초 · 남은 아이템을 사용하세요':kart&&mine?(mine.correct?'정답! 부스터 발동':'그대로 달려요!'):mine?.correct ? (boosting?'부스터 발동! ':'관문 통과 ')+'+'+(mine.points??0)+'점'
+        {left===0?'경기 종료!':v?.finish&&left==null?'결승까지 '+Math.max(0,Math.ceil((v.finish-v.at-age)/1000))+'초 · 남은 아이템을 사용하세요':kart&&mine?(mine.correct?'정답! 부스터 발동':'그대로 달려요!'):mine?.correct ? (boosting?'부스터 발동! ':'관문 통과 ')+'+'+(mine.points??0)+'점'
           : passed?'그대로 달려요!':error || (pending!=null?'관문 진입 중…':'답을 눌러 관문을 골라요')}
       </div>
       <h1>{q.prompt}</h1>

@@ -4,7 +4,7 @@ import type {convert} from './partyMaterials'
 
 export const gameNames = {quiz:'보카 대회', race:'3D 레이싱'}
 export type Game = keyof typeof gameNames
-export type Plan = {items?:import('./itemRace').Rules; villageRewards?:import('./lessonArcade').VillageRewards; rounds?:ContestRoundSetting[]; bonus?:boolean; edits?:LiveQuestion[]; village?:boolean; villageCount?:number; villageReview?:boolean; villageDuels?:boolean; game: Game; source: string; count: number; seconds: number}
+export type Plan = {raceSeconds?:number;items?:import('./itemRace').Rules; villageRewards?:import('./lessonArcade').VillageRewards; rounds?:ContestRoundSetting[]; bonus?:boolean; edits?:LiveQuestion[]; village?:boolean; villageCount?:number; villageReview?:boolean; villageDuels?:boolean; game: Game; source: string; count: number; seconds: number}
 export const initialPlan: Plan[] = [
   {game:'quiz', source:'current', count:4, seconds:0},
   {game:'race', source:'current', count:4, seconds:12}
@@ -38,19 +38,20 @@ export function materialQuestions(pack: ReturnType<typeof convert>): LiveQuestio
 // round label available on phones without sending answers or teacher metadata.
 export function prepareSeries(plan:Plan[], sources:Map<string,LiveQuestion[]>, quizBank?:LiveQuestion[]):LiveQuestion[] {
   const used = new Set<string>()
-  return plan.flatMap(({game,source,count,seconds,items})=>{
+  return plan.flatMap(({game,source,count,seconds,items,raceSeconds})=>{
     let pool=game==='quiz'&&quizBank?quizBank:sources.get(source)??[]
     if(game==='race'){
       pool=pool.filter(q=>(q.kind==='ox'&&q.correctIndex!=null)||(q.kind==='choice'&&(!q.style||q.style==='blank') && !!q.prompt && q.correctIndex!=null && !!q.choices?.[q.correctIndex]))
     }
     if(game==='race'||(!quizBank&&source!=='current')) pool=shuffled(pool)
     if(used.size&&!(game==='quiz'&&quizBank)) pool=[...pool].sort((a,b)=>Number(used.has(a.id))-Number(used.has(b.id)))
-    const picked=pool.slice(0,count||pool.length)
+    const timed=game==='race'&&!!raceSeconds
+    const picked=timed?pool:pool.slice(0,count||pool.length)
     // Keep round point ratios while normalizing a combined party to 1,000 per game.
     const weighted=game==='quiz'&&quizBank
     const sum=weighted?picked.reduce((n,q)=>n+(q.points??1000),0):0
     let cumulative=0
-    return picked.map((q,i)=>{
+    const gates=picked.map((q,i)=>{
       used.add(q.id)
       // Each game has the same maximum score even with different lengths.
       let points=Math.floor(1000/picked.length)+(i<1000%picked.length?1:0)
@@ -61,17 +62,38 @@ export function prepareSeries(plan:Plan[], sources:Map<string,LiveQuestion[]>, q
         points=sum?Math.round(1000*cumulative/sum)-Math.round(1000*before/sum):0
       }
       const round=gameNames[game]+' · '+(i+1)+'/'+picked.length+(game==='race'&&items?' · 아이템전':'')+(game==='quiz'&&q.round?' · '+q.round:'')
-      const base={...q, id:game+'-'+q.id, round, seconds:seconds||q.seconds||20, points}
+      const base={...q, id:game+'-'+q.id, round, seconds:game==='race'?seconds:seconds||q.seconds||20, points}
       if(game==='quiz') return base
       const options=q.kind==='ox'?['O','X']:q.choices!
       const answer=options[q.correctIndex!]
       const choices=options.length<=3?options:shuffled([answer,...shuffled(options.filter(x=>x!==answer)).slice(0,2)])
       return {...base,kind:'choice' as const,choices,correctIndex:choices.indexOf(answer)}
     })
+    if(!timed||!gates.length)return gates
+    const round='3D 레이싱 · 시간제'+(items?' · 아이템전':'')
+    const racePool=gates.map(q=>({...q,round,points:1000}))
+    return [{...racePool[0],raceGate:1,raceSeconds,racePool}]
   })
 }
 
-export function nextPartyStep(qs:LiveQuestion[],index:number,phase:string) {
+export function raceClock(q:Pick<LiveQuestion,'raceEndsAt'|'seconds'>,started:number,now:number){
+  const left=q.raceEndsAt==null?null:Math.max(0,Math.ceil((q.raceEndsAt-now)/1000))
+  const seconds=q.seconds??20
+  const gate=seconds?Math.max(0,Math.ceil(seconds-Math.max(0,now-started)/1000)):null
+  return {left,gate,expired:left===0||gate===0}
+}
+
+export function clockText(seconds:number){
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}
+
+// Timed races append only gates that are actually played. A following quiz
+// stays immediately after the current gate until the server inserts a new one.
+export function nextPartyStep(qs:LiveQuestion[],index:number,phase:string,finished=false) {
+  if(phase==='question'&&qs[index]?.raceSeconds){
+    if(!finished)return {phase:'question',index:index+1} as const
+    return {phase:index+1<qs.length?'leaderboard':'final',index} as const
+  }
   if(phase==='question' && gameOf(qs[index])!=='race') return {phase:'reveal',index} as const
   if(index+1>=qs.length) return {phase:'final',index} as const
   if((phase==='question'||phase==='reveal') && gameOf(qs[index])!==gameOf(qs[index+1])) return {phase:'leaderboard',index} as const
@@ -120,7 +142,7 @@ export function driverGrid(state:LiveStudentState) {
   }))
   const own=players[grid.findIndex(r=>r.me)]
   const [number,size]=state.question?.round?.match(/(\d+)\/(\d+)/)?.slice(1).map(Number)??[]
-  return {players,me:own.i,place:race?own.rank:null,boost,q:(number||1)-1,size:size||1}
+  return {players,me:own.i,place:race?own.rank:null,boost,q:(state.question?.raceGate||number||1)-1,size:state.question?.raceGate?0:size||1}
 }
 
 export function raceRows(players:LivePlayer[],answers:LiveAnswer[],first:number,index:number,started:number,match?:PartyMatch){

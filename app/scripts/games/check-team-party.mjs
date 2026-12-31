@@ -35,6 +35,7 @@ try {
     ${sql('221_live_party_teams')}
     update live_sessions set phase='lobby', q_index=-1;
   `)
+  await db.exec(sql('222_live_race_clock'))
   const rows=async(sql,params=[])=>(await db.query(sql,params)).rows
   const [permissions]=await rows("select has_function_privilege('anon','live_start_match(uuid,int,jsonb)','EXECUTE') as visitor,has_function_privilege('authenticated','live_start_match(uuid,int,jsonb)','EXECUTE') as host")
   assert.deepEqual(permissions,{visitor:false,host:true})
@@ -95,5 +96,48 @@ try {
   for(let i=0;i<80;i++)await join(i)
   await assert.rejects(join(80),/full/)
   await start(0,solo(await rows('select * from live_players')))
+  const again=async list=>{
+    await db.exec("update live_sessions set phase='lobby',q_index=-1,party_matches='{}';delete from live_players")
+    await rows("update live_sessions set questions=$1::jsonb",[JSON.stringify(list)])
+    await join(1)
+    const [p]=await rows('select * from live_players')
+    await start(0,solo([p]))
+    return p
+  }
+  const gate={round:'3D 레이싱 · 1/1',kind:'choice',seconds:0,prompt:'sun',choices:['해','달'],correctIndex:0}
+  const quiz={...gate,round:'보카 대회 · 1/1'}
+  const timed={...gate,round:'3D 레이싱 · 시간제 · 아이템전',raceGate:1,raceSeconds:60,racePool:[gate,{...gate,prompt:'moon',correctIndex:1}]}
+  const advance=i=>rows("select (live_host_set(id,'question',$1)).phase from live_sessions",[i])
+  const expire=()=>db.exec("update live_sessions set questions=jsonb_set(questions,array[q_index::text,'raceEndsAt'],'1'::jsonb)")
+  const wait=()=>db.exec("update live_sessions set q_started_at=now()-interval '2 hours'")
+  let p=await again([gate])
+  await wait()
+  await vote(p,0,0)
+  assert.equal((await state(p)).my_answer.choice,0)
+  p=await again([timed,quiz])
+  const first=(await state(p)).question
+  assert(first.raceEndsAt>Date.now())
+  assert.equal(first.racePool,undefined)
+  assert.equal(first.correctIndex,undefined)
+  await vote(p,0,0)
+  await advance(1)
+  const second=(await state(p)).question
+  assert.equal(second.raceEndsAt,first.raceEndsAt)
+  assert.equal(second.prompt,'moon')
+  await vote(p,1,1)
+  await advance(2)
+  assert.equal((await state(p)).question.prompt,'sun')
+  assert.equal((await state(p)).question.raceGate,3)
+  await expire()
+  await assert.rejects(vote(p,2,0),/timeout/)
+  assert.equal((await advance(3))[0].phase,'leaderboard')
+  await start(3,solo([p]))
+  assert.equal((await state(p)).question.round,quiz.round)
+  await wait()
+  await assert.rejects(vote(p,3,0),/timeout/)
+  p=await again([timed])
+  await expire()
+  assert.equal((await advance(1))[0].phase,'final')
+  console.log('PASS: untimed gates, private pool, repeat, deadline, next quiz and final')
   console.log('PASS: 80 quiz, 16 solo karts, 32 students, 7/8 teams, reconnect, privacy, timing, ranks and boosts')
 }finally{await db.close()}

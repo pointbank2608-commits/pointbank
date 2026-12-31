@@ -126,7 +126,7 @@ function drawWorld(data,host,t,localPick){
   const focus=host?dist:-cars[data.me].u.position.z
   setLine(liveGate,focus+ahead-crossing*(host?52:38))
   liveGate.position.x+=data.lanes===2?2:0
-  if(data.items&&data.finishLeft!=null){const left=(data.finishLeft-now+data.receivedAt)/1000;endLine.visible=left<3;setLine(endLine,dist+left*21)}
+  if((data.items||data.size===0)&&data.finishLeft!=null){const left=(data.finishLeft-now+data.receivedAt)/1000;endLine.visible=left<3;setLine(endLine,dist+left*21)}
   if(host){
    const depth=(data.players.length-1)*2.46
    const back=9+depth*1.1+(data.items?4:0)

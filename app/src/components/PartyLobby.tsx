@@ -195,7 +195,7 @@ export function PartyLobby(props:LobbyProps){
     const rows=active.filter(q=>gameOf(q)===g)
     const seconds=new Set(rows.map(q=>q.kind==='buzzer'?0:q.seconds??20))
     const time=seconds.size===1&&rows[0].kind!=='buzzer'?rows[0].seconds??20:0
-    return {game:g??'quiz' as const,label:(g==='race'?(rows[0]?.round?.includes(' · 아이템전')?'아이템전 · ':'스피드전 · '):'')+label(applied.find(p=>p.game===g)?.source??'current'),count:rows.length,time}
+    return {game:g??'quiz' as const,label:(g==='race'?(rows[0]?.round?.includes(' · 아이템전')?'아이템전 · ':'스피드전 · '):'')+label(applied.find(p=>p.game===g)?.source??'current'),count:rows.length,time,minutes:(rows[0]?.raceSeconds??0)/60,noLimit:g==='race'&&rows[0]?.seconds===0}
   })
   return <>
     <PartyPlaza {...props} cards={cards} village={activeVillage} toggleVillage={toggleVillage} ready={ready} settings={showSettings}
@@ -254,18 +254,31 @@ export function PartyLobby(props:LobbyProps){
           {message&&<p role="status">{message}</p>}
         </div>
         <div className="ps-games" key={focus}>
-          {plan.filter(p=>p.game===focus).map(({game,count,seconds,rounds,edits,bonus,items})=>{
+          {plan.filter(p=>p.game===focus).map(({game,count,seconds,rounds,edits,bonus,items,raceSeconds})=>{
             const rows=series.filter(q=>gameOf(q)===game).map(q=>({...q,id:q.id.replace(/^quiz-/,''),round:q.round?.replace(/^보카 대회 · \d+\/\d+( · )?/,'').replace(/ · 다음은 영어 마을$/,'')}))
-            const total=rows.length
+            const total=rows[0]?.racePool?.length??rows.length
             const current=common==='current'?props.quizConfig?.liveContestRounds:undefined
             return <section key={game} aria-label={gameNames[game]}>
-              <h3><i>{plan.findIndex(p=>p.game===game)+1}</i>{gameNames[game]}<small>{total}문제 출제</small></h3>
-              {game==='race'&&<RaceSettings value={items} onChange={items=>update('race',{items})}/>}
+              <h3><i>{plan.findIndex(p=>p.game===game)+1}</i>{gameNames[game]}<small>{total}문제 {raceSeconds?'순환':'출제'}</small></h3>
+              {game==='race'&&<RaceSettings timed={!!raceSeconds} value={items} onChange={items=>update('race',{items})}/>}
               {game==='quiz'&&(rounds||edits)?
                 <button className="ps-reset" disabled={editing} onClick={()=>{if(!edits||confirm('편집한 문제를 초기화할까요?'))update(game,{rounds:undefined,edits:undefined,count:4,seconds:0})}}>빠른 설정으로 초기화</button>:
                 <>
-                  <StepChoice label="문제 수" value={count} choices={counts} shortcuts={[4,8,12]} unit="" zero="전체" change={count=>update(game,{count})}/>
-                  <StepChoice label="제한 시간" value={seconds} choices={times} shortcuts={[10,12,20]} unit="초" zero="기본" change={seconds=>update(game,{seconds})}/>
+                  {game==='race'&&<div className="ps-row"><span>종료 기준</span>
+                    <div className="ps-options" role="group" aria-label="경기 종료 기준">
+                      <button aria-pressed={!raceSeconds} onClick={()=>update(game,{raceSeconds:undefined})}>문제 수</button>
+                      <button aria-pressed={!!raceSeconds} onClick={()=>update(game,{raceSeconds:raceSeconds||180})}>시간제</button>
+                    </div>
+                  </div>}
+                  {game==='race'&&raceSeconds?<div className="ps-row"><span>경기 시간</span>
+                    <div className="ps-options" role="group" aria-label="경기 시간">
+                      {[1,3,5,10].map(m=><button key={m} aria-pressed={raceSeconds===60*m} onClick={()=>update(game,{raceSeconds:60*m})}>{m}분</button>)}
+                    </div>
+                  </div>:<StepChoice label="문제 수" value={count} choices={counts} shortcuts={[4,8,12]} unit="" zero="전체" change={count=>update(game,{count})}/>}
+                  <StepChoice label={game==='race'?'문제당 시간':'제한 시간'} value={seconds} choices={times} shortcuts={[10,12,20]} unit="초" zero={game==='race'?'없음':'기본'} change={seconds=>update(game,{seconds})}/>
+                  {game==='race'&&<p>{raceSeconds?'시간이 끝나면 즉시 결승! 선택한 자료를 한 바퀴 돌면 다시 출제해요. ':''}
+                    {seconds?'모두 답하면 바로 다음 관문으로 이동해요.':raceSeconds?'경기 종료 전까지 전원 응답을 기다려요.':'모두 답할 때까지 기다려요. 예상 시간은 문제당 12초로 계산해요.'}
+                    {!seconds&&' 선생님이 다음 관문으로 넘길 수도 있어요.'}</p>}
                 </>}
               {!total&&<p role="alert">{game==='quiz'?'문제가 있는 라운드나 다른 자료를 선택하세요.':'객관식 또는 OX 문제가 있는 자료를 선택하세요.'}</p>}
               {game==='quiz'?<>
@@ -281,7 +294,7 @@ export function PartyLobby(props:LobbyProps){
                 <PartyQuizOptions questions={rows} bank={edits??rows} name={label(common)} rounds={rounds??current}
                   change={next=>update('quiz',{rounds:next,seconds:0,count:0})}
                   edit={items=>update('quiz',{edits:items,seconds:0,count:0})} editing={setEditing}/>
-              </>:items?null:<p>정답을 빨리 맞힐수록 부스터가 길어져요. 전원 응답 또는 시간 종료 시 다음 관문으로 이동해요.</p>}
+              </>:items?null:<p>정답을 빨리 맞힐수록 부스터가 길어져요.</p>}
             </section>
           })}
           {focus==='village'&&plan[0].village&&<section aria-label="영어 마을 대작전">
@@ -328,7 +341,7 @@ export function PartyLobby(props:LobbyProps){
             예상 게임 시간<strong>{duration}</strong>
           </div>
           <p>{breakdown}</p>
-          <p>입장·복습 제외{village?' · 마을 '+(props.players.length>8?'8팀':(props.players.length||4)+'명 개인전')+' 기준':''} · 응답 속도에 따라 달라요.</p>
+          <p>{plan.some(p=>p.raceSeconds)?'레이싱은 설정한 시간만큼 진행 · 입장·복습 제외':'입장·복습 제외'}{village?' · 마을 '+(props.players.length>8?'8팀':(props.players.length||4)+'명 개인전')+' 기준':''}{plan.length===1&&plan[0].raceSeconds&&!village?'':' · 응답 속도에 따라 달라요.'}</p>
           {invalid&&<p role="alert">라운드별 문제 수, 시간, 점수를 확인하세요.</p>}
           {error&&<p role="alert">{error}</p>}
           <div className="ps-actions">

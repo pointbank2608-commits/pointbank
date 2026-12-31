@@ -260,6 +260,11 @@ export type GameType =
 export type LiveQuestionKind = 'choice' | 'ox' | 'text' | 'buzzer';
 
 export interface LiveQuestion {
+  // Only the teacher's first timed gate holds the source pool. live_state omits it.
+  racePool?: LiveQuestion[];
+  raceSeconds?: number;
+  raceEndsAt?: number;
+  raceGate?: number;
   id: string;
   kind: LiveQuestionKind;
   /** 칠판에 크게 나오는 문제 */

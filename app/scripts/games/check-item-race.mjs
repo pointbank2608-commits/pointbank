@@ -7,9 +7,25 @@ async function moduleOf(name) {
   return import('data:text/javascript;base64,'+Buffer.from(js.outputText).toString('base64'))
 }
 const {defaults,items,areaItems,areaEffects,balance,award,advance,grid,createRace,driverView,useItem,draw,finishMs,marker}=await moduleOf('itemRace')
-const {initialPlan,prepareSeries,nextPartyStep,gameOf}=await moduleOf('liveParty')
+const {initialPlan,prepareSeries,nextPartyStep,gameOf,raceClock,gateComplete}=await moduleOf('liveParty')
 const pack=new Map([['current',[0,1,2,3].map(i=>({kind:'choice',id:String(i),choices:['sun','moon'],correctIndex:0,prompt:'해'}))]])
 for(const enabled of [true,false]){
+  const noLimit={...initialPlan[1],items:enabled?defaults:undefined,seconds:0}
+  const plain=prepareSeries([noLimit],pack)
+  assert.equal(plain[0].seconds,0)
+  assert.deepEqual(raceClock(plain[0],0,7200000),{left:null,gate:null,expired:false})
+  assert.equal(gateComplete([{id:1},{id:2}],[{player_id:1}],null),false)
+  assert.equal(gateComplete([{id:1},{id:2}],[{player_id:1},{player_id:2}],null),true)
+  const timed=prepareSeries([{...noLimit,count:1,raceSeconds:60},initialPlan[0]],pack)
+  assert.equal(timed[0].racePool.length,4)
+  assert.equal(timed[0].round.includes(marker),enabled)
+  assert.equal(nextPartyStep(timed,0,'question').phase,'question')
+  assert.equal(nextPartyStep(timed,0,'question',true).phase,'leaderboard')
+  assert.equal(nextPartyStep(timed.slice(0,1),0,'question',true).phase,'final')
+  const clock={seconds:0,raceEndsAt:60000}
+  assert.deepEqual(raceClock(clock,0,59999),{left:1,gate:null,expired:false})
+  assert.equal(raceClock(clock,0,60000).expired,true)
+  assert.equal(raceClock({...clock,seconds:12},0,12000).expired,true)
   const series=prepareSeries([{...initialPlan[1],items:enabled?defaults:undefined},initialPlan[0]],pack)
   assert.equal(series[0].round.includes(marker),enabled)
   assert.equal(gameOf(series[0]),'race')

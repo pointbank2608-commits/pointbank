@@ -8,7 +8,7 @@ import {marker,finishMs} from '../lib/itemRace'
 import {armEffects} from './BayPocket'
 import PartyRace from './PartyRace'
 import PartyFormation from './PartyFormation'
-import {gameOf,gameNames,gateComplete,nextPartyStep,teamStandings,type PartyMatch} from '../lib/liveParty'
+import {gameOf,gameNames,gateComplete,raceClock,clockText,nextPartyStep,teamStandings,type PartyMatch} from '../lib/liveParty'
 import './quiz-show.css';
 import {useGameHistory,useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock} from '../context/GameHistoryContext';
 import {useCallback, useMemo, useRef, useState} from 'react';
@@ -117,6 +117,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   // 라운드 소개 화면(서버 단계와 별개로 칠판에만 잠깐 보인다)
   const [roundIntro, setRoundIntro] = useState<number | null>(null);
   const [peek, setPeek] = useState(false);
+  const [skippedGate,setSkippedGate]=useState('')
   const [startLocal, setStartLocal] = useState<number | null>(null);
   const [now, setNow] = useState(() => preview ? historyClock.dateNow() : Date.now());
   const clock = preview ? historyClock : liveClock;
@@ -234,7 +235,15 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
         setStartLocal(startedAt);
         setNow(startedAt);
       }
-      setSession({ ...session, phase: nextPhase, q_index: nextIndex, q_started_at: nextPhase === 'question' ? new Date(historyClock.dateNow()).toISOString() : session.q_started_at });
+      const questions=[...session.questions]
+      if(nextPhase==='question'&&current?.raceSeconds&&current.raceEndsAt&&phase==='question'){
+        const n=current.raceGate??1
+        const pool=questions[qIndex+1-n].racePool!
+        questions.splice(nextIndex,0,{...pool[n%pool.length],round:current.round,raceSeconds:current.raceSeconds,raceGate:n+1,raceEndsAt:current.raceEndsAt})
+      }else if(nextPhase==='question'&&questions[nextIndex]?.raceSeconds){
+        questions[nextIndex]={...questions[nextIndex],raceEndsAt:historyClock.dateNow()+questions[nextIndex].raceSeconds!*1000}
+      }
+      setSession({ ...session, questions, phase: nextPhase, q_index: nextIndex, q_started_at: nextPhase === 'question' ? new Date(historyClock.dateNow()).toISOString() : session.q_started_at });
       setPeek(false);
       return;
     }
@@ -250,13 +259,13 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
         setRoundIntro(null);
         return;
       }
-      if (nextPhase === 'question') {
+      if (row.phase === 'question') {
         const started = Date.now();
         setStartLocal(started);
         setNow(started);
       }
       setSession(row);
-      if(nextPhase!=='question') void refresh(row.id);
+      if(row.phase!=='question') void refresh(row.id);
       setPeek(false);
       ping();
     } catch (e) {
@@ -339,7 +348,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   function next() {
     if (!session) return;
     if (gameOf(qs[0])) {
-      const step=nextPartyStep(qs,qIndex,session.phase)
+      const step=nextPartyStep(qs,qIndex,session.phase,raceOver)
       if(!preview&&step.phase==='question'&&(phase==='lobby'||phase==='leaderboard')){
         setError(null)
         return setFormation(step.index)
@@ -366,24 +375,30 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   }
 
   const secs = current?.seconds ?? 20;
+  const racing=gameOf(current)==='race'
+  const serverStart=Date.parse(session?.q_started_at??'')
+  const deadline=current?.raceEndsAt==null?undefined:
+    current.raceEndsAt+(Number.isFinite(serverStart)&&startLocal!=null?startLocal-serverStart:0)
+  const raceTime=raceClock({seconds:secs,raceEndsAt:deadline},startLocal??now,now)
+  const raceOver=racing&&raceTime.left===0
+  const gateKey=session?.id+'-'+qIndex+'-'+session?.q_started_at
   const remaining =
     phase === 'question' && startLocal != null && current?.kind !== 'buzzer'
       ? Math.min(secs, Math.max(0, Math.ceil(secs - (now - startLocal) / 1000)))
       : null;
-  const racing = gameOf(current)==='race'
   const passed = racing && (phase==='reveal' ||
-    (phase==='question' && gateComplete(players,currentAnswers,remaining)))
-  const finishGate = racing && gameOf(qs[qIndex+1])!=='race'
+    (phase==='question' && (raceOver||skippedGate===gateKey||gateComplete(players,currentAnswers,raceTime.gate))))
+  const finishGate = racing && !current?.raceSeconds && gameOf(qs[qIndex+1])!=='race'
   const enableAudio=useGameSoundOn()
   const itemMode=racing&&current?.round?.includes(marker)
-  const board=useItemBoard(session,players,answers,!!(itemMode&&passed&&finishGate),!!preview)
+  const board=useItemBoard(session,players,answers,!!(itemMode&&passed&&finishGate),!!preview,deadline)
   useGameHistoryEffect(()=>{
     if(!passed || busy || error || !session) return
     // Give the last kart time to cross. Stable dependencies keep polling
     // and clock ticks from repeatedly postponing the same transition.
-    const timer=clock.setTimeout(next,finishGate?(itemMode?finishMs+400:1250):650)
+    const timer=clock.setTimeout(next,raceOver?0:finishGate?(itemMode?finishMs+400:1250):650)
     return ()=>clock.clearTimeout(timer)
-  },[passed,busy,error,session?.id,qIndex,phase,finishGate,clock],false,'quizshow-race-gate')
+  },[passed,busy,error,session?.id,qIndex,phase,finishGate,raceOver,clock],false,'quizshow-race-gate')
   // 듣기 라운드: 문제가 열릴 때 한 번 읽어 준다(다시 듣기 버튼도 있음)
   useGameHistoryEffect(() => {
     if (phase === 'question' && current?.style === 'listen' && current.speak) {
@@ -520,14 +535,19 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
       {roundIntro != null && <span>{t('liveQuiz.roundReady', { round: qs[roundIntro].round?.split(' · ')[0] })}</span>}
       {roundIntro == null && current && phase !== 'lobby' && (
         <span>
-          {t('liveQuiz.questionOf', { n: qIndex + 1, total: qs.length })}
-          {current.round ? ` · ${current.round}` : ''}
+          {current.raceGate?<>{current.round} · {current.raceGate}번째 관문</>:<>
+            {t('liveQuiz.questionOf', { n: qIndex + 1, total: qs.length })}
+            {current.round ? ' · '+current.round : ''}
+          </>}
         </span>
       )}
       <span className="ml-auto flex items-center gap-1">
         <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>group</span>
         {t('liveQuiz.participating', { count: players.length })}
       </span>
+      {racing&&phase==='question'&&raceTime.left!=null&&<b>경기 {clockText(raceTime.left)}</b>}
+      {racing&&phase==='question'&&!secs&&!passed&&<button disabled={busy} onClick={()=>setSkippedGate(gateKey)}
+        className="rounded-full bg-white px-4 py-2 font-bold text-deep-navy">{finishGate?'결승으로':'다음 관문'} →</button>}
       <button type="button" disabled={busy} onClick={endContest} className="rounded-full px-3 py-1 text-white/60 hover:bg-white/10 hover:text-white">
         {t('liveQuiz.end')}
       </button>
@@ -687,7 +707,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   const revealed = phase === 'reveal';
   if(racing)return <div className={stage}>
     {header}
-    <PartyRace board={board&&{...board,sound:board.sound&&enableAudio}} session={session} players={players} answers={answers} remaining={remaining??0} preview={preview} passed={passed}/>
+    <PartyRace board={board&&{...board,sound:board.sound&&enableAudio}} session={session} players={players} answers={answers} deadline={deadline} remaining={raceTime.gate} preview={preview} passed={passed}/>
     {error&&footer('다시 연결','refresh')}
   </div>
   const counts = (current.choices ?? ['O', 'X']).map((_, i) => currentAnswers.filter((a) => a.choice === i).length);

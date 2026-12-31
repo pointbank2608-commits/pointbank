@@ -48,7 +48,9 @@ export function timeText(series:LiveQuestion[],village?:VillagePlan,size=4){
  }
  for(const game of ['quiz','race'] as const){
    const rows=series.filter(q=>gameOf(q)===game)
-   if(rows.length)add(gameNames[game],Math.ceil(rows.reduce((n,q)=>n+(q.kind==='buzzer'?30:q.seconds||20)+(game==='race'?0.65:10),rows[0]?.round?.includes(marker)?finishMs/1000:0)))
+   if(!rows.length)continue
+   if(game==='race'&&rows[0].raceSeconds)add(gameNames[game],rows[0].raceSeconds)
+   else add(gameNames[game],Math.ceil(rows.reduce((n,q)=>n+(q.kind==='buzzer'?30:q.seconds||(game==='race'?12:20))+(game==='race'?0.65:10),rows[0]?.round?.includes(marker)?finishMs/1000:0)))
  }
  if(village){
    size=size||4

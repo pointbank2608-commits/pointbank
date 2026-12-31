@@ -11,7 +11,7 @@ import './party-plaza.css'
 const palette=['#ff3039','#1880fe','#ffb400','#7651f4','#00b97a','#ff52ad','#ff7417','#9cd923','#17cfe7','#cbd6e5']
 type Props={
   session:LiveSession|null;qr:string|null;players:LivePlayer[];busy:boolean;preview:boolean
-  village?:VillagePlan;toggleVillage:()=>void;ready:boolean;error:string|null;cards:{game:Game;count:number;time:number;label:string}[]
+  village?:VillagePlan;toggleVillage:()=>void;ready:boolean;error:string|null;cards:{game:Game;count:number;time:number;label:string;minutes?:number;noLimit?:boolean}[]
   next:()=>void;end:()=>void;kick:(player:LivePlayer)=>void;settings:(game?:Game)=>void;openRoom:()=>void
 }
 
@@ -77,11 +77,11 @@ export default function PartyPlaza({session,qr,players,busy,preview,village,togg
             </section>
             <section className="partyDesk">
               <div className="pl-route" aria-label="오늘의 게임 순서">
-                {cards.map(({game,label,count,time},i)=><button type="button" key={game} className={'routeItem '+game}
+                {cards.map(({game,label,count,time,minutes,noLimit},i)=><button type="button" key={game} className={'routeItem '+game}
                   disabled={busy} aria-label={gameNames[game]+' 설정 열기'} onClick={()=>settings(game)}>
                   <span className="gameArt" aria-hidden="true"/>
                   <i>{i+1}</i>
-                  <span className="gameInfo"><b>{gameNames[game]}</b><span title={label}>{label}</span><small>{count}문제 · {time?time+'초':'문제별'}</small></span>
+                  <span className="gameInfo"><b>{gameNames[game]}</b><span title={label}>{label}</span><small>{minutes?minutes+'분 경기':count+'문제'} · {noLimit?'문제당 무제한':time?time+'초':'문제별'}</small></span>
                 </button>)}
                 <button type="button" className="routeItem village" aria-pressed={!!village}
                   aria-label={village?'영어 마을 대작전 빼기':'영어 마을 대작전 추가'}

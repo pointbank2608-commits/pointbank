@@ -1,7 +1,7 @@
 import {areaItems,gear,defaults,type Rules} from '../lib/itemRace'
 import './item-race.css'
 
-export default function RaceSettings({value,onChange}:{value?:Rules;onChange:(v?:Rules)=>void}){
+export default function RaceSettings({value,onChange,timed}:{timed?:boolean;value?:Rules;onChange:(v?:Rules)=>void}){
   const rules={...defaults,...value}
   function row<K extends keyof Rules>(title:string,key:K,choices:[Rules[K],string][]){
     return <div className="ps-row" role="group" aria-label={title}><span>{title}</span>
@@ -28,7 +28,7 @@ export default function RaceSettings({value,onChange}:{value?:Rules;onChange:(v?
         <div className="bay-guide"><strong>전체 공격 · 우리 팀 제외</strong>
           {areaItems.map(id=><p key={id}>{gear[id][0]}　{gear[id][1]}</p>)}
         </div>
-        <p>팀원은 각자 아이템을 얻고 팀 카트 한 대를 함께 움직여요. 방패는 팀 전체를 보호해요. 마지막 문제 뒤 약 6초간 달려서 주행 거리로 순위를 매겨요. 퀴즈 점수는 따로 집계해요.</p>
+        <p>팀원은 각자 아이템을 얻고 팀 카트 한 대를 함께 움직여요. 방패는 팀 전체를 보호해요. {timed?'경기 종료 시점의 주행 거리로 순위를 매겨요.':'마지막 문제 뒤 약 6초간 달려서 주행 거리로 순위를 매겨요.'} 퀴즈 점수는 따로 집계해요.</p>
       </details>
     </>}
   </>

@@ -43,7 +43,7 @@ export function useDriverItems(token:string|null,enabled:boolean){
 }
 
 type Board={sound:boolean;id:string;cars:Grid;finish:number;done:boolean}
-export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answers:LiveAnswer[],finishing:boolean,preview:boolean){
+export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answers:LiveAnswer[],finishing:boolean,preview:boolean,deadline?:number){
   const first=session?.questions.findIndex(q=>q.round?.startsWith('3D 레이싱 · ')&&q.round.includes(marker))??-1
   const plan=(session?.questions[0] as HostQuestion)?.partyPlan?.find(p=>p.game==='race')
   const id=session&&first>=0&&session.q_index>=first&&!preview?session.id:''
@@ -63,6 +63,7 @@ export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answe
       const saved=JSON.parse(sessionStorage.getItem(key)||'null')
       if(saved?.roster===roster)r=saved.race
     }catch{/* Storage can be disabled on a shared display. */}
+    if(deadline&&!r.finish)r.finish=deadline
     ref.current=r
     let closed=false,last=0,lastSave=0,dirty=true,finished=false
     const links:Link[]=[]
@@ -77,7 +78,7 @@ export function useItemBoard(session:LiveSession|null,players:LivePlayer[],answe
       advance(r,now)
       const impact=Math.max(...r.cars.map(c=>c.hit?.at??0))
       if(impact>lastImpact){lastImpact=impact;dirty=true}
-      setBoard({sound:r.rules.sound,id,cars:grid(r),finish:r.finish,done:r.done})
+      setBoard({sound:r.rules.sound,id,cars:grid(r),finish:deadline?0:r.finish,done:r.done})
       if(r.done||now-last>950||(dirty&&now-last>=400)){
         links.forEach((_,i)=>send(i));dirty=false;last=now
       }
