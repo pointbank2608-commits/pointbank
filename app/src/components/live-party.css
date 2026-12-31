@@ -53,3 +53,18 @@
 .party-results tbody tr:first-child{background:#ffea8e}
 
 .party-duration{position:sticky;top:0;z-index:3;background:#302886;color:white;border-radius:16px;padding:.55em;box-shadow:0 4px 12px #26223b33}.party-duration small{display:block;font-size:.74em;color:#e2e6ff}
+
+.party-track aside{max-height:95%;overflow-y:auto}
+
+.party .match-form{justify-content:flex-start;max-height:90dvh;overflow:auto;width:min(96%,1060px);margin:auto;color:#242363}
+.match-form fieldset{min-width:0;border:0;padding:0}
+.match-form .match-options{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:.6em;margin:.75em auto}
+.match-form .match-options button:not(.party-start),.match-form select{background:#eef3ff;border:2px solid #b8c9fa;border-radius:14px;padding:.5em .8em;color:#24398a;font-weight:800}
+.match-form .match-options button[aria-pressed=true]{background:#493acc;color:white}
+.match-form .party-start{width:auto;flex:1;margin:0}
+.match-form button:disabled{opacity:.45}
+.match-form .match-list{max-height:37dvh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:.45em}
+.match-form .match-list>*{background:#edf4ff;padding:.5em;border-radius:14px;overflow-wrap:anywhere}
+.match-form .match-list label{display:flex;align-items:center;justify-content:space-between;gap:.4em}
+.match-form .match-list b{display:block;color:#3d39c6}
+.match-form [role=alert]{color:#ac1736}

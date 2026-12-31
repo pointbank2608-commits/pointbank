@@ -1,0 +1,98 @@
+// Run from app/ with the PGlite dev dependency from scripts/admin installed.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import ts from 'typescript'
+const {PGlite}=await import(process.env.PGLITE_TEST_MODULE || '../admin/node_modules/@electric-sql/pglite/dist/index.js')
+const lib=ts.transpileModule(readFileSync('src/lib/liveParty.ts','utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}})
+const {driverGrid,teamStandings,raceRows,allocateTeams}=await import('data:text/javascript;base64,'+Buffer.from(lib.outputText).toString('base64'))
+const sql=name=>readFileSync('../supabase/'+name+'.sql','utf8')
+const db=new PGlite()
+try {
+  const init=sql('028_live_quiz_show')
+  await db.exec(`
+    create schema auth;
+    create function auth.uid() returns uuid language sql as 'select null::uuid';
+    create table academies(id uuid primary key);
+    create table classes(id uuid primary key);
+    create table game_templates(id uuid primary key);
+    ${init.split('alter table public.live_sessions')[0]}
+    ${sql('032_live_quiz_rejoin').split('create or replace function public.live_join')[0]}
+    ${init.slice(init.indexOf('create or replace function public.live_submit')).split('revoke all')[0]}
+    ${sql('173_live_quiz_picture_labels')}
+    ${sql('219_live_race_grid')}
+    ${sql('220_live_race_gates')}
+    insert into academies values(gen_random_uuid());
+    insert into live_sessions(academy_id,code,questions,phase,q_index,q_started_at)
+      select id,'123456','${JSON.stringify(Array.from({length:6},(_,i)=>({
+        kind:'choice',round:i?'3D 레이싱 · '+i+'/5':'보카 대회 · 1/1',choices:['O','X'],correctIndex:1
+      })))}','question',0,now() from academies;
+    create role authenticated;
+    create role anon;
+    alter default privileges grant execute on functions to anon;
+    create function my_academy_id() returns uuid language sql as 'select id from academies limit 1';
+    create function is_staff() returns boolean language sql as 'select true';
+    ${init.slice(init.indexOf('create or replace function public.live_host_set')).split('end $$;')[0]}end $$;
+    ${sql('221_live_party_teams')}
+    update live_sessions set phase='lobby', q_index=-1;
+  `)
+  const rows=async(sql,params=[])=>(await db.query(sql,params)).rows
+  const [permissions]=await rows("select has_function_privilege('anon','live_start_match(uuid,int,jsonb)','EXECUTE') as visitor,has_function_privilege('authenticated','live_start_match(uuid,int,jsonb)','EXECUTE') as host")
+  assert.deepEqual(permissions,{visitor:false,host:true})
+  const join=n=>rows("select live_join('123456',$1) as joined",['student'+n])
+  const state=async p=>(await rows("select live_state($1) s",[p.token]))[0].s
+  const start=(i,m)=>rows("select (live_start_match(id,$1,$2)).phase from live_sessions",[i,JSON.stringify(m)])
+  const vote=(p,i,a)=>rows("select live_submit($1,$2,$3)",[p.token,i,a])
+  for(let i=0;i<32;i++)await join(i)
+  await assert.rejects(join(32),/full/)
+  const players=await rows('select * from live_players order by joined_at,id')
+  const match={mode:'random',teams:allocateTeams(players,7)}
+  const solo=ps=>({mode:'solo',teams:Object.fromEntries(ps.map(p=>[p.id,0]))})
+  const ranked=teamStandings(players,new Map(),match)
+  assert.deepEqual(ranked.map(r=>r.members.length),[5,5,5,5,4,4,4])
+  await assert.rejects(start(0,solo(players.slice(1))),/roster_changed/)
+  await assert.rejects(start(0,{mode:'random',teams:allocateTeams(players,1)}),/invalid_teams/)
+  assert.equal((await start(0,match))[0].phase,'question')
+  await assert.rejects(start(0,match),/invalid_start/)
+  await assert.rejects(join(32),/finished/)
+  await db.exec("update live_presence set last_seen_at=now()-interval '1 minute'")
+  assert.equal((await join(0))[0].joined.token,players.find(p=>p.nickname==='student0').token)
+  for(const [i,p] of players.entries())await vote(p,0,i%2)
+  assert.equal((await state(players[0])).team.score,0)
+  await db.exec("update live_sessions set phase='leaderboard'")
+  const answers=await rows('select * from live_answers')
+  assert.equal(answers.length,32)
+  const table=teamStandings(players,new Map(answers.map(a=>[a.player_id,a.points])),match)
+  for(const p of players){
+    const s=await state(p)
+    const row=table.find(r=>r.members.includes(p))
+    assert.deepEqual(s.team,{number:row.number,score:row.score,rank:row.rank,count:7})
+    assert.equal(s.party_matches,undefined)
+  }
+  await assert.rejects(start(1,solo(players)),/too_many_players/)
+  const race={mode:'manual',teams:allocateTeams(players,8,false)}
+  await start(1,race)
+  await vote(players[0],1,1)
+  assert.equal((await state(players[8])).team.score,0)
+  const me=await state(players[0])
+  assert.equal(me.race.grid.length,8)
+  assert.equal(driverGrid(me).me,0)
+  assert(driverGrid(me).boost>0)
+  const track=raceRows(players,await rows('select * from live_answers'),1,1,0,race)
+  assert.equal(track.length,8)
+  assert.equal(track[0].score,me.team.score)
+  assert(me.team.score>0)
+  await db.exec("update live_sessions set phase='lobby',q_index=-1,party_matches='{}',questions=questions-'0'::int; delete from live_players where id in(select id from live_players order by joined_at limit 16)")
+  const remaining=await rows('select * from live_players')
+  await start(0,solo(remaining))
+  for(const p of remaining){
+    const s=await state(p)
+    assert.equal(s.team,null)
+    assert.equal(driverGrid(s).players.length,16)
+    assert.equal(driverGrid(s).players.at(-1).i,15)
+  }
+  await db.exec("update live_sessions set phase='lobby',party_matches='{}',questions='[{\"round\":\"보카 대회 · 1/1\"}]';delete from live_players")
+  for(let i=0;i<80;i++)await join(i)
+  await assert.rejects(join(80),/full/)
+  await start(0,solo(await rows('select * from live_players')))
+  console.log('PASS: 80 quiz, 16 solo karts, 32 students, 7/8 teams, reconnect, privacy, timing, ranks and boosts')
+}finally{await db.close()}

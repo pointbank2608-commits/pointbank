@@ -112,7 +112,7 @@ export function PartyLobby(props:LobbyProps){
   const series=useMemo(()=>plan===applied?active:buildSeries(plan),[active,applied,buildSeries,plan])
   const village=(series[0] as HostQuestion|undefined)?.villagePlan
   const common=plan.every(p=>p.source===plan[0].source)?plan[0].source:''
-  const ready=!invalid&&!editing&&(!draft||!!common)&&(!plan[0].village||(!props.preview&&props.players.length<=6))&&(!plan[0].village||!!village)&&plan.every(p=>series.some(q=>gameOf(q)===p.game))
+  const ready=(!plan.some(p=>p.game==="race")||props.players.length<=32)&&!invalid&&!editing&&(!draft||!!common)&&(!plan[0].village||(!props.preview&&props.players.length<=32))&&(!plan[0].village||!!village)&&plan.every(p=>series.some(q=>gameOf(q)===p.game))
   function edit(patch:Partial<Draft>){
     setDraft(current=>current?{...current,...patch}:current)
     setSelectedSet('')
@@ -211,7 +211,7 @@ export function PartyLobby(props:LobbyProps){
               const last=game==='village'
               const order=last?(plan[0].village?plan.length:-1):plan.findIndex(p=>p.game===game)
               const selected=order>=0
-              const disabled=last&&(props.preview||(!selected&&props.players.length>6))
+              const disabled=(last&&props.preview)||((last||game==='race')&&!selected&&props.players.length>32)
               const name=last?'영어 마을 대작전':gameNames[game]
               return <div key={game} className={'ps-tile '+game}>
                 <button className="ps-cover" aria-pressed={focus===game} disabled={editing||disabled}
@@ -222,8 +222,8 @@ export function PartyLobby(props:LobbyProps){
               </div>
             })}
           </div>
-          <p>{props.preview?'마을은 QR 대회에서 추가할 수 있어요.':props.players.length>6?'마을은 최대 6명까지 참여할 수 있어요.':
-            plan[0].village?'QR 한 번으로 마을까지 · 최대 6명 · 마을 순위는 별도 집계':'보카 대회나 레이싱을 하나 이상 선택하세요. 마을은 최대 6명이에요.'}</p>
+          <p>{props.preview?'마을은 QR 대회에서 추가할 수 있어요.':props.players.length>32?'32명을 넘으면 보카 대회만 선택할 수 있어요.':
+            plan[0].village?'QR 한 번으로 마을까지 · 최대 32명 · 마을 순위는 별도 집계':'보카 대회나 레이싱을 하나 이상 선택하세요. 마을은 최대 32명이에요.'}</p>
           <label className="ps-source">공통 출제 범위
             <select disabled={editing} value={common} onChange={e=>shared({source:e.target.value,villageCount:undefined,rounds:undefined,edits:undefined})}>
               {!common&&<option value="" disabled>기존 자료가 달라요. 공통 자료를 골라 주세요.</option>}
@@ -325,7 +325,7 @@ export function PartyLobby(props:LobbyProps){
             예상 게임 시간<strong>{duration}</strong>
           </div>
           <p>{breakdown}</p>
-          <p>입장·복습 제외{village?' · 마을 '+(props.players.length||4)+'명 개인전 기준':''} · 응답 속도에 따라 달라요.</p>
+          <p>입장·복습 제외{village?' · 마을 '+(props.players.length>8?'8팀':(props.players.length||4)+'명 개인전')+' 기준':''} · 응답 속도에 따라 달라요.</p>
           {invalid&&<p role="alert">라운드별 문제 수, 시간, 점수를 확인하세요.</p>}
           {error&&<p role="alert">{error}</p>}
           <div className="ps-actions">

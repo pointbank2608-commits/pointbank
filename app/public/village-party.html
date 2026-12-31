@@ -405,7 +405,12 @@ body[data-phase=danger] :is(#panel,#progress){visibility:hidden}
 @keyframes impactRecoil{20%,65%{transform:translateX(9%) rotate(12deg)}40%,80%{transform:translateX(-9%) rotate(-14deg)}}
 @keyframes impactJump{40%{transform:translateY(-28%) rotate(-11deg)}70%{transform:translateY(3%)}}
 @keyframes impactPass{0%{opacity:0;transform:translate(29vw,0) scale(.5)}40%{opacity:1;transform:translate(0,-10vh) scale(1.3) rotate(-22deg)}100%{opacity:0;transform:translate(-29vw,0) scale(.4)}}
-@keyframes coinBadge{0%{transform:scale(.5)}24%{transform:scale(1.16)}78%{opacity:1}100%{transform:translateY(-30%);opacity:0}}</style></head>
+@keyframes coinBadge{0%{transform:scale(.5)}24%{transform:scale(1.16)}78%{opacity:1}100%{transform:translateY(-30%);opacity:0}}
+#qrSize{font:inherit;border:none;color:#1844b5;background:#e6efff;padding:.5em 1em;border-radius:.7em}
+
+#scores:has(.score:nth-child(7)){grid-template-columns:repeat(4,minmax(0,1fr));font-size:.75em}
+.seats:has(button:nth-child(7)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+</style></head>
 <body>
 <canvas id="ocean" aria-hidden="true"></canvas>
 <main>
@@ -1992,7 +1997,7 @@ const kindAt=i=>mode===2?(i%2?'grammar':'word'):mode===1?'grammar':'word'
 // Count distinct playable pairs using the same filter as the actual deck.
 // Replacing a selection starts with all its words, even in the picker preview.
 let wordLimit=null
-const actorCount=(n=humans)=>lesson?.qr&&n>1?n:4
+const actorCount=(n=humans)=>lesson?.qr&&n>1?Math.min(n,8):4
 function questionPlan(sources=picked,limit=wordLimit,n=actorCount()){
  const capacity=mode===1||!sources.word.length?0:distinctSets('word',sources.word).flat().length
  let count=rounds*5
@@ -2522,7 +2527,7 @@ const castList=[
  {name:'유니콘',tone:0xe448b5,tint:'#ffc7f7'}
 ]
 // Player slots own the turn order, controls and scores. Heroes own their looks.
-const startCell=(id,n)=>n===2?id*12:[0,6,12,18,24,26][id]
+const startCell=(id,n)=>n===2?id*12:[0,6,12,18,24,26,27,39][id]
 function playersFor(n){
  return castList.slice(0,n).map(({name,tone},id)=>({name,tone,id,hero:id,points:0,pos:startCell(id,n)}))
 }
@@ -2601,7 +2606,7 @@ let specials=new Map(),visit='',lastLayout='',duels=false,duel=null
 function dealBoard(){
  // Spread encounters across the harbour and each island, leaving starts and coinCells clear.
  const kinds=Object.keys(spotNames)
- const coinCells=new Set(lootSpots)
+ const coinCells=new Set([...lootSpots,...people.map((_,i)=>startCell(i,people.length))])
  const board=new Map()
  function place(ids,types){
    const cells=shuffle(ids.filter(n=>!coinCells.has(n)))
@@ -3012,9 +3017,10 @@ function setup(){
  stage('ready');initRound()
  const tabs='<div class="choices rewardTabs"><button data-page="game" aria-pressed="'+!rewardPage+'">게임 설정</button><button data-page="rewards" aria-pressed="'+rewardPage+'">보상 · 음악</button></div>'
  render(durationBar(gamePlan)+'<div class="config"><div class="setupOptions">'+tabs+(rewardPage?rewardSettings():
- choicesUI('출제 범위','mode',sets,mode)+choicesUI(lesson?.qr?'QR 참여 기기':'직접 참여','players',lesson?.qr?['1대','2대','3대','4대','5대','6대']:['1명','2명','3명','4명'],humans-1)+lengthControls(gamePlan)+choicesUI('오답 복습','repeat',[gamePlan.scaled&&mode===0?'종료 후':'자동','끄기'],repeatMode)+choicesUI('같은 칸 대결','duels',['켜기','끄기'],duels?0:1))+
+ choicesUI('출제 범위','mode',sets,mode)+(lesson?.qr?'<label>QR 참여 인원 <select id="qrSize" data-setting="players">'+Array.from({length:32},(_,i)=>'<option '+(humans===i+1?'selected':'')+' value="'+(i+1)+'">'+(i+1)+'명'+(i>=8?' · 팀전':'')+'</option>').join('')+'</select></label>':choicesUI('직접 참여','players',['1명','2명','3명','4명'],humans-1))+lengthControls(gamePlan)+choicesUI('오답 복습','repeat',[gamePlan.scaled&&mode===0?'종료 후':'자동','끄기'],repeatMode)+choicesUI('같은 칸 대결','duels',['켜기','끄기'],duels?0:1))+
  '</div><div class="setupSummary"><h2>다 함께 보물 찾기!</h2>'+sourceControls(gamePlan)+'<button class="btn" id="start">'+ico('game')+(lesson?.label||'캐릭터 고르기')+'</button></div></div>')
  if(lesson){
+   if(lesson.qr&&$('qrSize'))$('qrSize').onchange=e=>{humans=Number(e.target.value);setup()}
    $('castView').style.display='none'
    if(lesson.linked){
      panel.querySelectorAll('[data-setting="players"],[data-setting="mode"]').forEach(b=>b.disabled=true)
@@ -3512,7 +3518,7 @@ panel.addEventListener('click',e=>{
    if(d.setting==='repeat')repeatMode=+d.index
    if(d.setting==='mode')mode=+d.index
    if(d.setting==='ending')byCoins=d.index==='1'
-   if(d.setting==='players'){humans=+d.index+1;selections=selections.slice(0,humans)}
+   if(d.setting==='players'&&d.index!=null){humans=+d.index+1;selections=selections.slice(0,humans)}
    setup();sound();return
  }
  if(d.path!=null&&phase==='choose')walk(+d.path)
@@ -3903,12 +3909,12 @@ window.villageBoard={
    setup()
  },
  duration(n){return estimate(picked,questionPlan(picked,wordLimit,actorCount(n)),actorCount(n),humans)},
- cast(seats){
+ cast(seats,asTeams=false){
    if(phase!=='ready'||!lesson?.qr||lesson.seats||seats.length!==humans||dialog.open)return false
    const n=new Set(seats).size
-   if(!n||n>6||(n===1&&seats.length>1)||seats.some(id=>!Number.isInteger(id)||id<0||id>=n))return false
+   if(!n||n>8||seats.length>32||(n===1&&seats.length>1)||seats.some(id=>!Number.isInteger(id)||id<0||id>=n))return false
    lesson.seats=[...seats]
-   lesson.teams=n<humans
+   lesson.teams=asTeams||n<humans
    humans=n
    resizeParty(actorCount())
    chooseHeroes()

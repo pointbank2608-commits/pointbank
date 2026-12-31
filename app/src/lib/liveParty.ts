@@ -88,15 +88,33 @@ export function boostMs(ms:number,streak:number) {
   return (ms<=2000?4000:ms<=4000?3000:ms<=6000?2000:1000)+(streak>=5?2000:streak>=3?1000:0)
 }
 
-/** Keep the same kart number as the board. In oversized rooms reserve a
- * local slot for the driver even when they are outside the top ten. */
+export type PartyMatch={mode:'solo'|'manual'|'random';teams:Record<string,number>}
+
+export function allocateTeams(players:LivePlayer[],count:number,random=true){
+  return Object.fromEntries((random?shuffled(players):players).map((p,i)=>[p.id,i%count+1]))
+}
+
+// Same as live_state: include every entrant and round only after averaging.
+export function teamStandings(players:LivePlayer[],scores:Map<string,number>,match?:PartyMatch){
+  if(!match||match.mode==='solo')return []
+  const teams=new Map<number,LivePlayer[]>()
+  for(const p of players){
+    const n=match.teams[p.id]
+    if(n)teams.set(n,[...(teams.get(n)??[]),p])
+  }
+  return [...teams].map(([number,members])=>({number,members,
+    score:Math.round(members.reduce((sum,p)=>sum+(scores.get(p.id)??0),0)/members.length)
+  })).sort((a,b)=>b.score-a.score||a.number-b.number)
+    .map((row,_,all)=>({...row,rank:all.findIndex(r=>r.score===row.score)+1}))
+}
+
 export function driverGrid(state:LiveStudentState) {
   const race=state.race
   const grid=race?.grid?.some(r=>r.me)?race.grid:[{slot:0,me:true,rank:1,score:0}]
   const streak=state.my_answer?.correct ? race?.streak ?? 0 : 0
   const boost=race?.pickedMs!=null?boostMs(race.pickedMs,streak):0
   const players=grid.map(({slot,me,rank,score},index)=>({
-    i:state.players>10?index:slot, rank, name:String(slot+1), total:score*4,
+    i:!state.team&&state.players>grid.length?index:slot, rank, name:String(slot+1), total:score*4,
     ready:me && !!state.my_answer, boost:me?boost:0, streak:me?streak:0,
     pickedAt:me?race?.pickedMs??0:0, lane:null
   }))
@@ -105,9 +123,9 @@ export function driverGrid(state:LiveStudentState) {
   return {players,me:own.i,place:race?own.rank:null,boost,q:(number||1)-1,size:size||1}
 }
 
-export function raceRows(players:LivePlayer[],answers:LiveAnswer[],first:number,index:number,started:number){
+export function raceRows(players:LivePlayer[],answers:LiveAnswer[],first:number,index:number,started:number,match?:PartyMatch){
   const byPlayer=new Map(answers.map(a=>[a.player_id+':'+a.q_index,a]))
-  return players.map((p,i)=>{
+  const individuals=players.map((p,i)=>{
     let streak=0, score=0
     for(let j=first;j<=index;j++){
       const a=byPlayer.get(p.id+':'+j)
@@ -119,5 +137,14 @@ export function raceRows(players:LivePlayer[],answers:LiveAnswer[],first:number,
     const boost=boostMs(pickedAt,streak)
     // The board never shows which lane another student chose.
     return {i,name:p.nickname,score,ready:!!answer,pickedAt,boost,streak,total:score*4,rank:0,lane:null}
-  }).sort((a,b)=>b.score-a.score).map((row,_,all)=>({...row,rank:all.findIndex(r=>r.score===row.score)+1}))
+  })
+  if(match&&match.mode!=='solo'){
+    const scores=new Map(players.map((p,i)=>[p.id,individuals[i].score]))
+    return teamStandings(players,scores,match).map(({number,rank,score})=>{
+      const members=individuals.filter(r=>match.teams[players[r.i].id]===number)
+      const fastest=members.reduce((a,b)=>b.boost>a.boost||b.boost===a.boost&&b.pickedAt>a.pickedAt?b:a)
+      return {...fastest,i:number-1,rank,name:number+'팀',score,total:score*4,ready:members.every(m=>m.ready)}
+    })
+  }
+  return individuals.sort((a,b)=>b.score-a.score).map((row,_,all)=>({...row,rank:all.findIndex(r=>r.score===row.score)+1}))
 }

@@ -181,3 +181,5 @@
 .cb-plaza .pl-route .village .gameInfo span,
 .cb-plaza .pl-route:has(.routeItem:nth-child(3)) .gameInfo span{max-width:100%}
 .cb-plaza .pl-roster:has(.slot:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+
+.cb-plaza .pl-roster{max-height:5.8em;overflow-y:auto}

@@ -11,6 +11,7 @@ import type { ContestRoundSetting, ContestRoundType, FullCardItem, LiveQuestion,
 export type LivePhase = 'lobby' | 'question' | 'reveal' | 'leaderboard' | 'final';
 
 export interface LiveSession {
+  party_matches?: Partial<Record<'quiz'|'race',import('./liveParty').PartyMatch>>;
   id: string;
   code: string;
   title: string;
@@ -427,9 +428,14 @@ export async function liveFetchPlayers(sessionId: string): Promise<LivePlayer[]>
 }
 
 export async function liveFetchAnswers(sessionId: string): Promise<LiveAnswer[]> {
-  const { data, error } = await supabase.from('live_answers').select('*').eq('session_id', sessionId).order('answered_at');
-  if (error) throw error;
-  return (data ?? []) as LiveAnswer[];
+  const result:LiveAnswer[]=[]
+  for(;;){
+    const {data,error}=await supabase.from('live_answers').select('*').eq('session_id',sessionId)
+      .order('answered_at').order('id').range(result.length,result.length+999)
+    if(error)throw error
+    result.push(...(data??[]) as LiveAnswer[])
+    if(!data||data.length<1000)return result
+  }
 }
 
 /** 주관식 "정답 인정/취소", 부저 판정. 맞으면 받을 점수(potential)를 준다. */
@@ -478,6 +484,7 @@ export function liveJoinUrl(code: string): string {
 /* ---------------- 학생(휴대폰) ---------------- */
 
 export interface LiveStudentState {
+  team?: {number:number;rank:number;score:number;count:number}|null;
   race?: {
     grid: { slot: number; me: boolean; rank: number; score: number }[];
     pickedMs: number | null;

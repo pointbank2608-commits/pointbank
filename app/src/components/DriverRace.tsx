@@ -54,7 +54,7 @@ export default function DriverRace({state,now,pending,error,onPick}: Props) {
     <header>
       <strong>{state.nickname}</strong>
       <span>3D 레이싱　{grid.q+1} / {grid.size}</span>
-      <b>{state.score.toLocaleString()}점</b>
+      <b>{state.team?state.team.number+'팀 '+state.team.score:state.score.toLocaleString()}점</b>
     </header>
     <div className="driver-view">
       {status!=='failed'&&<iframe title="내 카트에서 보는 바닷가 경주" tabIndex={-1} ref={frame}
@@ -65,7 +65,7 @@ export default function DriverRace({state,now,pending,error,onPick}: Props) {
         </div>
       </div>}
       <div className="driver-hud">
-        <b>{grid.place==null?'내 카트':grid.place+'위 / '+state.players+'명'}</b>
+        <b>{grid.place==null?'내 카트':grid.place+'위 / '+(state.team?state.team.count+'팀':state.players+'명')}</b>
         {boosting?<b className="driver-boost">🚀 부스터 {grid.boost/1000}초</b>:
           !passed&&<b data-urgent={seconds<=5}>{seconds}초</b>}
       </div>

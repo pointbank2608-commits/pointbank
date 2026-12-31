@@ -51,7 +51,7 @@ export function timeText(series:LiveQuestion[],village?:VillagePlan,size=4){
  }
  if(village){
    size=size||4
-   const actors=size>1?size:4
+   const actors=size>1?Math.min(size,8):4
    const count=village.questionCount??village.rounds*5
    const missions=Math.floor(count/(actors+1))
    const lengths=village.mode===0?village.word[0].rows.map(([w,m])=>(w.length+m.length)/2):

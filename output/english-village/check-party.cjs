@@ -370,7 +370,7 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
    reset();duels=false
  }
  console.log('Passed: QR attack warnings, coin transfer, first correct solo and majority team duels')
- for(const map of [[0,1],[0,1,2],[0,1,2,3,4],[0,1,2,3,4,5],[0,1,0,1,0,1],[0,0,1,1,2,2],[0,1,1]]){
+ for(const map of [Array.from({length:32},(_,i)=>i%8),[0,1,2,3,4,5,6,7],[0,1],[0,1,2],[0,1,2,3,4],[0,1,2,3,4,5],[0,1,0,1,0,1],[0,0,1,1,2,2],[0,1,1]]){
    const n=new Set(map).size
    board.bind({qr:true,disconnect(){}})
    humans=map.length;setup()
@@ -406,6 +406,6 @@ const run=vm.runInNewContext(files('party-bank.js','party-materials.js','party-v
    assert.equal(reviewQueue.size,17)
    reset();assert.equal(people.length,4);assert.equal(humans,map.length)
  }
- console.log('Passed: 53/17/34 counts, play each once, QR 2-6 solo, manual groups, tied votes, rotation, stale and duplicate replies')
+ console.log('Passed: 53/17/34 counts, play each once, QR up to 8 solo / 32 in teams, manual groups, tied votes, rotation, stale and duplicate replies')
 })()`,{window:{},atob,Blob,DecompressionStream,Response,assert,teacher,console,document,makeWorld:()=>({}),requestAnimationFrame(){}})
 run.catch(e=>{console.error(e);process.exitCode=1})

@@ -28,7 +28,7 @@ export function ArcadeButton(props:Props){
  <button type="button" className={'activity-card-main arcade-card '+props.game} onClick={()=>set(true)} data-activity-id={'arcade.'+props.game}>
   <span className="activity-card-label"><strong>{arcadeNames[props.game]}</strong></span>
   <ArcadeThumbnail game={props.game}/>
-  <span className="activity-description">{village?(props.game==='villageQr'?'휴대폰 1~6명 · 개인전 또는 팀전':'한 화면에서 함께 모험 · 1~4팀'):memory?'빛나는 순서 기억하기':'영어 퀴즈로 정상까지 · 2~4팀'}</span>
+  <span className="activity-description">{village?(props.game==='villageQr'?'휴대폰 개인전 1~8명 · 팀전 최대 32명':'한 화면에서 함께 모험 · 1~4팀'):memory?'빛나는 순서 기억하기':'영어 퀴즈로 정상까지 · 2~4팀'}</span>
   <strong>내 단어장 · 문법 문제은행</strong>
  </button>}
  {open&&createPortal(village?<VillageDialog {...props} game={props.game as VillageGame} plan={props.plan as VillagePlan|undefined} close={()=>set(false)}/>:<Setup {...props} game={props.game as ClassicPlan['game']} plan={props.plan as ClassicPlan|undefined} close={()=>set(false)}/>,document.body)}

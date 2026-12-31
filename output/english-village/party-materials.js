@@ -21,7 +21,7 @@ const kindAt=i=>mode===2?(i%2?'grammar':'word'):mode===1?'grammar':'word'
 // Count distinct playable pairs using the same filter as the actual deck.
 // Replacing a selection starts with all its words, even in the picker preview.
 let wordLimit=null
-const actorCount=(n=humans)=>lesson?.qr&&n>1?n:4
+const actorCount=(n=humans)=>lesson?.qr&&n>1?Math.min(n,8):4
 function questionPlan(sources=picked,limit=wordLimit,n=actorCount()){
  const capacity=mode===1||!sources.word.length?0:distinctSets('word',sources.word).flat().length
  let count=rounds*5

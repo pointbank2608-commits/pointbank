@@ -4,7 +4,8 @@ import type {HostQuestion} from '../lib/partyVillage'
 import {linkedSeat} from '../lib/villageRemote'
 import type {Guest} from './arcade/Village'
 import PartyRace from './PartyRace'
-import {gameOf,gameNames,gateComplete,nextPartyStep} from '../lib/liveParty'
+import PartyFormation from './PartyFormation'
+import {gameOf,gameNames,gateComplete,nextPartyStep,teamStandings,type PartyMatch} from '../lib/liveParty'
 import './quiz-show.css';
 import {useGameHistory,useGameHistorySnapshot,useGameHistoryEffect,useGameHistoryClock} from '../context/GameHistoryContext';
 import {useCallback, useMemo, useRef, useState} from 'react';
@@ -102,7 +103,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
 
   const { t } = useTranslation();
   const setPauseLocked = useGameWorkspace()?.setPauseLocked;
-  const [roster,setRoster]=useState<string[]>([])
+  const [formation,setFormation]=useState<number|null>(null)
   const [villageRoom,setVillageRoom]=useState<{id:string;guests:Guest[]}|null>(null)
   const [session, setSession] = useState<LiveSession | null>(null);
   const [players, setPlayers] = useState<LivePlayer[]>([]);
@@ -307,10 +308,38 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   }
 
   /** "다음" 한 버튼으로 흐름을 넘긴다 — 라운드가 바뀌면 라운드 소개를 먼저. */
+  async function startMatch(match:PartyMatch){
+    if(!session||busy||formation==null)return
+    setBusy(true)
+    setError(null)
+    try{
+      const {data,error}=await supabase.rpc('live_start_match',{p_session_id:session.id,p_q_index:formation,p_match:match})
+      if(error){
+        void refresh(session.id)
+        setError(error.message.includes('roster_changed')?'참가자가 변경됐어요. 명단을 다시 확인해 주세요.':
+          error.code==='PGRST202'?'팀전 서버 업데이트가 필요해요.':'시작하지 못했어요. 인원과 연결을 확인해 주세요.')
+        return
+      }
+      setSession(data as LiveSession)
+      const started=Date.now()
+      setStartLocal(started)
+      setNow(started)
+      setFormation(null)
+      setPeek(false)
+      history?.clear()
+      ping()
+    }catch{setError('연결을 확인하고 다시 시작해 주세요.')}
+    finally{setBusy(false)}
+  }
+
   function next() {
     if (!session) return;
     if (gameOf(qs[0])) {
       const step=nextPartyStep(qs,qIndex,session.phase)
+      if(!preview&&step.phase==='question'&&(phase==='lobby'||phase==='leaderboard')){
+        setError(null)
+        return setFormation(step.index)
+      }
       return void go(step.phase,step.index)
     }
     if (roundIntro != null) {
@@ -424,17 +453,20 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   const village=(qs[0] as HostQuestion|undefined)?.villagePlan
   async function openVillage(){
     if(!session||busy||!village)return
-    const ids=players.map(p=>p.id).filter(id=>players.length<=6||roster.includes(id))
-    if(!ids.length||ids.length>6)return
+    const ids=players.map(p=>p.id)
+    if(!ids.length||ids.length>32)return
     setBusy(true)
     setError(null)
     try{
-      const {data,error}=await supabase.from('live_players').select('token,nickname').eq('session_id',session.id).in('id',ids).order('joined_at').order('id')
+      const {data,error}=await supabase.from('live_players').select('id,token,nickname').eq('session_id',session.id).in('id',ids).order('joined_at').order('id')
       if(error||data?.length!==ids.length||data.some(row=>!row.token))throw Error()
-      const guests=await Promise.all(data.map(async row=>({nickname:row.nickname,ticket:await linkedSeat(row.token)})))
-      setRoster([])
+      const lastGame=gameOf(qs[qs.length-1])
+      const last=lastGame&&session.party_matches?.[lastGame]
+      const guests=await Promise.all(data.map(async row=>({
+        nickname:row.nickname,ticket:await linkedSeat(row.token),team:last?.teams[row.id]
+      })))
       setVillageRoom({id:session.id,guests})
-    }catch{setError('마을 입장 정보를 불러오지 못했어요. 참가자 1~6명과 연결 상태를 확인하고 다시 눌러 주세요.')}
+    }catch{setError('마을 입장 정보를 불러오지 못했어요. 참가자 1~32명과 연결 상태를 확인하고 다시 눌러 주세요.')}
     finally{setBusy(false)}
   }
   function endContest() {
@@ -447,6 +479,11 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   const bigBtn =
     'flex items-center gap-2 rounded-full bg-warm-yellow px-7 py-3 text-[clamp(16px,1.6cqw,26px)] font-bold text-deep-navy shadow-lg transition-transform hover:scale-[1.03] disabled:opacity-50';
 
+  const forming=formation==null?undefined:gameOf(qs[formation])
+  if(session&&forming&&(phase==='lobby'||phase==='leaderboard'))return <PartyFormation
+    key={session.id+forming} game={forming} players={players} busy={busy} error={error}
+    previous={session.party_matches?.[forming==='quiz'?'race':'quiz']}
+    cancel={()=>{setFormation(null);setError(null)}} start={startMatch}/>
   if (!session || (phase==='lobby' && roundIntro==null)) return (
     <PartyLobby library={library} quizConfig={quizConfig} questions={questions} title={title} busy={busy} preview={preview}
       speedBonus={speedBonus} error={error} start={start} session={session} players={players}
@@ -524,7 +561,17 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
         <h2>{phase==='final'&&!village?'종합 순위':'중간 순위'}</h2>
         <section className="party-panel">
           <div style={{maxHeight:'44vh',overflow:'auto'}}>
+            {games.map((g,i)=>{
+              const rows=teamStandings(players,subtotals[i],session.party_matches?.[g])
+              return rows.length>0&&<table className="party-results" key={g}>
+                <caption>{gameNames[g]} 팀 순위</caption>
+                <thead><tr><th>순위</th><th>팀</th><th>참가자</th><th>평균</th></tr></thead>
+                <tbody>{rows.map(r=><tr key={r.number}><td>{r.rank}위</td><td>{r.number}팀</td>
+                  <td>{r.members.map(p=>p.nickname).join(', ')}</td><td>{r.score}점</td></tr>)}</tbody>
+              </table>
+            })}
             <table className="party-results">
+              <caption>개인 순위</caption>
               <thead><tr><th>순위</th><th>참가자</th>{games.map(g=><th key={g}>{gameNames[g]}</th>)}<th>합계</th></tr></thead>
               <tbody>{ranking.map(r=><tr key={r.player.id}>
                 <td>{ranking.findIndex(x=>x.score===r.score)+1}위</td><td>{r.player.nickname}</td>
@@ -534,14 +581,9 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
           </div>
           {preview&&<p>실제 경기에서는 참가자별 점수를 합산해요.</p>}
           {error&&<p role="alert">{error}</p>}
-          {phase==='final'&&village&&players.length>6&&<fieldset>
-            <legend>뒤늦게 입장한 학생이 있어요. 마을에 참가할 학생을 최대 6명 골라 주세요.</legend>
-            {players.map(p=><label key={p.id}><input type="checkbox" checked={roster.includes(p.id)}
-              onChange={e=>setRoster(e.target.checked?[...roster,p.id]:roster.filter(id=>id!==p.id))}/> {p.nickname}</label>)}
-          </fieldset>}
-          {phase==='final'&&village&&!preview&&<button className="party-start" disabled={busy||!players.length||(players.length>6&&![1,2,3,4,5,6].includes(roster.length))} onClick={openVillage}>같은 참가자로 영어 마을 시작 →</button>}
+          {phase==='final'&&village&&!preview&&<button className="party-start" disabled={busy||!players.length||players.length>32} onClick={openVillage}>같은 참가자로 영어 마을 시작 →</button>}
           {phase==='final'?<button className={village?'':'party-start'} disabled={busy} onClick={endContest}>{t('liveQuiz.end')}</button>:
-            <button className="party-start" disabled={busy} onClick={next}>{upcoming&&gameNames[upcoming]} 시작 →</button>}
+            <button className="party-start" disabled={busy} onClick={next}>{upcoming&&gameNames[upcoming]} 경기 방식 선택 →</button>}
         </section>
       </div>
     }

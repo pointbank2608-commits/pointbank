@@ -14,8 +14,8 @@ export default function PartyRace({session,players,answers,remaining,preview,pas
   const size=questions.filter(q=>gameOf(q)==='race').length
   const started=Date.parse(session.q_started_at!)
   const ms=(question.seconds??20)*1000
-  const racers=useMemo(()=>raceRows(preview?[{id:'sample',nickname:'연습',joined_at:'',session_id:'preview'}]:players,answers,first,index,started),[players,answers,first,index,started,preview])
-  const leaders=racers.slice(0,10)
+  const racers=useMemo(()=>raceRows(preview?[{id:'sample',nickname:'연습',joined_at:'',session_id:'preview'}]:players,answers,first,index,started,session.party_matches?.race),[players,answers,first,index,started,preview,session.party_matches])
+  const leaders=racers.slice(0,16)
   const lapStart=useRef(0)
   useEffect(()=>{
     lapStart.current=performance.now() - (phase==='question'?(ms-remaining*1000):0)
@@ -38,19 +38,19 @@ export default function PartyRace({session,players,answers,remaining,preview,pas
   },[painted,racers.length])
   useEffect(()=>{
     if(!ready||!racers.length)return
-    const cars=racers.slice(0,10).map((r,i)=>({...r,i:players.length>10?i:r.i}))
+    const cars=racers.slice(0,16).map((r,i)=>({...r,i:racers.length>16?i:r.i}))
     frame.current?.contentWindow?.postMessage({game:'race',id:session.id,me:-1,phase:'ask',passed,
       q:index-first,size,ms,elapsed:performance.now()-lapStart.current,
       lanes:question.choices?.length,players:cars},location.origin)
   },[ready,racers,players,session.id,first,index,size,ms,remaining,passed,question.choices])
   return <div className="party-race">
     <div className="party-row">
-      <b>{question.prompt}</b><span>{passed?'관문 통과':remaining+'초'} · {racers.filter(p=>p.ready).length}명 응답</span>
+      <b>{question.prompt}</b><span>{passed?'관문 통과':remaining+'초'} · {answers.filter(a=>a.q_index===index).length}명 응답</span>
     </div>
     <div className="party-track">
       {!failed&&!!racers.length&&<iframe ref={frame} onLoad={()=>setReady(true)} title="실시간 바닷가 경주" src="/live-party/track.html"/>}
       {failed&&<div className="party-fallback">{leaders.map(r=><div key={r.i} style={{paddingLeft:(r.score/15)+'%'}}>🏎️ {r.name} {r.score}점</div>)}</div>}
-      <aside>{players.length>10&&<small>선두 10명</small>}{leaders.map(r=><div key={r.i}>{r.rank}위 {r.name} {r.boost>0&&ms-remaining*1000<r.pickedAt+r.boost?'🚀 '+r.boost/1000+'초':''}</div>)}</aside>
+      <aside>{racers.length>16&&<small>선두 16명</small>}{leaders.map(r=><div key={r.i}>{r.rank}위 {r.name} {r.boost>0&&ms-remaining*1000<r.pickedAt+r.boost?'🚀 '+r.boost/1000+'초':''}</div>)}</aside>
     </div>
     <div className="party-options">{question.choices?.map((label,i)=><div key={i}>{i+1}. {label}</div>)}</div>
   </div>

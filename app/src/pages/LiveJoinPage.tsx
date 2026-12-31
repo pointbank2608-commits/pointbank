@@ -198,6 +198,7 @@ export default function LiveJoinPage() {
     )}
     <div className="flex items-center gap-2 px-4 py-3 text-sm text-white/80">
       <span className="font-bold text-white">{state.nickname}</span>
+      {state.team&&<strong className="text-warm-yellow">{state.team.number}팀 · {state.team.score}점 · {state.team.rank}위</strong>}
       <span className="ml-auto tabular-nums">
         {t('liveQuiz.myScore')} <b className="text-warm-yellow">{state.score.toLocaleString()}</b>
       </span>
@@ -298,7 +299,7 @@ export default function LiveJoinPage() {
             {state.phase === 'final' && state.rank === 1 ? 'trophy' : state.rank <= 3 ? 'workspace_premium' : 'military_tech'}
           </span>
           <div className="text-lg text-white/80">{state.phase === 'final'&&!waitingVillage ? t('liveQuiz.finalRank') : t('liveQuiz.nowRank')}</div>
-          <div className="text-6xl font-black text-warm-yellow">{t('liveQuiz.rankN', { n: state.rank })}</div>
+          <div className="text-6xl font-black text-warm-yellow">{state.team?'개인 ':''}{t('liveQuiz.rankN', { n: state.rank })}</div>
           <div className="text-white/70">{t('liveQuiz.ofPlayers', { count: state.players })}</div>
           {waitingVillage&&<p>곧 영어 마을로 이동해요. 이 화면에서 기다려 주세요.</p>}
           {state.phase==='leaderboard'&&gameOf(q)&&<p>이 화면에서 다음 게임이 시작돼요.</p>}

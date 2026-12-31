@@ -85,8 +85,8 @@ try {
   const plan=['quiz','race'].map((game,i)=>({source:pack.id,game,count:i+2,seconds:i?12:10,village:true}))
   const board=makeVillage(plan[0],pack,[],'')
   assert.equal(board.questionCount,17)
-  assert.equal(readyArcade({...board,humans:6}),true)
-  assert.equal(readyArcade({...board,humans:7}),false)
+  assert.equal(readyArcade({...board,humans:32}),true)
+  assert.equal(readyArcade({...board,humans:33}),false)
   assert.equal(readyArcade({...board,game:'village',humans:5}),false)
   const linked=attachVillage(prepareSeries(plan,new Map([[pack.id,materialQuestions(pack)]])),plan,board)
   assert.equal(linked.length,5)
@@ -103,20 +103,20 @@ try {
   assert.equal(makeVillage(plan[0],{id:'grammar',category:'grammar',label:'Test',rows:[{q:'Go?',a:'Yes',b:'No'}]},[],'').grammar[0].rows[0].answer,'Yes')
   await db.query("insert into live_sessions(academy_id,code,questions,phase,q_index) select id,'223456',$1,'lobby',-1 from academies",[JSON.stringify(linked)])
   const seats=[]
-  for(let i=0;i<6;i++){
+  for(let i=0;i<32;i++){
     const join=await db.query("select live_join('223456',$1) as result",['seat'+i])
     seats.push(await linkedSeat(join.rows[0].result.token))
   }
-  assert.equal(new Set(seats).size,6)
+  assert.equal(new Set(seats).size,32)
   await db.exec("update live_sessions set phase='final',q_index=4 where code='223456'")
-  const host=await db.query("select token,live_state(token) as state from live_players join live_sessions on session_id=live_sessions.id where code='223456' order by nickname")
-  assert.equal(host.rows.length,6)
-  for(const [i,{state,token}] of host.rows.entries()){
+  const host=await db.query("select nickname,token,live_state(token) as state from live_players join live_sessions on session_id=live_sessions.id where code='223456' order by live_players.joined_at,live_players.id")
+  assert.equal(host.rows.length,32)
+  for(const {nickname,state,token} of host.rows){
     assert.equal(state.phase,'final')
     assert.ok(state.question.round.endsWith(villageMarker))
     assert.equal(state.question.villagePlan,undefined)
-    assert.equal(await linkedSeat(token),seats[i])
+    assert.equal(await linkedSeat(token),seats[Number(nickname.slice(4))])
   }
-  console.log('PASS: shared material, independent settings, duration, six linked village seats using original join credentials')
+  console.log('PASS: shared material, independent settings, duration, 32 linked village seats using original join credentials')
   console.log('PASS: immediate race boosts, private choices, quiz scores hidden, no retry or wrong boost, missed gates and oversized room')
 }finally{await db.close()}

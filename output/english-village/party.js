@@ -30,7 +30,7 @@ const castList=[
  {name:'유니콘',tone:0xe448b5,tint:'#ffc7f7'}
 ]
 // Player slots own the turn order, controls and scores. Heroes own their looks.
-const startCell=(id,n)=>n===2?id*12:[0,6,12,18,24,26][id]
+const startCell=(id,n)=>n===2?id*12:[0,6,12,18,24,26,27,39][id]
 function playersFor(n){
  return castList.slice(0,n).map(({name,tone},id)=>({name,tone,id,hero:id,points:0,pos:startCell(id,n)}))
 }
@@ -109,7 +109,7 @@ let specials=new Map(),visit='',lastLayout='',duels=false,duel=null
 function dealBoard(){
  // Spread encounters across the harbour and each island, leaving starts and coinCells clear.
  const kinds=Object.keys(spotNames)
- const coinCells=new Set(lootSpots)
+ const coinCells=new Set([...lootSpots,...people.map((_,i)=>startCell(i,people.length))])
  const board=new Map()
  function place(ids,types){
    const cells=shuffle(ids.filter(n=>!coinCells.has(n)))
@@ -520,9 +520,10 @@ function setup(){
  stage('ready');initRound()
  const tabs='<div class="choices rewardTabs"><button data-page="game" aria-pressed="'+!rewardPage+'">게임 설정</button><button data-page="rewards" aria-pressed="'+rewardPage+'">보상 · 음악</button></div>'
  render(durationBar(gamePlan)+'<div class="config"><div class="setupOptions">'+tabs+(rewardPage?rewardSettings():
- choicesUI('출제 범위','mode',sets,mode)+choicesUI(lesson?.qr?'QR 참여 기기':'직접 참여','players',lesson?.qr?['1대','2대','3대','4대','5대','6대']:['1명','2명','3명','4명'],humans-1)+lengthControls(gamePlan)+choicesUI('오답 복습','repeat',[gamePlan.scaled&&mode===0?'종료 후':'자동','끄기'],repeatMode)+choicesUI('같은 칸 대결','duels',['켜기','끄기'],duels?0:1))+
+ choicesUI('출제 범위','mode',sets,mode)+(lesson?.qr?'<label>QR 참여 인원 <select id="qrSize" data-setting="players">'+Array.from({length:32},(_,i)=>'<option '+(humans===i+1?'selected':'')+' value="'+(i+1)+'">'+(i+1)+'명'+(i>=8?' · 팀전':'')+'</option>').join('')+'</select></label>':choicesUI('직접 참여','players',['1명','2명','3명','4명'],humans-1))+lengthControls(gamePlan)+choicesUI('오답 복습','repeat',[gamePlan.scaled&&mode===0?'종료 후':'자동','끄기'],repeatMode)+choicesUI('같은 칸 대결','duels',['켜기','끄기'],duels?0:1))+
  '</div><div class="setupSummary"><h2>다 함께 보물 찾기!</h2>'+sourceControls(gamePlan)+'<button class="btn" id="start">'+ico('game')+(lesson?.label||'캐릭터 고르기')+'</button></div></div>')
  if(lesson){
+   if(lesson.qr&&$('qrSize'))$('qrSize').onchange=e=>{humans=Number(e.target.value);setup()}
    $('castView').style.display='none'
    if(lesson.linked){
      panel.querySelectorAll('[data-setting="players"],[data-setting="mode"]').forEach(b=>b.disabled=true)
@@ -1020,7 +1021,7 @@ panel.addEventListener('click',e=>{
    if(d.setting==='repeat')repeatMode=+d.index
    if(d.setting==='mode')mode=+d.index
    if(d.setting==='ending')byCoins=d.index==='1'
-   if(d.setting==='players'){humans=+d.index+1;selections=selections.slice(0,humans)}
+   if(d.setting==='players'&&d.index!=null){humans=+d.index+1;selections=selections.slice(0,humans)}
    setup();sound();return
  }
  if(d.path!=null&&phase==='choose')walk(+d.path)

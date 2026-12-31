@@ -45,7 +45,7 @@ export function readyArcade(plan:ArcadePlan){
   return plan.version===1&&['village','villageQr'].includes(plan.game)&&Number.isInteger(plan.rounds)&&plan.rounds>=1&&plan.rounds<=10&&
    (plan.questionCount===undefined||Number.isSafeInteger(plan.questionCount)&&plan.questionCount>0)&&
    (plan.coinGoal===undefined||Number.isInteger(plan.coinGoal)&&plan.coinGoal>=10&&plan.coinGoal<=200&&plan.coinGoal%10===0)&&
-   Number.isInteger(plan.humans)&&plan.humans>=1&&plan.humans<=(plan.game==='villageQr'?6:4)&&[0,1,2].includes(plan.mode)&&[0,1].includes(plan.repeatMode)&&
+   Number.isInteger(plan.humans)&&plan.humans>=1&&plan.humans<=(plan.game==='villageQr'?32:4)&&[0,1,2].includes(plan.mode)&&[0,1].includes(plan.repeatMode)&&
    Array.isArray(plan.word)&&plan.word.every(p=>Array.isArray(p?.rows)&&p.rows.length>=2&&p.rows.every(r=>Array.isArray(r)&&r.length===2&&r.every(filled)))&&
    Array.isArray(plan.grammar)&&plan.grammar.every(p=>Array.isArray(p?.rows)&&p.rows.length&&p.rows.every(q=>filled(q?.text)&&filled(q.hint)&&
     Array.isArray(q.options)&&q.options.length>=2&&q.options.length<=4&&q.options.every(filled)&&q.options.includes(q.answer)))

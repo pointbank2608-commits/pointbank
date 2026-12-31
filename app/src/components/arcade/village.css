@@ -41,3 +41,5 @@
 }
 @keyframes villagePop{from{opacity:.15;transform:scale(.83)}66%{transform:scale(1.04)}}
 @keyframes villageBump{25%,75%{transform:translateX(-7px)}50%{transform:translateX(7px)}}
+.village-lobby>.many{min-height:90px;overflow-y:auto;gap:10px;align-items:stretch}
+.village-lobby footer,.village-lobby nav{flex-shrink:0}

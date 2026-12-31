@@ -44,12 +44,12 @@ window.villageBoard={
    setup()
  },
  duration(n){return estimate(picked,questionPlan(picked,wordLimit,actorCount(n)),actorCount(n),humans)},
- cast(seats){
+ cast(seats,asTeams=false){
    if(phase!=='ready'||!lesson?.qr||lesson.seats||seats.length!==humans||dialog.open)return false
    const n=new Set(seats).size
-   if(!n||n>6||(n===1&&seats.length>1)||seats.some(id=>!Number.isInteger(id)||id<0||id>=n))return false
+   if(!n||n>8||seats.length>32||(n===1&&seats.length>1)||seats.some(id=>!Number.isInteger(id)||id<0||id>=n))return false
    lesson.seats=[...seats]
-   lesson.teams=n<humans
+   lesson.teams=asTeams||n<humans
    humans=n
    resizeParty(actorCount())
    chooseHeroes()
