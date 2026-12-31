@@ -1,0 +1,40 @@
+.bay-config{background:#eef5ff;color:#162b67;border-radius:18px;padding:.6em .8em}
+.bay-config summary{font-weight:800;cursor:pointer}
+.bay-config .ps-row{margin-top:.4em}
+.bay-pocket,.bay-alert,.bay-connect{position:absolute;z-index:2;font:800 clamp(12px,3vw,17px)/1.2 system-ui,sans-serif;letter-spacing:-.03em;color:#fff}
+.bay-pocket{left:10px;bottom:14px;display:grid;gap:6px;justify-items:start}
+.bay-slots{display:flex;gap:6px}
+.bay-slots>div,.bay-slots button{position:relative;border:2px solid #fff;border-radius:17px;display:grid;place-items:center;background:#102150ad;width:clamp(63px,17vw,95px);aspect-ratio:1;box-shadow:0 4px #0713327a;touch-action:manipulation;padding:0;color:white}
+.bay-slots>div{border:2px dashed #ffffff90;color:#fff9;font-size:2em}
+.bay-slots button{background:radial-gradient(at 45% 30%,#94fbff,#2785ff 55%,#2926ab);border-color:#fff4ac;overflow:visible}
+.bay-slots button:active{transform:scale(.9)}
+.bay-slots button[data-spin=true]{background:radial-gradient(#fffca2,#ff7e00);box-shadow:0 0 16px #fff849}
+.bay-slots img{width:94%;height:94%;position:absolute;top:-6%;object-fit:contain;filter:drop-shadow(0 3px 2px #15145170)}
+.bay-slots span{font-size:clamp(11px,2.9vw,15px);position:absolute;bottom:0;padding:2px 0 3px;width:100%;background:#13174ee6;border-radius:3px 3px 14px 14px;white-space:nowrap;text-align:center}
+.bay-slots i{position:absolute;right:-4px;top:-6px;background:#ffde35;color:#172151;border:2px solid #fff;border-radius:12px;padding:1px 5px}
+.bay-combo{display:flex;align-items:center;gap:4px;background:#0b194dda;border-radius:12px;color:#ffe568;padding:5px 8px;font-size:.9em}
+.bay-combo i{width:7px;height:12px;background:#6c78a6;transform:skew(-12deg);border-radius:2px}
+.bay-combo i[data-lit=true]{background:#79ffcb;box-shadow:0 0 7px #56ffce}
+.bay-guide{display:grid;gap:5px;margin-block:10px}
+.bay-alert[data-area=frost]{background:#056498}
+.bay-alert[data-area=ink]{background:#501592}
+.bay-alert[data-area=pulse]{background:#b73909}
+.bay-connect,.bay-alert{right:9px;bottom:15px;max-width:52%;border:2px solid white;background:#ce1f50;border-radius:20px;text-align:center;padding:7px 10px;box-shadow:0 3px 7px #001a5550}
+.bay-alert[data-ok=true],.bay-connect{background:#142653de;color:#fff56c}
+@media (max-height:520px){.bay-slots>div,.bay-slots button{width:64px}}
+
+/* Only tint the track edges. Answer gates and touch targets stay clear. */
+.bay-flare{position:absolute;inset:0;pointer-events:none;--tint:#ff563d;background:radial-gradient(ellipse at center,transparent 51%,var(--tint) 105%);animation:bay-impact .74s ease-out both}
+.bay-flare[data-fx=cast]{--tint:#ffe65c;animation-duration:.46s}
+.bay-flare[data-fx=safe]{--tint:#29ffb8}
+.bay-flare[data-fx=frost],.bay-flare[data-fx=wave],.bay-flare[data-fx=water]{--tint:#84faff}
+.bay-flare[data-fx=ink],.bay-flare[data-fx=bubble]{--tint:#ad46ff}
+@keyframes bay-impact{0%{opacity:0}12%{opacity:.93}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.bay-flare{display:none}}
+
+@media(prefers-reduced-motion:no-preference){
+ .bay-stream{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;mask-image:radial-gradient(ellipse,transparent 51%,black)}
+ .bay-stream::before,.bay-stream::after{content:"";position:absolute;inset:-12%;background:repeating-conic-gradient(from 11deg,transparent 0 10deg,#f1ffffa1 10.1deg 10.5deg,transparent 10.8deg 24deg);animation:bay-stream .52s linear infinite}
+ .bay-stream::after{rotate:9deg;animation-delay:-.26s}
+ @keyframes bay-stream{0%{transform:scale(.55);opacity:0}46%{opacity:.76}100%{transform:scale(1.25);opacity:0}}
+}

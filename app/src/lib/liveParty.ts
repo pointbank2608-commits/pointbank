@@ -4,7 +4,7 @@ import type {convert} from './partyMaterials'
 
 export const gameNames = {quiz:'보카 대회', race:'3D 레이싱'}
 export type Game = keyof typeof gameNames
-export type Plan = {villageRewards?:import('./lessonArcade').VillageRewards; rounds?:ContestRoundSetting[]; bonus?:boolean; edits?:LiveQuestion[]; village?:boolean; villageCount?:number; villageReview?:boolean; villageDuels?:boolean; game: Game; source: string; count: number; seconds: number}
+export type Plan = {items?:import('./itemRace').Rules; villageRewards?:import('./lessonArcade').VillageRewards; rounds?:ContestRoundSetting[]; bonus?:boolean; edits?:LiveQuestion[]; village?:boolean; villageCount?:number; villageReview?:boolean; villageDuels?:boolean; game: Game; source: string; count: number; seconds: number}
 export const initialPlan: Plan[] = [
   {game:'quiz', source:'current', count:4, seconds:0},
   {game:'race', source:'current', count:4, seconds:12}
@@ -38,7 +38,7 @@ export function materialQuestions(pack: ReturnType<typeof convert>): LiveQuestio
 // round label available on phones without sending answers or teacher metadata.
 export function prepareSeries(plan:Plan[], sources:Map<string,LiveQuestion[]>, quizBank?:LiveQuestion[]):LiveQuestion[] {
   const used = new Set<string>()
-  return plan.flatMap(({game,source,count,seconds})=>{
+  return plan.flatMap(({game,source,count,seconds,items})=>{
     let pool=game==='quiz'&&quizBank?quizBank:sources.get(source)??[]
     if(game==='race'){
       pool=pool.filter(q=>(q.kind==='ox'&&q.correctIndex!=null)||(q.kind==='choice'&&(!q.style||q.style==='blank') && !!q.prompt && q.correctIndex!=null && !!q.choices?.[q.correctIndex]))
@@ -60,7 +60,7 @@ export function prepareSeries(plan:Plan[], sources:Map<string,LiveQuestion[]>, q
         cumulative+=q.points??1000
         points=sum?Math.round(1000*cumulative/sum)-Math.round(1000*before/sum):0
       }
-      const round=gameNames[game]+' · '+(i+1)+'/'+picked.length+(game==='quiz'&&q.round?' · '+q.round:'')
+      const round=gameNames[game]+' · '+(i+1)+'/'+picked.length+(game==='race'&&items?' · 아이템전':'')+(game==='quiz'&&q.round?' · '+q.round:'')
       const base={...q, id:game+'-'+q.id, round, seconds:seconds||q.seconds||20, points}
       if(game==='quiz') return base
       const options=q.kind==='ox'?['O','X']:q.choices!

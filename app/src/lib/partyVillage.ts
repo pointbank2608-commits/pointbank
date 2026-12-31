@@ -1,6 +1,7 @@
 import type {LiveQuestion} from './types'
 import type {VillagePlan} from './lessonArcade'
 import type {convert} from './partyMaterials'
+import {marker,finishMs} from './itemRace'
 import {gameOf,gameNames,type Plan} from './liveParty'
 
 export const villageMarker=' · 다음은 영어 마을'
@@ -47,7 +48,7 @@ export function timeText(series:LiveQuestion[],village?:VillagePlan,size=4){
  }
  for(const game of ['quiz','race'] as const){
    const rows=series.filter(q=>gameOf(q)===game)
-   if(rows.length)add(gameNames[game],Math.ceil(rows.reduce((n,q)=>n+(q.kind==='buzzer'?30:q.seconds||20)+(game==='race'?0.65:10),0)))
+   if(rows.length)add(gameNames[game],Math.ceil(rows.reduce((n,q)=>n+(q.kind==='buzzer'?30:q.seconds||20)+(game==='race'?0.65:10),rows[0]?.round?.includes(marker)?finishMs/1000:0)))
  }
  if(village){
    size=size||4

@@ -1,9 +1,11 @@
 import {useEffect, useRef, useState} from 'react'
 import type {LiveStudentState} from '../lib/liveQuiz'
+import BayPocket,{armEffects,type KartControls} from './BayPocket'
 import {driverGrid} from '../lib/liveParty'
 import './driver-race.css'
 
 type Props = {
+  kart?:KartControls
   state: LiveStudentState
   now: number
   pending: number | null
@@ -11,9 +13,15 @@ type Props = {
   onPick: (index: number) => void
 }
 
-export default function DriverRace({state,now,pending,error,onPick}: Props) {
+export default function DriverRace({state,now,pending,error,onPick,kart}: Props) {
   const frame=useRef<HTMLIFrameElement>(null)
   const [status,setStatus]=useState<'loading'|'ready'|'painted'|'failed'>('loading')
+  const [art,setArt]=useState<string[]>([])
+  const v=kart?.view
+  const [received,setReceived]=useState(()=>Date.now())
+  useEffect(()=>{setReceived(Date.now())},[v])
+  const age=Math.max(0,Date.now()-received)
+  const own=v?.cars.find(r=>r.i===v.me)
   const q=state.question!
   const options=q.choices!
   const mine=state.my_answer
@@ -24,12 +32,13 @@ export default function DriverRace({state,now,pending,error,onPick}: Props) {
   const seconds=Math.ceil((ms-elapsed)/1000)
   const grid=driverGrid(state)
   const passed=!!mine || !seconds || state.phase!=='question'
-  const boosting=grid.boost>0 && now-started<(state.race?.pickedMs??0)+grid.boost
+  const boosting=kart?!!own&&own.boost>age&&!own.slow:grid.boost>0 && now-started<(state.race?.pickedMs??0)+grid.boost
   const long=options.some(c=>c.length>11)
   const connected=status==='ready'||status==='painted'
   useEffect(()=>{
     const receive=(e:MessageEvent)=>{
       if(e.origin!==location.origin || e.source!==frame.current?.contentWindow)return
+      if(e.data?.art&&Array.isArray(e.data.art))setArt(e.data.art)
       if(e.data==='track-painted')setStatus('painted')
       if(e.data==='track-error')setStatus('failed')
     }
@@ -45,18 +54,20 @@ export default function DriverRace({state,now,pending,error,onPick}: Props) {
     if(!connected)return
     const {me,players,q,size}=driverGrid(state)
     frame.current?.contentWindow?.postMessage({
-      game:'race', id:'driver', me, players, q, size, pick:picked,
+      game:'race', id:'driver', me:v?.me??me, players:v?.cars??players, q, size, pick:picked,
+      items:!!kart, snapshotAge:age, finishing:!!v?.finish,finishLeft:v?.finish?v.finish-v.at-age:null,
       phase:'ask', passed, ms, elapsed, lanes:options.length
     },location.origin)
-  },[connected,state,picked,ms,options.length,passed,elapsed])
+  },[connected,state,picked,ms,options.length,passed,elapsed,v,!!kart])
 
-  return <main className="driver-race">
+  return <main className="driver-race" onPointerDown={kart?armEffects:undefined}>
     <header>
       <strong>{state.nickname}</strong>
-      <span>3D 레이싱　{grid.q+1} / {grid.size}</span>
-      <b>{state.team?state.team.number+'팀 '+state.team.score:state.score.toLocaleString()}점</b>
+      <span>{kart?'아이템전':'3D 레이싱'}　{grid.q+1} / {grid.size}</span>
+      <b>{kart?(state.team?state.team.number+'팀 ':'')+Math.floor(own?.distance??0)+' m':(state.team?state.team.number+'팀 '+state.team.score:state.score.toLocaleString())+'점'}</b>
     </header>
     <div className="driver-view">
+      {boosting&&<div aria-hidden="true" className="bay-stream"/>}
       {status!=='failed'&&<iframe title="내 카트에서 보는 바닷가 경주" tabIndex={-1} ref={frame}
         src="/live-party/track.html?driver" onLoad={()=>setStatus('ready')}/>}
       {status!=='painted'&&<div className="driver-road" data-boost={boosting} aria-label="간편 경주 화면">
@@ -65,15 +76,16 @@ export default function DriverRace({state,now,pending,error,onPick}: Props) {
         </div>
       </div>}
       <div className="driver-hud">
-        <b>{grid.place==null?'내 카트':grid.place+'위 / '+(state.team?state.team.count+'팀':state.players+'명')}</b>
-        {boosting?<b className="driver-boost">🚀 부스터 {grid.boost/1000}초</b>:
+        <b>{kart?(own?own.rank+'위 / '+v!.cars.length:'준비 중'):grid.place==null?'내 카트':grid.place+'위 / '+(state.team?state.team.count+'팀':state.players+'명')}</b>
+        {boosting?<b className="driver-boost">🚀 {kart?'부스터!':'부스터 '+grid.boost/1000+'초'}</b>:
           !passed&&<b data-urgent={seconds<=5}>{seconds}초</b>}
       </div>
+      {kart&&<BayPocket kart={kart} art={art}/>}
       {!passed && <div className="driver-clock"><div style={{width:100-elapsed/ms*100+'%'}}/></div>}
     </div>
     <section className="driver-panel">
       <div className="driver-status" aria-live="polite" data-result={boosting?'win':''}>
-        {mine?.correct ? (boosting?'부스터 발동! ':'관문 통과 ')+'+'+(mine.points??0)+'점'
+        {v?.finish?'결승까지 '+Math.max(0,Math.ceil((v.finish-v.at-age)/1000))+'초 · 남은 아이템을 사용하세요':kart&&mine?(mine.correct?'정답! 부스터 발동':'그대로 달려요!'):mine?.correct ? (boosting?'부스터 발동! ':'관문 통과 ')+'+'+(mine.points??0)+'점'
           : passed?'그대로 달려요!':error || (pending!=null?'관문 진입 중…':'답을 눌러 관문을 골라요')}
       </div>
       <h1>{q.prompt}</h1>

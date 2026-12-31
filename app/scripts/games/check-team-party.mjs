@@ -24,7 +24,7 @@ try {
     insert into academies values(gen_random_uuid());
     insert into live_sessions(academy_id,code,questions,phase,q_index,q_started_at)
       select id,'123456','${JSON.stringify(Array.from({length:6},(_,i)=>({
-        kind:'choice',round:i?'3D 레이싱 · '+i+'/5':'보카 대회 · 1/1',choices:['O','X'],correctIndex:1
+        kind:'choice',round:i?'3D 레이싱 · '+i+'/5 · 아이템전':'보카 대회 · 1/1',choices:['O','X'],correctIndex:1
       })))}','question',0,now() from academies;
     create role authenticated;
     create role anon;
@@ -74,6 +74,7 @@ try {
   await vote(players[0],1,1)
   assert.equal((await state(players[8])).team.score,0)
   const me=await state(players[0])
+  assert.equal(me.question.round,'3D 레이싱 · 1/5 · 아이템전')
   assert.equal(me.race.grid.length,8)
   assert.equal(driverGrid(me).me,0)
   assert(driverGrid(me).boost>0)

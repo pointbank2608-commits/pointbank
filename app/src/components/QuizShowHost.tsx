@@ -3,6 +3,9 @@ import {lazy,Suspense} from 'react'
 import type {HostQuestion} from '../lib/partyVillage'
 import {linkedSeat} from '../lib/villageRemote'
 import type {Guest} from './arcade/Village'
+import {useItemBoard} from '../lib/itemRaceLive'
+import {marker,finishMs} from '../lib/itemRace'
+import {armEffects} from './BayPocket'
 import PartyRace from './PartyRace'
 import PartyFormation from './PartyFormation'
 import {gameOf,gameNames,gateComplete,nextPartyStep,teamStandings,type PartyMatch} from '../lib/liveParty'
@@ -32,7 +35,7 @@ import {
 } from '../lib/liveQuiz';
 import type { LiveQuestion } from '../lib/types';
 import { speak } from '../lib/speech';
-import { playSfx, useBgm, useGameSfx } from '../lib/gameSfx';
+import { playSfx, useBgm, useGameSfx, useGameSoundOn } from '../lib/gameSfx';
 
 import { useGameWorkspace } from '../context/GameWorkspaceContext';
 
@@ -310,6 +313,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   /** "다음" 한 버튼으로 흐름을 넘긴다 — 라운드가 바뀌면 라운드 소개를 먼저. */
   async function startMatch(match:PartyMatch){
     if(!session||busy||formation==null)return
+    if(session.questions[formation]?.round?.includes(marker))armEffects()
     setBusy(true)
     setError(null)
     try{
@@ -370,11 +374,14 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   const passed = racing && (phase==='reveal' ||
     (phase==='question' && gateComplete(players,currentAnswers,remaining)))
   const finishGate = racing && gameOf(qs[qIndex+1])!=='race'
+  const enableAudio=useGameSoundOn()
+  const itemMode=racing&&current?.round?.includes(marker)
+  const board=useItemBoard(session,players,answers,!!(itemMode&&passed&&finishGate),!!preview)
   useGameHistoryEffect(()=>{
     if(!passed || busy || error || !session) return
     // Give the last kart time to cross. Stable dependencies keep polling
     // and clock ticks from repeatedly postponing the same transition.
-    const timer=clock.setTimeout(next,finishGate?1250:650)
+    const timer=clock.setTimeout(next,finishGate?(itemMode?finishMs+400:1250):650)
     return ()=>clock.clearTimeout(timer)
   },[passed,busy,error,session?.id,qIndex,phase,finishGate,clock],false,'quizshow-race-gate')
   // 듣기 라운드: 문제가 열릴 때 한 번 읽어 준다(다시 듣기 버튼도 있음)
@@ -481,6 +488,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
 
   const forming=formation==null?undefined:gameOf(qs[formation])
   if(session&&forming&&(phase==='lobby'||phase==='leaderboard'))return <PartyFormation
+    itemRace={forming==='race'&&formation!=null&&qs[formation]?.round?.includes(marker)}
     key={session.id+forming} game={forming} players={players} busy={busy} error={error}
     previous={session.party_matches?.[forming==='quiz'?'race':'quiz']}
     cancel={()=>{setFormation(null);setError(null)}} start={startMatch}/>
@@ -558,10 +566,26 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
       const games=[...new Set(qs.map(gameOf))].filter(g=>g!=null)
       const subtotals=games.map(g=>new Map(liveRanking(players,answers.filter(a=>gameOf(qs[a.q_index])===g)).map(row=>[row.player.id,row.score])))
       return <div className="party">
-        <h2>{phase==='final'&&!village?'종합 순위':'중간 순위'}</h2>
+        <h2>{board&&games.length===1?'아이템전 결과':phase==='final'&&!village?'종합 순위':'중간 순위'}</h2>
         <section className="party-panel">
           <div style={{maxHeight:'44vh',overflow:'auto'}}>
+            {board&&<table className="party-results">
+              <caption>아이템전 · 최종 주행 순위</caption>
+              <thead><tr><th>순위</th><th>카트</th><th>주행 거리</th></tr></thead>
+              <tbody>{board.cars.map(c=><tr key={c.i}><td>{c.rank}위</td>
+                <td>{session.party_matches?.race?.mode==='solo'?players[c.i]?.nickname:(c.i+1)+'팀'}</td>
+                <td>{c.distance.toFixed(1)} m</td></tr>)}</tbody>
+            </table>}
+            {board&&<details><summary>학습 결과 · 정답률과 복습할 문제</summary>
+              {players.map(p=>{
+                const rows=qs.flatMap((q,i)=>gameOf(q)==='race'?[{q,a:answers.find(a=>a.player_id===p.id&&a.q_index===i)}]:[])
+                const correct=rows.filter(r=>r.a?.correct).length
+                return <p key={p.id}>{p.nickname} · {correct}/{rows.length} ({Math.round(100*correct/rows.length)}%)　
+                  {rows.filter(r=>!r.a?.correct).map(({q,a})=>q.prompt+(a?'':' (미응답)')).join(' / ')}</p>
+              })}
+            </details>}
             {games.map((g,i)=>{
+              if(board&&g==='race')return null
               const rows=teamStandings(players,subtotals[i],session.party_matches?.[g])
               return rows.length>0&&<table className="party-results" key={g}>
                 <caption>{gameNames[g]} 팀 순위</caption>
@@ -571,7 +595,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
               </table>
             })}
             <table className="party-results">
-              <caption>개인 순위</caption>
+              <caption>{board?'개인 퀴즈 점수 · 주행 순위와 별도':'개인 순위'}</caption>
               <thead><tr><th>순위</th><th>참가자</th>{games.map(g=><th key={g}>{gameNames[g]}</th>)}<th>합계</th></tr></thead>
               <tbody>{ranking.map(r=><tr key={r.player.id}>
                 <td>{ranking.findIndex(x=>x.score===r.score)+1}위</td><td>{r.player.nickname}</td>
@@ -663,7 +687,7 @@ export default function QuizShowHost({ library, quizConfig, title, questions, cl
   const revealed = phase === 'reveal';
   if(racing)return <div className={stage}>
     {header}
-    <PartyRace session={session} players={players} answers={answers} remaining={remaining??0} preview={preview} passed={passed}/>
+    <PartyRace board={board&&{...board,sound:board.sound&&enableAudio}} session={session} players={players} answers={answers} remaining={remaining??0} preview={preview} passed={passed}/>
     {error&&footer('다시 연결','refresh')}
   </div>
   const counts = (current.choices ?? ['O', 'X']).map((_, i) => currentAnswers.filter((a) => a.choice === i).length);

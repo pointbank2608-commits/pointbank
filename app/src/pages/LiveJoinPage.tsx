@@ -1,3 +1,5 @@
+import {useDriverItems} from '../lib/itemRaceLive'
+import {marker} from '../lib/itemRace'
 import {gameOf} from '../lib/liveParty';
 import {linkedSeat} from '../lib/villageRemote'
 import {villageMarker} from '../lib/partyVillage'
@@ -111,6 +113,8 @@ export default function LiveJoinPage() {
   }, [rejoined]);
 
   // 문제가 바뀌면 입력칸 비우기
+  const itemMode=!!state?.question?.round?.includes(marker)&&gameOf(state.question)==='race'&&state.phase!=='ended'
+  const kart=useDriverItems(token,itemMode)
   const waitingVillage=state?.phase==='final'&&state.question?.round?.endsWith(villageMarker)
   const [ticket,setTicket]=useState('')
   useEffect(()=>{
@@ -299,9 +303,10 @@ export default function LiveJoinPage() {
             {state.phase === 'final' && state.rank === 1 ? 'trophy' : state.rank <= 3 ? 'workspace_premium' : 'military_tech'}
           </span>
           <div className="text-lg text-white/80">{state.phase === 'final'&&!waitingVillage ? t('liveQuiz.finalRank') : t('liveQuiz.nowRank')}</div>
-          <div className="text-6xl font-black text-warm-yellow">{state.team?'개인 ':''}{t('liveQuiz.rankN', { n: state.rank })}</div>
+          <div className="text-6xl font-black text-warm-yellow">{itemMode?'퀴즈 점수 ':state.team?'개인 ':''}{t('liveQuiz.rankN', { n: state.rank })}</div>
           <div className="text-white/70">{t('liveQuiz.ofPlayers', { count: state.players })}</div>
           {waitingVillage&&<p>곧 영어 마을로 이동해요. 이 화면에서 기다려 주세요.</p>}
+          {kart.view&&<p className="text-2xl text-warm-yellow">아이템전 {state.team?'팀 ':''}{kart.view.cars.find(c=>c.i===kart.view!.me)?.rank}위 · 정답 {kart.view.correct}개</p>}
           {state.phase==='leaderboard'&&gameOf(q)&&<p>이 화면에서 다음 게임이 시작돼요.</p>}
         </div>
       </div>
@@ -311,7 +316,7 @@ export default function LiveJoinPage() {
 
   // Keep the track mounted across gates.
   if (gameOf(q)==='race' && q.kind==='choice' && q.choices?.length) {
-    return <DriverRace state={state} now={now + offsetRef.current} error={error}
+    return <DriverRace kart={itemMode?kart:undefined} state={state} now={now + offsetRef.current} error={error}
       pending={qKey===activeQuestion.current&&typeof pending==='number'?pending:null}
       onPick={i=>void submit(i,null,'choice')}/>
   }

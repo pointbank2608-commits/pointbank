@@ -8,7 +8,7 @@ const source=readFileSync('src/lib/liveParty.ts','utf8')
 const compiled=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}})
 const {initialPlan,prepareSeries,gameOf,nextPartyStep,gateComplete,boostMs,raceRows,materialQuestions}=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputText).toString('base64'))
 // All classic scripts share one scope. Catch duplicate global declarations.
-new Script(['world','kart','view','track'].map(name=>readFileSync('public/live-party/'+name+'.js','utf8')).join('\n;\n'))
+new Script(['world','kart','bay-items','view','track'].map(name=>readFileSync('public/live-party/'+name+'.js','utf8')).join('\n;\n'))
 // A late update and a new gate must not restart or cut short an earned boost.
 const view=readFileSync('public/live-party/view.js','utf8')
 const kartBoost=new Script('let lastRace=1; ('+view.slice(view.indexOf('function kartBoost('),view.indexOf('function exhaust('))+')').runInNewContext()

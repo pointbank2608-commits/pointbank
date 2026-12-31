@@ -6,6 +6,7 @@ import {listMyGrammar,type SavedGrammar} from '../lib/myGrammar'
 import {gameNames,gameOf,initialPlan,materialQuestions,prepareSeries,type Game,type Plan} from '../lib/liveParty'
 import {attachVillage,makeVillage,timeText,type HostQuestion} from '../lib/partyVillage'
 import './live-party.css'
+import RaceSettings from './RaceSettings'
 import PartyPlaza from './PartyPlaza'
 import './party-settings.css'
 import {useTranslation} from 'react-i18next'
@@ -194,7 +195,7 @@ export function PartyLobby(props:LobbyProps){
     const rows=active.filter(q=>gameOf(q)===g)
     const seconds=new Set(rows.map(q=>q.kind==='buzzer'?0:q.seconds??20))
     const time=seconds.size===1&&rows[0].kind!=='buzzer'?rows[0].seconds??20:0
-    return {game:g??'quiz' as const,label:label(applied.find(p=>p.game===g)?.source??'current'),count:rows.length,time}
+    return {game:g??'quiz' as const,label:(g==='race'?(rows[0]?.round?.includes(' · 아이템전')?'아이템전 · ':'스피드전 · '):'')+label(applied.find(p=>p.game===g)?.source??'current'),count:rows.length,time}
   })
   return <>
     <PartyPlaza {...props} cards={cards} village={activeVillage} toggleVillage={toggleVillage} ready={ready} settings={showSettings}
@@ -253,12 +254,13 @@ export function PartyLobby(props:LobbyProps){
           {message&&<p role="status">{message}</p>}
         </div>
         <div className="ps-games" key={focus}>
-          {plan.filter(p=>p.game===focus).map(({game,count,seconds,rounds,edits,bonus})=>{
+          {plan.filter(p=>p.game===focus).map(({game,count,seconds,rounds,edits,bonus,items})=>{
             const rows=series.filter(q=>gameOf(q)===game).map(q=>({...q,id:q.id.replace(/^quiz-/,''),round:q.round?.replace(/^보카 대회 · \d+\/\d+( · )?/,'').replace(/ · 다음은 영어 마을$/,'')}))
             const total=rows.length
             const current=common==='current'?props.quizConfig?.liveContestRounds:undefined
             return <section key={game} aria-label={gameNames[game]}>
               <h3><i>{plan.findIndex(p=>p.game===game)+1}</i>{gameNames[game]}<small>{total}문제 출제</small></h3>
+              {game==='race'&&<RaceSettings value={items} onChange={items=>update('race',{items})}/>}
               {game==='quiz'&&(rounds||edits)?
                 <button className="ps-reset" disabled={editing} onClick={()=>{if(!edits||confirm('편집한 문제를 초기화할까요?'))update(game,{rounds:undefined,edits:undefined,count:4,seconds:0})}}>빠른 설정으로 초기화</button>:
                 <>
@@ -279,7 +281,7 @@ export function PartyLobby(props:LobbyProps){
                 <PartyQuizOptions questions={rows} bank={edits??rows} name={label(common)} rounds={rounds??current}
                   change={next=>update('quiz',{rounds:next,seconds:0,count:0})}
                   edit={items=>update('quiz',{edits:items,seconds:0,count:0})} editing={setEditing}/>
-              </>:<p>정답을 빨리 맞힐수록 부스터가 길어져요. 전원 응답 또는 시간 종료 시 다음 관문으로 이동해요.</p>}
+              </>:items?null:<p>정답을 빨리 맞힐수록 부스터가 길어져요. 전원 응답 또는 시간 종료 시 다음 관문으로 이동해요.</p>}
             </section>
           })}
           {focus==='village'&&plan[0].village&&<section aria-label="영어 마을 대작전">

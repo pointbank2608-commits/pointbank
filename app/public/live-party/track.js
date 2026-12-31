@@ -15,10 +15,12 @@ addEventListener('message', e => {
   if(e.origin !== location.origin || e.source !== parent || e.data?.game !== 'race') return
   if(typeof cars === "undefined"||!Array.isArray(e.data.players)||!e.data.players.length){parent.postMessage("track-error",location.origin);return}
   const first = !snapshot
+  if(driver&&e.data.items&&!snapshot?.items){try{bay.portraits()}catch{resize()}}
   snapshot = e.data
   snapshot.receivedAt=performance.now()
   for(const k of cars){
     k.u.visible = false
+    if(k.bay)k.bay.u.visible=false
     const id = 'tag'+k.i
     const player = snapshot.players.find(p => p.i === k.i)
     let label = document.getElementById(id)
@@ -28,7 +30,7 @@ addEventListener('message', e => {
       label.id = id
       document.body.append(label)
     }
-    label.textContent = player.rank+'위 '+player.name
+    label.textContent = player.rank+'위 '+player.name+(player.incoming?' ⚠':player.slow?' 감속':player.shield?' 방어':'')
   }
   if(first) requestAnimationFrame(renderRaceFrame)
 })

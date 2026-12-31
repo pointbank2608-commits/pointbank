@@ -3,11 +3,11 @@ import {allocateTeams,gameNames,type Game,type PartyMatch} from '../lib/livePart
 import type {LivePlayer} from '../lib/liveQuiz'
 
 type Props={
-  game:Game; players:LivePlayer[]; previous?:PartyMatch; busy:boolean; error:string|null
+  itemRace?:boolean;game:Game; players:LivePlayer[]; previous?:PartyMatch; busy:boolean; error:string|null
   cancel:()=>void; start:(match:PartyMatch)=>void
 }
 
-export default function PartyFormation({game,players,previous,busy,error,cancel,start}:Props){
+export default function PartyFormation({itemRace,game,players,previous,busy,error,cancel,start}:Props){
   const total=players.length
   const limit=game==='race'?16:80
   const reuse=previous&&previous.mode!=='solo'&&players.every(p=>previous.teams[p.id])
@@ -54,7 +54,7 @@ export default function PartyFormation({game,players,previous,busy,error,cancel,
           {reuse&&<button onClick={()=>{setMode('manual');setAssigned(previous.teams);setSize(Math.max(...Object.values(previous.teams)))}}>이전 팀 불러오기</button>}
           <span>{sizes.map((s,i)=>i+1+'팀 '+s+'명').join(' · ')}</span>
         </div>
-        <p>{game==='race'?'팀당 카트 한 대로 달려요. ':''}팀 순위는 이번 게임의 팀원 평균 점수로 정해요. 개인 점수도 따로 기록해요.</p>
+        <p>{game==='race'?'팀당 카트 한 대로 달려요. ':''}{itemRace?'팀 순위는 카트의 주행 거리로 정해요.':'팀 순위는 이번 게임의 팀원 평균 점수로 정해요.'} 개인 점수도 따로 기록해요.</p>
       </>}
       <div className="match-list">
         {mode==='random'?numbers.map(n=><div key={n}><b>{n}팀</b> {members(n).map(p=>p.nickname).join(', ')}</div>):
