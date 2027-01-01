@@ -1,3 +1,4 @@
+import Icon from './DiscoveryIcon';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
@@ -58,15 +59,11 @@ export default function StaffNav({ onNavigate, onTutorial }: Props) {
               aria-current={single && isActive ? 'page' : undefined}
               className={`${ROW} ${isActive ? ON : OFF}`}
             >
-              <span className="material-symbols-outlined shrink-0 text-[28px]" aria-hidden>
-                {g.icon}
-              </span>
+              <Icon name={g.id} size={23} />
               <span className="flex-1 truncate">{t(g.labelKey)}</span>
               {single && lockedPath(g.children[0].to) && lock}
               {expanded && (
-                <span className="material-symbols-outlined shrink-0 text-[22px]" aria-hidden>
-                  {single ? 'chevron_right' : 'expand_more'}
-                </span>
+                <Icon name={single ? "right" : "down"} size={18} />
               )}
             </Link>
             {!single && expanded && (
@@ -110,6 +107,16 @@ export default function StaffNav({ onNavigate, onTutorial }: Props) {
           </li>
         );
       })}
+      {hasFullAccess && <>
+        <li className="mt-3 border-t border-white/15 pt-3">
+          <Link to="/games" state={{gameView:'recent'}} onClick={onNavigate} className={ROW + ' ' + OFF}>
+            <Icon name="clock" />{i18n.resolvedLanguage?.startsWith('en') ? 'Recently played' : '최근 게임'}
+          </Link>
+        </li>
+        <li><Link to="/games" state={{gameView:'favorites'}} onClick={onNavigate} className={ROW + ' ' + OFF}>
+          <Icon name="star" />{i18n.resolvedLanguage?.startsWith('en') ? 'Favorites' : '즐겨찾기'}
+        </Link></li>
+      </>}
     </ul>
   );
 }

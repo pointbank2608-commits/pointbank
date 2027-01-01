@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 280"><defs>
+<radialGradient id="dgOrange" cx=".32" cy=".2" r=".8"><stop stop-color="#ffcc66"/><stop offset=".45" stop-color="#ff892e"/><stop offset=".82" stop-color="#f35c13"/><stop offset="1" stop-color="#b93507"/></radialGradient>
+<linearGradient id="dgBoard" x2=".1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dbecff"/></linearGradient>
+<linearGradient id="dgRim" x2="0" y2="1"><stop stop-color="#ffaf6a"/><stop offset=".46" stop-color="#fc6126"/><stop offset="1" stop-color="#cc3514"/></linearGradient>
+<radialGradient id="dgGold" cx=".36" cy=".25" r=".78"><stop stop-color="#fff59b"/><stop offset=".58" stop-color="#ffdc33"/><stop offset="1" stop-color="#f8a017"/></radialGradient>
+<g id="dgStar"><path d="M0-23Q3-25 6-19L11-10 22-8Q28-7 24-1L15 8 16 20Q16 25 10 22L0 17-11 22Q-17 25-16 18L-14 8-23-1Q-28-7-21-8L-10-10-5-20Q-3-24 0-23" fill="url(#dgGold)"/><path d="M-7-9-3-17M-18-4-11-5" stroke="#fff7a5" stroke-linecap="round" stroke-width="3"/></g>
+<g id="dgBall"><circle r="59" fill="url(#dgOrange)"/><g transform="rotate(-23)" stroke="#632907" stroke-width="4.4" fill="none"><path d="M-58 3Q-5-11 58 2M-6-58Q-26 3-4 58M-42-40C-21-20-22 18-43 39M34-47C-2-27 1 26 40 43"/></g><ellipse cx="-23" cy="-34" rx="18" ry="8" transform="rotate(-30 -23 -34)" fill="#fff4c4" opacity=".29"/></g>
+<g id="dgBasket">
+<rect x="-10" y="72" width="26" height="173" rx="9" fill="#3372cb"/><path stroke="#81b7fc" stroke-width="7" d="M-4 96V240"/>
+<rect x="-110" y="-70" width="224" height="151" rx="21" fill="#14509d"/>
+<rect x="-114" y="-78" width="224" height="151" rx="21" fill="#317eef"/>
+<rect x="-105" y="-70" width="207" height="136" rx="15" fill="url(#dgBoard)"/>
+<path d="M-87-56H-28L-99 20V-40Q-99-56-87-56M-10-56H13L-98 52V32Z" fill="white" opacity=".7"/>
+<rect x="-49" y="-11" width="98" height="63" rx="6" fill="none" stroke="#4288e8" stroke-width="7"/>
+<rect x="-24" y="42" width="48" height="19" rx="5" fill="#d93f18"/>
+<ellipse cy="65" rx="63" ry="14" fill="#a9321530" stroke="#c9441b" stroke-width="9"/>
+<g stroke="#5896ce" stroke-width="6" opacity=".54" fill="none"><path id="dgMesh" d="M-61 67-38 148M-41 72-22 153M-19 77-7 155M61 67 38 148M41 72 22 153M19 77 7 155M0 77-43 129M22 77-31 151M45 74-11 155M60 77 9 155M51 109 27 152M0 77 43 129M-22 77 31 151M-45 74 11 155M-60 77-9 155M-51 109-27 152M-38 148Q0 162 38 148"/></g>
+<use href="#dgMesh" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/>
+<path d="M-63 65C-63 86 63 86 63 65" stroke="url(#dgRim)" stroke-width="14" stroke-linecap="round" fill="none"/>
+</g>
+<linearGradient id="dgSky" x1="0" y1="1" x2=".78" y2=".18"><stop stop-color="#d3f4ff"/><stop offset="1" stop-color="#81c6ff"/></linearGradient>
+<linearGradient id="dgSpeed"><stop stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff"/></linearGradient>
+<g id="dgPoster">
+ <rect width="460" height="280" fill="url(#dgSky)"/>
+ <g fill="white" opacity=".76"><path d="M-10 125V81Q26 51 71 71C94 15 166 34 171 85C216 81 222 112 226 125Z"/><path d="M306 60C321 24 351 25 365 32Q391-7 419 22Q459 6 482 47V60Z"/><path d="M371 144Q398 100 427 115Q446 76 470 84V144Z"/></g>
+ <path fill="#7fb6f7" d="M0 219L0 177H97V157H120V151H149V162H162V175H189V142H209V172H230V159H274V186H369V174H416V155H441V142H468V225Z"/>
+ <g fill="#71cbb5"><circle cx="178" cy="212" r="33"/><circle cx="202" cy="207" r="23"/><circle cx="434" cy="210" r="45"/><circle cx="401" cy="215" r="29"/></g>
+ <path d="M0 216H460V280H0Z" fill="#ffcb87"/>
+ <g fill="none" stroke="#fff7dc" stroke-width="4"><path d="M0 217H460M245 217L171 283M377 217L457 285M179 275H450"/><ellipse cx="315" cy="275" rx="85" ry="18"/></g>
+ <ellipse cx="313" cy="232" rx="60" ry="6" fill="#bc672e" opacity=".22"/>
+ <g transform="translate(321 75) scale(.65)"><use href="#dgBasket"/></g>
+ <g fill="none" stroke="url(#dgSpeed)" stroke-linecap="round"><path stroke-width="14" d="M1 251Q75 166 197 136"/><path stroke-width="6" d="M12 214Q63 151 179 120M51 241Q106 184 201 162"/></g>
+ <ellipse cx="202" cy="252" rx="69" ry="10" fill="#b76d33" opacity=".22"/>
+ <g transform="translate(205 140) rotate(-11) scale(1.24)"><use href="#dgBall"/></g>
+ <g transform="translate(109 79) rotate(-15) scale(.69)"><use href="#dgStar"/></g>
+ <g transform="translate(400 154) rotate(18) scale(.85)"><use href="#dgStar"/></g>
+ <g stroke="#fff" stroke-linecap="round" stroke-width="5"><path d="M255 181v18M246 190h18M197 46v13M190 52h14M418 67v14M411 74h14M121 138v12M115 144h12"/></g>
+</g>
+</defs><use href="#dgPoster"/></svg>

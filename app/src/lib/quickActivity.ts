@@ -91,3 +91,6 @@ export function readComposition(base: string, kind: 'word' | 'sentence'): GameTe
 export function legacyActivityInput(user: string, academy: string, kind: 'word' | 'sentence') {
   try { const value=JSON.parse(sessionStorage.getItem(`classbank:quick-input:${user}:${academy}`)||'null'); return value?.kind===kind && typeof value.input==='string' ? parseActivityInput(value.input) : null; } catch { return null; }
 }
+
+const examples = sampleActivityCards('word');
+export const starterCards = [0, 3, 2, 4, 5].map(i => examples[i]);

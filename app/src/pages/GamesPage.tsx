@@ -1,13 +1,16 @@
+import Icon from '../components/DiscoveryIcon';
+import { captions, discoveryGames, historyKey, matchesGroup, recentGames, relatedGames } from '../lib/gameDiscovery';
+import '../styles/game-discovery.css';
 import GameCreateButton from '../components/GameCreateButton';
 import GameCatalogNav from '../components/GameCatalogNav';
 import {GameFavoriteButton, useGameFavorites} from '../components/GameFavoriteButton';
-import { GAME_BROWSE_GROUPS, gameBrowseGroups, type GameBrowseGroup } from '../lib/gameBrowse';
+import { GAME_BROWSE_GROUPS, type GameBrowseGroup } from '../lib/gameBrowse';
 import { prepareClassroomGame, classroomGameRequirement } from '../lib/gameWorkspace';
-import { ownedQuickSource, type QuickActivitySource } from '../lib/quickActivity';
+import { draftId, readActivityDraft, sampleActivityCards, starterCards, ownedQuickSource, type QuickActivitySource } from '../lib/quickActivity';
 import { GAME_META } from '../lib/gameMeta';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import ClassChipRow from '../components/ClassChipRow';
 import { useAuth } from '../context/AuthContext';
 import { saveFreeGameChoices, fetchClassLibraryTypes, fetchMyStudentRow } from '../lib/api';
@@ -19,7 +22,43 @@ import { gameVisual, worldBackground } from '../lib/phonicsGameVisuals';
 import { useToast } from '../context/ToastContext';
 import type { GameType } from '../lib/types';
 
-type ViewMode = 'library' | 'all' | 'favorites';
+type ViewMode = 'library' | 'all' | 'favorites' | 'recent';
+type Category = GameBrowseGroup | 'team' | 'single' | 'all';
+const categories: Exclude<Category,'all'>[] = ['word', 'sentence', 'team', 'single', ...GAME_BROWSE_GROUPS.slice(2)];
+type BrowseState = { query: string; category: Category; mode: ViewMode; y: number };
+// Remember the originating history entry, not a global filter for the next visit.
+const browseHistory = new Map<string, BrowseState>();
+
+function useBrowseState() {
+  const location = useLocation();
+  const { session, academy } = useAuth();
+  const key = historyKey(session?.user.id, academy?.id) + ':' + location.key;
+  const saved = browseHistory.get(key);
+  const [query, setQuery] = useState<string>(saved?.query ?? location.state?.gameSearch ?? '');
+  const [activeCategory, setActiveCategory] = useState<Category>(saved?.category ?? 'all');
+  const [viewMode, setViewMode] = useState<ViewMode>(saved?.mode ?? location.state?.gameView ?? 'all');
+  useLayoutEffect(() => {
+    const y = browseHistory.get(key)?.y ?? 0;
+    const frame = requestAnimationFrame(() => window.scrollTo(0, y));
+    return () => cancelAnimationFrame(frame);
+  }, [key]);
+  useLayoutEffect(() => () => {
+    if (browseHistory.size >= 20) browseHistory.delete(browseHistory.keys().next().value!);
+    browseHistory.set(key, { query, category: activeCategory, mode: viewMode, y: window.scrollY });
+  }, [key, query, activeCategory, viewMode]);
+  return { query, setQuery, activeCategory, setActiveCategory, viewMode, setViewMode };
+}
+
+function SearchGames({ query, setQuery }: { query: string; setQuery: (q:string) => void }) {
+  const { t, i18n } = useTranslation();
+  return <label className="hub-search"><input type="search" value={query} aria-label={t('classroomUx.searchGames')}
+    placeholder={i18n.resolvedLanguage?.startsWith('en') ? 'Search games or activities' : '게임 이름이나 활동으로 검색'}
+    onChange={e => setQuery(e.target.value)} /><Icon name="search" /></label>;
+}
+
+function filterGame(g: GameCatalogEntry, search: string, name: string, desc: string) {
+  return [name, desc, captions[g.type], g.type].join(' ').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+}
 
 const phonicsUnits = phonicsGameUnits();
 const phonicsCards = PHONICS_GAMES.map(game => ({
@@ -50,13 +89,16 @@ function VillageCard({ sample = false }: { sample?: boolean }) {
 
 export default function GamesPage() {
   const { hasFullAccess, profile } = useAuth();
-  return hasFullAccess ? <FullGameCatalogue /> : <FreeGameCatalogue key={profile?.id + ':' + (profile?.free_game_choices ?? []).join(',')} />;
+  const { key } = useLocation();
+  return hasFullAccess ? <FullGameCatalogue key={key} /> : <FreeGameCatalogue key={key + ':' + profile?.id + ':' + (profile?.free_game_choices ?? []).join(',')} />;
 }
 
 function FreeGameCatalogue() {
   const { profile, isStaff, refresh } = useAuth();
   const { t } = useTranslation();
   const { run } = useToast();
+  const { query, setQuery, activeCategory, setActiveCategory } = useBrowseState();
+  const pool = isStaff ? discoveryGames.filter(g => matchesGroup(g, activeCategory) && filterGame(g, query, t(g.nameKey), t(g.descKey))) : GAME_CATALOG;
   const saved = profile?.free_game_choices ?? [];
   const [slots, setSlots] = useState<(GameType | '')[]>([saved[0] ?? '', saved[1] ?? '', saved[2] ?? '']);
   const [saving, setSaving] = useState(false);
@@ -70,7 +112,16 @@ function FreeGameCatalogue() {
     }, t('freeGames.saved'));
     setSaving(false);
   }
-  return <section className="space-y-5">
+  return <section className={isStaff ? 'hub-catalog space-y-5' : 'space-y-5'}>
+    {isStaff && <>
+      <div className="hub-tools"><h2>{t('nav.gameCenter')}</h2><SearchGames query={query} setQuery={setQuery} /></div>
+      <div className="hub-chips">
+        {(['all', ...categories.filter(c => c !== 'phonics')] as Category[]).map(c => <button key={c}
+          aria-pressed={activeCategory === c} onClick={() => setActiveCategory(c)}>
+          {t(c === 'all' ? 'gameCategory.all' : c === 'team' || c === 'single' ? 'gameMeta.play_' + c : 'gameBrowse.' + c)}
+        </button>)}
+      </div>
+    </>}
     <h2 className="text-2xl font-bold">{t('freeGames.custom')}</h2>
     <p>{t('freeGames.help')}</p>
     {isStaff && <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); void save(); }}>
@@ -84,13 +135,13 @@ function FreeGameCatalogue() {
       <button type="submit" disabled={!changed || saving} className="textbook-button disabled:opacity-50">{t('settings.save')}</button>
     </form>}
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {GAME_CATALOG.filter(game => isFreeTierGame(game.type, saved)).map(game => <GameCard key={game.type} g={game} locked={false} />)}
+      {pool.filter(game => isFreeTierGame(game.type, saved)).map(game => <GameCard key={game.type} g={game} locked={false} />)}
     </div>
     <h2 className="text-2xl font-bold">{t('freeGames.sample')}</h2>
     <p>{t('freeGames.sampleHint')}</p>
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {isStaff && <VillageCard sample />}
-      {GAME_CATALOG.filter(game => !isFreeTierGame(game.type, saved)).map(game => <GameCard key={game.type} g={game} locked={false} sample />)}
+      {isStaff && !query && activeCategory === 'all' && <VillageCard sample />}
+      {pool.filter(game => !isFreeTierGame(game.type, saved)).map(game => <GameCard key={game.type} g={game} locked={false} sample />)}
     </div>
   </section>;
 }
@@ -99,10 +150,11 @@ function FullGameCatalogue() {
   const { t, i18n } = useTranslation();
 
   const { academy, isStaff, session, hasFullAccess } = useAuth();
-  const [activeCategory, setActiveCategory] = useState<GameBrowseGroup | 'all'>('all');
-  // Main navigation always opens the complete catalogue. Saved games remain an explicit tab.
-  const [viewMode, setViewMode] = useState<ViewMode>('all');
-  const [query, setQuery] = useState('');
+  const { query, setQuery, activeCategory, setActiveCategory, viewMode, setViewMode } = useBrowseState();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const source = ownedQuickSource(location.state?.quickSource, session?.user.id, academy?.id);
+  const recent = useMemo(() => recentGames(historyKey(session?.user.id, academy?.id)), [session?.user.id, academy?.id]);
   const favorites = useGameFavorites();
   const [libraryError, setLibraryError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -139,34 +191,32 @@ function FullGameCatalogue() {
   const search = query.trim().toLocaleLowerCase();
   const en = i18n.resolvedLanguage?.startsWith('en') ?? false;
   const favoritesOnly = viewMode === 'favorites';
-  const generalPool = GAME_CATALOG.filter(g => (!showLibrary || librarySet.has(g.type)) && (!favoritesOnly || favorites.ids.has(g.type)));
-  const phonicsPool = phonicsCards.filter(({game}) => !favoritesOnly || favorites.ids.has(`phonics:${game.id}`));
+  const recentOnly = isStaff && viewMode === 'recent';
+  const generalPool = (recentOnly ? recent.flatMap(id => GAME_CATALOG.find(g => g.type === id) ?? []) : isStaff ? discoveryGames : GAME_CATALOG).filter(g => (!showLibrary || librarySet.has(g.type)) && (!favoritesOnly || favorites.ids.has(g.type)));
+  const phonicsPool = recentOnly ? [] : phonicsCards.filter(({game}) => !favoritesOnly || favorites.ids.has(`phonics:${game.id}`));
   const games = generalPool.filter((g) =>
-    (activeCategory === 'all' || gameBrowseGroups(g).includes(activeCategory)) &&
-    `${t(g.nameKey)} ${t(g.descKey)}`.toLocaleLowerCase().includes(search));
+    matchesGroup(g, activeCategory) &&
+    filterGame(g, search, t(g.nameKey), t(g.descKey)));
   const phonics = !showLibrary && (activeCategory === 'all' || activeCategory === 'phonics')
     ? phonicsPool.filter(({game}) => `${game.ko} ${game.en} ${game.goal.join(' ')}`.toLocaleLowerCase().includes(search))
     : [];
   // This shared-screen board uses its own lesson setup, like the standalone phonics cards.
-  const villageAvailable = !showLibrary && (!favoritesOnly || favorites.ids.has(villageId));
-  const villageGroup = (category: GameBrowseGroup | 'all') =>
+  const villageAvailable = !recentOnly && !showLibrary && (!favoritesOnly || favorites.ids.has(villageId));
+  const villageGroup = (category: Category) =>
     villageAvailable && (category === 'all' || category === 'word' || category === 'grammar');
   const showVillage = villageGroup(activeCategory) &&
     '영어마을대작전기본일반단어문법퀴즈주사위보드게임englishvillagepartyclassic'.includes(search.replace(/\s+/g, ''));
-  const categoryCount = (category: GameBrowseGroup) => category === 'phonics'
+  const categoryCount = (category: Category) => category === 'phonics'
     ? showLibrary ? 0 : phonicsPool.length
-    : generalPool.filter(game => gameBrowseGroups(game).includes(category)).length + Number(villageGroup(category));
+    : generalPool.filter(game => matchesGroup(game, category)).length + Number(villageGroup(category));
 
   const libraryEmpty = showLibrary && libraryLoaded && (libraryTypes?.length ?? 0) === 0;
 
   return (
-    <div className="teacher-games-catalog space-y-6">
-      {isStaff && <GameCatalogNav current="/games" />}
-      {isStaff && <p className="rounded-xl bg-white p-4 text-lg font-semibold text-deep-navy">{t('teacherGame.browseHint')}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-headline-lg-mobile md:font-headline-lg text-headline-lg-mobile md:text-headline-lg text-deep-navy">
-          {t('gamesList.title')}
-        </h2>
+    <div className={isStaff ? 'teacher-games-catalog hub-catalog space-y-4' : 'teacher-games-catalog space-y-6'}>
+      <div className="hub-tools">
+        <h2>{t('nav.gameCenter')}</h2>
+        <SearchGames query={query} setQuery={setQuery} />
         <GameCreateButton />
 
         {isStaff && (
@@ -198,11 +248,9 @@ function FullGameCatalogue() {
         <ClassChipRow classes={classes} selectedId={staffClassId} onSelect={selectClass} onReorder={reorderClasses} />
       )}
 
-      <label className="block max-w-xl">
-        <span className="mb-2 block font-semibold text-on-surface">{t('classroomUx.searchGames')}</span>
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-          className="min-h-12 w-full rounded-xl border border-outline-variant bg-surface-container-lowest px-4 text-base focus:outline-primary" />
-      </label>
+      {source && <div className="flex items-center gap-3"><strong>{source.name}</strong>
+        <button className="text-primary" onClick={() => navigate('/games', { replace: true })}>{en ? 'Clear list' : '단어장 선택 해제'} ×</button>
+      </div>}
 
       {showLibrary && libraryError ? (
         <div role="alert" className="rounded-xl bg-error-container p-6 text-on-error-container">
@@ -229,7 +277,8 @@ function FullGameCatalogue() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2" role="group" aria-label={t('gameBrowse.categories')}>
+          <div className={isStaff ? "hub-chips" : "flex flex-wrap gap-2"} role="group" aria-label={t('gameBrowse.categories')}>
+            {isStaff && <button aria-pressed={recentOnly} onClick={() => { setViewMode(recentOnly ? 'all' : 'recent'); setActiveCategory('all'); }}>{en ? 'Recently played' : '최근 게임'}</button>}
             {favorites.enabled && <button type="button" aria-pressed={favoritesOnly}
               className="min-h-11 rounded-full border border-outline-variant/60 bg-white px-4 font-semibold text-deep-navy aria-pressed:border-warm-yellow aria-pressed:bg-warm-yellow"
               onClick={() => {setViewMode(favoritesOnly?'all':'favorites');setActiveCategory('all');}}>
@@ -247,7 +296,7 @@ function FullGameCatalogue() {
             >
               {t('gameCategory.all')}
             </button>
-            {GAME_BROWSE_GROUPS.filter(cat => !showLibrary || categoryCount(cat) > 0).map((cat) => (
+            {(isStaff ? categories : GAME_BROWSE_GROUPS).filter(cat => !showLibrary || categoryCount(cat) > 0).map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -259,7 +308,7 @@ function FullGameCatalogue() {
                     : 'bg-surface-container-lowest text-on-surface-variant border border-outline-variant/40 hover:bg-surface-container-low'
                 }`}
               >
-                {t(`gameBrowse.${cat}`)} {categoryCount(cat)}
+                {cat === 'team' ? (en ? 'Team play' : '팀 대결') : cat === 'single' ? (en ? 'Solo' : '혼자 연습') : t('gameBrowse.' + cat)} <small>{categoryCount(cat)}</small>
               </button>
             ))}
           </div>
@@ -270,13 +319,13 @@ function FullGameCatalogue() {
           </div>}
           {(showVillage || games.length > 0 || phonics.length > 0) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {showVillage && <VillageCard />}
               {games.map((g) => (
                 <div key={g.type} className="relative grid">
                   <GameCard g={g} locked={isStaff && !hasFullAccess && !isFreeTierGame(g.type)} />
                   {favorites.enabled&&<GameFavoriteButton name={t(g.nameKey)} selected={favorites.ids.has(g.type)} onToggle={()=>favorites.toggle(g.type)}/>}
                 </div>
               ))}
+              {showVillage && <VillageCard />}
               {phonics.map(({game, unit}) => (
                 <div key={game.id} className="relative grid"><Link to={`/phonics-games/${game.id}${unit ? `?unit=${encodeURIComponent(unit.id)}` : ''}`} state={{phonicsQuickPlay:true}} className="group overflow-hidden rounded-xl bg-surface-container-lowest shadow-card transition hover:-translate-y-1 hover:shadow-lg">
                   <img className="h-36 w-full object-cover" loading="lazy" src={worldBackground(gameVisual(game).world)} alt="" />
@@ -290,27 +339,40 @@ function FullGameCatalogue() {
           )}
         </>
       )}
+      {isStaff && <GameCatalogNav current="/games" />}
     </div>
   );
 }
 
+const starters = new Map<GameType, QuickActivitySource>();
+for (const kind of ['word', 'sentence'] as const) {
+  const source = { kind, id: 'sample', name: '', cards: kind === 'word' ? starterCards : sampleActivityCards(kind) };
+  for (const game of relatedGames(source, undefined, true)) starters.set(game.type, source);
+}
+
 function GameCard({ g, locked, sample = false }: { g: GameCatalogEntry; locked: boolean; sample?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
-  const { session, academy } = useAuth();
+  const { session, academy, isStaff } = useAuth();
   const source = sample ? null : ownedQuickSource((location.state as { quickSource?: QuickActivitySource } | null)?.quickSource, session?.user.id, academy?.id);
   const compatible = !source || !!prepareClassroomGame(g.type, source.cards, source.kind);
   const meta = GAME_META[g.type];
+  const starter = useMemo(() => {
+    if (!isStaff || sample || source || locked || !session || !academy || !starters.has(g.type)) return;
+    const draft = readActivityDraft(draftId(session.user.id, academy.id, g.type));
+    if (!draft || (draft.config.classroomSource?.id === 'sample' && !draft.config.editingTemplateId && !draft.config.setupKind)) return starters.get(g.type);
+  }, [g.type, isStaff, sample, source, locked, session, academy]);
+  const launch = source || (starter && { ...starter, ownerId: session?.user.id, academyId: academy?.id, name: t('quick.sampleTitle') });
   return (
     <Link
       to={locked ? '/settings/billing' : g.path}
-      state={source && compatible && !locked ? { quickSource: source, guideLaunch: {
-        kind: source.kind, cards: source.cards, ownerId: source.ownerId, academyId: source.academyId,
-      } } : undefined}
+      state={launch && compatible && !locked ? { gameHub: true, quickSource: launch, guideLaunch: {
+        kind: launch.kind, cards: launch.cards, ownerId: launch.ownerId, academyId: launch.academyId,
+      } } : isStaff && !sample && !locked ? { gameHub: true } : undefined}
       aria-disabled={!compatible}
       onClick={e => { if (!compatible) e.preventDefault(); }}
       tabIndex={compatible ? 0 : -1}
-      className="group relative bg-surface-container-lowest rounded-xl shadow-card overflow-hidden hover:-translate-y-1 hover:shadow-lg transition-all"
+      className="hub-game group relative bg-surface-container-lowest rounded-xl shadow-card overflow-hidden hover:-translate-y-1 hover:shadow-lg transition-all"
     >
       <div className="relative h-36 overflow-hidden">
         {g.cover ? (
@@ -326,7 +388,7 @@ function GameCard({ g, locked, sample = false }: { g: GameCatalogEntry; locked: 
             <span className="material-symbols-outlined text-6xl text-on-primary-container opacity-80">{g.icon}</span>
           </div>
         )}
-        <div className="absolute top-3 left-3 w-10 h-10 rounded-full bg-surface-container-lowest/90 backdrop-blur-sm flex items-center justify-center text-primary shadow-sm">
+        <div className="hub-icon absolute top-3 left-3 w-10 h-10 rounded-full bg-surface-container-lowest/90 backdrop-blur-sm flex items-center justify-center text-primary shadow-sm">
           <span className="material-symbols-outlined">{g.icon}</span>
         </div>
         {locked && (
@@ -345,7 +407,7 @@ function GameCard({ g, locked, sample = false }: { g: GameCatalogEntry; locked: 
             </span>
           )}
         </div>
-        <p className="font-body-md text-body-md text-on-surface-variant">{t(g.descKey)}</p>
+        <p className="font-body-md text-body-md text-on-surface-variant">{(isStaff && !i18n.resolvedLanguage?.startsWith('en') && captions[g.type]) || t(g.descKey)}</p>
         {(['team', 'warmup', 'wrapup'] as const).some(moment => moment === g.moment) &&
           <span className="mt-2 inline-block rounded-full bg-surface-container px-2 py-0.5 text-sm text-on-surface-variant">{t(`gameMoment.${g.moment}`)}</span>}
         {meta && (

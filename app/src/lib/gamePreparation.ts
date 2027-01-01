@@ -87,5 +87,5 @@ export const instantStart = (type: GameType): boolean => !KEEP_OLD_FLOW.has(type
 
 /** Navigation that supplies content or asks to edit it keeps the preparation step. */
 export function isDirectGameEntry(state: unknown): boolean {
-  return state == null || (typeof state === 'object' && Object.keys(state).length === 0);
+  return state == null || (typeof state === 'object' && Object.keys(state).every(key => key === 'gameHub'));
 }

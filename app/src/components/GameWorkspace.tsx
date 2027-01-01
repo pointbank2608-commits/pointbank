@@ -1,3 +1,5 @@
+import RelatedGames from './RelatedGames';
+import { historyKey, rememberGame } from '../lib/gameDiscovery';
 import {useToast} from '../context/ToastContext';
 import GameSetupGuide from './GameSetupGuide';
 import '../teacherGames.css';
@@ -48,7 +50,7 @@ function TeacherGameWorkspace({ children }: { children: ReactNode }) {
   const groupOpen = useFeature('group');
   const navigate = useNavigate();
   const location=useLocation();const editHandled=useRef('');
-  const launch = location.state as {prepareInToolbar?: boolean; quickSource?: QuickActivitySource} | null;
+  const launch = location.state as {gameHub?: boolean; relatedPlay?: boolean; prepareInToolbar?: boolean; quickSource?: QuickActivitySource} | null;
   const toolbarLaunch = !!launch?.prepareInToolbar && !!ownedQuickSource(launch.quickSource, session?.user.id, academy?.id);
   const lessonGameIssue = presenting ? (location.state as { lessonGameIssue?: string } | null)?.lessonGameIssue : undefined;
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
@@ -141,7 +143,9 @@ function TeacherGameWorkspace({ children }: { children: ReactNode }) {
   const hasCustomContent=!!info?.selected&&(!isActivityDraft(info.selected.id)||!!info.selected.config.setupKind||!!source&&!['sample','temporary'].includes(source.id));
   const isSample = !presenting && !!info?.temporary && !!info.selected
     && !info.selected.config.editingTemplateId && !hasCustomContent;
-  const waitingForSampleStart = (isSample || lessonEditor || toolbarLaunch) && !playing;
+  const requestedStart = !!(launch?.gameHub || launch?.relatedPlay) && !!source
+    && ownedQuickSource(launch.quickSource, session?.user.id, academy?.id)?.id === source.id;
+  const waitingForSampleStart = ((isSample && !requestedStart) || lessonEditor || toolbarLaunch) && !playing;
   const sourceKind = source?.kind || (capabilities.kinds[0] || 'word');
   const reuseLabel = info?.selected?.config.setupKind==='names'||info?.selected?.config.setupKind==='numbers'?'teacherGame.moreContent':source || capabilities.kinds.length
     ? sourceKind === 'sentence' ? 'teacherGame.moreSentences' : 'teacherGame.moreWords'
@@ -201,11 +205,11 @@ function TeacherGameWorkspace({ children }: { children: ReactNode }) {
     const supplied=info.selected.config.classroomSource;
     const incoming=(location.state as {quickSource?:{ownerId?:string;academyId?:string;id?:string}}|null)?.quickSource;
     const ready=incoming?.ownerId===session?.user.id&&incoming?.academyId===academy?.id&&incoming?.id===supplied?.id&&!!supplied
-      &&!['sample','temporary'].includes(supplied.id)&&!!prepareClassroomGame(info.gameType,supplied.cards,supplied.kind)
+      &&(requestedStart || !['sample','temporary'].includes(supplied.id))&&!!prepareClassroomGame(info.gameType,supplied.cards,supplied.kind)
       &&isNativeGameReady(info.selected)&&!guideProblem(info.selected);
     const localContestSample = automaticEntry && info.gameType === 'quizshow' && isNativeGameReady(info.selected);
     setPanel(ready||isGrammar||localContestSample?null:info.gameType==='quizshow'?'settings':'guide');
-  },[info,identity,presenting,toolbarLaunch,location.key,location.state,session?.user.id,academy?.id,isGrammar,automaticEntry]);
+  },[info,identity,presenting,toolbarLaunch,location.key,location.state,session?.user.id,academy?.id,isGrammar,automaticEntry,requestedStart]);
   useEffect(() => {
     try { setParticipantText(sessionStorage.getItem(participantKey) || ''); } catch { setParticipantText(''); }
     setOrdered(false);
@@ -240,6 +244,11 @@ function TeacherGameWorkspace({ children }: { children: ReactNode }) {
     const previousInert = chrome.map(node => node.inert); chrome.forEach(node => { node.inert = true; });
     return () => { document.body.style.overflow = previousOverflow; delete document.documentElement.dataset.gameFocus; chrome.forEach((node,index) => { node.inert = previousInert[index]; }); };
   }, [playing, presenting, lessonEditor]);
+  const teacherPlay = playing && !presenting && !lessonEditor && !info?.sharedView && !info?.loading
+    && info?.academyId === academy?.id && GAME_CATALOG.some(g => g.type === info?.gameType && g.path === location.pathname);
+  useEffect(() => {
+    if (teacherPlay && info?.gameType) rememberGame(historyKey(session?.user.id, academy?.id), info.gameType);
+  }, [teacherPlay, info?.gameType, session?.user.id, academy?.id]);
   const allRoster = useMemo(() => participantText.trim() ? participantText.split(/\r?\n/).map(name=>name.trim()).filter(Boolean).map((label,index)=>({id:`temporary:${scope}:${index}`,label})) : info?.roster.length ? info.roster : [t('flow.participant',{n:1}),t('flow.participant',{n:2})].map((label,index)=>({id:`temporary:${scope}:${index}`,label})), [info?.roster, participantText, scope, t]);
   const roster = useMemo(() => allRoster.filter(row => !absent.includes(row.id)), [allRoster, absent]);
   const rosterKey=roster.map(row=>row.id).join(',');
@@ -275,8 +284,9 @@ function TeacherGameWorkspace({ children }: { children: ReactNode }) {
     }
     window.dispatchEvent(new Event('classbank:exit-game-fullscreen'));
     if (lessonEditor) { setPanel(null); setPlaying(false); setRunning(false); return; }
-    navigate('/games');
-  }, [exitLesson, lessonEditor, navigate, presenting]);
+    if (launch?.gameHub && window.history.state?.idx > 0) navigate(-1);
+    else navigate('/games');
+  }, [exitLesson, lessonEditor, navigate, presenting, launch?.gameHub]);
   async function startFromEditor() {
     if(!await commitPreparation())return;
     const commitLessonSettings = bridge.current?.commitLessonSettings;
@@ -413,6 +423,7 @@ function TeacherGameWorkspace({ children }: { children: ReactNode }) {
         <p>{t('flow.excludeParticipants')}</p>{allRoster.map(row=><label key={row.id} className="mr-3 inline-flex min-h-11 items-center gap-2"><input type="checkbox" checked={absent.includes(row.id)} onChange={event=>setAbsent(old=>event.target.checked?[...old,row.id]:old.filter(id=>id!==row.id))}/>{row.label}</label>)}
       </TeamOrderPanel>}
     </section>
+    {teacherPlay && !panel && !teams && <RelatedGames key={identity} />}
   </GameWorkspaceContext.Provider>;
 }
 export function GameWorkspaceFrameControls({ fullscreen=false, onExitFullscreen, onFullscreen, onRestart, presenting=false, participants=false }: {onRestart?:()=>void;fullscreen?:boolean;onExitFullscreen?:()=>void;onFullscreen?:()=>void;presenting?:boolean;participants?:boolean}) {
