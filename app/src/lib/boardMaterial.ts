@@ -81,7 +81,7 @@ export function saveBoardMaterial(m: BoardMaterial | null) {
   }
 }
 
-/** 칠판에서 게임·활동지로 나갔다가 "칠판으로 돌아가기" 띠를 보여 주기 위한 표시 */
+/** 칠판에서 게임·워크시트로 나갔다가 "칠판으로 돌아가기" 띠를 보여 주기 위한 표시 */
 export function markBoardReturn() {
   writeJson(BOARD_RETURN_KEY, { at: Date.now() });
 }

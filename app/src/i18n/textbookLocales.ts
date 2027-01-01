@@ -26,12 +26,12 @@ export const textbookKo = {
   rateLimited: '자동 추출을 여러 번 사용했어요. 잠시 후 다시 시도해 주세요.',
   loadFailed: '교재 자료를 불러오지 못했어요.', saveFailed: '저장하지 못했어요. 다시 시도해 주세요.',
   retry: '다시 시도', back: '교재 목록으로', created: '만든 자료',
-  worksheets: '단원에 담은 활동지', noWorksheets: '아직 담은 활동지가 없어요.',
+  worksheets: '단원에 담은 워크시트', noWorksheets: '아직 담은 워크시트가 없어요.',
   useTextbook: '내 교재에서 만들기', chooseUnit: '교재 단원 선택',
-  wordWorksheet: '단어로 활동지 만들기', sentenceWorksheet: '문장으로 활동지 만들기', makeWorksheet: '활동지 만들기',
-  saveWorksheet: '단원에 활동지 담기', updateWorksheet: '단원 활동지 업데이트', worksheetSaved: '단원에 활동지를 담았어요.',
+  wordWorksheet: '단어로 워크시트 만들기', sentenceWorksheet: '문장으로 워크시트 만들기', makeWorksheet: '워크시트 만들기',
+  saveWorksheet: '단원에 워크시트 담기', updateWorksheet: '단원 워크시트 업데이트', worksheetSaved: '단원에 워크시트를 담았어요.',
   targetUnit: '저장할 단원', viewUnit: '교재 단원 보기', noLists: '이 단원에 저장된 단어장이나 문장 모음이 없어요.',
-  noSource: '단어·문장을 저장한 단원에서 활동지를 만들 수 있어요.',
+  noSource: '단어·문장을 저장한 단원에서 워크시트를 만들 수 있어요.',
 };
 
 export const textbookEn: Record<keyof typeof textbookKo, string> = {

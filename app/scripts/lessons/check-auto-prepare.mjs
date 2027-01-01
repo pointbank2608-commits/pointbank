@@ -127,7 +127,7 @@ try {
   await open();
   await modal.locator('textarea').fill('snow 눈\nrain 비\nwind 바람\ncloud 구름');
   await modal.getByLabel('마무리 퀴즈').uncheck();
-  await modal.getByLabel('활동지').uncheck();
+  await modal.getByLabel('워크시트').uncheck();
   await click('자동으로 수업 준비하기');
   await form.locator('[data-preparation] summary').click();
   assert.match(await form.locator('[data-preparation] details').innerText(),/snow, rain, wind/);

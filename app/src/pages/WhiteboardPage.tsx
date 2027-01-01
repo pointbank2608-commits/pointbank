@@ -76,7 +76,7 @@ function readTheme(): Theme {
 }
 
 /**
- * 전자칠판(2026-10-24): 빈 칠판에 펜으로 쓰면서, 위쪽 단추로 오늘 자료의 플래시카드·예문 읽기·간단 퀴즈·게임·활동지 인쇄를 불러온다.
+ * 전자칠판(2026-10-24): 빈 칠판에 펜으로 쓰면서, 위쪽 단추로 오늘 자료의 플래시카드·예문 읽기·간단 퀴즈·게임·워크시트 인쇄를 불러온다.
  * 즉흥 수업에서도 흐름이 끊기지 않게 — 도구를 끝내면 판서가 그대로인 칠판으로 돌아온다(판서는 이 탭에만 남는다).
  */
 export default function WhiteboardPage() {
@@ -201,7 +201,7 @@ export default function WhiteboardPage() {
               key={x.id}
               type="button"
               className={`${topBtn} disabled:opacity-40`}
-              // 활동지 인쇄 화면(자료실)은 체험이 끝난 무료 플랜에서는 잠겨 있다
+              // 워크시트 인쇄 화면(자료실)은 체험이 끝난 무료 플랜에서는 잠겨 있다
               disabled={x.id === 'print' && !hasFullAccess}
               onClick={() => open(x.id)}
               aria-label={x.label}

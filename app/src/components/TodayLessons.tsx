@@ -54,7 +54,7 @@ function QuickTile({ to, icon, label, tone }: { to: string; icon: string; label:
 }
 
 /**
- * 오늘 화면의 핵심 영역(시안 02_dashboard_launcher_selected): 큰 파란 "수업 시작" · 노란 "수업 만들기" · 연파랑 "활동지 인쇄" →
+ * 오늘 화면의 핵심 영역(시안 02_dashboard_launcher_selected): 큰 파란 "수업 시작" · 노란 "수업 만들기" · 연파랑 "워크시트 인쇄" →
  * 네이비 통계 띠 → 빠른 실행·샘플 체험 → 오늘 수업 목록. 반에 요일·시간을 적어 두면 오늘 수업이 시간순 카드로 뜬다.
  */
 export default function TodayLessons({ academyId, stats, heading }: { academyId: string; stats: TodayStats; heading?: ReactNode }) {

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { usePresenting } from '../../context/LessonRunnerContext';
 import { clearBoardReturn, hasBoardReturn } from '../../lib/boardMaterial';
 
-/** 전자칠판에서 게임·활동지로 나갔을 때 화면 구석에 뜨는 "칠판으로 돌아가기" 띠. 판서와 오늘 자료는 그대로 이어진다. */
+/** 전자칠판에서 게임·워크시트로 나갔을 때 화면 구석에 뜨는 "칠판으로 돌아가기" 띠. 판서와 오늘 자료는 그대로 이어진다. */
 export default function BoardReturnPill() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -13,7 +13,7 @@ export default function BoardReturnPill() {
   const presenting = usePresenting();
 
   useEffect(() => {
-    // 칠판에서 나간 표시는 게임·활동지 화면에서만 의미가 있다. 칠판 자신이나 다른 화면(내 수업·게임 목록 등)으로 가면 지워서,
+    // 칠판에서 나간 표시는 게임·워크시트 화면에서만 의미가 있다. 칠판 자신이나 다른 화면(내 수업·게임 목록 등)으로 가면 지워서,
     // 나중에 내 수업 등에서 게임에 들어갔을 때 "칠판으로 돌아가기"가 뜨지 않게 한다.
     const inItem = pathname.startsWith('/games/') || pathname.startsWith('/materials/');
     if (!inItem) clearBoardReturn();

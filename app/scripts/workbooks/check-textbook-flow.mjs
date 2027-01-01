@@ -302,7 +302,7 @@ try {
   await library.getByRole('heading', { name: 'Unit 1', exact: true }).waitFor();
   const createdUnit = units.find(unit => unit.book_id === 'new-book');
   assert.ok(createdUnit);
-  assert.equal(await library.getByRole('link', { name: '활동지 만들기', exact: true }).getAttribute('href'),
+  assert.equal(await library.getByRole('link', { name: '워크시트 만들기', exact: true }).getAttribute('href'),
     `/materials/worksheet?unit=${createdUnit.id}`);
   await library.getByRole('link', { name: '교재 목차로' }).click();
   await library.getByRole('link', { name: 'Unit 1', exact: true }).waitFor();
@@ -314,17 +314,17 @@ try {
   await page.getByRole('button', { name: '문장 모음 · 1' }).click();
   await page.locator('[data-worksheet-source]').getByText('Existing workbook · Unit 2').waitFor();
   await page.locator('[data-activity-card="sentenceOrder"] .ws-card-actions .ws-primary').click();
-  await page.getByRole('button', { name: '단원에 활동지 담기' }).click();
-  await page.getByRole('button', { name: '단원 활동지 업데이트' }).waitFor();
+  await page.getByRole('button', { name: '단원에 워크시트 담기' }).click();
+  await page.getByRole('button', { name: '단원 워크시트 업데이트' }).waitFor();
   assert.equal(sheets.length, 1);
   assert.equal(sheets[0].unit_id, 'old-2');
   assert.equal(sheets[0].document.words[0].word, 'We walk by the river.');
   await page.getByRole('link', { name: /저장할 단원/ }).click();
   await page.getByRole('link', { name: sheets[0].document.title, exact: true }).click();
   const updated = page.waitForResponse(response => response.url().endsWith('/textbook_worksheets') && response.request().method() === 'POST');
-  await page.getByRole('button', { name: '단원 활동지 업데이트' }).click();
+  await page.getByRole('button', { name: '단원 워크시트 업데이트' }).click();
   await updated;
-  await page.getByRole('button', { name: '단원 활동지 업데이트' }).waitFor();
+  await page.getByRole('button', { name: '단원 워크시트 업데이트' }).waitFor();
   assert.equal(sheets.length, 1);
 
   await go('/wordlists');
@@ -439,7 +439,7 @@ try {
 
   const outputOptions = sourceDialog.getByRole('group', { name: '만들 자료', exact: true });
   assert.deepEqual(await outputOptions.getByRole('checkbox').evaluateAll(inputs => inputs.map(input => input.parentElement.textContent.trim().replace(/^(library_books|notes)/, ''))), ['단어장', '문장 모음']);
-  assert.equal(await sourceDialog.getByRole('button', { name: '우리 활동지', exact: true }).count(), 0);
+  assert.equal(await sourceDialog.getByRole('button', { name: '우리 워크시트', exact: true }).count(), 0);
   assert.equal(await sourceDialog.getByRole('group', { name: '수업·워크북 설정' }).count(), 0);
   await outputOptions.getByRole('checkbox', { name: '단어장', exact: true }).uncheck();
   await outputOptions.getByRole('checkbox', { name: '문장 모음', exact: true }).uncheck();

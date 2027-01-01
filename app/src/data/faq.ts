@@ -20,7 +20,7 @@ export const FAQ: FaqItem[] = [
     category: 'lesson',
     q: { ko: '수업을 미리 안 만들었어요. 즉흥으로 수업할 때는 어떻게 하나요?', en: 'I did not prepare a lesson. How do I teach on the spot?' },
     a: {
-      ko: '왼쪽 메뉴 "수업 → 전자칠판"(또는 오늘 화면의 "전자칠판")을 열어 보세요. 빈 칠판에 펜으로 쓰면서, 위쪽의 "오늘 자료 넣기"에 단어나 문장을 한 번만 붙여 넣으면 플래시카드·예문 읽기·간단 퀴즈·게임·활동지 인쇄를 그 자료로 바로 불러올 수 있어요. 게임이나 활동지를 하다가 "칠판으로 돌아가기"를 누르면 판서와 자료가 그대로 이어져요. 판서와 자료는 이 탭에만 남고 서버에는 저장되지 않아요.',
+      ko: '왼쪽 메뉴 "수업 → 전자칠판"(또는 오늘 화면의 "전자칠판")을 열어 보세요. 빈 칠판에 펜으로 쓰면서, 위쪽의 "오늘 자료 넣기"에 단어나 문장을 한 번만 붙여 넣으면 플래시카드·예문 읽기·간단 퀴즈·게임·워크시트 인쇄를 그 자료로 바로 불러올 수 있어요. 게임이나 워크시트를 하다가 "칠판으로 돌아가기"를 누르면 판서와 자료가 그대로 이어져요. 판서와 자료는 이 탭에만 남고 서버에는 저장되지 않아요.',
       en: 'Open "Lesson → Whiteboard" (or the "Whiteboard" tile on Today). Write with the pen on the empty board, paste words or sentences once under "Add today’s material", and bring in flashcards, sentence reading, a quick quiz, a game or a printable worksheet from that material. After a game or worksheet, press "Back to the whiteboard" and your writing and material are still there. They stay in this tab only and are not saved to the server.',
     },
     link: '/whiteboard',
@@ -30,7 +30,7 @@ export const FAQ: FaqItem[] = [
     category: 'start',
     q: { ko: '메뉴 이름이 바뀐 것 같아요. 예전 메뉴는 어디 있나요?', en: 'The menu names look different. Where did the old menus go?' },
     a: {
-      ko: '대시보드 → 오늘 / 게임 센터 → 자료 안의 게임 / 수업 자료실 → 자료 안의 활동지(인쇄) / 내 단어장 → 자료 안의 단어장 / 단어 사전 → 자료 안의 그림 사전 / 영상 라이브러리 → 자료 안의 수업 영상 / 우리 반 → 학생관리 (관리·학생·출석) / 포인트 뱅크 → 학생관리 안의 칭찬 통장 / 리포트 → 학생관리 안의 기록 / 설정·도움말·요금제 → 더보기',
+      ko: '대시보드 → 오늘 / 게임 센터 → 자료 안의 게임 / 수업 자료실 → 자료 안의 워크시트(인쇄) / 내 단어장 → 자료 안의 단어장 / 단어 사전 → 자료 안의 그림 사전 / 영상 라이브러리 → 자료 안의 수업 영상 / 우리 반 → 학생관리 (관리·학생·출석) / 포인트 뱅크 → 학생관리 안의 칭찬 통장 / 리포트 → 학생관리 안의 기록 / 설정·도움말·요금제 → 더보기',
       en: 'Dashboard → Today / Game Center → Games (under Library) / Classroom Materials → Worksheets (under Library) / My Word Lists → Word Lists (under Library) / Word Dictionary → Picture Dictionary (under Library) / Video library → Lesson Videos (under Library) / Student Management → Students & Attendance (under Student Management) / Point Bank → Praise Passbook (under Student Management) / Reports → Records (under Student Management) / Settings, Help, Plan → More',
     },
     link: '/dashboard',
@@ -181,7 +181,7 @@ export const FAQ: FaqItem[] = [
     category: 'words',
     q: { ko: '워크시트는 어디서 만드나요?', en: 'Where do I make worksheets?' },
     a: {
-      ko: '활동지(인쇄)에서 워크시트·플래시카드·빙고·메모리 카드를 A4로 인쇄할 수 있어요. 수업 안에서는 "활동지(인쇄)" 슬라이드로 넣으면 발표 중 바로 인쇄할 수 있어요. 단어를 사전 주제(동물·음식 등)에서 고를 수도 있어요.',
+      ko: '워크시트(인쇄)에서 워크시트·플래시카드·빙고·메모리 카드를 A4로 인쇄할 수 있어요. 수업 안에서는 "워크시트(인쇄)" 슬라이드로 넣으면 발표 중 바로 인쇄할 수 있어요. 단어를 사전 주제(동물·음식 등)에서 고를 수도 있어요.',
       en: 'Printables (A4) are in Materials: worksheets, flashcards, bingo and memory cards. In a lesson, add a Materials slide to print during class. Words can also come from a dictionary topic.',
     },
     link: '/materials',
@@ -279,7 +279,7 @@ export const FAQ: FaqItem[] = [
     category: 'billing',
     q: { ko: '무료와 유료는 무엇이 다른가요?', en: 'What is the difference between free and paid?' },
     a: {
-      ko: '무료로는 일부 게임과 기본 기능을 쓸 수 있고, 유료에서는 모든 게임·그림 사전·파닉스·문법·활동지(인쇄)·내 수업을 쓸 수 있어요. 설정 → 결제에서 바꿀 수 있어요.',
+      ko: '무료로는 일부 게임과 기본 기능을 쓸 수 있고, 유료에서는 모든 게임·그림 사전·파닉스·문법·워크시트(인쇄)·내 수업을 쓸 수 있어요. 설정 → 결제에서 바꿀 수 있어요.',
       en: 'Free includes some games and basics; paid unlocks all games, dictionary, phonics, grammar, printables and My Lessons. Change it in Settings → Billing.',
     },
     link: '/settings/billing',

@@ -1,5 +1,5 @@
 """랜딩 첫 화면 배경판 만들기(2026-10-17) — 디자인 시안 01_hero.png 에서 글자(제목·버튼·태그·머리줄·하단 장점)를 지우고
-노트북·소품·마스코트·활동지 그림만 남긴다. 글자는 HTML 로 다시 얹는다. 저장소 루트에서 실행.
+노트북·소품·마스코트·워크시트 그림만 남긴다. 글자는 HTML 로 다시 얹는다. 저장소 루트에서 실행.
 입력: docs/landing-pack/ClassBank_Landing_Design_Pack/01_hero.png (없으면 압축 파일에서 풀 것)"""
 import numpy as np
 from PIL import Image

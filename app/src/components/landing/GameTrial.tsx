@@ -65,8 +65,8 @@ export default function GameTrial() {
   return <div className="word-trial">
     <section className="trial-hero">
       <div className="trial-intro">
-        <h1>{en ? 'Turn textbook words into review games and worksheets' : <>교재 속 단어로 만드는{' '}<br/>복습 게임과 활동지</>}</h1>
-        <p>{en ? 'Use today’s words for a classroom game and a printable worksheet.' : <>오늘 배운 단어로 교실 게임과<br/> 인쇄 활동지를 준비해요.</>}</p>
+        <h1>{en ? 'Turn textbook words into review games and worksheets' : <>교재 속 단어로 만드는{' '}<br/>복습 게임과 워크시트</>}</h1>
+        <p>{en ? 'Use today’s words for a classroom game and a printable worksheet.' : <>오늘 배운 단어로 교실 게임과<br/> 인쇄 워크시트를 준비해요.</>}</p>
         <a className="trial-action" href="#try">{en ? 'Try games without signing up' : '가입 없이 게임 체험하기'} <Arrow/></a>
         <div className="trial-paper" aria-hidden="true"><WordPictures/></div>
       </div>

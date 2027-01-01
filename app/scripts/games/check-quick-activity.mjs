@@ -97,7 +97,7 @@ try {
   assert.equal(await page.evaluate(()=>window.__workspace.writes[0].items.length),4);
   await page.getByRole('button',{name:'내 자료 불러오기',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'명시적 저장',exact:true}).click();
-  await page.getByRole('button',{name:'활동지 만들기',exact:true}).click();
+  await page.getByRole('button',{name:'워크시트 만들기',exact:true}).click();
   await page.waitForURL('**/materials/worksheet');
   assert.equal(await page.evaluate(()=>history.state.usr.materialsWords.length),4);
   console.log('ok input minimum, draft recovery, game switch, vocabulary import, save/reopen and worksheet handoff');

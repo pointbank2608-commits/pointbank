@@ -34,7 +34,7 @@ def line(x,y,w):
     c.line(x,H-y,x+w,H-y)
 
 def header(title,sub,page,count):
-    label(40,44,'CLASSBANK    /    ENGLISH GRAMMAR     ·     '+('교사용 정답' if key else '학생용 활동지'),10,teal,True)
+    label(40,44,'CLASSBANK    /    ENGLISH GRAMMAR     ·     '+('교사용 정답' if key else '학생용 워크시트'),10,teal,True)
     label(457,44,f'{page:02}    /    {count:02}',11,gray,True)
     label(40,84,title,22,navy,True)
     label(40,111,sub,10.5,gray)
@@ -72,7 +72,7 @@ for key in [False, True]:
     suffix='-key' if key else ''
     for kind in ['cmp','verbs']:
         c=Canvas(str(out/(kind+suffix+'.pdf')),pagesize=A4,invariant=1)
-        c.setTitle(('불규칙 비교급과 최상급' if kind=='cmp' else '불규칙 동사 180') + (' 정답' if key else ' 활동지'))
+        c.setTitle(('불규칙 비교급과 최상급' if kind=='cmp' else '불규칙 동사 180') + (' 정답' if key else ' 워크시트'))
         notes=source['notes'][kind]
         if kind=='cmp':
             for n in range(2):

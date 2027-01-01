@@ -46,7 +46,7 @@ await bar.getByRole('button',{name:'☰ 메뉴',exact:true}).click();
 const menu=page.getByRole('dialog',{name:'메뉴',exact:true});
 await menu.getByText('이 단어로 더 해보기',{exact:true}).click();
 await menu.getByRole('button',{name:'다른 게임으로 바꾸기',exact:true}).waitFor();
-await menu.getByRole('button',{name:'활동지 만들기',exact:true}).waitFor();
+await menu.getByRole('button',{name:'워크시트 만들기',exact:true}).waitFor();
 await menu.getByRole('button',{name:'내 수업에 넣기',exact:true}).waitFor();
 await page.screenshot({path:'../output/teacher-game-ux/production-word-copy.png'});
 await menu.getByRole('link',{name:'게임 목록으로 나가기',exact:true}).click();

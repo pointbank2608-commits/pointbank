@@ -118,7 +118,7 @@ export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntr
           <button type="button" onClick={() => setFreeOpen(true)} className="min-h-12 font-bold text-primary">{t('freeMaterials.button')}</button>
         </div>
 
-        {/* E. 활동지·워크북 */}
+        {/* E. 워크시트·워크북 */}
         <section className="overflow-hidden bg-white">
           <div className="grid items-stretch lg:grid-cols-[0.9fr_1.1fr]">
             <div className="px-6 py-16 sm:px-8 md:py-24 lg:py-28 lg:pl-[max(2rem,calc((100vw-1240px)/2))] lg:pr-6">

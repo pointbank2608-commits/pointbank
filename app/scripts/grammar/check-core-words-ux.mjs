@@ -43,10 +43,10 @@ try {
   assert.equal(material.grammarWords.entries.length, 3);
 
   await page.goto(`${curriculum}/${lesson.id}/slide/${material.id}`);
-  await page.getByRole('heading', { name: /핵심 문법 단어 활동지/ }).first().waitFor();
+  await page.getByRole('heading', { name: /핵심 문법 단어 워크시트/ }).first().waitFor();
   await page.locator('summary').getByText('교사용 정답', { exact: true }).click();
   await page.getByRole('heading', { name: /교사용 정답/ }).waitFor();
-  await page.getByRole('button', { name: '활동지와 정답 인쇄' }).click();
+  await page.getByRole('button', { name: '워크시트와 정답 인쇄' }).click();
   await page.waitForFunction(() => window.__worksheetPrinted);
 
   await page.goto(curriculum);

@@ -807,7 +807,7 @@ export default function QuickLessonWizard({ academyId, teacherId, classes, defau
           <p className="text-sm font-bold">{ko ? '자동 준비에 추가할 활동' : 'Include in automatic preparation'}</p>
           <div className="flex flex-wrap gap-5">
             <label><input type="checkbox" checked={quiz} onChange={e => setQuiz(e.target.checked)} /> {ko ? '마무리 퀴즈' : 'Final quiz'}</label>
-            <label><input type="checkbox" checked={worksheet} onChange={e => setWorksheet(e.target.checked)} /> {ko ? '활동지' : 'Worksheet'}</label>
+            <label><input type="checkbox" checked={worksheet} onChange={e => setWorksheet(e.target.checked)} /> {ko ? '워크시트' : 'Worksheet'}</label>
           </div>
         </div>}
         <button type="button" disabled={!ready || busy} onClick={() => void make('preview')} className="min-h-14 w-full rounded-2xl bg-primary px-5 font-bold text-on-primary disabled:opacity-50">

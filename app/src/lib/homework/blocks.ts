@@ -500,7 +500,7 @@ export function quizItemsToBlocks(items: HwItemDraft[]): HwItemDraft[] {
 const SLIDE_KIND_KO: Record<string, string> = {
   study: "카드로 외우기", wordshow: "단어 소개", game: "게임", drill: "바꿔 말하기",
   rainbow: "무지개 문법", grammar: "문법 블록", reading: "지문·가사 읽기", shadow: "따라 말하기",
-  video: "영상", attendance: "출석 체크", material: "활동지", canvas: "직접 만든 화면",
+  video: "영상", attendance: "출석 체크", material: "워크시트", canvas: "직접 만든 화면",
   image: "그림", web: "웹페이지", qna: "질문과 답", phonics: "파닉스",
 };
 export interface ImportCandidate {

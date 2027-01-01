@@ -6,7 +6,7 @@ export const elementary800Ko = {
  continuationTitle:'동사편 이어서 · Level 5–7',continuationDescription:'우리 800단어의 남은 동사 71개 · 기존 100개 다음으로 이어지는 완성 PDF입니다. 기존 사전의 그림을 사용했어요.',continuationDownload:'후속편 Level 5–7 내려받기',completeDownload:'동사편 전체 Level 1–7 내려받기',
  title:'초등 800단어 단어장', description:'품사와 레벨을 고르면 그림 카드와 쓰기 워크북을 인쇄해요.',
  originalTitle:'동사편 고피쉬 워크북 · Level 1–4', originalDescription:'올려주신 교재 그대로 · 100개 동사 · 합본 또는 레벨별 PDF',
- original:'올려주신 동사편', workbook:'이어서 만들기 · 품사별 교재', back:'활동지로 돌아가기',
+ original:'올려주신 동사편', workbook:'이어서 만들기 · 품사별 교재', back:'워크시트로 돌아가기',
  sourceNote:'원본 교재를 보존한 인쇄용 PDF입니다. 단어·그림·페이지 순서를 그대로 유지했어요.',
  originalNote:'원본 10쪽의 Level 2 표기도 그대로 보존되어 있습니다. 해당 쪽은 Level 1의 마지막 페이지예요.',
  all:'전체 합본', pages:'{{count}}쪽', level:'Level {{level}}', open:'PDF 열기 · 인쇄', download:'PDF 내려받기', preview:'선택한 교재 미리보기', pdfHint:'PDF를 연 뒤 인쇄 버튼을 누르세요. 휴대폰에서는 PDF 열기를 사용하세요.',

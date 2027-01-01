@@ -183,7 +183,7 @@ try{
   assert.match(generated.legacy.en,/\*\*apples\*\*/);
   assert.match(generated.unrelated,/^\[0:25\]/);
   pass('Generated animation lessons include cloze, repeat once by default and preserve exact cues including older matching slides');
-  await page.getByRole('link',{name:'활동지 인쇄',exact:true}).click();
+  await page.getByRole('link',{name:'워크시트 인쇄',exact:true}).click();
   await page.locator('.animation-worksheet').waitFor();
   const count=await page.locator('.rc-sheet').count();
   assert.ok(count>1);

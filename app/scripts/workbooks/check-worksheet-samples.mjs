@@ -42,7 +42,7 @@ async function assertReady(id){await page.waitForFunction(()=>{const buttons=[..
 const sampleReport={passed:false,activities:[],errors};
 try{
  const expected=JSON.parse(await readFile(out+'/pdf-checks.json','utf8'));
- const saved=exampleWorksheet('pictureWrite');saved.title='선생님이 수정한 기존 활동지';
+ const saved=exampleWorksheet('pictureWrite');saved.title='선생님이 수정한 기존 워크시트';
  await page.goto(root+'/materials/worksheet');await page.locator('[data-worksheet-hub]').waitFor();
  const initial=JSON.stringify({current:{pictureWrite:saved},copies:[]});
  await page.evaluate(({key,value})=>localStorage.setItem(key,value),{key:studioKey(uid,aid),value:initial});
@@ -82,7 +82,7 @@ try{
  const stored=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),studioKey(uid,aid));
  assert.equal(stored.copies.length,1);assert.equal(stored.copies[0].document.title,saved.title);assert.notEqual(stored.current.pictureWrite.title,saved.title);
  await page.getByRole('button',{name:'자료 교체 되돌리기',exact:true}).click();
- assert.equal(await page.locator('.ws-task-editor').getByLabel('활동지 제목',{exact:true}).inputValue(),saved.title);
+ assert.equal(await page.locator('.ws-task-editor').getByLabel('워크시트 제목',{exact:true}).inputValue(),saved.title);
  await page.getByRole('button',{name:'샘플 보기',exact:true}).click();
  await page.evaluate(()=>{window.__storageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key.startsWith('classbank:worksheets:'))throw new DOMException('Quota exceeded','QuotaExceededError');return window.__storageSet.call(this,key,value);};});
  await page.getByRole('dialog').getByRole('button',{name:'이 샘플로 만들기',exact:true}).click();assert(await page.getByRole('dialog').isVisible());

@@ -202,7 +202,7 @@ try {
   await picker.getByRole('button',{name:/활동 목록으로/}).click();
   console.log('PASS 2 and 6: real game preview from games and recent, scene covers, all seven filters and counts');
 
-  await category('활동지');
+  await category('워크시트');
   const actualSections = await picker.locator('.activity-list h4').evaluateAll(els=>els.map(heading=>({
     title:heading.textContent,
     names:[...heading.parentElement.querySelectorAll('.activity-card-main')].filter(btn=>!btn.dataset.activityId.startsWith('worksheet.')).map(btn=>btn.getAttribute('aria-label')),
@@ -289,13 +289,13 @@ try {
   await detail.getByText('SCIENCE LAB · Surface Tension',{exact:true}).first().waitFor({state:'attached'});
 
   await open();
-  await category('활동지');
+  await category('워크시트');
   await card('worksheet.list').locator('[data-activity-id]').click();
   const listThumb=thumbs.filter({hasText:'단어 리스트'}).first();
   const replacementId=await listThumb.getAttribute('data-slide-id');
   const changeKind=form.getByRole('button',{name:'종류 바꾸기'});
   await changeKind.click();
-  const change=page.getByRole('dialog',{name:'활동지 바꾸기'});
+  const change=page.getByRole('dialog',{name:'워크시트 바꾸기'});
   const replacementGrid=change.locator('.worksheet-replacement-grid').first();
   assert.equal(await replacementGrid.evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),2);
   const pictureCard=change.getByRole('button',{name:/그림 단어카드/}).first();
@@ -304,7 +304,7 @@ try {
   await change.getByRole('button',{name:'× 닫기'}).click();
   assert.ok(await changeKind.evaluate(button=>document.activeElement===button));
   await changeKind.click();
-  await change.getByRole('button',{name:'전체 활동지'}).click();
+  await change.getByRole('button',{name:'전체 워크시트'}).click();
   const scroll=change.locator('.worksheet-replacement-scroll');
   await scroll.evaluate(node=>{node.scrollTop=node.scrollHeight;});
   await change.getByRole('button',{name:'× 닫기'}).waitFor();
@@ -316,23 +316,23 @@ try {
   await change.getByRole('button',{name:'취소',exact:true}).waitFor();
   await page.setViewportSize({width:1440,height:1000});
   await pictureCard.click();
-  await change.getByRole('button',{name:'이 활동지로 바꾸기',exact:true}).click();
+  await change.getByRole('button',{name:'이 워크시트로 바꾸기',exact:true}).click();
   await form.locator(`[data-slide-id="${replacementId}"]`).getByText('그림 단어카드').waitFor();
   await open();
-  await category('활동지');
+  await category('워크시트');
   await card('worksheet.fillBlank').locator('[data-activity-id]').click();
   await detail.getByText('Missing Letters',{exact:true}).first().waitFor();
   await detail.getByRole('button',{name:'다음 쪽',exact:true}).click();
   await detail.getByText(/^2 \/ \d+$/).waitFor();
-  await detail.getByRole('button',{name:'활동지 바꾸기',exact:true}).click();
+  await detail.getByRole('button',{name:'워크시트 바꾸기',exact:true}).click();
   await change.getByRole('button',{name:/선 잇기/}).first().click();
   await change.getByRole('button',{name:'취소',exact:true}).click();
   await detail.getByText('Missing Letters',{exact:true}).first().waitFor();
-  await detail.getByRole('button',{name:'활동지 바꾸기',exact:true}).click();
+  await detail.getByRole('button',{name:'워크시트 바꾸기',exact:true}).click();
   await change.getByRole('button',{name:/선 잇기/}).first().click();
-  await change.getByRole('button',{name:'이 활동지로 바꾸기',exact:true}).click();
-  await detail.getByRole('button',{name:'활동지 설정',exact:true}).click();
-  await detail.getByRole('complementary',{name:'활동지 설정'}).waitFor();
+  await change.getByRole('button',{name:'이 워크시트로 바꾸기',exact:true}).click();
+  await detail.getByRole('button',{name:'워크시트 설정',exact:true}).click();
+  await detail.getByRole('complementary',{name:'워크시트 설정'}).waitFor();
   const worksheetId=await thumbs.filter({hasText:/선 잇기/}).first().getAttribute('data-slide-id');
   console.log('PASS video sample and fallback, release activity filter, Ready STEM preview and add, worksheet first page and replacement');
 

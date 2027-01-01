@@ -5,7 +5,7 @@ import { useFeature } from '../lib/features';
 import { isPathBlockedForFree } from '../lib/planLimits';
 
 /**
- * 자료 홈(2026-10-17, 시안 04_resources_selected) — 기존 자료 화면(게임·활동지·단어장·사전·파닉스·문법·영상)으로 가는 통합 입구.
+ * 자료 홈(2026-10-17, 시안 04_resources_selected) — 기존 자료 화면(게임·워크시트·단어장·사전·파닉스·문법·영상)으로 가는 통합 입구.
  * 기존 /games · /materials 목록은 그대로 있고, 이 화면은 길만 안내한다(새 기능·검색·즐겨찾기는 없다).
  */
 /** 번역 문구의 줄바꿈 표시를 공백으로 바꿔 폭에 맞게 흐르게 한다 */
@@ -55,7 +55,7 @@ export default function ResourcesHomePage() {
         <p className="mt-1 font-body-lg text-[clamp(1rem,1.4vw,1.2rem)] text-on-surface-variant">{t('resourcesHome.subtitle')}</p>
       </div>
 
-      {/* 단어장 → 게임·활동지 안내 배너 */}
+      {/* 단어장 → 게임·워크시트 안내 배너 */}
       <section className="relative flex flex-wrap items-center gap-4 overflow-hidden rounded-[22px] bg-[#e6f1ff] px-6 py-6 sm:px-8">
         <div className="relative z-10 min-w-[16rem] flex-1">
           <h2 className="font-display-lg text-[clamp(1.4rem,2.6vw,2.1rem)] font-black leading-tight text-deep-navy [word-break:keep-all]">{t('resourcesHome.bannerTitle')}</h2>

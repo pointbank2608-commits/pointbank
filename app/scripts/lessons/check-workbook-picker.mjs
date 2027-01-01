@@ -19,10 +19,10 @@ try {
   const detail = form.locator('[data-lesson-slide-detail]');
   const picker = page.locator('.lesson-activity-picker');
   await form.getByRole('button', { name: '활동 추가', exact: false }).click();
-  await picker.locator('nav').getByRole('button', { name: '활동지', exact: true }).click();
+  await picker.locator('nav').getByRole('button', { name: '워크시트', exact: true }).click();
   const cardMain = picker.locator('[data-activity-id="print.cvcworkbook"]');
   const preview = picker.locator('.activity-expanded');
-  const add = preview.getByRole('button', { name: '이 활동지 추가', exact: true });
+  const add = preview.getByRole('button', { name: '이 워크시트 추가', exact: true });
   const unit = scope => scope.getByRole('group', { name: '워크북 유닛' }).getByRole('button', { name: /^2\. / });
 
   await cardMain.locator('..').getByRole('button', { name: /미리보기/ }).click();
@@ -48,7 +48,7 @@ try {
   await page.reload();
   await edit();
   await form.locator(`[data-slide-id="${saved[1].id}"]`).click();
-  await detail.getByRole('button', { name: '활동지 설정', exact: true }).click();
+  await detail.getByRole('button', { name: '워크시트 설정', exact: true }).click();
   assert.equal(await unit(detail).getAttribute('aria-pressed'), 'true');
   await form.getByRole('button', { name: /이 슬라이드부터 발표/ }).click();
   await page.waitForURL(/\/materials\/cvc-workbook/);

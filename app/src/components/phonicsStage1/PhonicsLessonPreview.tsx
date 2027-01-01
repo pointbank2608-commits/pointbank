@@ -27,7 +27,7 @@ function LessonPreview({unit:u,section,ready,printLinks}:{unit:CourseUnit;sectio
   </section>
   <aside className="pc-preparation-notes"><section><h3>{en?'Today’s goal':'오늘의 목표'}</h3><p>{u.groups.map(g=>g.label).join(' · ')}{en?' — connect letters and sounds, then read words.':' 글자와 소리를 연결하고 단어를 읽어요.'}</p><p>{u.entries.map(e=>e.word).join(', ')}</p></section>
    <section><h3>{en?'Lesson order':'수업 순서'}</h3><ol>{sequence.map(s=><li key={s.id}><button type="button" onClick={()=>setIndex(slides.indexOf(s))}>{s.title}</button></li>)}</ol></section>
-   <section><h3>{en?'Print materials':'인쇄 자료'}</h3><p>{en?'Optional paper practice. Complete the lesson on screen.':'종이 연습이 필요할 때 선택해요. 인쇄 없이도 수업을 마칠 수 있어요.'}</p><Link className="pc-button" to={`/phonics/workbook?unit=${u.id}&lesson=${section}`}>{en?'Lesson worksheets':'이 차시 활동지'} · {pages.length}{en?' pages':'쪽'}</Link><Link className="pc-button" to={`/phonics/workbook?unit=${u.id}`}>{t('readyMedia.workbook')}</Link>{printLinks}</section>
+   <section><h3>{en?'Print materials':'인쇄 자료'}</h3><p>{en?'Optional paper practice. Complete the lesson on screen.':'종이 연습이 필요할 때 선택해요. 인쇄 없이도 수업을 마칠 수 있어요.'}</p><Link className="pc-button" to={`/phonics/workbook?unit=${u.id}&lesson=${section}`}>{en?'Lesson worksheets':'이 차시 워크시트'} · {pages.length}{en?' pages':'쪽'}</Link><Link className="pc-button" to={`/phonics/workbook?unit=${u.id}`}>{t('readyMedia.workbook')}</Link>{printLinks}</section>
    <section><h3>{en?'Final check':'수업 끝 확인'}</h3><p>{checks.map(e=>e.word).join(', ')}{en?' — read without picture or audio help.':'을 그림·소리 도움 없이 혼자 읽어 봐요.'}</p></section>
    <PhonicsSongs unitId={u.id}/>
   </aside>

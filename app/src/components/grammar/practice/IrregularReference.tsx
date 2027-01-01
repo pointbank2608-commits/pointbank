@@ -35,16 +35,16 @@ export function IrregularReference({kind,files=links,teacher=true,onReveal}:{
     open(e.currentTarget.open)
     if(e.currentTarget.open)onReveal?.()
   }}>
-    <summary>{title} · 변화표와 활동지</summary>
+    <summary>{title} · 변화표와 워크시트</summary>
     {loaded&&<>
       <div className="ir-tools">
         <input type="search" aria-label="변화표 단어 검색" value={query} placeholder={verb?'예) 쓰다, wrote':'예) 좋은, better'} onChange={e=>search(e.target.value)}/>
-        <select aria-label="활동지 범위" value={group} onChange={e=>filter(e.target.value)}>
+        <select aria-label="워크시트 범위" value={group} onChange={e=>filter(e.target.value)}>
           <option value="">전체 범위</option>
           {Array.from({length:verb?verbs.length/12:2},(_,i)=><option key={i} value={i+1}>{verb?(i>14?'확장 ':'')+(i+1)+'회 · '+(i*12+1)+'~'+(i+1)*12:i?'2쪽 · 쓰임 구별':'1쪽 · 불규칙 변화'}</option>)}
         </select>
         <button type="button" onClick={()=>{if(hidden)onReveal?.();hide(!hidden)}}>{hidden?'정답 확인':'변화형 가리기'}</button>
-        <a href={files[kind][0]} download={title+' 활동지.pdf'}>활동지 PDF ↓</a>
+        <a href={files[kind][0]} download={title+' 워크시트.pdf'}>워크시트 PDF ↓</a>
         {teacher&&<a href={files[kind][1]} download={title+' 정답.pdf'}>정답지 PDF ↓</a>}
       </div>
       <div className="ir-scroll">

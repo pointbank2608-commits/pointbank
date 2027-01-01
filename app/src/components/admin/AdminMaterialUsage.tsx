@@ -6,7 +6,7 @@ import { DataState } from './AdminUi';
 
 const kinds = [
   ['scan','교재 스캔','Textbook scans'],['topic','주제로 자료 생성','Topic generation'],
-  ['worksheet','활동지 추출','Worksheet extraction'],['teaching','수업·교재 생성','Lesson and workbook generation'],
+  ['worksheet','워크시트 추출','Worksheet extraction'],['teaching','수업·교재 생성','Lesson and workbook generation'],
   ['grammar','사진 문법','Photo grammar'],['video_words','영상 단어장','Video word lists'],['shadow','영상 대사표','Shadowing scripts'],
 ] as const;
 type Row={academy_id:string|null;academy_name:string|null;academies:number;jobs:number;failed:number;pages:number;

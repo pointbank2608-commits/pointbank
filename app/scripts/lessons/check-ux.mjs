@@ -168,7 +168,7 @@ try{
   assert.equal(await page.evaluate(()=>document.body.style.overflow),'hidden');
   const expected=await page.evaluate(async()=>{const m=await import('/src/lib/lessonActivities.ts');return m.GROUP_ACTIVITIES.map(x=>x.id).sort();});
   writeFileSync(out+'/activity-map.json',JSON.stringify(await page.evaluate(async()=>{const m=await import('/src/lib/lessonActivities.ts');return m.GROUP_ACTIVITIES.map(x=>({id:x.id,category:m.activityCategory(x),name:x.name??x.nameKey,slide:x.slide??null,helper:x.category==='helper'}));}),null,2));
-  const found=[];for(const name of ['단어·문장 학습','게임·퀴즈','영상·이미지·웹','활동지','직접 만들기']){await picker().locator('nav').getByRole('button',{name,exact:false}).click();found.push(...await picker().locator('[data-activity-id]').evaluateAll(rows=>rows.map(x=>x.dataset.activityId)));}
+  const found=[];for(const name of ['단어·문장 학습','게임·퀴즈','영상·이미지·웹','워크시트','직접 만들기']){await picker().locator('nav').getByRole('button',{name,exact:false}).click();found.push(...await picker().locator('[data-activity-id]').evaluateAll(rows=>rows.map(x=>x.dataset.activityId)));}
   assert.deepEqual([...new Set(found)].filter(id=>!id.startsWith('worksheet.')).sort(),expected);
   await picker().getByRole('textbox').fill('캔바');assert.equal(await picker().locator('[data-activity-id="media.web"]').count(),1);
   await picker().getByRole('textbox').fill('유튜브');assert.equal(await picker().locator('[data-activity-id="media.video"]').count(),1);
@@ -205,13 +205,13 @@ try{
   await detail().getByLabel('영상 제목').fill('ABC 영상');
   await detail().getByLabel('유튜브 주소').fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
   assert.equal(await detail().locator('img[src*="dQw4w9WgXcQ"]').count(),1);
-  await openPicker();await category('활동지');await choose('print.phonicsstage1');
+  await openPicker();await category('워크시트');await choose('print.phonicsstage1');
   await detail().getByLabel('워크북 유닛').locator('option').nth(2).waitFor({state:'attached'});
   const unitId = await detail().getByLabel('워크북 유닛').locator('option').nth(2).getAttribute('value');
   await detail().getByLabel('워크북 유닛').selectOption(unitId);
   await detail().getByRole('button',{name:'다음 쪽',exact:true}).click();
   assert.match(await detail().locator('.lesson-paper-preview').innerText(),/2 \/ 2/);
-  await openPicker();await category('활동지');
+  await openPicker();await category('워크시트');
   const tracing=picker().locator('.activity-card').filter({has:page.locator('[data-activity-id="worksheet.tracing"]')});
   assert.match(await tracing.innerText(),/apple/);
   await tracing.locator('.activity-preview-button').click();
@@ -301,7 +301,7 @@ try{
   await go();
   await page.getByRole('button',{name:'직접 구성하기',exact:false}).click();
   await openPicker();
-  await category('활동지');
+  await category('워크시트');
   for (const id of ['airport', 'doctor', 'icecream', 'restaurant', 'lightning', 'mysterybox', 'elementary800-original', 'elementary800-workbook', 'grammarworkbook']) {
     const material = picker().locator(`[data-activity-id="print.${id}"]`);
     await material.locator('.lesson-paper-preview').locator('.print-board, .e800-sheet').first().waitFor({state:'attached'});
@@ -315,7 +315,7 @@ try{
   pass('Nine dedicated materials display their print content, and grammar preview pages advance');
   for (const id of ['phonicsstage1', 'cvcworkbook', 'longvowelworkbook', 'phonicsstage4workbook', 'phonicsstage5workbook']) {
     await openPicker();
-    await category('활동지');
+    await category('워크시트');
     await choose(`print.${id}`);
     const printPreview = detail().locator('.lesson-paper-preview');
     if (id === 'cvcworkbook' || id === 'longvowelworkbook') {

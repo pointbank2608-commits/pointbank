@@ -339,7 +339,7 @@ try {
   assert.match(await page.locator("[data-board-material-open]").innerText(), /단어 6개/, "오늘 자료도 유지");
   ok(`게임 불러오기(${gameCount}종): 오늘 자료로 시작·칠판으로 돌아오기·판서와 자료 유지`);
 
-  // 활동지 인쇄
+  // 워크시트 인쇄
   await page.locator('[data-board-tool="print"]').click();
   await page.waitForSelector("[data-board-print]");
   await page.locator("[data-board-print] button", { hasText: /플래시카드/ }).first().click();
@@ -348,7 +348,7 @@ try {
   await page.waitForSelector("[data-board-return]");
   await page.getByRole("button", { name: /칠판으로 돌아가기/ }).click();
   await page.waitForSelector("[data-whiteboard]");
-  ok("활동지 인쇄: 오늘 자료를 들고 인쇄 화면으로 → 칠판으로 돌아오기");
+  ok("워크시트 인쇄: 오늘 자료를 들고 인쇄 화면으로 → 칠판으로 돌아오기");
 
   // 문장 자료 → 종류 판별, 배경 바꾸기 유지
   await page.locator("[data-board-material-open]").click();

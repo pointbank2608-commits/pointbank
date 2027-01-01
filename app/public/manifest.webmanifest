@@ -1,7 +1,7 @@
 {
   "name": "수업뚝딱 · 영어 수업 도구",
   "short_name": "수업뚝딱",
-  "description": "초등 영어 수업 도구 · 단어장 하나로 게임과 활동지가 바로",
+  "description": "초등 영어 수업 도구 · 단어장 하나로 게임과 워크시트가 바로",
   "start_url": "/",
   "id": "/",
   "display": "standalone",

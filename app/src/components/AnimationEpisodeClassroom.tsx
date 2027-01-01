@@ -56,7 +56,7 @@ export default function AnimationEpisodeClassroom({material,classId,onBack,legac
       <img src={material.episode.thumbnail??`https://i.ytimg.com/vi/${material.source.youtubeId}/hqdefault.jpg`} alt="" className="h-full w-full object-cover"/>
       <span className="absolute left-1/2 top-1/2 grid h-20 w-20 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-blue-600 text-4xl text-white">▶</span>
     </button>
-    <div className="vl-action-bar"><button disabled={loading} onClick={()=>void open('editor')}>질문 넣기</button><Link to={`/materials/video-worksheet?episode=${encodeURIComponent(material.episode.id)}`}>활동지</Link><button disabled={loading} onClick={()=>void open('prepare')}>이 영상으로 수업 만들기</button></div>
+    <div className="vl-action-bar"><button disabled={loading} onClick={()=>void open('editor')}>질문 넣기</button><Link to={`/materials/video-worksheet?episode=${encodeURIComponent(material.episode.id)}`}>워크시트</Link><button disabled={loading} onClick={()=>void open('prepare')}>이 영상으로 수업 만들기</button></div>
     {loading&&<p role="status">저장한 질문을 불러오고 있어요.</p>}{error&&<p role="alert">{error}</p>}
     <details onToggle={e=>setLegacyOpen(e.currentTarget.open)}><summary>기존 챕터로 수업 구성</summary>{legacyOpen&&legacy}</details>
     {preparation&&<AnimationPreparation clip={clip} chapters={[clip]} material={material} initialSlide={preparation} startPreparing={false} classId={classId} onClose={()=>setPreparation(null)}/>}
