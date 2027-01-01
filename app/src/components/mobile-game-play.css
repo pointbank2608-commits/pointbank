@@ -181,3 +181,42 @@
     }
   }
 }
+
+/* A phone held upright has room for two full-width answer panels. The
+   playground and timer still share the original horizontal coordinate system. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .game-fs:has(> [data-mobile-tools]) {
+    & .tw-root:has([data-tug-team="1"]) {
+      aspect-ratio: 100 / 158 !important;
+      & [data-tug-score], & [data-tug-score] span { font-size: 3.2cqw !important; }
+      & [data-tug-team] {
+        left: 1cqw !important;
+        top: 29cqw !important;
+        width: 98cqw !important;
+        height: 62cqw !important;
+        & > div:first-child { font-size: 3.7cqw !important; }
+        & > div:nth-child(2) { display: none; }
+        & > .bg-white {
+          top: 7cqw !important;
+          height: 16cqw !important;
+          & span { font-size: 5.1cqw !important; overflow-wrap: anywhere; }
+        }
+        & > .grid { top: 25cqw !important; bottom: 2cqw !important; gap: 1.7cqw !important; }
+        & button { font-size: 4.4cqw !important; padding: 0 1cqw !important; overflow-wrap: anywhere; }
+        & button > span { display: none; }
+      }
+      & [data-tug-team="1"] { top: 94cqw !important; }
+    }
+    & .ad-balloonpop {
+      & .ad-control-help { display: none; }
+      & .ad-prompt { font-size: 22px; overflow-wrap: anywhere; }
+      & .ad-balloon > span:last-of-type { white-space: normal; overflow-wrap: anywhere; }
+    }
+    & .matchup-clay__tile { min-height: clamp(52px, 7dvh, 64px); }
+    & .matchup-clay__tile > span:first-child { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+    & .iq-btn { min-height: 50px; font-size: 17px; }
+    & .iq-reveal:only-child { min-width: 150px; }
+    & [data-wheel-hub] { width: 46px; height: 46px; padding: 10px; }
+    & [data-tour="spin"] { min-height: 54px; min-width: 170px; }
+  }
+}

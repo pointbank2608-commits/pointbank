@@ -1,3 +1,4 @@
+import GameWordEntry, { acceptsWordText } from './GameWordEntry';
 import './mobile-game-play.css';
 import { reportTourSuccess } from '../lib/teacherTour';
 import { configuredContestQuestions } from '../lib/liveQuiz';
@@ -357,6 +358,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
   const itemSettings = !!type && ITEM_SETTINGS_GAMES.has(type);
   const isLadder = type === 'ladder';
   const isTwoDice = type === 'twodice';
+  const quickWords = info?.temporary && !info.sharedView && !presenting && !lesson?.slideId && kinds.includes('word') && acceptsWordText(info.gameType);
   const usesMaterialCards = unified || itemSettings || isLadder || isTwoDice || type === 'lastbox';
   const diceTeams = info?.selected?.config.twoDiceTeams ?? 2;
   const isBomb = type === 'bomb';
@@ -910,7 +912,8 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
 
       {open === 'content' && usesMaterialCards && panel(<>
         <PanelHead title={text('내 단어/문장','My words / sentences')} onClose={close} text={text}/>
-        <p className="text-sm text-on-surface-variant">{isLadder && info?.selected?.config.ladderMode==='study'
+        {quickWords && <GameWordEntry onClose={close}/>}
+        <p className="text-sm text-on-surface-variant">{quickWords ? text('또는 저장한 단어장을 선택하세요.', 'Or choose a saved word list.') : isLadder && info?.selected?.config.ladderMode==='study'
           ? text('단어장을 고르면 게임설정의 출발·도착 방식으로 짝을 만들어요.', 'Choose a word list to build pairs using the start and destination settings.') : isLadder
           ? text('단어를 앞에서부터 참가자 수만큼 결과 칸에 넣어요. 남는 칸은 꽝으로 채워요.', 'Words fill the result slots in list order, one per player. Extra slots are misses.')
           : text('저장한 자료를 선택하세요. 이번 게임의 목록은 게임설정에서 수정할 수 있어요.','Choose a saved material, then edit this game’s list in Game settings.')}</p>
@@ -943,6 +946,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
       </>)}
       {open === 'content' && !usesMaterialCards && !isDetective && panel(<>
         <PanelHead title={isGrammar ? text('문법', 'Grammar') : text('내 단어/문장', 'My words / sentences')} onClose={close} text={text} />
+        {quickWords && <GameWordEntry onClose={close}/>}
         {lesson?.slideId && <p className="text-sm text-on-surface-variant">{t('curriculum.ownWords.localHint')}</p>}
         {!isGrammar && (
           <p className="rounded-xl bg-sky-50 p-3 text-sm font-bold">

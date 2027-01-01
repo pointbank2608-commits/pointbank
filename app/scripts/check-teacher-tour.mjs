@@ -21,7 +21,7 @@ try {
   const origin = server.resolvedUrls.local[0];
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const tasks = process.argv.slice(2);
-  const firstCases = ['hoops', 'racem', 'hoopsm', 'race', 'detour', 'invite', 'custom'];
+  const firstCases = ['words','wordsm','hoops', 'racem', 'hoopsm', 'race', 'detour', 'invite', 'custom'];
   const trialCases = ['trial', 'trial-start', 'trial-done', 'trial-last', 'trial-seen', 'expired', 'free', 'paid'];
   for (const n of tasks.length ? tasks : ['0', '0m', ...firstCases, '1', '2', '3', '4', '5', '6', '7', '8', '1m', ...trialCases, 'admin']) {
     assert.ok(/^[0-8]m?$/.test(n) || firstCases.includes(n) || trialCases.includes(n) || n === 'admin');
@@ -149,6 +149,70 @@ try {
     });
     const shot = tag => process.env.TOUR_SHOTS ? (tag === 'welcome' || tag === 'menu' ? page.locator('.teacher-tour-menu') : page).screenshot({ path: process.env.TOUR_SHOTS + '/' + n + '-' + tag + '.png', timeout: 6000 }) : Promise.resolve();
     try {
+      if (n === 'words' || n === 'wordsm') {
+        const button = name => page.getByRole('button',{name,exact:true});
+        const rail = page.locator('.rg-rail');
+        const openRail = async () => { if (width < 500) await page.locator('.rg-mobile').click(); };
+        await page.goto(origin+'dashboard',{waitUntil:'domcontentloaded',timeout:45000});
+        await page.locator('.hub-home .feature').click({timeout:20000});
+        await page.locator('[data-hoops-teams]').waitFor({timeout:18000});
+        await openRail();
+        await rail.getByText('내 단어 넣기').click();
+        const words = 'ice cream\t아이스크림\nsoccer ball | 축구공\npost office,우체국';
+        await page.locator('dialog textarea').fill(words);
+        await button('이 단어로 시작').click();
+        await page.locator('dialog textarea').waitFor({state:'hidden'});
+        await page.locator('[data-hoops-teams]').filter({hasText:/ice cream|post office|soccer ball/}).waitFor();
+        if (width < 500) await page.locator('[data-tools-toggle]').click();
+        await button('내 단어/문장').click();
+        await button('직접 입력 · 엑셀 붙여넣기').click();
+        assert.equal(await page.locator('textarea:visible').inputValue(),words);
+        await page.locator('textarea:visible').fill(words+'\nnew year 새해');
+        await button('이 단어로 시작').click();
+        await page.locator('textarea:visible').waitFor({state:'hidden'});
+        await button('나가기').click();
+        const lesson = page.locator('.hub-home .lesson');
+        await lesson.filter({hasText:'new year'}).waitFor();
+        await page.reload();
+        await lesson.filter({hasText:'new year'}).waitFor({timeout:15000});
+        assert.equal(tables.word_lists.length,1);
+        await shot('return');
+        await page.locator('.hub-home .change').click();
+        await button('직접 입력 · 엑셀 붙여넣기').click();
+        assert.equal(await page.locator('.word-composer textarea').inputValue(),words+'\nnew year 새해');
+        await button('이 단어로 적용').click();
+        if (width < 500) await page.locator('[data-tour=menu]').click();
+        await page.locator('[data-tour=games]:visible').first().click();
+        await page.getByText(/단어장 선택 해제/).waitFor({timeout:15000});
+        await page.locator('.hub-game[href="/games/wordhoops"]').click();
+        await page.locator('[data-hoops-teams]').waitFor({timeout:15000});
+        await openRail();
+        await rail.locator('.rg-card').filter({hasText:'매치업'}).first().click();
+        await page.locator('.matchup-clay__tile').filter({hasText:'post office'}).waitFor({timeout:15000});
+        await openRail();
+        await rail.getByText('단어장에 저장').click();
+        await rail.locator('form input').fill('내 영어 표현');
+        await rail.locator('form [type=submit]').click();
+        await rail.getByText(/저장 완료/).waitFor();
+        assert.equal(tables.word_lists.length,2);
+        assert.deepEqual(tables.word_lists[0].items.map(c=>[c.word,c.meaning]),[['ice cream','아이스크림'],['soccer ball','축구공'],['post office','우체국'],['new year','새해']]);
+        await rail.getByText('워크시트 만들기').click();
+        await page.waitForURL('**/materials/worksheet');
+        await page.locator('body').filter({hasText:'post office'}).waitFor({timeout:15000});
+        await page.goto(origin+'dashboard',{waitUntil:'domcontentloaded',timeout:45000});
+        await page.locator('[data-tour=create-game]').click({timeout:18000});
+        await page.locator('[data-tour=kind-word]').click();
+        assert.equal(await page.locator('[data-tour=game-text]').inputValue(),words+'\nnew year 새해');
+        await page.locator('[data-tour=game-text]').fill('hot dog 핫도그\npolar bear 북극곰\nbus stop 정류장');
+        assert.deepEqual(await page.locator('[data-game-create] ol li b').allTextContents(),['hot dog','polar bear','bus stop']);
+        await page.locator('[data-tour=game-next]').click();
+        await page.locator('[data-kind="word"]').filter({hasText:'단어 농구'}).first().click();
+        await page.getByRole('button',{name:/게임 시작/}).last().click({timeout:15000});
+        await page.locator('[data-hoops-teams]').filter({hasText:/hot dog|polar bear|bus stop/}).waitFor({timeout:15000});
+        console.log('DONE words',n);
+        await page.close();
+        continue;
+      }
       if (n === 'admin') {
         await page.goto(origin+'admin/traffic?view=tutorial',{timeout:35000,waitUntil:'domcontentloaded'});
         await page.getByText('신규 가입자의 튜토리얼 이용').waitFor({timeout:18000});
@@ -224,7 +288,8 @@ try {
           await page.fill('#trial-input','red 빨강');
           await page.locator('.trial-continue [type=submit]').click();
           await page.locator('.trial-continue [role=alert]').waitFor();
-          await page.fill('#trial-input','red 빨강\nblue 파랑\ngreen 초록');
+          await page.fill('#trial-input','ice cream 아이스크림\nsoccer ball 축구공\npost office 우체국');
+          assert.deepEqual(await page.locator('.trial-continue ol li b').allTextContents(), ['ice cream','soccer ball','post office']);
           await page.locator('.trial-continue [type=submit]').click();
         } else await page.locator('.feature').click();
         if (game === 'race') {
@@ -237,7 +302,7 @@ try {
           const board = page.locator('[data-hoops-teams]');
           await board.waitFor({timeout:15000});
           await page.waitForTimeout(650);
-          if (game) assert.match(await board.innerText(), /red|blue|green/);
+          if (game) assert.match(await board.innerText(), /ice cream|soccer ball|post office/);
           await shot('play');
           const tools = page.locator('[data-tools-toggle]');
           assert.equal(await tools.isVisible(),width < 500);

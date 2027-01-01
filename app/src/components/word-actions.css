@@ -1,0 +1,15 @@
+.word-actions,.word-actions form,.quick-word-choices{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.word-actions{margin:8px 0 0}
+.word-actions :is(button,a),.quick-word-choices button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:7px 12px;border-radius:12px;font-size:14px;line-height:1.35;text-decoration:none;font-weight:750;color:#174697!important;background:#edf4ff;cursor:pointer}
+.word-actions :is(button,a):hover,.quick-word-choices button:hover{background:#dbeaff}
+.word-actions form,.word-actions :is(label,input,small){width:100%}
+.word-actions input{display:block;margin-top:4px;padding:8px 10px;border-radius:10px;border:1px solid #adc1df;background:white;font-size:16px}
+.word-actions small{color:#516581;font-size:13px}
+.word-actions button[type=submit]{background:#105cdc;color:#fff!important}
+.word-actions button:disabled{opacity:.5}
+.word-actions [role=status]{font-size:14px;font-weight:700;color:#03624d}
+.word-actions [role=alert]{font-size:14px;color:#b42318}
+.rg-head:has(.word-actions form){overflow-y:auto;max-height:65dvh}
+.rg-head .word-actions :is(button,a){font-size:13px;padding:6px 8px;min-height:38px}
+.home-list-picker .quick-word-choices{padding:0 18px 12px}
+.home-list-picker .word-composer{overflow:auto;padding:0 18px 18px}

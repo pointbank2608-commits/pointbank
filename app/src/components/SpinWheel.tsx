@@ -457,6 +457,7 @@ export default function SpinWheel({
               }}
               onPointerDown={(e) => e.stopPropagation()}
               disabled={spinning}
+              data-wheel-hub
               aria-label={t('gameWheel.spinAriaLabel')}
               title={t('gameWheel.spinButton')}
               className="absolute left-1/2 top-1/2 z-10 h-[18px] w-[18px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-transparent p-0 transition-[filter] hover:enabled:brightness-105 active:enabled:brightness-95 disabled:cursor-default disabled:opacity-70"

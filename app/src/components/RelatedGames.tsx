@@ -1,3 +1,6 @@
+import AccessibleDialog from './AccessibleDialog';
+import WordActions from './WordActions';
+import GameWordEntry, { acceptsWordText } from './GameWordEntry';
 import Icon from './DiscoveryIcon';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -19,6 +22,8 @@ export default function RelatedGames() {
   const { state } = useLocation();
   const [more, setMore] = useState(false);
   const [peek, setPeek] = useState(false);
+  const [savedList,setSavedList] = useState<{original:QuickActivitySource;id:string;name:string}>();
+  const [entering,setEntering] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [folded, setFolded] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
@@ -45,15 +50,20 @@ export default function RelatedGames() {
   }, [available, folded]);
   useLayoutEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [more, source]);
   if (!available || !source) return null;
+  const editWords = source.kind==='word' && info?.temporary && !info.sharedView && acceptsWordText(info.gameType);
   const title = en ? 'Suggested games' : '추천 게임';
   const topic = source.kind === 'sentence' ? (en ? 'Same sentences' : '같은 문장으로 다른 게임') : (en ? 'Same words' : '같은 단어로 다른 게임');
   const close = en ? 'Close suggestions' : '추천 게임 닫기';
   function play(path: string) {
     if (!source || !session || !academy) return;
-    const quickSource = { ...source, ownerId: session.user.id, academyId: academy.id };
+    const saved = savedList?.original === source ? savedList : undefined;
+    const quickSource = { ...source, id:saved?.id || source.id, name:saved?.name || source.name, ownerId: session.user.id, academyId: academy.id };
     navigate(path, { replace: !!state?.gameHub, state: { quickSource, gameHub: state?.gameHub, relatedPlay: true } });
   }
   return <>
+    {entering && editWords && <AccessibleDialog label={en?'Use my words':'내 단어 넣기'} onClose={()=>setEntering(false)}>
+      <div className="p-5"><GameWordEntry direct onClose={()=>{setEntering(false);setDrawer(false);}}/></div>
+    </AccessibleDialog>}
     <button className="rg-restore" aria-label={en ? 'Expand suggestions' : '추천 게임 펼치기'} onClick={() => setFolded(false)}>
       <Icon name="left" /><span>{title}</span>
     </button>
@@ -71,6 +81,9 @@ export default function RelatedGames() {
           <Icon name="book" size={17} /><b>{source.name || t('quick.sampleTitle')}</b> · {t('quick.items', { count: source.cards.length })}<Icon name="down" size={16} />
         </button>
         {peek && <div className="rg-words">{source.cards.map(c => <div key={c.id}><b>{c.word}</b><span>{c.meaning}</span></div>)}</div>}
+        {info?.temporary && !info.sharedView && <WordActions key={JSON.stringify(source)} source={source}
+          onSaved={row=>setSavedList({original:source,id:row.id,name:row.name})}
+          onEdit={editWords && (source.id==='sample'||source.cards.every(card=>card.id.startsWith('sample-'))) ? ()=>setEntering(true) : undefined}/>}
       </div>
       <div className={'rg-shelf' + (more ? ' rg-more' : '')} ref={scroll}>
         {(more ? next : next.slice(0, 3)).map(g => <button key={g.type} className="rg-card" onClick={() => play(g.path)}>

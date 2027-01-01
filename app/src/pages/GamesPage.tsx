@@ -1,3 +1,4 @@
+import { lastWords, selectedMaterial, selectMaterial } from '../lib/teacherWords';
 import Icon from '../components/DiscoveryIcon';
 import { captions, discoveryGames, historyKey, matchesGroup, recentGames, relatedGames } from '../lib/gameDiscovery';
 import '../styles/game-discovery.css';
@@ -99,7 +100,34 @@ export default function GamesPage() {
   return hasFullAccess ? <FullGameCatalogue key={key} /> : <FreeGameCatalogue key={key + ':' + profile?.id + ':' + (profile?.free_game_choices ?? []).join(',')} />;
 }
 
+function useCatalogueSource() {
+  const { session, academy, isStaff } = useAuth();
+  const { i18n } = useTranslation();
+  const location = useLocation();
+  const key = historyKey(session?.user.id, academy?.id);
+  return useMemo(() => {
+    const linked = ownedQuickSource(location.state?.quickSource, session?.user.id, academy?.id);
+    if (!isStaff || !key || selectedMaterial(key)!=='temporary' || (linked && linked.id!=='temporary')) return linked;
+    const cards = lastWords(key);
+    return cards.length ? {id:'temporary',name:i18n.language.startsWith('en')?'My words':'내 단어',
+      kind:'word' as const,ownerId:session?.user.id,academyId:academy?.id,cards} : linked;
+  },[location, key, session?.user.id, academy?.id, isStaff, i18n.language]);
+}
+
+function CatalogueSource({source}:{source:QuickActivitySource}) {
+  const navigate = useNavigate();
+  const en = useTranslation().i18n.language.startsWith('en');
+  return <div className="flex flex-wrap items-center gap-3">
+    <strong>{source.name} · {source.cards.length}</strong>
+    <button className="min-h-11 text-primary" onClick={() => {
+      if(source.id==='temporary') selectMaterial(historyKey(source.ownerId,source.academyId),'sample');
+      navigate('/games',{replace:true});
+    }}>{en ? 'Clear list' : '단어장 선택 해제'} ×</button>
+  </div>;
+}
+
 function FreeGameCatalogue() {
+  const source = useCatalogueSource();
   const { profile, isStaff, refresh } = useAuth();
   const { t } = useTranslation();
   const { run } = useToast();
@@ -128,6 +156,7 @@ function FreeGameCatalogue() {
         </button>)}
       </div>
     </>}
+    {source && <CatalogueSource source={source}/>}
     <h2 className="text-2xl font-bold">{t('freeGames.custom')}</h2>
     <p>{t('freeGames.help')}</p>
     {isStaff && <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); void save(); }}>
@@ -141,7 +170,7 @@ function FreeGameCatalogue() {
       <button type="submit" disabled={!changed || saving} className="textbook-button disabled:opacity-50">{t('settings.save')}</button>
     </form>}
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-      {pool.filter(game => isFreeTierGame(game.type, saved)).map(game => <GameCard key={game.type} g={game} locked={false} />)}
+      {pool.filter(game => isFreeTierGame(game.type, saved)).map(game => <GameCard key={game.type} g={game} source={source} locked={false} />)}
     </div>
     <h2 className="text-2xl font-bold">{t('freeGames.sample')}</h2>
     <p>{t('freeGames.sampleHint')}</p>
@@ -157,9 +186,7 @@ function FullGameCatalogue() {
 
   const { academy, isStaff, session, hasFullAccess } = useAuth();
   const { query, setQuery, activeCategory, setActiveCategory, viewMode, setViewMode, showAll, allSelected } = useBrowseState();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const source = ownedQuickSource(location.state?.quickSource, session?.user.id, academy?.id);
+  const source = useCatalogueSource();
   const recent = useMemo(() => recentGames(historyKey(session?.user.id, academy?.id)), [session?.user.id, academy?.id]);
   const favorites = useGameFavorites();
   const [libraryError, setLibraryError] = useState(false);
@@ -254,9 +281,7 @@ function FullGameCatalogue() {
         <ClassChipRow classes={classes} selectedId={staffClassId} onSelect={selectClass} onReorder={reorderClasses} />
       )}
 
-      {source && <div className="flex items-center gap-3"><strong>{source.name}</strong>
-        <button className="text-primary" onClick={() => navigate('/games', { replace: true })}>{en ? 'Clear list' : '단어장 선택 해제'} ×</button>
-      </div>}
+      {source && <CatalogueSource source={source}/> }
 
       {showLibrary && libraryError ? (
         <div role="alert" className="rounded-xl bg-error-container p-6 text-on-error-container">
@@ -327,7 +352,7 @@ function FullGameCatalogue() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {games.map((g) => (
                 <div key={g.type} className="relative grid">
-                  <GameCard g={g} locked={isStaff && !hasFullAccess && !isFreeTierGame(g.type)} />
+                  <GameCard g={g} source={source} locked={isStaff && !hasFullAccess && !isFreeTierGame(g.type)} />
                   {favorites.enabled&&<GameFavoriteButton name={t(g.nameKey)} selected={favorites.ids.has(g.type)} onToggle={()=>favorites.toggle(g.type)}/>}
                 </div>
               ))}
@@ -356,11 +381,9 @@ for (const kind of ['word', 'sentence'] as const) {
   for (const game of relatedGames(source, undefined, true)) starters.set(game.type, source);
 }
 
-function GameCard({ g, locked, sample = false }: { g: GameCatalogEntry; locked: boolean; sample?: boolean }) {
+function GameCard({ g, locked, source, sample = false }: { source?: QuickActivitySource; g: GameCatalogEntry; locked: boolean; sample?: boolean }) {
   const { t, i18n } = useTranslation();
-  const location = useLocation();
   const { session, academy, isStaff } = useAuth();
-  const source = sample ? null : ownedQuickSource((location.state as { quickSource?: QuickActivitySource } | null)?.quickSource, session?.user.id, academy?.id);
   const compatible = !source || !!prepareClassroomGame(g.type, source.cards, source.kind);
   const meta = GAME_META[g.type];
   const starter = useMemo(() => {

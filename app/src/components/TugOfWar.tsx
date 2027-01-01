@@ -156,6 +156,7 @@ function Kid({ team, n, lean, mode, pulse }: { team: 0 | 1; n: number; lean: num
 function TeamChip({ team, name, pulls }: { team: 0 | 1; name: string; pulls: string }) {
   return (
     <div
+      data-tug-score
       className="flex items-center rounded-full font-extrabold text-white shadow-lg"
       style={{ background: `linear-gradient(180deg,${TEAM_LIGHT[team]},${TEAM_COLORS[team]})`, fontSize: '2cqw', padding: '.5cqw 1.8cqw', gap: '1.2cqw', border: '.2cqw solid rgba(255,255,255,.55)' }}
     >
@@ -554,6 +555,7 @@ export default function TugOfWar({ questions, pull: teamGoal, freeze: teamFreeze
         return (
           <section
             key={team}
+            data-tug-team={solo ? undefined : team}
             className="absolute overflow-hidden"
             style={{
               top: '27.4cqw',
