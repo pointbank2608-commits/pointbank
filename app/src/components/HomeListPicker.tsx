@@ -8,12 +8,13 @@ import Icon from './DiscoveryIcon';
 interface Props {
   lists: WordList[];
   sampleName: string;
+  sample?: typeof starterCards;
   selectedId?: string;
   loading: boolean;
   onSelect: (id: string) => void;
 }
 
-export default function HomeListPicker({ lists, sampleName, selectedId, loading, onSelect }: Props) {
+export default function HomeListPicker({ lists, sample = starterCards, sampleName, selectedId, loading, onSelect }: Props) {
   const { t, i18n } = useTranslation();
   const en = i18n.resolvedLanguage?.startsWith('en');
   const title = en ? 'Change list' : '단어장 변경';
@@ -24,14 +25,14 @@ export default function HomeListPicker({ lists, sampleName, selectedId, loading,
   const rows = useMemo(() => {
     const date = new Intl.DateTimeFormat(en ? 'en-US' : 'ko-KR', { dateStyle: 'short', timeStyle: 'short' });
     return [
-      { id: 'sample', name: sampleName, items: starterCards, detail: '' },
+      { id: 'sample', name: sampleName, items: sample, detail: '' },
       ...lists.filter(list => list.items.length).map(list => {
         const updated = Date.parse(list.updated_at);
         const detail = [list.group_name, Number.isFinite(updated) && date.format(updated)].filter(Boolean).join(' · ');
         return { id: list.id, name: list.name, items: list.items, detail };
       }),
     ];
-  }, [lists, sampleName, en]);
+  }, [lists, sample, sampleName, en]);
 
   const matches = (text: string) => text.toLowerCase().includes(term);
   const results = rows.flatMap(row => {

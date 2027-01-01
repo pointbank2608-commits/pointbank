@@ -62,6 +62,8 @@ function gameStep(sample: boolean, path: string, flags: Checkpoints) {
     }
     if (sample) return done('첫 돌림판을 돌렸어요! 이번에는 내 단어로 만들어 볼까요?', 'You spun the wheel! Try your own words next.');
     const save = control('save-game');
+    const tools = find('[data-tools-toggle][aria-expanded="false"]');
+    if (!save && !control('saves') && tools) return hint(tools, '도구를 열어 주세요.', 'Open Tools.');
     return save ? hint(save, '이름을 확인하고 저장해 주세요. 나중에 다시 불러올 수 있어요.', 'Check the name and save to use it again.')
       : hint(control('saves'), '이제 ‘저장/불러오기’를 열어 주세요.', 'Open Save / Load.');
   }
@@ -206,8 +208,8 @@ function homeworkStep(preview: boolean, flags: Checkpoints) {
 
 export function currentStep(topic: Topic, path: string, flags: Checkpoints): Step {
   if (topic !== 'present' && control('wrap-close')) return hint(control('wrap-close'), '수업 요약을 확인하고 창을 닫아 주세요.', 'Review and close the lesson summary.');
-  if (path.startsWith('/games/') && !(flags.launched && path === '/games/wheel') && topic !== 'present' && control('exit-game'))
-    return hint(control('exit-game'), '다음 안내를 보려면 게임에서 나가 주세요.', 'Exit the game to continue the tutorial.');
+  if (path.startsWith('/games/') && !(flags.launched && path === '/games/wheel') && topic !== 'present')
+    return hint(null, '선택한 게임을 시작해 보세요.', 'Start your chosen game.');
   switch (topic) {
     case 'sample':
     case 'game': return gameStep(topic === 'sample', path, flags);

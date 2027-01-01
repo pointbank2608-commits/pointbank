@@ -261,6 +261,7 @@ export default function WordHoops({ pairs, pictureQuestions, teams, shots, mode,
 
   return (
     <div
+      data-hoops-teams={teams}
       className="relative w-full select-none overflow-hidden rounded-[2.4cqw] shadow-xl"
       style={{ containerType: 'inline-size', aspectRatio: lessonSolo ? '1 / 1.08' : '16 / 9', background: 'linear-gradient(180deg,#e9f1ea,#d3e3d6)' }}
     >

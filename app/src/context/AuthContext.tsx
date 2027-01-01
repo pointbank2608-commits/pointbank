@@ -122,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       console.error('프로필 조회 실패', error);
     }
 
-    setProfile((prof as Profile) ?? null);
+
 
     if (prof?.academy_id) {
       const { data: aca } = await supabase
@@ -135,6 +135,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAcademy(null);
     }
 
+    // Publish membership and plan together so routing never sees a new owner without trial access.
+    setProfile((prof as Profile) ?? null);
     setProfileReady(true);
   }, [userId]);
 

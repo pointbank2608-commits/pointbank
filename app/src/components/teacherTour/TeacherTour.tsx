@@ -34,7 +34,7 @@ const successes: Partial<Record<TourEvent, [Topic, string, string]>> = {
 
 const mascot = <img src="/ui2/m-pencil.webp" alt="" draggable={false} />;
 
-export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId: string; welcome: boolean; onClose: () => void}) {
+export default function TeacherTour({ teacherId, onClose }: {teacherId: string; onClose: () => void}) {
   const { i18n } = useTranslation();
   const en = i18n.language.startsWith('en');
   const { hasFullAccess } = useAuth();
@@ -54,8 +54,8 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    trackTour('', welcome ? 'welcome' : 'menu');
-  }, [welcome]);
+    trackTour('', 'menu');
+  }, []);
   useEffect(() => {
     if (!active || !step || step.complete) return;
     const hint = step.hintCode ?? (step.target && visibleHint(step.target));
@@ -100,6 +100,15 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
     function refresh() {
       frame = 0;
       if (!active) return;
+      // A teacher who opened another playable board has already reached the sample goal.
+      if (pathname.startsWith('/games/') && active !== 'present' && !(f.launched && pathname === '/games/wheel')
+        && document.querySelector('.game-workspace[data-play-mode="play"] [data-game-stage]:not([inert])')) {
+        if (active === 'sample' && !finished) {
+          // Let the progress effect persist completion before unmounting the guide.
+          finish({target:null, complete:true, ko:'게임을 열었어요.', en:'Game opened.'});
+        } else onClose();
+        return;
+      }
       const modal = document.querySelectorAll('dialog[open]:modal');
       const top = modal[modal.length - 1] ?? document.fullscreenElement ?? document.body;
       setHost(top);
@@ -158,7 +167,7 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
     // Re-evaluate the real screen after React commits, including lazy routes and native dialogs.
     const observer = new MutationObserver(schedule);
     observer.observe(document.body, {subtree:true, childList:true, attributeFilter:[
-      'open','disabled','aria-selected','aria-pressed','aria-expanded','data-spun','inert','hidden','checked','value',
+      'open','data-play-mode','disabled','aria-selected','aria-pressed','aria-expanded','data-spun','inert','hidden','checked','value',
     ]});
     document.addEventListener('click', click, true);
     document.addEventListener('input', schedule, true);
@@ -177,7 +186,7 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
       window.removeEventListener('resize', schedule);
       window.removeEventListener(TOUR_EVENT, saved);
     };
-  }, [active, pathname, runner, step?.complete]);
+  }, [active, pathname, runner, step?.complete, onClose]);
 
   const title = (t: Topic) => lessons[t][en ? 1 : 0];
   const close = en ? 'Close tutorial' : '튜토리얼 닫기';
@@ -193,13 +202,8 @@ export default function TeacherTour({ teacherId, welcome, onClose }: {teacherId:
         {progress.last === t ? <small>{en ? 'Resume' : '이어서'}</small> : progress.done.includes(t) && <small>{en ? 'Done' : '완료'}</small>}
       </button>
     </li>)}</ol>
-    {welcome && !progress.last && !progress.done.length
-      ? <footer className="tour-welcome-actions">
-          <button type="button" onClick={() => { trackTour('', 'later'); onClose(); }}>{en ? 'Maybe later' : '나중에 하기'}</button>
-          <button type="button" className="tour-start" onClick={() => start('sample')}>{en ? 'Start now' : '지금 시작하기'} →</button>
-        </footer>
-      : <footer><span>{available.filter(t => progress.done.includes(t)).length} / {available.length} {en ? 'completed' : '완료'}</span>
-          <button type="button" onClick={onClose}>{en ? 'Close' : '닫기'}</button></footer>}
+    <footer><span>{available.filter(t => progress.done.includes(t)).length} / {available.length} {en ? 'completed' : '완료'}</span>
+          <button type="button" onClick={onClose}>{en ? 'Close' : '닫기'}</button></footer>
   </AccessibleDialog>;
   const next = available[available.indexOf(active)+1];
   if (!step) return null;

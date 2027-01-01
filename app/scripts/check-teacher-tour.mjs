@@ -21,16 +21,19 @@ try {
   const origin = server.resolvedUrls.local[0];
   browser = await chromium.launch({ channel: 'chrome', headless: true });
   const tasks = process.argv.slice(2);
+  const firstCases = ['hoops', 'racem', 'hoopsm', 'race', 'detour', 'invite', 'custom'];
   const trialCases = ['trial', 'trial-start', 'trial-done', 'trial-last', 'trial-seen', 'expired', 'free', 'paid'];
-  for (const n of tasks.length ? tasks : ['0', '1', '2', '3', '4', '5', '6', '7', '8', '1m', ...trialCases, 'admin']) {
-    assert.ok(/^[0-8]m?$/.test(n) || trialCases.includes(n) || n === 'admin');
+  for (const n of tasks.length ? tasks : ['0', '0m', ...firstCases, '1', '2', '3', '4', '5', '6', '7', '8', '1m', ...trialCases, 'admin']) {
+    assert.ok(/^[0-8]m?$/.test(n) || firstCases.includes(n) || trialCases.includes(n) || n === 'admin');
+    const game = n.startsWith('race') ? 'race' : n.startsWith('hoops') ? 'hoops' : null;
+    const onboarding = !!game || n.startsWith('0') || ['invite','custom'].includes(n);
     const tables = structuredClone(fixture);
     const events = [], queries = [];
     if (n === 'admin') tables.profiles[0].role = 'admin';
     const account = structuredClone(user);
     const trialCase = trialCases.includes(n);
     let preferenceWrites = 0;
-    if (trialCase || n === '0') {
+    if (trialCase || onboarding) {
       const days = n === 'expired' ? -10 : n === 'trial-start' ? 0 : 6;
       const date = new Date(Date.now() + 9 * 3600000 + days * 86400000).toISOString().slice(0, 10);
       Object.assign(tables.academies[0], {plan: n === 'paid' ? 'paid' : 'free', trial_ends_at: n === 'free' ? null : date});
@@ -44,9 +47,9 @@ try {
     page.on('pageerror', e => console.log('ERR', e.message.slice(0, 160)));
     page.on('dialog', d => d.accept('연습반'));
     const calls = new Set();
-    let sent = false, register = n.startsWith('0');
+    let sent = false, register = onboarding;
     const hw = { id: randomUUID(), title: '복습', code: '000000', kind: 'class', group_id: null, due_at: null, closed_at: null, created_at: now, target_count: 1, done: 0, doing: 0, avg_pct: null, kinds: null, question_count: 8, custom_student: null };
-    await page.addInitScript(session => localStorage.setItem('sb-teacherqa-auth-token', JSON.stringify(session)), session);
+    if (!game) await page.addInitScript(session => localStorage.setItem('sb-teacherqa-auth-token', JSON.stringify(session)), session);
     if (n === 'trial-start') {
       await page.addInitScript(() => {
         new MutationObserver(() => {
@@ -69,6 +72,8 @@ try {
         return route.fulfill({ status: 204, headers });
       const table = url.pathname.split('/').at(-1), single = req.headers().accept?.includes('vnd.pgrst.object');
       calls.add(req.method() + ' ' + table);
+      if (table === 'my_referral')
+        return route.fulfill({headers,json:{code:'DEMO',joined:0,earned:0,bonus:false,balance:0,nextCredit:null,entries:[]}});
       if (table === 'record_teacher_tour') {
         const payload = req.postDataJSON();
         assert.deepEqual(Object.keys(payload).sort(), ['p_action','p_topic']);
@@ -87,6 +92,12 @@ try {
           lastHints:[{topic:'send',action:'recipients',people:2},{topic:'lesson',action:'save',people:1},{topic:'game',action:'input',people:1}],
           completed:16,allDone:2,sent:10,converted:7,firstAfter:6,afterPreview:4,withoutStart:2,topics,matching:rows.length,rows}});
       }
+      if (url.pathname === '/auth/v1/signup') {
+        assert.equal(req.postDataJSON().data.trial_game, game);
+        account.user_metadata.trial_game = game;
+        return route.fulfill({headers, json:{...session,user:account,expires_in:86400}});
+      }
+      if (table === 'academies' && (game || n.startsWith('0'))) await new Promise(resolve => setTimeout(resolve, 180));
       if (url.pathname === '/auth/v1/user') {
         if (req.method() === 'PUT') {
           assert.deepEqual(req.postDataJSON().data, {teacher_tour_welcome_v1: true});
@@ -105,7 +116,15 @@ try {
         rows = rows.filter(r => r.id === url.searchParams.get('id').slice(3));
       if (table === 'profiles' && register)
         rows = [];
+      if (table === 'accept_teacher_seat_invite') {
+        assert.deepEqual(req.postDataJSON(),{p_name:'선생님',p_code:'DEMO'});
+        tables.profiles[0].role = 'teacher';
+        register = false;
+        rows = aid;
+      }
       if (table === 'create_academy') {
+        assert.notEqual(n,'invite');
+        assert.deepEqual(req.postDataJSON(), {p_name:n==='custom'?'햇살교실':'선생님의 수업 공간',p_display_name:'선생님',p_point_unit:n==='custom'?'하트':'별'});
         register = false;
         rows = aid;
       }
@@ -154,35 +173,23 @@ try {
         console.log('DONE admin');
         continue;
       }
-      await page.goto(origin + (n === 'trial-start' ? 'games' : 'dashboard'), { timeout: 35000, waitUntil: 'domcontentloaded' });
+      if (game) {
+        await page.goto(origin,{waitUntil:'domcontentloaded',timeout:45000});
+        await page.locator('.trial-card').nth(game === 'hoops' ? 0 : 1).click({timeout:20000});
+        await page.locator('dialog[open] .trial-action').click();
+        await page.locator('#teacher-phone').waitFor({timeout:15000});
+        assert.equal(new URL(page.url()).searchParams.get('game'), game);
+        await page.fill('#email', user.email);
+        await page.fill('#password','qa-example-only');
+        await page.fill('#teacher-phone','01000000000');
+        await page.locator('form button[type=submit]').click();
+      } else await page.goto(origin + (n === 'trial-start' ? 'games' : 'dashboard'), { timeout: 35000, waitUntil: 'domcontentloaded' });
       if (trialCase) {
         const dialog = page.locator('.teacher-tour-menu');
-        const firstVisit = n === 'trial' || n === 'trial-start';
-        if (firstVisit) {
-          await dialog.waitFor({timeout: 16000});
-          await shot('welcome');
-          assert.equal(await page.locator('[role=dialog][aria-modal=true]').count(), 0);
-          if (n === 'trial-start') {
-            assert.ok(!await page.evaluate(() => window.trialReminderShown));
-            await dialog.getByRole('button', {name:'지금 시작하기'}).click();
-            await page.locator('[data-tour-highlight][data-tour=create-game]').waitFor();
-          } else {
-            await dialog.getByRole('button', {name:'나중에 하기'}).click();
-          }
-          await dialog.waitFor({state:'detached'});
-          assert.equal(preferenceWrites, 1);
-          if (n==='trial') {
-            await page.waitForTimeout(250);
-            assert.deepEqual(events.map(e=>e.p_action),['welcome','later']);
-          }
-          // Simulate a separate browser with a restored pre-dismissal session.
-          await page.evaluate(() => localStorage.clear());
-          await page.reload({waitUntil:'domcontentloaded',timeout:20000});
-        }
         await page.locator(width < 500 ? '[data-tour=menu]' : '[data-tour=more]:visible').waitFor({ timeout: 16000 });
         await page.waitForTimeout(600);
         assert.equal(await dialog.count(), 0, n);
-        assert.equal(preferenceWrites, firstVisit || ['trial-last', 'trial-done'].includes(n) ? 1 : 0);
+        assert.equal(preferenceWrites, 0);
         if (n === 'trial') {
           await page.locator('[data-tour=more]:visible').click();
           await page.getByRole('button',{name:'튜토리얼',exact:true}).click();
@@ -194,17 +201,57 @@ try {
         continue;
       }
       if (register) {
-        await page.locator('#aname').fill('연습 교실', { timeout: 18000 });
+        await page.locator('#oname').waitFor({ timeout: 18000 });
+        assert.equal(await page.locator('#aname').isVisible(), false);
+        await shot('space');
+        if (n === 'invite') {
+          await page.getByRole('button',{name:'초대 코드로 합류'}).click();
+          await page.getByLabel('초대 코드').fill('DEMO');
+        } else if (n === 'custom') {
+          await page.locator('form summary').click();
+          await page.fill('#aname','햇살교실');
+          await page.fill('#punit','하트');
+        }
         await page.locator('#oname').fill('선생님');
         await page.locator('form button[type=submit]').click();
-        await page.locator('.teacher-tour-menu').waitFor({ timeout: 13000 });
-        await shot('welcome');
-        await page.locator('.teacher-tour-menu').getByRole('button', {name:'나중에 하기'}).click();
-        await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
-        await page.locator('[data-tour=more]:visible').waitFor({ timeout: 15000 });
-        if (await page.locator('.teacher-tour-menu').count())
-          throw Error('duplicate welcome');
-        console.log('DONE welcome');
+        await page.locator('.feature').waitFor({timeout:16000});
+        assert.equal(new URL(page.url()).pathname, '/dashboard');
+        assert.equal(await page.locator('.teacher-tour-menu').count(), 0);
+        await shot('home');
+        if (game) {
+          assert.match(await page.locator('.hub-home .lesson').innerText(), /banana/);
+          await page.getByRole('button',{name:'내 단어 넣기'}).click();
+          await page.fill('#trial-input','red 빨강');
+          await page.locator('.trial-continue [type=submit]').click();
+          await page.locator('.trial-continue [role=alert]').waitFor();
+          await page.fill('#trial-input','red 빨강\nblue 파랑\ngreen 초록');
+          await page.locator('.trial-continue [type=submit]').click();
+        } else await page.locator('.feature').click();
+        if (game === 'race') {
+          await page.locator('dialog .driver-race').waitFor({timeout:15000});
+          await page.locator('dialog .driver-options button').first().click();
+          await shot('play');
+          await page.keyboard.press('Escape');
+          await page.locator('dialog.trial-racing').waitFor({state:'detached'});
+        } else {
+          const board = page.locator('[data-hoops-teams]');
+          await board.waitFor({timeout:15000});
+          await page.waitForTimeout(650);
+          if (game) assert.match(await board.innerText(), /red|blue|green/);
+          await shot('play');
+          const tools = page.locator('[data-tools-toggle]');
+          assert.equal(await tools.isVisible(),width < 500);
+          if (width < 500) {
+            assert.ok((await board.boundingBox()).height > 400);
+            await tools.click();
+            await page.locator('[data-tour=saves]').waitFor();
+            await tools.click();
+            assert.ok(!await page.locator('[data-tour=saves]').isVisible());
+          }
+        }
+        console.log('DONE first classroom',n);
+        await page.close();
+        continue;
       }
       if (width < 500)
         await page.locator('[data-tour=menu]').click({ timeout: 15000 });
@@ -212,12 +259,18 @@ try {
       await page.getByRole('button', { name: '튜토리얼', exact: true }).click();
       await page.locator('.teacher-tour-menu li').first().waitFor();
       assert.equal(await page.locator('.teacher-tour-menu li').count(), 8);
-      if (n.startsWith('1') || n.startsWith('0'))
-        await shot('menu');
-      if (n.startsWith('0')) {
+      if (n === 'detour') {
+        await page.locator('.teacher-tour-menu li button').first().click();
+        await page.locator('[data-tour=games]:visible').first().click();
+        await page.locator('.hub-game[href="/games/wordhoops"]').click();
+        await page.locator('[data-hoops-teams]').waitFor({timeout:15000});
+        await page.locator('.teacher-tour-coach').waitFor({state:'detached'});
+        await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.done.includes('sample'), 'classbank.teacherTour.v1.'+uid);
+        console.log('DONE detour');
         await page.close();
         continue;
       }
+      if (n.startsWith('1')) await shot('menu');
       await page.locator('.teacher-tour-menu li button').nth(parseInt(n) - 1).click();
       let last = '';
       for (let i = 0; i < 23; i++) {

@@ -1,7 +1,9 @@
+import { trialCards, trialGame } from '../lib/trialGame';
+import TrialContinuation from './TrialContinuation';
 import Icon from './DiscoveryIcon';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { captions, historyKey, recentGames, relatedGames } from '../lib/gameDiscovery';
 import { starterCards, type QuickActivitySource } from '../lib/quickActivity';
@@ -19,17 +21,20 @@ export default function HomeDiscovery({ lists, loading }: { lists: WordList[]; l
   const navigate = useNavigate();
   const ownerId = session?.user.id;
   const academyId = academy?.id;
+  const { state } = useLocation();
+  const trial = ownerId && state?.ownerId === ownerId ? trialGame(state.trialGame) : undefined;
   const history = historyKey(ownerId, academyId);
   const storage = history + ':list';
   const [chosen, setChosen] = useState(() => {
     try { return sessionStorage.getItem(storage) || 'sample'; } catch { return 'sample'; }
   });
-  const list = lists.find(l => l.id === chosen);
+  const sample = trial ? trialCards : starterCards;
+  const list = trial ? undefined : lists.find(l => l.id === chosen);
   const name = en ? 'Basic English' : '기초 영단어';
   const source = useMemo<QuickActivitySource>(() => ({
     ownerId, academyId, id: list?.id ?? 'sample', name: list?.name ?? name, kind: list?.kind || 'word',
-    cards: list ? wordListToCards(list) : starterCards,
-  }), [list, name, ownerId, academyId]);
+    cards: list ? wordListToCards(list) : sample,
+  }), [list, sample, name, ownerId, academyId]);
   const games = useMemo(() => relatedGames(source, undefined, hasFullAccess, profile?.free_game_choices),
     [source, hasFullAccess, profile?.free_game_choices]);
   const recent = recentGames(history).map(id => games.find(g => g.type === id)).find(Boolean);
@@ -52,7 +57,8 @@ export default function HomeDiscovery({ lists, loading }: { lists: WordList[]; l
       </form>
       <GameCreateButton />
     </header>
-    {loading && chosen !== 'sample' ? <p role="status">{t('common.loading')}</p> : hero ?
+    {trial && academyId && ownerId ? <TrialContinuation game={trial} ownerId={ownerId} academyId={academyId} /> :
+    loading && chosen !== 'sample' ? <p role="status">{t('common.loading')}</p> : hero ?
       <Link className="feature" to={hero.path} state={launch} aria-label={t(hero.nameKey) + ' ' + start}>
         <span className="heroart"><img src={hero.type === 'wordhoops' ? '/home/hoops-court.svg' : hero.cover ?? undefined} alt="" fetchPriority="high" /></span>
         <span className="herocopy">
@@ -67,13 +73,14 @@ export default function HomeDiscovery({ lists, loading }: { lists: WordList[]; l
       <span className="bookicon"><Icon name="book" size={24} /></span>
       <div className="min-w-0"><div className="bookname"><b className="truncate">{source.name}</b><small>{t('quick.items',{count:source.cards.length})}</small></div>
         <p className="truncate">{source.cards.slice(0,8).map(c => c.word).join(' · ')}{source.cards.length > 8 && ' …'}</p></div>
-      <HomeListPicker lists={lists} sampleName={name} selectedId={source.id} loading={loading} onSelect={id => {
+      <HomeListPicker sample={sample} lists={lists} sampleName={name} selectedId={source.id} loading={loading} onSelect={id => {
+        if (trial && id !== 'sample') navigate('/dashboard', {replace:true});
         setChosen(id);
         try { sessionStorage.setItem(storage, id); } catch { /* Current view only. */ }
       }} />
     </div>
     <div className="rowhead"><h2>{sentence ? (en ? 'Same sentences' : '같은 문장으로 다른 활동') : (en ? 'Same words' : '같은 단어로 다른 활동')}</h2>
-      <Link className="viewall" to="/games" state={list ? { quickSource: source } : undefined}>{en ? 'All games' : '게임 전체 보기'} ›</Link>
+      <Link className="viewall" to="/games" state={list || trial ? { quickSource: source } : undefined}>{en ? 'All games' : '게임 전체 보기'} ›</Link>
     </div>
     <div className="homegrid">
       {more.map(g => <Link className="homelink" key={g.type} to={g.path} state={launch}>

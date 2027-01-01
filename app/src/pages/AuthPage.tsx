@@ -1,3 +1,4 @@
+import { trialGame } from '../lib/trialGame';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -84,9 +85,12 @@ export default function AuthPage() {
           if (!check.data) { setError(invalid); return; }
         }
         const visit = signupTrafficVisit();
+        // Preserve only the public game choice if email verification opens another tab.
+        const game = trialGame(new URLSearchParams(window.location.search).get('game'));
         const { data, error } = await supabase.auth.signUp({
           email, password,
           options: { data: {
+            ...(game ? { trial_game: game } : {}),
             teacher_contact_v1: { mobile, marketing_sms: marketingSms },
             ...(code ? { referral_code:code, referral_visitor:code===linkCode ? visitor : null } : {}),
             ...(visit ? { traffic_visit: visit } : {}),

@@ -25,7 +25,6 @@ import { useAuth } from '../context/AuthContext';
 import { LessonRunnerProvider, useLessonRunner } from '../context/LessonRunnerContext';
 import StaffNav from '../components/StaffNav';
 import TeacherTour from '../components/teacherTour/TeacherTour';
-import { offerTrialTour, rememberTourVisit, takeTourInvitation, TOUR_SEEN_FIELD } from '../lib/teacherTour';
 import '../styles/homework-navigation.css';
 
 interface NavItem {
@@ -37,40 +36,14 @@ interface NavItem {
 /** 레슨 러너(수업 진행바)가 화면 전환과 무관하게 살아있어야 해서, AppLayout 전체를
  * LessonRunnerProvider로 한 번 감싸고 실제 레이아웃은 안쪽 컴포넌트에서 그린다. */
 export default function AppLayout() {
-  const { profile, session, isStaff, trial } = useAuth();
-  const { pathname } = useLocation();
-  const [tour, setTour] = useState<{ id: string; welcome: boolean } | null>(null);
-  const [checkedTrial, setCheckedTrial] = useState<string | null>(null);
+  const { profile, session, isStaff } = useAuth();
+  const [tour, setTour] = useState<string | null>(null);
   const teacherId = isStaff && session?.user.id === profile?.id ? profile?.id : undefined;
-  const showTour = tour && tour.id === teacherId;
-  const entry = pathname === '/dashboard' || pathname === '/games';
-  const synced = session?.user.user_metadata?.[TOUR_SEEN_FIELD] === true;
-  const checkingTrial = !!teacherId && entry && trial.active && !synced && checkedTrial !== teacherId;
-  useEffect(() => {
-    if (!teacherId) return;
-    if (showTour) {
-      if (trial.active && !synced) rememberTourVisit(teacherId);
-      setCheckedTrial(teacherId);
-      return;
-    }
-    if (!entry) return;
-    if (takeTourInvitation(teacherId)) {
-      setTour({id: teacherId, welcome: true});
-      return;
-    }
-    if (!checkingTrial) return;
-    let cancelled = false;
-    void offerTrialTour(teacherId, () => cancelled).catch(() => false).then(offer => {
-      if (cancelled) return;
-      setCheckedTrial(teacherId);
-      if (offer) setTour({id: teacherId, welcome: true});
-    });
-    return () => { cancelled = true; };
-  }, [teacherId, trial.active, entry, showTour, checkingTrial, synced]);
+  const showTour = !!tour && tour === teacherId;
   return (
     <LessonRunnerProvider>
-      <AppLayoutInner touring={!!showTour || checkingTrial} openTour={() => teacherId && setTour({id: teacherId, welcome: false})} />
-      {showTour && <TeacherTour key={tour.id} teacherId={tour.id} welcome={tour.welcome} onClose={() => setTour(null)} />}
+      <AppLayoutInner touring={showTour} openTour={() => teacherId && setTour(teacherId)} />
+      {showTour && <TeacherTour key={tour} teacherId={tour} onClose={() => setTour(null)} />}
     </LessonRunnerProvider>
   );
 }

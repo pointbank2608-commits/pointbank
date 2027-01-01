@@ -276,8 +276,7 @@ export default function GameToolbar({ workspace, onRestart, fullscreen, onFullsc
   }, []);
 
   const type = info?.gameType;
-  const compactTools = workspace.playing && !presenting && type &&
-    ['groupsort', 'saveorgive', 'matchup', 'baskin31', 'flashcards', 'findmissing'].includes(type);
+  const compactTools = workspace.playing && !presenting && !lesson?.slideId && !!type;
   const quizPreviewQuestions = useMemo(() => {
     if (type !== 'quizshow' || !info?.selected || !contentDraft) return undefined;
     try { return configuredContestQuestions(gameEditContent(info.selected, contentDraft, nativeOptions).config.liveQuestions ?? [], nativeOptions.liveContestRounds); }

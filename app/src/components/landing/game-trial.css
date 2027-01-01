@@ -114,7 +114,7 @@ html:has(.trial-dialog[open]) { overflow: hidden; }
 .trial-toolbar span { font-size: 21px; vertical-align: middle; margin-left: 4px; }
 .trial-bottom { padding: 12px; text-align: center; }
 .trial-bottom .trial-action { width: 100%; font-size: 18px; }
-.trial-dialog[data-trial=race] { width: min(96vw,850px); }
+.trial-dialog[data-trial=race], .trial-dialog.trial-racing { width: min(96vw,850px); }
 .trial-dialog .driver-race { min-height: 0; height: min(70dvh,620px); grid-template-rows: auto minmax(0,1fr) auto; }
 .trial-dialog .driver-options button { min-height: clamp(60px,10dvh,88px); }
 .trial-finish { min-height: 260px; display: grid; place-content: center; gap: 12px; text-align: center; color: white; background: #101e42; font-size: 24px; }

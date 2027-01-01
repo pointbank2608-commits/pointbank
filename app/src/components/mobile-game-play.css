@@ -169,3 +169,15 @@
     }
   }
 }
+
+/* Keep both teams visible in portrait. The existing viewport fitter scales this as a single board. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .game-fs:has(> [data-mobile-tools]) [data-hoops-teams] {
+    aspect-ratio: 1 / 1.08 !important;
+    &[data-hoops-teams="2"] { aspect-ratio: 1 / 2.18 !important; }
+    & > div:has(> section) {
+      flex-direction: column;
+      & > section { --u: .96cqw !important; width: 96cqw !important; height: 108cqw !important; }
+    }
+  }
+}

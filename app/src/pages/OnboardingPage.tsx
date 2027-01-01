@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { createSampleStarter } from '../lib/sampleStarter';
-import { inviteToTour } from '../lib/teacherTour';
+import { useNavigate } from 'react-router-dom';
+import { trialGame } from '../lib/trialGame';
 import { useTranslation } from 'react-i18next';
 import BrandMark from '../components/BrandMark';
 import { useAuth } from '../context/AuthContext';
@@ -35,6 +36,7 @@ export default function OnboardingPage() {
   }
 
   // 원장
+  const navigate = useNavigate();
   const [academyName, setAcademyName] = useState('');
   const [pointUnit, setPointUnit] = useState(i18n.t('onboarding.pointUnitDefault'));
   const [ownerName, setOwnerName] = useState('');
@@ -43,23 +45,29 @@ export default function OnboardingPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const name = ownerName.trim();
+    if (!name) return;
+    const game = trialGame(session?.user.user_metadata?.trial_game) ?? trialGame(new URLSearchParams(window.location.search).get('game'));
+    function goHome() {
+      if (game) navigate('/dashboard', { replace: true, state: { trialGame: game, ownerId: session?.user.id } });
+    }
     setBusy(true);
     setError(null);
     try {
       if(joining){
         const {error}=await supabase.rpc('accept_teacher_seat_invite',{p_code:inviteCode.trim(),p_name:ownerName.trim()});
         if(error)throw Error(en?'Check the code, its expiry, and your verified email.':'초대 코드와 만료일, 인증한 이메일이 초대받은 주소와 같은지 확인해 주세요.');
-        if (session?.user.id) inviteToTour(session.user.id);
+        goHome();
         await refresh();return;
       }
-      const academyId = await createAcademy(academyName, pointUnit, ownerName);
+      const academyId = await createAcademy(academyName.trim() || (en ? name + '’s classroom' : name + '의 수업 공간'), pointUnit.trim() || t('onboarding.pointUnitDefault'), name);
       // 첫 수업 1분 체험: 샘플 반·샘플 수업을 만들어 둔다(실패해도 가입은 계속).
       try {
         if (session?.user.id) await createSampleStarter(academyId, session.user.id, i18n.language);
       } catch {
         /* 샘플은 덤이라 못 만들어도 괜찮다 */
       }
-      if (session?.user.id) inviteToTour(session.user.id);
+      goHome();
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -100,37 +108,8 @@ export default function OnboardingPage() {
           </>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <button type="button" disabled={busy} className="text-primary underline" onClick={()=>{setJoining(!joining);setError(null);}}>
-              {joining?(en?'Create my own academy':'내 학원 만들기'):(en?'Join with an invitation':'초대 코드로 합류')}</button>
             {joining?<label className="block">{en?'Invitation code':'초대 코드'}
-              <input required className="block w-full rounded border p-2" value={inviteCode} onChange={e=>setInviteCode(e.target.value)}/></label>:<>
-            <div>
-              <label htmlFor="aname" className="font-label-md text-label-md text-on-surface-variant block mb-1.5">
-                {t('onboarding.academyNameLabel')}
-              </label>
-              <input
-                id="aname"
-                required
-                value={academyName}
-                onChange={(e) => setAcademyName(e.target.value)}
-                placeholder={t('onboarding.academyNamePlaceholder')}
-                className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-              />
-            </div>
-            <div>
-              <label htmlFor="punit" className="font-label-md text-label-md text-on-surface-variant block mb-1.5">
-                {t('onboarding.pointUnitLabel')}
-              </label>
-              <input
-                id="punit"
-                required
-                value={pointUnit}
-                onChange={(e) => setPointUnit(e.target.value)}
-                placeholder={t('onboarding.pointUnitPlaceholder')}
-                className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-              />
-            </div>
-            </>}
+              <input required className="block w-full rounded border p-2" value={inviteCode} onChange={e=>setInviteCode(e.target.value)}/></label>:null}
             <div>
               <label htmlFor="oname" className="font-label-md text-label-md text-on-surface-variant block mb-1.5">
                 {t('onboarding.myNameLabel')}
@@ -144,13 +123,42 @@ export default function OnboardingPage() {
                 className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
               />
             </div>
+            {!joining && <details className="text-sm text-on-surface-variant">
+              <summary className="cursor-pointer py-2">{en ? 'Classroom name and point unit (optional)' : '수업 공간 이름·포인트 단위 설정 (선택)'}</summary>
+            <div>
+              <label htmlFor="aname" className="font-label-md text-label-md text-on-surface-variant block mb-1.5">
+                {t('onboarding.academyNameLabel')}
+              </label>
+              <input
+                id="aname"
+                value={academyName}
+                onChange={(e) => setAcademyName(e.target.value)}
+                placeholder={ownerName.trim() ? ownerName.trim() + (en ? '’s classroom' : '의 수업 공간') : t('onboarding.academyNamePlaceholder')}
+                className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="punit" className="font-label-md text-label-md text-on-surface-variant block mb-1.5">
+                {t('onboarding.pointUnitLabel')}
+              </label>
+              <input
+                id="punit"
+                value={pointUnit}
+                onChange={(e) => setPointUnit(e.target.value)}
+                placeholder={t('onboarding.pointUnitPlaceholder')}
+                className="w-full bg-surface-container-low border border-outline-variant rounded-lg px-4 py-2.5 font-body-md text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+              />
+            </div>
+            </details>}
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || !ownerName.trim()}
               className="w-full bg-primary hover:bg-primary-container disabled:opacity-60 text-on-primary font-title-md text-title-md py-3 rounded-lg shadow-sm transition-colors"
             >
-              {busy ? t('onboarding.processing') : joining?(en?'Join as teacher':'선생님으로 합류'):t('onboarding.submit')}
+              {busy ? t('onboarding.processing') : joining?(en?'Join as teacher':'선생님으로 합류'):(en?'Get started':'시작하기')}
             </button>
+            <button type="button" disabled={busy} className="w-full py-2 text-primary underline" onClick={()=>{setJoining(!joining);setError(null);}}>
+              {joining?(en?'Create my own classroom':'내 수업 공간 만들기'):(en?'Join with an invitation':'초대 코드로 합류')}</button>
           </form>
         )}
 

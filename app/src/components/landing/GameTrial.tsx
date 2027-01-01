@@ -1,30 +1,30 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { recordLandingGame } from '../../lib/traffic';
+import { trialCards, trialSignupLink } from '../../lib/trialGame';
 import './game-trial.css';
 
 const TrialBoard = lazy(() => import('./TrialBoard'));
 const games = ['hoops', 'race'] as const;
 type Game = typeof games[number];
-const words = [['apple', '사과'], ['banana', '바나나'], ['cat', '고양이'], ['dog', '강아지']]
-  .map(([left, right]) => ({ id: left, left, right }));
+const words = trialCards.map(({word, meaning}) => ({id:word, left:word, right:meaning}));
 
 function Arrow() {
   return <svg aria-hidden="true" width="1.2em" height="1.2em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>;
 }
 
-function Signup() {
+function Signup({game}: {game?: Game}) {
   const { i18n } = useTranslation();
-  return <a href="/login?from=landing-signup" className="trial-action">
+  return <a href={trialSignupLink(game)} className="trial-action">
     {i18n.language.startsWith('en') ? 'Use my own words' : '내 단어로 만들기'} <Arrow/>
   </a>;
 }
 
-export function TrialCallout() {
+export function TrialCallout({game}: {game?: Game}) {
   const en = useTranslation().i18n.language.startsWith('en');
   return <section className="trial-callout">
     <h2>{en ? 'Play again with your class vocabulary' : '방금 해본 게임, 우리 반 단어로'}</h2>
-    <Signup/>
+    <Signup game={game}/>
     <p>{en ? '14-day free trial' : '14일 무료 체험'}</p>
   </section>;
 }
@@ -48,11 +48,11 @@ function TrialDialog({ game, title, close }: { game: Game; title: string; close:
     <Suspense fallback={<p className="p-8 text-center">{en ? 'Loading…' : '게임을 불러오고 있어요…'}</p>}>
       <TrialBoard game={game} words={words}/>
     </Suspense>
-    <div className="trial-bottom"><Signup/></div>
+    <div className="trial-bottom"><Signup game={game}/></div>
   </dialog>;
 }
 
-export default function GameTrial() {
+export default function GameTrial({onPlay}: {onPlay: (game: Game) => void}) {
   const en = useTranslation().i18n.language.startsWith('en');
   const [game, setGame] = useState<Game | null>(null);
   const names = en ? { hoops: 'Basketball', race: 'Racing' } : { hoops: '농구 게임', race: '레이싱 게임' };
@@ -60,6 +60,7 @@ export default function GameTrial() {
   function play(id: Game) {
     recordLandingGame();
     setGame(id);
+    onPlay(id);
   }
 
   return <div className="word-trial">
