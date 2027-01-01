@@ -46,7 +46,13 @@ function useBrowseState() {
     if (browseHistory.size >= 20) browseHistory.delete(browseHistory.keys().next().value!);
     browseHistory.set(key, { query, category: activeCategory, mode: viewMode, y: window.scrollY });
   }, [key, query, activeCategory, viewMode]);
-  return { query, setQuery, activeCategory, setActiveCategory, viewMode, setViewMode };
+  function showAll() {
+    setQuery('');
+    setActiveCategory('all');
+    setViewMode('all');
+  }
+  const allSelected = viewMode === 'all' && activeCategory === 'all' && !query.trim();
+  return { query, setQuery, activeCategory, setActiveCategory, viewMode, setViewMode, showAll, allSelected };
 }
 
 function SearchGames({ query, setQuery }: { query: string; setQuery: (q:string) => void }) {
@@ -97,7 +103,7 @@ function FreeGameCatalogue() {
   const { profile, isStaff, refresh } = useAuth();
   const { t } = useTranslation();
   const { run } = useToast();
-  const { query, setQuery, activeCategory, setActiveCategory } = useBrowseState();
+  const { query, setQuery, activeCategory, setActiveCategory, showAll, allSelected } = useBrowseState();
   const pool = isStaff ? discoveryGames.filter(g => matchesGroup(g, activeCategory) && filterGame(g, query, t(g.nameKey), t(g.descKey))) : GAME_CATALOG;
   const saved = profile?.free_game_choices ?? [];
   const [slots, setSlots] = useState<(GameType | '')[]>([saved[0] ?? '', saved[1] ?? '', saved[2] ?? '']);
@@ -117,7 +123,7 @@ function FreeGameCatalogue() {
       <div className="hub-tools"><h2>{t('nav.gameCenter')}</h2><SearchGames query={query} setQuery={setQuery} /></div>
       <div className="hub-chips">
         {(['all', ...categories.filter(c => c !== 'phonics')] as Category[]).map(c => <button key={c}
-          aria-pressed={activeCategory === c} onClick={() => setActiveCategory(c)}>
+          aria-pressed={c === 'all' ? allSelected : activeCategory === c} onClick={() => c === 'all' ? showAll() : setActiveCategory(c)}>
           {t(c === 'all' ? 'gameCategory.all' : c === 'team' || c === 'single' ? 'gameMeta.play_' + c : 'gameBrowse.' + c)}
         </button>)}
       </div>
@@ -150,7 +156,7 @@ function FullGameCatalogue() {
   const { t, i18n } = useTranslation();
 
   const { academy, isStaff, session, hasFullAccess } = useAuth();
-  const { query, setQuery, activeCategory, setActiveCategory, viewMode, setViewMode } = useBrowseState();
+  const { query, setQuery, activeCategory, setActiveCategory, viewMode, setViewMode, showAll, allSelected } = useBrowseState();
   const location = useLocation();
   const navigate = useNavigate();
   const source = ownedQuickSource(location.state?.quickSource, session?.user.id, academy?.id);
@@ -233,7 +239,7 @@ function FullGameCatalogue() {
             </button>
             <button
               type="button"
-              onClick={() => { setViewMode('all'); setActiveCategory('all'); }}
+              onClick={showAll}
               className={`px-3 py-1.5 rounded-md font-label-md text-label-md transition-all ${
                 viewMode === 'all' ? 'bg-surface-container-lowest text-primary shadow-sm' : 'text-on-surface-variant'
               }`}
@@ -268,7 +274,7 @@ function FullGameCatalogue() {
           {isStaff && (
             <button
               type="button"
-              onClick={() => { setViewMode('all'); setActiveCategory('all'); }}
+              onClick={showAll}
               className="px-5 py-2.5 rounded-full bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-colors"
             >
               {t('gamesList.libraryEmptyCta')}
@@ -286,10 +292,10 @@ function FullGameCatalogue() {
             </button>}
             <button
               type="button"
-              onClick={() => setActiveCategory('all')}
-              aria-pressed={activeCategory === 'all'}
+              onClick={showAll}
+              aria-pressed={allSelected}
               className={`px-4 min-h-11 rounded-full font-label-md text-label-md transition-all ${
-                activeCategory === 'all'
+                allSelected
                   ? 'bg-warm-yellow text-deep-navy shadow-sm'
                   : 'bg-surface-container-lowest text-on-surface-variant border border-outline-variant/40 hover:bg-surface-container-low'
               }`}
@@ -315,7 +321,7 @@ function FullGameCatalogue() {
 
           {!showVillage && games.length === 0 && phonics.length === 0 && <div className="rounded-xl bg-surface-container-lowest p-8 text-center">
             <p>{favoritesOnly && favorites.ids.size===0 ? (en?'Tap a star on a game card to find it here.':'게임 카드의 별을 누르면 여기에 모아 볼 수 있어요.') : t('classroomUx.noGames')}</p>
-            <button type="button" onClick={() => { setQuery(''); setActiveCategory('all'); }} className="mt-3 min-h-11 rounded-lg px-4 text-primary underline">{t('classroomUx.clearFilters')}</button>
+            <button type="button" onClick={showAll} className="mt-3 min-h-11 rounded-lg px-4 text-primary underline">{t('classroomUx.clearFilters')}</button>
           </div>}
           {(showVillage || games.length > 0 || phonics.length > 0) && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

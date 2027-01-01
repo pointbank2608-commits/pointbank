@@ -25,7 +25,7 @@ if(new URLSearchParams(location.search).has('populated')){
  window.__workspace.templates.push({id:'lesson-game',academy_id:'academy-a',class_id:null,game_type:'wheel',name:'검증용 돌림판',items:[{id:'a',label:'apple'},{id:'b',label:'cat'}],config:{},updated_at:'2026-10-21'});
  lists[0].name='날씨와 계절 · 검증 자료';
  lists[1].name='일상 표현 · 검증 문장';
- lists.push({...lists[0],id:'third',name:'동물 친구들 · 검증 자료'});
+ lists.push({...lists[0],id:'third',items:[...lists[0].items.slice(0,3),{id:'sun',word:'sun',meaning:'태양',image_url:null}]});
  window.__workspace.lessons=[1,2,3].map(n=>({id:'lesson-'+n,academy_id:'academy-a',class_id:'class-a',name:'영어 놀이 '+n+' · 검증 수업',playlist:[{id:'slide-'+n,kind:'game',gameType:'wheel',templateId:'lesson-game'}],updated_at:'2026-10-21'}));
 }
 if(new URLSearchParams(location.search).has('long'))lists[0].name='아주 긴 자료 이름과 문장 모음 이름이 여러 줄이어도 읽을 수 있는지 확인합니다 '.repeat(3);
@@ -77,9 +77,16 @@ try{
  await server.listen();browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});page=await browser.newPage({viewport:{width:1586,height:1050}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.addInitScript(()=>{window.__homeNavigations=[];const push=history.pushState;history.pushState=function(data,...args){window.__homeNavigations.push(structuredClone(data));return push.call(this,data,...args);};});
  const fixture='http://127.0.0.1:5198/scripts/home/home.html';
- const go=async(extra='populated=1')=>{await page.goto(fixture+'?start=/dashboard&'+extra);await page.locator('[data-home-dashboard]').waitFor();const tip=page.getByRole('button',{name:'알겠어요',exact:true});if(await tip.isVisible())await tip.click();for(const image of await page.locator('[data-home-dashboard] img').all())await image.scrollIntoViewIfNeeded();await page.waitForFunction(()=>[...document.querySelectorAll('[data-home-dashboard] img')].every(img=>img.complete&&img.naturalWidth>0));await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>scrollTo(0,0));};
+ const go=async(extra='populated=1')=>{await page.goto(fixture+'?start=/dashboard&'+extra);await page.locator('[data-home-dashboard]').waitFor();assert.equal(await page.getByRole('button',{name:'알겠어요',exact:true}).count(),0);for(const image of await page.locator('[data-home-dashboard] img').all())await image.scrollIntoViewIfNeeded();await page.waitForFunction(()=>[...document.querySelectorAll('[data-home-dashboard] img')].every(img=>img.complete&&img.naturalWidth>0));await page.evaluate(()=>document.fonts.ready);await page.evaluate(()=>scrollTo(0,0));};
  const home=()=>page.locator('[data-home-dashboard]');
  const overflow=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page has horizontal overflow');
+ await page.setViewportSize({width:1280,height:720});
+ await go();
+ const box=await home().locator('.homegrid').boundingBox();
+ assert(box && box.y + box.height <= 720,'home activity cards below the first screen');
+ console.log('1280x720 activity cards',box);
+ await page.screenshot({path:resolve(root,'../output/home-720.png')});
+ await page.setViewportSize({width:1586,height:1050});
  await go();assert.equal(await home().locator('img').count(),3);assert.equal(await home().locator('.home-records').first().locator('.home-record').count(),3);assert.equal(await home().locator('.home-records').nth(1).locator('.home-record').count(),3);await overflow();
  await page.screenshot({path:resolve(root,'../output/home-desktop.png'),fullPage:true});await page.screenshot({path:resolve(root,'../output/home-desktop-viewport.png')});
  console.log('ok real home with hero, two games, three materials and three lessons; initial desktop capture');
@@ -111,11 +118,41 @@ try{
  await page.getByRole('button',{name:'나가기',exact:true}).first().click();
  await page.waitForURL('**/games');
  assert.equal(await page.locator('.hub-catalog .hub-search input').inputValue(),'풍선');
+ const all=page.getByRole('button',{name:'전체',exact:true});
+ await all.click();
+ assert.equal(await page.locator('.hub-catalog .hub-search input').inputValue(),'');
+ const cards=page.locator('.hub-catalog h3');
+ const total=await cards.count();
+ assert(total>100);
+ for(const mode of ['최근 게임','★ 즐겨찾기 0']){
+   await page.getByRole('button',{name:mode,exact:true}).click();
+   assert((await cards.count())<total);
+   assert.equal(await all.getAttribute('aria-pressed'),'false');
+   await all.click();
+   assert.equal(await cards.count(),total);
+   assert.equal(await all.getAttribute('aria-pressed'),'true');
+ }
+ await page.getByRole('button',{name:'★ 즐겨찾기 0'}).click();
+ await page.getByRole('button',{name:'검색과 분류 초기화'}).click();
+ assert.equal(await cards.count(),total);
+ console.log('ok all games after search, recent, favorites and empty results');
  await go();
- await home().locator('.change select').selectOption({index:1});
+ const picker=page.getByRole('dialog',{name:'단어장 변경'});
+ await home().getByRole('button',{name:'단어장 변경'}).click();
+ await picker.getByText('apple · banana · cat · sun',{exact:true}).waitFor();
+ assert.equal(await picker.getByText('날씨와 계절 · 검증 자료',{exact:true}).count(),2);
+ await picker.getByRole('searchbox').fill('태양');
+ assert.equal(await picker.locator('.home-list-options button').count(),1);
+ await picker.getByText('apple · banana · cat · sun',{exact:true}).click();
+ assert.match(await home().locator('.lesson p').innerText(),/cat · sun/);
+ await home().getByRole('button',{name:'단어장 변경'}).click();
+ assert.equal(await picker.getByRole('searchbox').inputValue(),'');
+ await page.keyboard.press('Escape');
+ await picker.waitFor({state:'hidden'});
+
  await home().locator('.homelink[href="/materials/worksheet"]').click();
  await page.waitForURL('**/materials/worksheet');
- assert.equal(await page.evaluate(()=>history.state.usr.materialsWords.length),4);
+ assert.deepEqual(await page.evaluate(()=>history.state.usr.materialsWords.map(w=>w.word)),['apple','banana','cat','sun']);
  await go();
  await home().getByRole('button',{name:'+ 게임 만들기',exact:true}).click();await page.locator('[data-game-create]').waitFor();await page.getByRole('button',{name:'닫기',exact:true}).click();
  const material=()=>home().locator('.home-records').first().locator('.home-record').first();

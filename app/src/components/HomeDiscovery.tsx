@@ -8,6 +8,7 @@ import { starterCards, type QuickActivitySource } from '../lib/quickActivity';
 import { wordListToCards } from '../lib/gameFromWords';
 import type { WordList } from '../lib/types';
 import { useGameFavorites } from './GameFavoriteButton';
+import HomeListPicker from './HomeListPicker';
 import GameCreateButton from './GameCreateButton';
 import '../styles/game-discovery.css';
 
@@ -38,7 +39,6 @@ export default function HomeDiscovery({ lists, loading }: { lists: WordList[]; l
   const sentence = source.kind === 'sentence';
   const sheet = !sentence && source.cards.every(c => c.meaning?.trim());
   const launch = { quickSource: source, gameHub: true };
-  const change = en ? 'Change list' : '단어장 변경';
   const start = en ? 'Play now' : '바로 시작';
   return <div className="hub-home">
     <header className="hub-heading">
@@ -67,18 +67,10 @@ export default function HomeDiscovery({ lists, loading }: { lists: WordList[]; l
       <span className="bookicon"><Icon name="book" size={24} /></span>
       <div className="min-w-0"><div className="bookname"><b className="truncate">{source.name}</b><small>{t('quick.items',{count:source.cards.length})}</small></div>
         <p className="truncate">{source.cards.slice(0,8).map(c => c.word).join(' · ')}{source.cards.length > 8 && ' …'}</p></div>
-      <label className="change"><Icon name="swap" size={17} />{change}
-        <select aria-label={change} value={source.id} onChange={e => {
-          const id = e.target.value;
-          if (id === 'new') { navigate('/wordlists'); return; }
-          setChosen(id);
-          try { sessionStorage.setItem(storage, id); } catch { /* Current view only. */ }
-        }}>
-          <option value="sample">{name}</option>
-          {lists.filter(l => l.items.length).map(l => <option key={l.id} value={l.id}>{l.name} ({l.items.length})</option>)}
-          <option value="new">＋ {t('quick.newList')}</option>
-        </select>
-      </label>
+      <HomeListPicker lists={lists} sampleName={name} selectedId={source.id} loading={loading} onSelect={id => {
+        setChosen(id);
+        try { sessionStorage.setItem(storage, id); } catch { /* Current view only. */ }
+      }} />
     </div>
     <div className="rowhead"><h2>{sentence ? (en ? 'Same sentences' : '같은 문장으로 다른 활동') : (en ? 'Same words' : '같은 단어로 다른 활동')}</h2>
       <Link className="viewall" to="/games" state={list ? { quickSource: source } : undefined}>{en ? 'All games' : '게임 전체 보기'} ›</Link>
