@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import TeacherTourReport from '../components/admin/TeacherTourReport';
 import ReferralReport from '../components/admin/ReferralReport';
+import HomepageConversion from '../components/admin/HomepageConversion';
 import TrafficTrend, { type TrafficDay } from '../components/admin/TrafficTrend';
 import AcquisitionTraffic from '../components/admin/AcquisitionTraffic';
 import TrafficAdvisor from '../components/admin/TrafficAdvisor';
@@ -30,18 +31,19 @@ export default function AdminTrafficPage() {
       className="rounded-full border bg-white px-4 py-2">{label('새로고침','Refresh')}</button>}/>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap gap-1 rounded-2xl bg-surface-container p-1">
-        {[['traffic',label('유입·이용','Traffic and usage')],['referrals',label('추천인 분석','Referrals')],['tutorial',label('튜토리얼 · 숙제 발송','Tutorials & homework')]].map(([id,title])=>
+        {[['traffic',label('유입·이용','Traffic and usage')],['homepage',label('홈 개편 전후','Homepage conversion')],['referrals',label('추천인 분석','Referrals')],['tutorial',label('튜토리얼 · 숙제 발송','Tutorials & homework')]].map(([id,title])=>
           <button type="button" key={id} aria-pressed={view===id}
             className={'rounded-xl px-3 py-2 font-bold '+(view===id?'bg-white text-primary shadow-sm':'text-on-surface-variant')}
             onClick={()=>setParams(prev=>{if(id==='traffic')prev.delete('view');else prev.set('view',id);return prev;})}>{title}</button>)}
       </div>
-      <div className="flex flex-wrap gap-1" role="group" aria-label={label('분석 기간','Analysis period')}>
+      {view!=='homepage' && <div className="flex flex-wrap gap-1" role="group" aria-label={label('분석 기간','Analysis period')}>
         {[1,7,30].map(n=><button key={n} type="button" aria-pressed={days===n} onClick={()=>setDays(n)}
           className={'rounded-full border px-4 py-1.5 text-sm '+(days===n?'bg-deep-navy text-white':'bg-white')}>
           {n===1?label('오늘','Today'):label('최근 '+n+'일','Last '+n+' days')}</button>)}
-      </div>
+      </div>}
     </div>
-    {view==='referrals' ? <ReferralReport key={days} days={days} en={en} revision={revision}/>
+    {view==='homepage' ? <HomepageConversion en={en} revision={revision}/>
+      : view==='referrals' ? <ReferralReport key={days} days={days} en={en} revision={revision}/>
       : view==='tutorial' ? <TeacherTourReport key={days} days={days} en={en} revision={revision}/>
       : <TrafficReport days={days} revision={revision} en={en}/>}
   </div>;
