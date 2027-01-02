@@ -1,4 +1,5 @@
 import { trialGame } from '../lib/trialGame';
+import { bindGuestDraft, readGuestDraft } from '../lib/guestWords';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
@@ -51,6 +52,7 @@ export default function AuthPage() {
     return () => { active=false; window.clearTimeout(timer); };
   },[code,linkCode,visitor]);
   const { sessionReplaced } = useAuth();
+  const [guestCount] = useState(()=>new URLSearchParams(window.location.search).get('draft')==='1' ? readGuestDraft().length : 0);
   const [mode, setMode] = useState<Mode>(() => linkCode || new URLSearchParams(window.location.search).get('from') === 'landing-signup' ? 'signup' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -102,6 +104,7 @@ export default function AuthPage() {
           return;
         }
         if (error) throw error;
+        if (guestCount && data.user?.id) bindGuestDraft(data.user.id);
         setPhone('');
         setMarketingSms(false);
         if (!data.session) {
@@ -195,6 +198,10 @@ export default function AuthPage() {
                 {tab('signup', t('auth.signup'))}
               </div>
 
+              {guestCount>0 && mode==='signup' && <p className="mb-4 rounded-xl bg-blue-50 p-3 text-sm text-deep-navy">
+                {en ? `Your ${guestCount} words are on this browser for 30 minutes. After signup, choose Save on your home page.` :
+                  `단어 ${guestCount}개를 이 브라우저에 30분간 임시 보관해요. 가입 후 홈에서 ‘단어장에 저장’을 눌러 주세요.`}
+              </p>}
               {error && (
                 <div role="alert" className="mb-4 rounded-lg bg-error-container px-4 py-3 font-body-md text-sm text-on-error-container">
                   {error}

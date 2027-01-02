@@ -2,6 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { createSampleStarter } from '../lib/sampleStarter';
 import { useNavigate } from 'react-router-dom';
 import { trialGame } from '../lib/trialGame';
+import { clearGuestDraft, readGuestDraft } from '../lib/guestWords';
+import { rememberWords } from '../lib/teacherWords';
+import { historyKey } from '../lib/gameDiscovery';
 import { useTranslation } from 'react-i18next';
 import BrandMark from '../components/BrandMark';
 import { useAuth } from '../context/AuthContext';
@@ -48,16 +51,24 @@ export default function OnboardingPage() {
     const name = ownerName.trim();
     if (!name) return;
     const game = trialGame(session?.user.user_metadata?.trial_game) ?? trialGame(new URLSearchParams(window.location.search).get('game'));
-    function goHome() {
+    function goHome(academyId:string) {
+      const userId = session?.user.id;
+      if (userId && academyId) {
+        const cards = readGuestDraft(userId);
+        if (cards.length) {
+          rememberWords(historyKey(userId,academyId), cards);
+          clearGuestDraft(userId);
+        }
+      }
       if (game) navigate('/dashboard', { replace: true, state: { trialGame: game, ownerId: session?.user.id } });
     }
     setBusy(true);
     setError(null);
     try {
       if(joining){
-        const {error}=await supabase.rpc('accept_teacher_seat_invite',{p_code:inviteCode.trim(),p_name:ownerName.trim()});
+        const {data,error}=await supabase.rpc('accept_teacher_seat_invite',{p_code:inviteCode.trim(),p_name:ownerName.trim()});
         if(error)throw Error(en?'Check the code, its expiry, and your verified email.':'초대 코드와 만료일, 인증한 이메일이 초대받은 주소와 같은지 확인해 주세요.');
-        goHome();
+        goHome(typeof data==='string'?data:'');
         await refresh();return;
       }
       const academyId = await createAcademy(academyName.trim() || (en ? name + '’s classroom' : name + '의 수업 공간'), pointUnit.trim() || t('onboarding.pointUnitDefault'), name);
@@ -67,7 +78,7 @@ export default function OnboardingPage() {
       } catch {
         /* 샘플은 덤이라 못 만들어도 괜찮다 */
       }
-      goHome();
+      goHome(academyId);
       await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

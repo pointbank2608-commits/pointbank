@@ -1,39 +1,28 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { recordLandingGame } from '../../lib/traffic';
-import { trialCards, trialSignupLink } from '../../lib/trialGame';
+import { trialSignupLink, type TrialGame } from '../../lib/trialGame';
+import { checkGuestRows, examples, maxRows, pastedRows, readGuestDraft, stageGuestDraft, suggestMeaning, type GuestRow } from '../../lib/guestWords';
+import Icon from '../DiscoveryIcon';
+import GuestSheet from './GuestSheet';
 import './game-trial.css';
 
 const TrialBoard = lazy(() => import('./TrialBoard'));
-const games = ['hoops', 'race'] as const;
-type Game = typeof games[number];
-const words = trialCards.map(({word, meaning}) => ({id:word, left:word, right:meaning}));
+type Activity = TrialGame | 'sheet';
+const blank = () => ({word:'',meaning:''});
 
-function Arrow() {
-  return <svg aria-hidden="true" width="1.2em" height="1.2em" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>;
-}
-
-function Signup({game}: {game?: Game}) {
-  const { i18n } = useTranslation();
-  return <a href={trialSignupLink(game)} className="trial-action">
-    {i18n.language.startsWith('en') ? 'Use my own words' : '내 단어로 만들기'} <Arrow/>
-  </a>;
-}
-
-export function TrialCallout({game}: {game?: Game}) {
+export function TrialCallout() {
   const en = useTranslation().i18n.language.startsWith('en');
   return <section className="trial-callout">
-    <h2>{en ? 'Play again with your class vocabulary' : '방금 해본 게임, 우리 반 단어로'}</h2>
-    <Signup game={game}/>
-    <p>{en ? '14-day free trial' : '14일 무료 체험'}</p>
+    <h2>{en ? 'Ready for your next class?' : '다음 수업도 오늘 만든 단어로'}</h2>
+    <a className="trial-action" href="#try">{en ? 'Back to my words' : '내 단어장으로 돌아가기'} <Icon name="right"/></a>
+    <p>{en ? 'Sign up to save your words · 14 days free' : '가입하면 내 단어장을 저장하고 14일간 무료로 이용할 수 있어요.'}</p>
   </section>;
 }
 
-function WordPictures() {
-  return words.map(({ left }) => <span key={left}><img alt="" src={`/landing2/w-${left}.webp`}/>{left}</span>);
-}
-
-function TrialDialog({ game, title, close }: { game: Game; title: string; close: () => void }) {
+function Panel({activity, title, rows, close, save}:{
+  activity:Activity; title:string; rows:GuestRow[]; close:()=>void; save:React.ReactNode;
+}) {
   const en = useTranslation().i18n.language.startsWith('en');
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -41,57 +30,142 @@ function TrialDialog({ game, title, close }: { game: Game; title: string; close:
     el.showModal();
     return () => el.close();
   }, []);
-  return <dialog ref={dialog} className="trial-dialog" data-trial={game} onCancel={close} aria-label={title}>
+  const [pairs] = useState(()=>rows.map(({word,meaning},i)=>({id:'guest-'+i, left:word, right:meaning})));
+  return <dialog ref={dialog} className="trial-dialog" data-trial={activity} onCancel={close} aria-label={title}>
     <div className="trial-toolbar"><strong>{title}</strong>
       <button type="button" onClick={close}>{en ? 'Close' : '닫기'} <span aria-hidden="true">×</span></button>
     </div>
-    <Suspense fallback={<p className="p-8 text-center">{en ? 'Loading…' : '게임을 불러오고 있어요…'}</p>}>
-      <TrialBoard game={game} words={words}/>
-    </Suspense>
-    <div className="trial-bottom"><Signup game={game}/></div>
+    {activity==='sheet' ? <GuestSheet rows={rows} en={en}/> :
+      <Suspense fallback={<p className="p-8 text-center">{en ? 'Loading…' : '게임을 불러오고 있어요…'}</p>}>
+        <TrialBoard game={activity} words={pairs}/>
+      </Suspense>}
+    <div className="trial-bottom">{save}</div>
   </dialog>;
 }
 
-export default function GameTrial({onPlay}: {onPlay: (game: Game) => void}) {
+export default function GameTrial() {
   const en = useTranslation().i18n.language.startsWith('en');
-  const [game, setGame] = useState<Game | null>(null);
-  const names = en ? { hoops: 'Basketball', race: 'Racing' } : { hoops: '농구 게임', race: '레이싱 게임' };
-  const buttons = en ? { hoops: 'Try basketball', race: 'Try racing' } : { hoops: '농구 체험하기', race: '레이싱 체험하기' };
-  function play(id: Game) {
-    recordLandingGame();
-    setGame(id);
-    onPlay(id);
+  const [rows,setRows] = useState<GuestRow[]>(()=>{
+    const draft = readGuestDraft();
+    return draft.length ? draft.map(({word,meaning})=>({word,meaning})) : examples();
+  });
+  const [active,setActive] = useState<{id:Activity; rows:GuestRow[]}>();
+  const [lastGame,setLastGame] = useState<TrialGame>();
+  const [error,setError] = useState('');
+  const [undo,setUndo] = useState<GuestRow[]>();
+  const grid = useRef<HTMLDivElement>(null);
+  const count = rows.filter(r=>r.word.trim() && r.meaning.trim()).length;
+  const titles = en ? {hoops:'Word basketball',race:'3D racing',sheet:'Worksheet'} : {hoops:'단어 농구',race:'3D 레이싱',sheet:'워크시트'};
+  function focus(i:number,field='word') {
+    requestAnimationFrame(()=>grid.current?.querySelector<HTMLInputElement>('[data-cell="'+i+'-'+field+'"]')?.focus());
   }
-
-  return <div className="word-trial">
-    <section className="trial-hero">
-      <div className="trial-intro">
-        <h1>{en ? 'Turn textbook words into review games and worksheets' : <>교재 속 단어로 만드는{' '}<br/>복습 게임과 워크시트</>}</h1>
-        <p>{en ? 'Use today’s words for a classroom game and a printable worksheet.' : <>오늘 배운 단어로 교실 게임과<br/> 인쇄 워크시트를 준비해요.</>}</p>
-        <a className="trial-action" href="#try">{en ? 'Try games without signing up' : '가입 없이 게임 체험하기'} <Arrow/></a>
-        <div className="trial-paper" aria-hidden="true"><WordPictures/></div>
-      </div>
-      <button className="trial-preview" type="button" onClick={() => play('hoops')} aria-label={en ? 'Play the basketball preview' : '농구 게임 미리보기 실행'}>
-        <picture>
-          <source media="(max-width: 640px)" srcSet="/landing2/preview-solo.jpg"/>
-          <img src="/landing2/preview-hoops.jpg" width="1280" height="720" alt={en ? 'Choose the meaning of apple' : 'apple의 뜻을 골라 슛하는 단어 농구 대결'}/>
-        </picture>
-      </button>
+  function replace(next:GuestRow[], index:number) {
+    setUndo(rows);
+    setRows(next.length ? next : [blank()]);
+    setError('');
+    focus(Math.max(0,Math.min(index,next.length-1)));
+  }
+  function edit(i:number,field:keyof GuestRow,value:string) {
+    setError('');
+    setUndo(undefined);
+    const row = rows[i];
+    const updated = {...row,[field]:value};
+    if (field==='word' && (!row.meaning || row.meaning===suggestMeaning(row.word))) updated.meaning=suggestMeaning(value);
+    setRows(rows.map((r,j)=>j===i?updated:r));
+  }
+  function paste(event:React.ClipboardEvent<HTMLInputElement>,i:number,field:keyof GuestRow) {
+    const raw=event.clipboardData.getData('text');
+    if (!raw.trim()) return;
+    const incoming = field==='meaning' ? raw.trimEnd().split(/\r?\n/).map((meaning,k)=>({word:rows[i+k]?.word??'',meaning:meaning.trim()})) : pastedRows(raw);
+    if (incoming.length===1 && (field==='meaning' || !/[\t|,가-힣]/.test(raw))) return;
+    event.preventDefault();
+    if (i+incoming.length>maxRows) return setError(en?'Paste up to 10 rows starting in the first cell.':'첫 칸부터 최대 10줄까지 붙여넣을 수 있어요.');
+    const isExample = JSON.stringify(rows)===JSON.stringify(examples());
+    const next = field==='word' && i===0 && isExample && incoming.length>1 ? [] : rows.slice();
+    next.splice(i,incoming.length,...incoming);
+    replace(next,i);
+  }
+  function validate(forGame:boolean) {
+    const result=checkGuestRows(rows,en,forGame);
+    if (result.message) {
+      setError(result.message);
+      focus(result.index<0?rows.length-1:result.index,result.field);
+      return;
+    }
+    setError('');
+    return result.cards.map(({word,meaning})=>({word,meaning}));
+  }
+  function open(id:Activity) {
+    const ready=validate(id!=='sheet');
+    if (!ready) return;
+    if (id!=='sheet') {
+      recordLandingGame();
+      setLastGame(id);
+    }
+    setActive({id,rows:ready});
+  }
+  const save=<a className="guest-save" href={trialSignupLink(lastGame)+'&draft=1'} onClick={event=>{
+    const ready=active?.rows ?? validate(false);
+    if (!ready) {event.preventDefault();return;}
+    if (!stageGuestDraft(ready)) {
+      event.preventDefault();
+      setActive(undefined);
+      setError(en?'Browser storage is disabled. Copy your words before signing up.':'브라우저 저장이 꺼져 있어요. 가입 전에 단어를 따로 복사해 주세요.');
+    }
+  }}><Icon name="book" size={18}/>{en?'Sign up to save these words':'가입하고 내 단어장에 저장'}<Icon name="right" size={16}/></a>;
+  const filled=rows.filter(r=>r.word.trim()).slice(0,3);
+  return <div className="word-trial" id="try">
+    <section className="guest-intro">
+      <h1>{en?<>Turn your words into <em>games and worksheets</em></>:<>내 단어로 만드는 <em>게임과 워크시트</em></>}</h1>
+      <p>{en?'Edit the sample words and start a game or print a worksheet. No signup needed.':<>예시 단어를 바꿔 보세요. <br/>가입 없이 바로 게임하고 인쇄할 수 있어요.</>}</p>
     </section>
-    <p className="trial-question">{en ? 'Still typing the same words into every game?' : '게임마다 같은 단어를 다시 입력하고 계셨나요?'}</p>
-    <section id="try" className="trial-games">
-      <h2>{en ? 'One word list, two games' : '단어 한 번 입력, 여러 게임으로 복습'}</h2>
-      <div className="trial-words"><b>{en ? 'My words' : '내 단어장'}</b><WordPictures/></div>
-      <svg className="trial-path" viewBox="0 0 220 38" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M110 0Q110 18 90 18H24Q9 18 9 34M110 0Q110 18 130 18H196Q211 18 211 34M4 28l5 7 5-7m192 0 5 7 5-7"/>
-      </svg>
-      <div className="trial-choices">
-        {games.map(id => <button className="trial-card" key={id} type="button" aria-label={buttons[id]} onClick={() => play(id)}>
-          <img src={`/landing2/preview-${id}.jpg`} alt="" width="1280" height="720"/>
-          <span className="trial-caption"><strong>{names[id]}</strong><span className="trial-action">{buttons[id]} <Arrow/></span></span>
+    <div className="guest-workbench">
+      <section className="guest-editor">
+        <div className="guest-head"><h2><Icon name="book" size={23}/>{en?'My words':'내 단어장'}</h2>
+          <div>{undo && <button onClick={()=>{setRows(undo);setUndo(undefined);setError('');}}>{en?'Undo':'되돌리기'}</button>}
+          <button onClick={()=>replace(examples(),0)}>{en?'Sample':'예시 넣기'}</button>
+          <button onClick={()=>{replace([blank(),blank(),blank(),blank()],0);stageGuestDraft([]);}}>{en?'Clear':'전체 지우기'}</button></div>
+        </div>
+        <p className="guest-tip">{en?'Paste two columns from Excel or type in each cell.':'기본 단어 뜻 자동 완성 · 엑셀 두 열 붙여넣기 가능'}</p>
+        <div className="guest-table" ref={grid}>
+          <div className="guest-row guest-label"><span>#</span><span>{en?'English':'영어 단어'}</span><span>{en?'Meaning':'뜻'}</span></div>
+          {rows.map((r,i)=><div className="guest-row" key={i}>
+            <span>{i+1}</span>
+            {(['word','meaning'] as const).map(field=><input key={field} data-cell={i+'-'+field} value={r[field]}
+              placeholder={field==='word'?(en?'Word':'영어 입력'):(en?'Meaning':'뜻 입력')}
+              autoComplete="off" autoCapitalize="none" spellCheck={false}
+              aria-label={(i+1)+(field==='word'?(en?' Word':'번 영어 단어'):(en?' Meaning':'번 뜻'))}
+              onFocus={e=>e.target.select()} onChange={e=>edit(i,field,e.target.value)}
+              onPaste={e=>paste(e,i,field)} onKeyDown={e=>{
+                if(e.key!=='Enter'||e.nativeEvent.isComposing)return;
+                e.preventDefault();
+                if(field==='word') focus(i,'meaning');
+                else if(i+1<maxRows) {
+                  if(i===rows.length-1)setRows([...rows,blank()]);
+                  focus(i+1);
+                }else e.currentTarget.blur();
+              }}/>)}
+            <button aria-label={(i+1)+(en?' Remove row':'번 삭제')} onClick={()=>replace(rows.filter((_,j)=>i!==j),i)}><Icon name="close" size={16}/></button>
+          </div>)}
+        </div>
+        <div className="guest-add">
+          <button disabled={rows.length===maxRows} onClick={()=>{setRows([...rows,blank()]);focus(rows.length);}}>＋ {en?'Add word':'단어 추가'}</button>
+          <span>{en?'Games need 3+ pairs':'게임은 3개 이상'} · <b>{count}</b> / {maxRows}</span>
+        </div>
+        {error&&<p role="alert" className="guest-error">{error}</p>}
+      </section>
+      <section className="guest-activities">
+        {(['hoops','race','sheet'] as const).map(id=><button key={id} type="button" className={'guest-tile guest-'+id} onClick={()=>open(id)}>
+          {id==='sheet'?<span className="guest-stationery" aria-hidden="true"><span className="guest-paper"><b>Word Quiz</b>{filled.map((r,i)=><span key={i}>{i+1}. {r.word}</span>)}</span><img src="/landing2/p-pencil.webp" alt=""/></span>:
+            <span className="guest-cover"><img src={id==='hoops'?'/home/hoops-court.svg':'/landing2/preview-race.jpg'} alt=""/></span>}
+          <span className="guest-caption"><strong>{titles[id]}</strong>
+            {id==='sheet' && <small>{en?'Words · Meanings':'뜻 쓰기 · 영어 쓰기'}</small>}
+          </span>
+          <span className="guest-go"><Icon name={id==='sheet'?'materials':'play'} size={17}/>{id==='sheet'?(en?'Preview & print':'미리보기 · 인쇄'):(en?'Play':'게임 시작')}</span>
         </button>)}
-      </div>
-    </section>
-    {game && <TrialDialog game={game} title={names[game]} close={() => setGame(null)}/>}
+      </section>
+    </div>
+    <div className="guest-foot">{save}<span>{en?'14 days free · No card required':'카드 등록 없이 14일 무료 체험'}</span></div>
+    {active && <Panel activity={active.id} title={titles[active.id]} rows={active.rows} close={()=>setActive(undefined)} save={save}/>}
   </div>;
 }

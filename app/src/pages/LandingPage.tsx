@@ -1,4 +1,3 @@
-import { trialSignupLink, type TrialGame } from '../lib/trialGame';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -55,7 +54,6 @@ const iconTones = ['bg-[#e3eeff]', 'bg-[#fff1bd]', 'bg-[#ebe6ff]', 'bg-[#ffe6d6]
 const featureIcons = ['i-lesson', 'i-game', 'i-contest', 'i-print', 'i-book', 'i-video', 'i-online', 'i-class'];
 export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntry; game?:'wheel'|'matchup'|'quiz'; freeSlug?:string} = {}) {
   // 무료 수업자료 팝업 — /free/:slug 로 들어오면 그 자료가 바로 열린다(인스타 DM·고정 댓글 링크)
-  const [lastGame, setLastGame] = useState<TrialGame>();
   const [freeOpen, setFreeOpen] = useState(freeSlug !== undefined);
   const closeFree = useCallback(() => { setFreeOpen(false); if (location.pathname.startsWith('/free')) history.replaceState(null, '', '/'); }, []);
   useTrafficVisit('landing',undefined,undefined,entry);
@@ -107,12 +105,11 @@ export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntr
       </header>
 
       <main id="main">
-        <GameTrial onPlay={setLastGame} />
-        <div className="bg-[#f6faff] px-[4vw] pb-6"><TrialCallout game={lastGame} /></div>
+        <GameTrial />
         {game && (
           <section id="post-demo" className={`${section} scroll-mt-24 py-12`}>
             <LandingDemo initialTab={game} />
-            <div className="mt-6 text-center"><Link to={trialSignupLink(lastGame)} className="font-bold text-primary">{t('landing2.demo.createOwn')}</Link></div>
+            <div className="mt-6 text-center"><a href="#try" className="font-bold text-primary">{t('landing2.demo.createOwn')}</a></div>
           </section>
         )}
         <div className="mx-auto max-w-xl px-5 text-center lg:hidden">
@@ -284,7 +281,7 @@ export default function LandingPage({entry, game, freeSlug}: {entry?:LandingEntr
           </div>
         </section>
 
-        <div className="bg-[var(--lp-soft)] px-[4vw] pb-10"><TrialCallout game={lastGame} /></div>
+        <div className="bg-[var(--lp-soft)] px-[4vw] pb-10"><TrialCallout /></div>
       </main>
 
       <footer className="border-t border-[#e8ecf4] bg-white py-12 text-center text-[15px] leading-6 text-[#6a7590]">
